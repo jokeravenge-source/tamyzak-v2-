@@ -76,7 +76,7 @@ export default function DailyReportReview({ language, onReview }: { language: Ap
 
     void (async () => {
       try {
-        const { data, error } = await supabase.from("student_study_focus").select("subject, topic_keys").eq("user_id", userId);
+        const { data, error } = await (supabase as any).from("student_study_focus").select("subject, topic_keys").eq("user_id", userId);
         if (current) setFocus({ userId, value: error ? null : data ?? [] });
       } catch {
         if (current) setFocus({ userId, value: null });

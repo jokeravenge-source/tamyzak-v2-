@@ -28,7 +28,7 @@ export default function StudyStartIntake({ subject, language, onStart }: Props) 
     let disposed = false;
     void supabase.auth.getUser().then(async ({ data }) => {
       if (!data.user || disposed) return;
-      const { data: row } = await supabase.from("student_study_focus").select("topic_keys")
+      const { data: row } = await (supabase as any).from("student_study_focus").select("topic_keys")
         .eq("user_id", data.user.id).eq("subject", subject).maybeSingle();
       if (!disposed && !selectionEdited.current && row) setSelected(normalizeStudyFocus(subject, row.topic_keys));
     }).catch(() => {});
@@ -46,7 +46,7 @@ export default function StudyStartIntake({ subject, language, onStart }: Props) 
         try {
           const { data } = await supabase.auth.getUser();
           if (!data.user) throw new Error("no current user");
-          const { error } = await supabase.from("student_study_focus").upsert({
+          const { error } = await (supabase as any).from("student_study_focus").upsert({
             user_id: data.user.id, subject, topic_keys: topicKeys, updated_at: new Date().toISOString(),
           }, { onConflict: "user_id,subject" });
           if (error) throw error;
