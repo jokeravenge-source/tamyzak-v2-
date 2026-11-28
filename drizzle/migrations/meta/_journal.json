@@ -554,6 +554,13 @@
       "when": 1795883400000,
       "tag": "0078_student_study_focus",
       "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1795885000000,
+      "tag": "0079_mutamayiz_free_credit_budget",
+      "breakpoints": true
     }
   ]
 }
