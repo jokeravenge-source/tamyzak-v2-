@@ -6,6 +6,7 @@ import { requireUser } from "../_shared/auth.ts";
 import { handleWhiteboard } from "../_shared/whiteboardTutor.ts";
 import { parseBoardJSON } from "../_shared/whiteboard.ts";
 import { generateChatCompletion, GatewayError } from "npm:@lovable.dev/ai-gateway@0.1.11";
+import { mutamayizBudget, MutamayizQuotaError, type MutamayizBudget } from "../_shared/mutamayizBudget.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -41,11 +42,11 @@ const boardStepFields = {
   required: ["title", "narration", "reference", "actions"],
 };
 
-async function completeWhiteboard(system: string, data: unknown, part: "lesson" | "question") {
+async function completeWhiteboard(system: string, data: unknown, part: "lesson" | "question", budget: MutamayizBudget = null) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 40_000);
   try {
-    const { choices } = await generateChatCompletion({
+    const payload = {
       model: AI_MODEL,
       messages: [
         { role: "system", content: system + "\nSubmit the requested JSON using the submit_whiteboard tool. Use the error field only when the source cannot support a lesson or answer." },
@@ -64,8 +65,22 @@ async function completeWhiteboard(system: string, data: unknown, part: "lesson" 
           },
         },
       }],
-      tool_choice: { type: "function", function: { name: "submit_whiteboard" } },
-    }, { signal: controller.signal, maxRetries: 0 });
+      tool_choice: { type: "function" as const, function: { name: "submit_whiteboard" } },
+      ...(budget ? { max_tokens: 1024 } : {}),
+    };
+    if (budget) {
+      const reservation = await budget.reserve(payload, 1024);
+      const response = await fetch(AI_URL, { method: "POST", headers: { Authorization: `Bearer ${Deno.env.get("LOVABLE_API_KEY")}`, "Content-Type": "application/json" }, body: JSON.stringify(payload), signal: controller.signal });
+      if (response.status === 429) return { error: "board_rate_limit" };
+      if (!response.ok) throw new Error("board_completion_failed");
+      const result = await response.json();
+      await budget.settle(reservation, result.usage);
+      const choice = result.choices?.[0];
+      if (["length", "max_tokens", "MAX_TOKENS"].includes(choice?.finish_reason ?? "")) return null;
+      const submitted = choice?.message?.tool_calls?.find((call: any) => call.type === "function" && call.function.name === "submit_whiteboard");
+      return parseBoardJSON(submitted?.function?.arguments ?? choice?.message?.content);
+    }
+    const { choices } = await generateChatCompletion(payload as Parameters<typeof generateChatCompletion>[0], { signal: controller.signal, maxRetries: 0 });
     const choice = choices?.[0];
     const truncated = ["length", "max_tokens", "MAX_TOKENS"].includes(choice?.finish_reason ?? "");
     if (truncated) return null;
@@ -172,7 +187,17 @@ Deno.serve(async (req) => {
       if (isBoard) return json200({ error: "auth_required", whiteboard_version: "live-drawing-v1" });
       return json200({ error: "Sign in to use this feature.", reply: ar ? "يرجى تسجيل الدخول." : "Please sign in." });
     }
-    if (isBoard) return json200(await handleWhiteboard(mode, body, req.headers.get("Authorization") ?? "", completeWhiteboard));
+    const budget = await mutamayizBudget(auth.userId, req.headers.get("Authorization") ?? "");
+    const quotaReply = ar ? "انتهى رصيدك المجاني من متميّز (0.2 كريدت)، أو الرصيد المتبقي لا يكفي لهذا الطلب. جرّب سؤالاً أقصر أو اشترك بالبريميوم حتى تواصل." : "Your free Mutamayiz allowance (0.2 credits) is exhausted or insufficient for this request. Try a shorter question or upgrade to Premium.";
+    const quotaResult = { error: "free_credit_limit", reply: quotaReply, upgrade: true };
+    if (isBoard) {
+      let blocked = false;
+      const result = await handleWhiteboard(mode, body, req.headers.get("Authorization") ?? "", async (system, data, part) => {
+        try { return await completeWhiteboard(system, data, part, budget); }
+        catch (error) { if (error instanceof MutamayizQuotaError) blocked = true; throw error; }
+      });
+      return json200(blocked ? quotaResult : result);
+    }
 
     const apiKey = Deno.env.get("LOVABLE_API_KEY");
     if (!apiKey) throw new Error("LOVABLE_API_KEY not configured");
@@ -221,15 +246,19 @@ Deno.serve(async (req) => {
     let finishReason = "stop";
 
     // Fetch the AI gateway with a per-attempt timeout and one retry on transient failures.
+    let reservation: string | null = null;
     const callAi = async (): Promise<Response> => {
       const attempt = async () => {
+        const maxTokens = mode === "weakness" ? 500 : budget ? 1024 : 8192;
+        const payload = { model: AI_MODEL, messages: convo, max_tokens: maxTokens };
+        reservation = budget ? await budget.reserve(payload, maxTokens) : null;
         const ctrl = new AbortController();
         const to = setTimeout(() => ctrl.abort(), 55_000);
         try {
           return await fetch(AI_URL, {
             method: "POST",
             headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-            body: JSON.stringify({ model: AI_MODEL, messages: convo, max_tokens: mode === "weakness" ? 500 : 8192 }),
+            body: JSON.stringify(payload),
             signal: ctrl.signal,
           });
         } finally {
@@ -238,13 +267,14 @@ Deno.serve(async (req) => {
       };
       try {
         const r = await attempt();
-        if (r.status >= 500 || r.status === 408) {
+        if (!budget && (r.status >= 500 || r.status === 408)) {
           // transient – retry once after a short backoff
           await new Promise((res) => setTimeout(res, 800));
           return await attempt();
         }
         return r;
-      } catch {
+      } catch (error) {
+        if (budget) throw error;
         await new Promise((res) => setTimeout(res, 800));
         return await attempt();
       }
@@ -256,6 +286,7 @@ Deno.serve(async (req) => {
       try {
         resp = await callAi();
       } catch (err) {
+        if (err instanceof MutamayizQuotaError) return json200(fullReply ? { ...finalize(fullReply), ...quotaResult, reply: finalize(fullReply).reply + "\n\n" + quotaReply } : quotaResult);
         console.error("[companion] ai fetch failed", err);
         return json200({
           ...finalize(fullReply || (ar ? "تعذّر الاتصال بالخدمة. حاول مرة أخرى." : "Could not reach the service. Please try again.")),
@@ -295,6 +326,7 @@ Deno.serve(async (req) => {
           temporary: true,
         });
       }
+      if (budget && reservation) await budget.settle(reservation, data.usage);
       const chunk = data.choices?.[0]?.message?.content ?? "";
       finishReason = data.choices?.[0]?.finish_reason ?? "stop";
       fullReply += chunk;
