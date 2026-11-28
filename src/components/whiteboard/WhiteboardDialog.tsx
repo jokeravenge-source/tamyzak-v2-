@@ -30,6 +30,7 @@ const copy = {
     busy: "طلبات هواي هسه. انتظر دقيقة وبعدين حاول مرة ثانية.",
     incomplete: "وصل نص المصدر، بس الشرح ما اكتمل. تكدر تحاول مرة ثانية على نفس المصدر.",
     unavailable: "خدمة تحضير الشرح ما ردّت بنجاح. تكدر تحاول مرة ثانية على نفس المصدر.",
+    quota: "وصلت للحد اليومي المجاني من متميّز. ارجع جرّب بعد مرور 24 ساعة من بداية استخدام رصيدك، أو اشترك بالبريميوم.",
     retry: "حاول مرة ثانية",
   },
   en: {
@@ -48,11 +49,12 @@ const copy = {
     busy: "Too many requests right now. Wait a minute and try again.",
     incomplete: "The source was read, but the explanation didn’t finish. You can retry with the same source.",
     unavailable: "The lesson service couldn’t respond successfully. You can retry with the same source.",
+    quota: "You have reached your free daily Mutamayiz limit. Try again 24 hours after your allowance started, or upgrade to Premium.",
     retry: "Try again",
   },
 } as const;
 
-type Failure = "auth" | "busy" | "incomplete" | "unavailable";
+type Failure = "auth" | "busy" | "incomplete" | "unavailable" | "quota";
 type Result =
   | { status: "loading" | "missing" | "select" }
   | { status: "failed"; reason: Failure }
@@ -60,6 +62,7 @@ type Result =
 
 const failure = (code: string | undefined, status?: number): Failure => {
   if (code === "auth_required" || code === "Sign in to use this feature." || status === 401 || status === 403) return "auth";
+  if (code === "free_credit_limit") return "quota";
   if (code === "board_rate_limit" || status === 429) return "busy";
   return code === "invalid_lesson" ? "incomplete" : "unavailable";
 };
