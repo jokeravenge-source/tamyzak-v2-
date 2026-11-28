@@ -188,7 +188,7 @@ Deno.serve(async (req) => {
       return json200({ error: "Sign in to use this feature.", reply: ar ? "يرجى تسجيل الدخول." : "Please sign in." });
     }
     const budget = await mutamayizBudget(auth.userId, req.headers.get("Authorization") ?? "");
-    const quotaReply = ar ? "انتهى رصيدك المجاني من متميّز (0.2 كريدت)، أو الرصيد المتبقي لا يكفي لهذا الطلب. جرّب سؤالاً أقصر أو اشترك بالبريميوم حتى تواصل." : "Your free Mutamayiz allowance (0.2 credits) is exhausted or insufficient for this request. Try a shorter question or upgrade to Premium.";
+    const quotaReply = ar ? "وصلت للحد اليومي المجاني من متميّز (0.2 كريدت)، أو الرصيد المتبقي ما يكفي لهذا الطلب. ارجع جرّب بعد مرور يوم كامل (24 ساعة) من بداية استخدام رصيدك، أو اشترك بالبريميوم حتى تواصل." : "You have reached your free daily Mutamayiz limit (0.2 credits), or your remaining allowance is insufficient for this request. Try again 24 hours after you started using your allowance, or upgrade to Premium to continue.";
     const quotaResult = { error: "free_credit_limit", reply: quotaReply, upgrade: true };
     if (isBoard) {
       let blocked = false;
