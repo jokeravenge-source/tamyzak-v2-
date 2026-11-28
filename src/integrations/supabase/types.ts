@@ -2101,6 +2101,51 @@ export type Database = {
         }
         Relationships: []
       }
+      mutamayiz_credit_reservations: {
+        Row: {
+          created_at: string
+          id: string
+          reserved_micros: number
+          settled: boolean
+          user_id: string
+          window_started_at: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          reserved_micros: number
+          settled?: boolean
+          user_id: string
+          window_started_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          reserved_micros?: number
+          settled?: boolean
+          user_id?: string
+          window_started_at?: string | null
+        }
+        Relationships: []
+      }
+      mutamayiz_free_credit_usage: {
+        Row: {
+          used_micros: number
+          user_id: string
+          window_started_at: string | null
+        }
+        Insert: {
+          used_micros?: number
+          user_id: string
+          window_started_at?: string | null
+        }
+        Update: {
+          used_micros?: number
+          user_id?: string
+          window_started_at?: string | null
+        }
+        Relationships: []
+      }
       my_mistakes: {
         Row: {
           chapter: string | null
@@ -3624,6 +3669,27 @@ export type Database = {
           user_id?: string
           weak_subjects?: string[] | null
           weekly_goal_hours?: number | null
+        }
+        Relationships: []
+      }
+      student_study_focus: {
+        Row: {
+          subject: string
+          topic_keys: string[]
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          subject: string
+          topic_keys: string[]
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          subject?: string
+          topic_keys?: string[]
+          updated_at?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -5408,6 +5474,10 @@ export type Database = {
         Args: { _challenge_id: string; _points: number; _user_id: string }
         Returns: number
       }
+      reserve_mutamayiz_credits: {
+        Args: { p_micros: number; p_user: string }
+        Returns: string
+      }
       reserve_paper_review: {
         Args: {
           _image_digest: string
@@ -5492,6 +5562,10 @@ export type Database = {
         Returns: undefined
       }
       settle_due_all_or_nothing_challenges: { Args: never; Returns: number }
+      settle_mutamayiz_credits: {
+        Args: { p_actual: number; p_id: string }
+        Returns: undefined
+      }
       settle_paper_review: {
         Args: {
           _lease_id: string

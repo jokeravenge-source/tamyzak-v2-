@@ -568,6 +568,13 @@
       "when": 1795888214000,
       "tag": "0080_mutamayiz_daily_credit_budget",
       "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1795888384250,
+      "tag": "0081_apply_pending_mutamayiz_budget",
+      "breakpoints": true
     }
   ]
 }
