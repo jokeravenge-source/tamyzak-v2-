@@ -27,3 +27,10 @@ export function useCharacterPractice(active: boolean) {
 export function useIsCharacterPracticing() {
   return useSyncExternalStore(subscribe, () => practiceCount > 0, () => false);
 }
+
+export const CHARACTER_ANSWER_EVENT = "tamayzak:character-answer";
+export function notifyCharacterAnswer(correct: boolean) {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(CHARACTER_ANSWER_EVENT, { detail: { correct } }));
+  }
+}
