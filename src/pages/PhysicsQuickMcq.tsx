@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useCharacterPractice } from "@/hooks/useCharacterPractice";
+import { notifyCharacterAnswer, useCharacterPractice } from "@/hooks/useCharacterPractice";
 import { ArrowLeft, Sparkles, Loader2, Clock, Check, X, RotateCw, Lightbulb } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -106,8 +106,9 @@ const PhysicsQuickMcq = ({ language, onBack }: { language: AppLanguage; onBack: 
   };
 
   const submitAnswer = () => {
-    if (selected === null) return;
+    if (selected === null || revealed) return;
     const q = questions[current];
+    notifyCharacterAnswer(selected === q.answer_index);
     if (selected === q.answer_index) setScore((s) => s + 1);
     setRevealed(true);
   };
