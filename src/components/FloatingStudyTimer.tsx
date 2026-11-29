@@ -1,10 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useQuery } from "@tanstack/react-query";
 import { ExternalLink, Pause, Play, PictureInPicture2, X } from "lucide-react";
-import { toPng } from "html-to-image";
-import { CharacterAvatar } from "./CharacterAvatar";
-import { loadProfileCharacter, type ProfileCharacter } from "@/lib/profileCharacter";
 import { controlFloatingTimer } from "@/lib/floatingTimerControl";
 import { formatStudyTimer, STUDY_SESSION_STORAGE_KEY, timerDisplayFromPersistedSession } from "@/lib/studyTimerDisplay";
 import { STUDY_TIMER_CHANGED } from "@/hooks/useStudyTimerPresence";
@@ -31,8 +27,8 @@ function status(phase: Snapshot["phase"], ar: boolean) {
 }
 const DEFAULT_CLOCK: Snapshot = { time: "00:00:00", phase: "focus", subject: "" };
 
-function Widget({ value, profile, ar, onToggle, onReturn, onPop, onClose, notice }: {
-  value: Snapshot; profile?: ProfileCharacter | null; ar: boolean; onToggle: () => void; onReturn: () => void;
+function Widget({ value, ar, onToggle, onReturn, onPop, onClose, notice }: {
+  value: Snapshot; ar: boolean; onToggle: () => void; onReturn: () => void;
   onPop?: () => void; onClose?: () => void; notice?: string;
 }) {
   const paused = value.phase === "paused";
@@ -47,14 +43,12 @@ function Widget({ value, profile, ar, onToggle, onReturn, onPop, onClose, notice
       {onPop && <button className="tmz-pet-timer-icon" type="button" onClick={onPop} title={ar ? "فتح النافذة العائمة" : "Float outside app"} aria-label={ar ? "فتح النافذة العائمة" : "Float outside app"}><PictureInPicture2 size={15}/></button>}
       {onClose && <button className="tmz-pet-timer-icon" type="button" onClick={onClose} title={ar ? "إخفاء" : "Hide timer"} aria-label={ar ? "إخفاء المؤقت" : "Hide timer"}><X size={15}/></button>}
     </div>
-    <div className="tmz-pet-timer-avatar"><CharacterAvatar gender={profile?.gender} traits={profile?.traits} size={136} reading={value.phase === "focus"}/></div>
     {notice && <p className="tmz-pet-timer-notice" role="status">{notice}</p>}
   </section>;
 }
 
 export default function FloatingStudyTimer({ user, language, onReturn }: { user: string | null; language: "ar" | "en"; inSessions: boolean; onReturn: () => void }) {
   const ar = language === "ar";
-  const profile = useQuery({ queryKey: ["profile-character", user], queryFn: () => loadProfileCharacter(user!), enabled: !!user }).data;
   const [snapshot, setSnapshot] = useState<Snapshot | null>(() => readSnapshot(user, ar));
   const [target, setTarget] = useState<HTMLElement | null>(null);
   const [videoOpen, setVideoOpen] = useState(false);
@@ -66,36 +60,6 @@ export default function FloatingStudyTimer({ user, language, onReturn }: { user:
   const grace = useRef(0);
   const returnRef = useRef(onReturn);
   returnRef.current = onReturn;
-  const source = useRef<HTMLDivElement>(null);
-  const avatarImage = useRef<HTMLImageElement | null>(null);
-
-  // Cache a composite of the exact selected character, including its accessories.
-  // Only the video fallback needs a raster image; desktop uses the actual React avatar.
-  useEffect(() => {
-    avatarImage.current = null;
-    if (!user || !source.current) return;
-    let canceled = false;
-    let timer: number | undefined;
-    let attempts = 0;
-    const renderAvatar = async () => {
-      const node = source.current;
-      if (!node || canceled) return;
-      const images = Array.from(node.querySelectorAll("img"));
-      if (images.some(img => !img.complete || !img.naturalWidth)) {
-        if (++attempts < 12) timer = window.setTimeout(renderAvatar, 350);
-        return;
-      }
-      try {
-        const data = await toPng(node, { pixelRatio: 2, cacheBust: false, skipFonts: true });
-        const img = new Image();
-        img.onload = () => { if (!canceled) avatarImage.current = img; };
-        img.src = data;
-      } catch { /* Keep the live HTML avatar available even if video compositing fails. */ }
-    };
-    timer = window.setTimeout(renderAvatar, 600);
-    return () => { canceled = true; window.clearTimeout(timer); };
-  }, [user, profile]);
-
   const close = useCallback(() => {
     const popup = pip.current;
     pip.current = null;
@@ -140,49 +104,23 @@ export default function FloatingStudyTimer({ user, language, onReturn }: { user:
     const ctx = canvas?.getContext("2d");
     if (!ctx || !canvas) return;
     const v = readSnapshot(user, ar) ?? DEFAULT_CLOCK;
-    // Mobile video PiP cannot expose the wallpaper behind its surface.
-    // Render a compact, high-resolution scene instead of a large dark card.
-    const w = 360, h = 225;
+    // A timer-only landscape surface. Video PiP is still an opaque OS window.
+    const w = 360, h = 160;
     ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
-    ctx.clearRect(0, 0, w, h);
     const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
     const bg = ctx.createLinearGradient(0, 0, w, h);
-    bg.addColorStop(0, dark ? "#253143" : "#e8f0ff");
-    bg.addColorStop(1, dark ? "#18222e" : "#eff7f2");
+    bg.addColorStop(0, dark ? "#202c3b" : "#f0f5ff");
+    bg.addColorStop(1, dark ? "#141e2a" : "#eef8f3");
     ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
     const accent = v.phase === "focus" ? (dark ? "#9de3c7" : "#187854") : v.phase === "rest" ? (dark ? "#f5d19a" : "#99601e") : (dark ? "#b4c2d4" : "#52647b");
-    ctx.fillStyle = dark ? "rgba(255,255,255,.075)" : "rgba(255,255,255,.72)";
-    ctx.beginPath();
-    if (typeof ctx.roundRect === "function") ctx.roundRect(86, 8, 188, 57, 15);
-    else ctx.rect(86, 8, 188, 57);
-    ctx.fill();
-    ctx.textAlign = "center"; ctx.fillStyle = accent; ctx.font = "600 12px system-ui, sans-serif";
-    ctx.fillText((v.subject ? v.subject + " · " : "") + status(v.phase, ar), 180, 24, 174);
-    ctx.fillStyle = dark ? "#f5f8ff" : "#25334b"; ctx.font = "bold 28px monospace";
-    ctx.fillText(v.time, 180, 51);
-    const t = Date.now() / 1000;
-    const bob = v.phase === "focus" ? Math.sin(t * 2) * 2 : 0;
-    const img = avatarImage.current;
-    if (img) {
-      ctx.save();
-      ctx.fillStyle = dark ? "rgba(0,0,0,.19)" : "rgba(37,51,75,.12)";
-      ctx.beginPath(); ctx.ellipse(180, 214, 26, 4, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.translate(180, 145 + bob);
-      if (v.phase === "focus") ctx.rotate(Math.sin(t * 1.4) * .025);
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = "high";
-      ctx.drawImage(img, -76, -76, 152, 152);
-      if (v.phase === "focus") {
-        ctx.fillStyle = "#4078bb"; ctx.fillRect(-24, 36, 48, 20);
-        ctx.fillStyle = "#f6f1e6";
-        ctx.beginPath(); ctx.moveTo(0,40);ctx.lineTo(-22,32);ctx.lineTo(-22,48);ctx.lineTo(0,55);ctx.lineTo(22,48);ctx.lineTo(22,32);ctx.closePath();ctx.fill();
-        ctx.strokeStyle="#93a5b9";ctx.beginPath();ctx.moveTo(0,40);ctx.lineTo(0,55);ctx.stroke();
-      }
-      ctx.restore();
-    } else {
-      ctx.fillStyle = dark ? "#b4c2d4" : "#52647b"; ctx.font = "600 17px system-ui, sans-serif";
-      ctx.fillText("Tamayzak", 180, 145);
-    }
+    ctx.textAlign = "center";
+    ctx.fillStyle = accent; ctx.font = "600 16px system-ui, sans-serif";
+    ctx.fillText((v.subject ? v.subject + " · " : "") + status(v.phase, ar), 180, 35, 316);
+    ctx.fillStyle = dark ? "#f5f8ff" : "#25334b";
+    ctx.font = "bold 56px monospace";
+    ctx.fillText(v.time, 180, 108, 328);
+    ctx.fillStyle = accent;
+    ctx.beginPath(); ctx.arc(180, 135, 3.5, 0, Math.PI * 2); ctx.fill();
   }, [user, ar]);
 
   const open = useCallback(async () => {
@@ -193,7 +131,7 @@ export default function FloatingStudyTimer({ user, language, onReturn }: { user:
     try {
       const api = (window as Window & { documentPictureInPicture?: DocPiP }).documentPictureInPicture;
       if (api) {
-        const win = await api.requestWindow({ width: 252, height: 260 });
+        const win = await api.requestWindow({ width: 252, height: 136 });
         pip.current = win;
         const d = win.document;
         d.documentElement.lang = language;
@@ -204,7 +142,7 @@ export default function FloatingStudyTimer({ user, language, onReturn }: { user:
         d.documentElement.style.background = "transparent";
         d.documentElement.style.colorScheme = "light dark";
         d.body.style.cssText = "margin:0;display:grid;min-height:100vh;place-items:center;background:transparent";
-        // Copy linked and injected CSS for the actual avatar and its accessories.
+        // Copy linked and injected CSS for the timer and its controls.
         document.querySelectorAll('link[rel="stylesheet"], style').forEach(node => d.head.append(node.cloneNode(true)));
         const root = d.createElement("div");
         root.style.cssText = "width:100%;min-width:0";
@@ -216,8 +154,8 @@ export default function FloatingStudyTimer({ user, language, onReturn }: { user:
       const video = document.createElement("video");
       const canvas = document.createElement("canvas");
       if (!document.pictureInPictureEnabled || !video.requestPictureInPicture || !canvas.captureStream) throw new Error("PiP unsupported");
-      canvas.width = 720; canvas.height = 450;
-      const stream = canvas.captureStream(8);
+      canvas.width = 720; canvas.height = 320;
+      const stream = canvas.captureStream(2);
       video.srcObject = stream; video.muted = true; video.playsInline = true;
       video.style.cssText = "position:fixed;bottom:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none";
       video.setAttribute("aria-hidden", "true"); document.body.append(video);
@@ -250,7 +188,7 @@ export default function FloatingStudyTimer({ user, language, onReturn }: { user:
     const start = () => { setDismissed(false); void open(); };
     tick();
     const id = window.setInterval(tick, 1000);
-    const frames = window.setInterval(() => { if (media.current) paint(); }, 125);
+    const frames = window.setInterval(() => { if (media.current) paint(); }, 500);
     window.addEventListener(STUDY_TIMER_CHANGED, tick);
     window.addEventListener("storage", tick);
     window.addEventListener(OPEN_FLOATING_STUDY_TIMER, start);
@@ -267,8 +205,7 @@ export default function FloatingStudyTimer({ user, language, onReturn }: { user:
   useEffect(() => () => close(), [user, close]);
 
   return <>
-    {user && <div aria-hidden="true" style={{position:"fixed", left:-10000, top:0, pointerEvents:"none"}}><div ref={source} style={{width:240,height:240}}><CharacterAvatar gender={profile?.gender} traits={profile?.traits} size={240}/></div></div>}
-    {target && createPortal(<Widget value={snapshot ?? DEFAULT_CLOCK} profile={profile} ar={ar} onToggle={() => command()} onReturn={back} notice={notice}/>, target)}
-    {snapshot && !target && !videoOpen && !dismissed && <aside className="tmz-pet-timer-overlay"><Widget value={snapshot} profile={profile} ar={ar} onToggle={() => command()} onReturn={back} onPop={() => void open()} onClose={() => setDismissed(true)} notice={notice}/></aside>}
+    {target && createPortal(<Widget value={snapshot ?? DEFAULT_CLOCK} ar={ar} onToggle={() => command()} onReturn={back} notice={notice}/>, target)}
+    {snapshot && !target && !videoOpen && !dismissed && <aside className="tmz-pet-timer-overlay"><Widget value={snapshot} ar={ar} onToggle={() => command()} onReturn={back} onPop={() => void open()} onClose={() => setDismissed(true)} notice={notice}/></aside>}
   </>;
 }
