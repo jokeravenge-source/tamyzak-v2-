@@ -24,10 +24,10 @@ it("keeps official attempts, admin tests and curriculum rankings isolated", asyn
 });
 
 it("honors question-specific deadlines without a one-minute clamp", () => {
-  const numerical = parseTimedNadawiState({...active, question: {...active.question, time_limit_seconds: 600}, deadline_at: "2026-11-29T15:10:00.000Z"});
-  expect(ahmedRemainingSeconds(numerical, Date.parse(stamp))).toBe(600);
-  expect(ahmedRemainingSeconds(numerical, Date.parse(stamp) + 61000)).toBe(539);
-  expect(ahmedRemainingSeconds(numerical, Date.parse(stamp) + 600000)).toBe(0);
+  const numerical = parseTimedNadawiState({...active, question: {...active.question, time_limit_seconds: 1200}, deadline_at: "2026-11-29T15:20:00.000Z"});
+  expect(ahmedRemainingSeconds(numerical, Date.parse(stamp))).toBe(1200);
+  expect(ahmedRemainingSeconds(numerical, Date.parse(stamp) + 61000)).toBe(1139);
+  expect(ahmedRemainingSeconds(numerical, Date.parse(stamp) + 1200000)).toBe(0);
   expect(ahmedRemainingSeconds(parseTimedNadawiState(active), Date.parse(stamp))).toBe(60);
   expect(() => parseTimedNadawiState({...active, question: {...active.question, time_limit_seconds: 999}})).toThrow("INVALID_CONTEST_STATE");
 });
