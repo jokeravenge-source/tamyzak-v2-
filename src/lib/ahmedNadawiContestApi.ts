@@ -1,6 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 
-export type TimedNadawiQuestion = { kind: "mcq" | "short"; prompt: string; choices: string[]; word_bank: string[]; time_limit_seconds: 60 | 600; max_words?: number };
+export type TimedNadawiQuestion = { kind: "mcq" | "short"; prompt: string; choices: string[]; word_bank: string[]; time_limit_seconds: 60 | 1200; max_words?: number };
 export type AhmedCurriculum = "ar" | "en";
 export const AHMED_CONTEST_START = Date.parse("2026-11-29T20:30:00+03:00");
 type Base = { server_now: string };
@@ -23,7 +23,7 @@ export function parseTimedNadawiState(value: unknown): TimedNadawiState {
   if (s.status === "completed") {
     if (!Number.isInteger(s.score) || s.score < 0 || s.score > 20 || !Number.isFinite(s.elapsed_ms) || s.elapsed_ms < 0 || !Number.isFinite(Date.parse(s.completed_at))) throw new Error("INVALID_CONTEST_STATE");
   } else {
-    if (!Number.isInteger(s.question_index) || s.question_index < 0 || s.question_index >= 20 || !Number.isFinite(Date.parse(s.deadline_at)) || !s.question || ![60, 600].includes(s.question.time_limit_seconds) || !["mcq", "short"].includes(s.question.kind) || typeof s.question.prompt !== "string" || !Array.isArray(s.question.choices) || !s.question.choices.every((c) => typeof c === "string") || (s.question.kind === "mcq" && s.question.choices.length < 2) || !Array.isArray(s.question.word_bank) || (s.question.max_words !== undefined && ![1, 2].includes(s.question.max_words))) throw new Error("INVALID_CONTEST_STATE");
+    if (!Number.isInteger(s.question_index) || s.question_index < 0 || s.question_index >= 20 || !Number.isFinite(Date.parse(s.deadline_at)) || !s.question || ![60, 1200].includes(s.question.time_limit_seconds) || !["mcq", "short"].includes(s.question.kind) || typeof s.question.prompt !== "string" || !Array.isArray(s.question.choices) || !s.question.choices.every((c) => typeof c === "string") || (s.question.kind === "mcq" && s.question.choices.length < 2) || !Array.isArray(s.question.word_bank) || (s.question.max_words !== undefined && ![1, 2].includes(s.question.max_words))) throw new Error("INVALID_CONTEST_STATE");
   }
   return s;
 }
