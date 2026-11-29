@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ExternalLink, Pause, Play, X } from "lucide-react";
+import { ExternalLink, Pause, Play, PictureInPicture2, X } from "lucide-react";
 import { toPng } from "html-to-image";
 import { CharacterAvatar } from "./CharacterAvatar";
 import { loadProfileCharacter, type ProfileCharacter } from "@/lib/profileCharacter";
@@ -37,15 +37,17 @@ function Widget({ value, profile, ar, onToggle, onReturn, onPop, onClose, notice
 }) {
   const paused = value.phase === "paused";
   return <section className="tmz-pet-timer" data-phase={value.phase} dir={ar ? "rtl" : "ltr"}>
-    {onClose && <button className="tmz-pet-timer-close" type="button" onClick={onClose} aria-label={ar ? "إخفاء" : "Hide timer"}><X size={15}/></button>}
-    <div className="tmz-pet-timer-caption">{value.subject ? value.subject + " · " : ""}{status(value.phase, ar)}</div>
-    <div className="tmz-pet-timer-clock" dir="ltr">{value.time}</div>
+    <div className="tmz-pet-timer-hud">
+      <div className="tmz-pet-timer-caption"><span className="tmz-pet-timer-dot" aria-hidden="true"/><span>{value.subject ? value.subject + " · " : ""}{status(value.phase, ar)}</span></div>
+      <div className="tmz-pet-timer-clock" dir="ltr">{value.time}</div>
+    </div>
     <div className="tmz-pet-timer-actions">
       <button type="button" onClick={onToggle} disabled={value.phase === "rest"}>{paused ? <Play size={15}/> : <Pause size={15}/>} {paused ? (ar ? "متابعة" : "Resume") : (ar ? "إيقاف مؤقت" : "Pause")}</button>
       <button type="button" onClick={onReturn}><ExternalLink size={14}/> {ar ? "رجوع" : "Return"}</button>
+      {onPop && <button className="tmz-pet-timer-icon" type="button" onClick={onPop} title={ar ? "فتح النافذة العائمة" : "Float outside app"} aria-label={ar ? "فتح النافذة العائمة" : "Float outside app"}><PictureInPicture2 size={15}/></button>}
+      {onClose && <button className="tmz-pet-timer-icon" type="button" onClick={onClose} title={ar ? "إخفاء" : "Hide timer"} aria-label={ar ? "إخفاء المؤقت" : "Hide timer"}><X size={15}/></button>}
     </div>
-    <div className="tmz-pet-timer-avatar"><CharacterAvatar gender={profile?.gender} traits={profile?.traits} size={108} reading={value.phase === "focus"}/></div>
-    {onPop && <button className="tmz-pet-timer-pop" type="button" onClick={onPop}>{ar ? "فتح النافذة العائمة" : "Float outside app"}</button>}
+    <div className="tmz-pet-timer-avatar"><CharacterAvatar gender={profile?.gender} traits={profile?.traits} size={136} reading={value.phase === "focus"}/></div>
     {notice && <p className="tmz-pet-timer-notice" role="status">{notice}</p>}
   </section>;
 }
@@ -138,10 +140,15 @@ export default function FloatingStudyTimer({ user, language, onReturn }: { user:
     const ctx = canvas?.getContext("2d");
     if (!ctx || !canvas) return;
     const v = readSnapshot(user, ar) ?? DEFAULT_CLOCK;
-    ctx.fillStyle = "#17152a"; ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.textAlign = "center"; ctx.fillStyle = "#a7f3d0"; ctx.font = "22px sans-serif";
-    ctx.fillText((v.subject ? v.subject + " · " : "") + status(v.phase, ar), 180, 29, 340);
-    ctx.fillStyle = "#ffffff"; ctx.font = "bold 48px monospace"; ctx.fillText(v.time, 180, 85);
+    // Video PiP is an opaque rectangular surface; use a calm neutral background.
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    ctx.fillStyle = dark ? "#181b24" : "#edf0f5"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = dark ? "#303744" : "#ffffff";
+    ctx.beginPath(); ctx.roundRect(42, 8, 276, 94, 23); ctx.fill();
+    ctx.textAlign = "center"; ctx.fillStyle = dark ? "#b9e8d5" : "#216e57"; ctx.font = "20px sans-serif";
+    ctx.fillText((v.subject ? v.subject + " · " : "") + status(v.phase, ar), 180, 34, 250);
+    ctx.fillStyle = dark ? "#ffffff" : "#202b3d"; ctx.font = "bold 46px monospace"; ctx.fillText(v.time, 180, 83);
     const t = Date.now() / 1000;
     const bob = v.phase === "focus" ? Math.sin(t * 2) * 3 : 0;
     const img = avatarImage.current;
@@ -157,9 +164,9 @@ export default function FloatingStudyTimer({ user, language, onReturn }: { user:
       }
       ctx.restore();
     } else {
-      ctx.fillStyle="#c4b5fd"; ctx.font="24px sans-serif"; ctx.fillText("Tamayzak",180,170);
+      ctx.fillStyle=dark ? "#c4b5fd" : "#465579"; ctx.font="24px sans-serif"; ctx.fillText("Tamayzak",180,170);
     }
-    ctx.fillStyle="#b9b6d0"; ctx.font="17px sans-serif";
+    ctx.fillStyle=dark ? "#b9c4d4" : "#506078"; ctx.font="15px sans-serif";
     ctx.fillText(ar ? "استخدم أزرار النافذة للرجوع أو التحكم" : "Use window controls to return or pause",180,270,345);
   }, [user, ar]);
 
@@ -171,14 +178,17 @@ export default function FloatingStudyTimer({ user, language, onReturn }: { user:
     try {
       const api = (window as Window & { documentPictureInPicture?: DocPiP }).documentPictureInPicture;
       if (api) {
-        const win = await api.requestWindow({ width: 252, height: 290 });
+        const win = await api.requestWindow({ width: 252, height: 260 });
         pip.current = win;
         const d = win.document;
         d.documentElement.lang = language;
         d.documentElement.dir = ar ? "rtl" : "ltr";
         d.title = "Tamayzak Focus";
         const base = d.createElement("base"); base.href = document.baseURI; d.head.append(base);
-        d.body.style.cssText = "margin:0;display:grid;min-height:100vh;place-items:center;background:#17152a";
+        // HTML can be transparent, but the browser still owns the outer PiP window.
+        d.documentElement.style.background = "transparent";
+        d.documentElement.style.colorScheme = "light dark";
+        d.body.style.cssText = "margin:0;display:grid;min-height:100vh;place-items:center;background:transparent";
         // Copy linked and injected CSS for the actual avatar and its accessories.
         document.querySelectorAll('link[rel="stylesheet"], style').forEach(node => d.head.append(node.cloneNode(true)));
         const root = d.createElement("div");
