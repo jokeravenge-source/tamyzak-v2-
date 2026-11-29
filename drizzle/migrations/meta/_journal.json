@@ -596,6 +596,13 @@
       "when": 1795966200002,
       "tag": "0084_correct_ahmed_nadawi_contest_release",
       "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1795967914000,
+      "tag": "0085_replace_ahmed_contest_with_chapter2",
+      "breakpoints": true
     }
   ]
 }
