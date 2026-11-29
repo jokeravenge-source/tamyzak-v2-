@@ -140,25 +140,38 @@ export default function FloatingStudyTimer({ user, language, onReturn }: { user:
     const ctx = canvas?.getContext("2d");
     if (!ctx || !canvas) return;
     const v = readSnapshot(user, ar) ?? DEFAULT_CLOCK;
-    // Video PiP is an opaque rectangular surface; use a calm neutral background.
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    // Mobile video PiP cannot expose the wallpaper behind its surface.
+    // Render a compact, high-resolution scene instead of a large dark card.
+    const w = 360, h = 225;
+    ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
+    ctx.clearRect(0, 0, w, h);
     const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-    ctx.fillStyle = dark ? "#181b24" : "#edf0f5"; ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = dark ? "#303744" : "#ffffff";
+    const bg = ctx.createLinearGradient(0, 0, w, h);
+    bg.addColorStop(0, dark ? "#253143" : "#e8f0ff");
+    bg.addColorStop(1, dark ? "#18222e" : "#eff7f2");
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+    const accent = v.phase === "focus" ? (dark ? "#9de3c7" : "#187854") : v.phase === "rest" ? (dark ? "#f5d19a" : "#99601e") : (dark ? "#b4c2d4" : "#52647b");
+    ctx.fillStyle = dark ? "rgba(255,255,255,.075)" : "rgba(255,255,255,.72)";
     ctx.beginPath();
-    if (typeof ctx.roundRect === "function") ctx.roundRect(42, 8, 276, 94, 23);
-    else ctx.rect(42, 8, 276, 94);
+    if (typeof ctx.roundRect === "function") ctx.roundRect(86, 8, 188, 57, 15);
+    else ctx.rect(86, 8, 188, 57);
     ctx.fill();
-    ctx.textAlign = "center"; ctx.fillStyle = dark ? "#b9e8d5" : "#216e57"; ctx.font = "20px sans-serif";
-    ctx.fillText((v.subject ? v.subject + " · " : "") + status(v.phase, ar), 180, 34, 250);
-    ctx.fillStyle = dark ? "#ffffff" : "#202b3d"; ctx.font = "bold 46px monospace"; ctx.fillText(v.time, 180, 83);
+    ctx.textAlign = "center"; ctx.fillStyle = accent; ctx.font = "600 12px system-ui, sans-serif";
+    ctx.fillText((v.subject ? v.subject + " · " : "") + status(v.phase, ar), 180, 24, 174);
+    ctx.fillStyle = dark ? "#f5f8ff" : "#25334b"; ctx.font = "bold 28px monospace";
+    ctx.fillText(v.time, 180, 51);
     const t = Date.now() / 1000;
-    const bob = v.phase === "focus" ? Math.sin(t * 2) * 3 : 0;
+    const bob = v.phase === "focus" ? Math.sin(t * 2) * 2 : 0;
     const img = avatarImage.current;
     if (img) {
-      ctx.save(); ctx.translate(180, 174 + bob);
-      if (v.phase === "focus") ctx.rotate(Math.sin(t * 1.4) * .035);
-      ctx.drawImage(img, -72, -72, 144, 144);
+      ctx.save();
+      ctx.fillStyle = dark ? "rgba(0,0,0,.19)" : "rgba(37,51,75,.12)";
+      ctx.beginPath(); ctx.ellipse(180, 214, 26, 4, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.translate(180, 145 + bob);
+      if (v.phase === "focus") ctx.rotate(Math.sin(t * 1.4) * .025);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(img, -76, -76, 152, 152);
       if (v.phase === "focus") {
         ctx.fillStyle = "#4078bb"; ctx.fillRect(-24, 36, 48, 20);
         ctx.fillStyle = "#f6f1e6";
@@ -167,10 +180,9 @@ export default function FloatingStudyTimer({ user, language, onReturn }: { user:
       }
       ctx.restore();
     } else {
-      ctx.fillStyle=dark ? "#c4b5fd" : "#465579"; ctx.font="24px sans-serif"; ctx.fillText("Tamayzak",180,170);
+      ctx.fillStyle = dark ? "#b4c2d4" : "#52647b"; ctx.font = "600 17px system-ui, sans-serif";
+      ctx.fillText("Tamayzak", 180, 145);
     }
-    ctx.fillStyle=dark ? "#b9c4d4" : "#506078"; ctx.font="15px sans-serif";
-    ctx.fillText(ar ? "استخدم أزرار النافذة للرجوع أو التحكم" : "Use window controls to return or pause",180,270,345);
   }, [user, ar]);
 
   const open = useCallback(async () => {
@@ -204,7 +216,7 @@ export default function FloatingStudyTimer({ user, language, onReturn }: { user:
       const video = document.createElement("video");
       const canvas = document.createElement("canvas");
       if (!document.pictureInPictureEnabled || !video.requestPictureInPicture || !canvas.captureStream) throw new Error("PiP unsupported");
-      canvas.width = 360; canvas.height = 282;
+      canvas.width = 720; canvas.height = 450;
       const stream = canvas.captureStream(8);
       video.srcObject = stream; video.muted = true; video.playsInline = true;
       video.style.cssText = "position:fixed;bottom:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none";
@@ -255,7 +267,7 @@ export default function FloatingStudyTimer({ user, language, onReturn }: { user:
   useEffect(() => () => close(), [user, close]);
 
   return <>
-    {user && <div aria-hidden="true" style={{position:"fixed", left:-10000, top:0, pointerEvents:"none"}}><div ref={source} style={{width:144,height:144}}><CharacterAvatar gender={profile?.gender} traits={profile?.traits} size={144}/></div></div>}
+    {user && <div aria-hidden="true" style={{position:"fixed", left:-10000, top:0, pointerEvents:"none"}}><div ref={source} style={{width:240,height:240}}><CharacterAvatar gender={profile?.gender} traits={profile?.traits} size={240}/></div></div>}
     {target && createPortal(<Widget value={snapshot ?? DEFAULT_CLOCK} profile={profile} ar={ar} onToggle={() => command()} onReturn={back} notice={notice}/>, target)}
     {snapshot && !target && !videoOpen && !dismissed && <aside className="tmz-pet-timer-overlay"><Widget value={snapshot} profile={profile} ar={ar} onToggle={() => command()} onReturn={back} onPop={() => void open()} onClose={() => setDismissed(true)} notice={notice}/></aside>}
   </>;
