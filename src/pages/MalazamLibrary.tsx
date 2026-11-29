@@ -31,6 +31,7 @@ type Malzama = {
 
 type DownloadGate =
   | { type: "auth" }
+  | { type: "telegram" }
   | { type: "error"; message: string };
 
 const subjectName = (code: string) => MALAZAM_SEO_CATEGORIES.find((category) => category.slug === code)?.name ?? code;
@@ -202,6 +203,10 @@ export default function MalazamLibrary({ onBack }: { onBack?: () => void } = {})
       const code = String(payload.error ?? "");
       if (code === "unauthenticated") {
         setGate({ type: "auth" });
+      } else if (code === "telegram_membership_required") {
+        setGate({ type: "telegram" });
+      } else if (code === "telegram_verification_unavailable") {
+        setGate({ type: "error", message: "تعذّر التحقق من اشتراك التليگرام. حاول مجدداً بعد قليل." });
       } else if (code === "too_many_requests" || code.toLowerCase().includes("too many")) {
         setGate({ type: "error", message: "صارت محاولات كثيرة خلال دقيقة. انتظر دقيقة واحدة ثم جرّب مجدداً." });
       } else {
@@ -371,14 +376,16 @@ export default function MalazamLibrary({ onBack }: { onBack?: () => void } = {})
               <button type="button" onClick={() => setGate(null)} className="grid size-10 place-items-center rounded-xl border border-border hover:bg-secondary" aria-label="إغلاق"><X className="size-5" /></button>
             </div>
             <h2 id="malazam-gate-title" className="mt-5 text-2xl font-black">
-              {gate.type === "auth" ? "سجّل دخولك أولاً" : "تعذّر إكمال الطلب"}
+              {gate.type === "auth" ? "سجّل دخولك أولاً" : gate.type === "telegram" ? "الاشتراك بالقناتين مطلوب" : "تعذّر إكمال الطلب"}
             </h2>
             <p className="mt-2 text-sm leading-7 text-muted-foreground">
               {gate.type === "auth" && "سجّل دخولك بحساب تميّزك لقراءة الملزمة وتحميلها وحفظها."}
+              {gate.type === "telegram" && "اربط حساب التليگرام واشترك بقناتي تميّزك و6th DHS حتى تگدر تحمل الملزمة."}
               {gate.type === "error" && gate.message}
             </p>
 
             {gate.type === "auth" && <a href="/" onClick={() => sessionStorage.setItem("tamayzak_return_after_auth", window.location.pathname + window.location.search)} className="mt-5 flex min-h-12 items-center justify-center rounded-xl bg-primary px-4 font-black text-primary-foreground">تسجيل الدخول</a>}
+            {gate.type === "telegram" && <a href="/" className="mt-5 flex min-h-12 items-center justify-center rounded-xl bg-primary px-4 font-black text-primary-foreground">تحقق من الاشتراك</a>}
             {gate.type !== "auth" && (
               <button type="button" onClick={() => void startAction(pendingItem, pendingAction)} disabled={downloadId === pendingItem.id} className="mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-primary/30 px-4 font-black text-primary hover:bg-primary/5 disabled:opacity-60">
                 {downloadId === pendingItem.id ? <Loader2 className="size-5 animate-spin" /> : <CheckCircle2 className="size-5" />}
