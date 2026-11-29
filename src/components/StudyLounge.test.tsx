@@ -16,6 +16,8 @@ it("switches all six themes without replacing the room participants", () => {
     fireEvent.click(option);
     expect(option).toHaveAttribute("aria-pressed", "true");
     expect(container.querySelector(".tmz-lounge")).toHaveAttribute("data-room-theme", theme.id);
+    expect(container.querySelector(".tmz-architectural-backdrop svg")).toHaveAttribute("data-room-scene", theme.id);
+    expect(option.querySelector("svg[data-room-scene]")).toHaveAttribute("data-room-scene", theme.id);
     expect(screen.getByText("Existing participant")).toBe(participant);
   }
 });
@@ -42,4 +44,13 @@ it("falls back safely for invalid saved themes and localizes the picker", () => 
   fireEvent.click(screen.getByRole("button", { name: /ثيم الغرفة/ }));
   fireEvent.click(screen.getByRole("button", { name: "إطلالة بحرية" }));
   expect(container.querySelector(".tmz-lounge")).toHaveAttribute("data-room-theme", "ocean");
+});
+
+it("renders six structurally distinct scenes, rather than one recolored backdrop", () => {
+  const { container } = render(<JoinedLounge language="en" userId="student" roomId="room">Participants</JoinedLounge>);
+  fireEvent.click(screen.getByRole("button", { name: /Room theme/ }));
+  const scenes = Array.from(container.querySelectorAll(".tmz-theme-swatch svg[data-room-scene]"));
+  expect(scenes).toHaveLength(6);
+  const structures = scenes.map(scene => Array.from(scene.querySelectorAll("*")).map(node => node.tagName).join(","));
+  expect(new Set(structures).size).toBe(6);
 });
