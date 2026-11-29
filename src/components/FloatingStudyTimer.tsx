@@ -145,7 +145,10 @@ export default function FloatingStudyTimer({ user, language, onReturn }: { user:
     const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
     ctx.fillStyle = dark ? "#181b24" : "#edf0f5"; ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = dark ? "#303744" : "#ffffff";
-    ctx.beginPath(); ctx.roundRect(42, 8, 276, 94, 23); ctx.fill();
+    ctx.beginPath();
+    if (typeof ctx.roundRect === "function") ctx.roundRect(42, 8, 276, 94, 23);
+    else ctx.rect(42, 8, 276, 94);
+    ctx.fill();
     ctx.textAlign = "center"; ctx.fillStyle = dark ? "#b9e8d5" : "#216e57"; ctx.font = "20px sans-serif";
     ctx.fillText((v.subject ? v.subject + " · " : "") + status(v.phase, ar), 180, 34, 250);
     ctx.fillStyle = dark ? "#ffffff" : "#202b3d"; ctx.font = "bold 46px monospace"; ctx.fillText(v.time, 180, 83);
