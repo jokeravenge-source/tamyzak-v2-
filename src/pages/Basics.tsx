@@ -30,6 +30,7 @@ import RankStone from "@/components/RankStone";
 import { rankFor, RANKS } from "@/lib/points";
 import { totalDueCount, dueBreakdown, type DueGroup } from "@/lib/srs";
 import GiftMcqButton from "@/components/GiftMcqButton";
+import AhmedNadawiContestCard from "@/components/AhmedNadawiContestCard";
 import MutamayizMascot from "@/components/MutamayizMascot";
 import { openMutamayizStudyGuide } from "@/lib/mutamayizLaunch";
 import { resetStudySubjectFocus } from "@/lib/studySubjectFocus";
@@ -1351,6 +1352,8 @@ const Basics = ({
                 {isRTL ? "افتح توصيات الدراسة" : "Open study recommendations"}
               </button>
             </header>
+
+          <AhmedNadawiContestCard language={language} />
             <div className="mb-6 space-y-4">
               <label className="block">
                 <span className="mb-2 block text-sm font-semibold">{isRTL ? "شنو تريد تدرس؟" : "Find a study tool"}</span>
