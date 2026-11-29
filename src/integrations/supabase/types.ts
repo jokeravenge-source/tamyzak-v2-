@@ -225,6 +225,30 @@ export type Database = {
         }
         Relationships: []
       }
+      ahmed_nadawi_ch3_attempt_archive: {
+        Row: {
+          admin_test: boolean
+          archived_at: string
+          attempt_id: string
+          record: Json
+          user_id: string
+        }
+        Insert: {
+          admin_test: boolean
+          archived_at?: string
+          attempt_id: string
+          record: Json
+          user_id: string
+        }
+        Update: {
+          admin_test?: boolean
+          archived_at?: string
+          attempt_id?: string
+          record?: Json
+          user_id?: string
+        }
+        Relationships: []
+      }
       ahmed_nadawi_contest_attempts: {
         Row: {
           answers: Json
@@ -5132,6 +5156,7 @@ export type Database = {
         }
         Returns: Json
       }
+      _ahmed_question_seconds: { Args: { item: Json }; Returns: number }
       _channel_battle_payload: {
         Args: { a: Database["public"]["Tables"]["channel_battles"]["Row"] }
         Returns: Json

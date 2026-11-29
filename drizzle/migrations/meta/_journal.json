@@ -617,6 +617,13 @@
       "when": 1795968681000,
       "tag": "0087_ahmed_nadawi_twenty_minute_problems",
       "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1795968843751,
+      "tag": "0088_apply_pending_contest_updates",
+      "breakpoints": true
     }
   ]
 }
