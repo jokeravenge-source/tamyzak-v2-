@@ -142,3 +142,70 @@
 @keyframes tmz-rain-fall { to { background-position:-31px 62px; } }
 @keyframes tmz-ocean-drift { to { background-position:60px 12px; } }
 @media(max-width:360px) { .tmz-theme-options { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+
+
+/* Six architectural layouts: different backdrops, seating patterns and furniture. */
+.tmz-theme-swatch--scene { height:auto; aspect-ratio: 16/9; }
+.tmz-room-art { display:block; width:100%; height:100%; }
+.tmz-room-art--preview { object-fit:contain; }
+.tmz-lounge--architecture { --scene-height:180px; }
+.tmz-architectural-backdrop {
+  position:absolute; inset:0 0 auto; height:var(--scene-height);
+  pointer-events:none; overflow:hidden;
+}
+.tmz-lounge--architecture .tmz-lounge-people { padding-top:calc(var(--scene-height) - 9px); }
+.tmz-lounge--architecture .tmz-seat { position:relative; }
+.tmz-lounge--architecture .tmz-desk-detail { display:none; }
+.tmz-lounge--architecture[data-room-theme="sunset"] { background:linear-gradient(#c8b5c4 0 151px,#917487 152px,#b198a5); }
+.tmz-lounge--architecture[data-room-theme="midnight"] { background:linear-gradient(#141c38 0 155px,#202e4c 156px,#121b2c); }
+.tmz-lounge--architecture[data-room-theme="rain"] { background:linear-gradient(#647e84 0 157px,#465c66 158px,#65767a); }
+.tmz-lounge--architecture[data-room-theme="forest"] { background:linear-gradient(#d4e7cd 0 156px,#bba77e 157px,#a28e64); }
+.tmz-lounge--architecture[data-room-theme="library"] { background:linear-gradient(#d9c2a0 0 154px,#a17c5d 155px,#88624b); }
+.tmz-lounge--architecture[data-room-theme="ocean"] { background:linear-gradient(#bde5ed 0 152px,#d9c5a3 153px,#c6ad89); }
+/* Glass-wall city loft: long modern workstation, slim legs. */
+.tmz-lounge--architecture[data-room-theme="sunset"] .tmz-desk-top { border-radius:2px; height:9px; background:linear-gradient(#f8e0ce,#cfa48b); }
+.tmz-lounge--architecture[data-room-theme="sunset"] .tmz-desk-front { top:90px; height:24px; background:none; border-inline:3px solid #685764; border-radius:0; }
+/* Space observatory: individual curved consoles and glowing controls. */
+.tmz-lounge--architecture[data-room-theme="midnight"] .tmz-lounge-people { gap:18px 24px; }
+.tmz-lounge--architecture[data-room-theme="midnight"] .tmz-desk::before { left:12%;right:12%;top:12%;border:3px solid #738cbd;border-radius:44px 44px 14px 14px; }
+.tmz-lounge--architecture[data-room-theme="midnight"] .tmz-desk-top { top:76px;height:21px;border-radius:6px 6px 16px 16px;background:linear-gradient(#7195be,#31476d);border:1px solid #a6c7ee; }
+.tmz-lounge--architecture[data-room-theme="midnight"] .tmz-desk-front { top:94px; height:24px; inset-inline:22%;border-radius:0 0 20px 20px; }
+.tmz-lounge--architecture[data-room-theme="midnight"] .tmz-desk-lamp { display:none; }
+.tmz-lounge--architecture[data-room-theme="midnight"] .tmz-desk-detail { display:flex; position:absolute; z-index:3; top:85px;left:14%;gap:4px; }
+.tmz-lounge--architecture[data-room-theme="midnight"] .tmz-desk-detail i { width:6px;height:3px;background:#a4dfff;box-shadow:0 0 5px #75ccff;border-radius:2px; }
+/* Rainy cafe: circular bistro tables with pedestal bases and booth backs. */
+.tmz-lounge--architecture[data-room-theme="rain"] .tmz-lounge-people { gap:20px 8px; }
+.tmz-lounge--architecture[data-room-theme="rain"] .tmz-seat:nth-child(even) { margin-top:18px; }
+.tmz-lounge--architecture[data-room-theme="rain"] .tmz-desk::before { left:10%;right:10%;top:38%;bottom:12%;border-radius:12px;background:repeating-linear-gradient(90deg,#7a9995 0 13px,#557976 13px 15px); }
+.tmz-lounge--architecture[data-room-theme="rain"] .tmz-desk-top { inset-inline:5%; height:18px;top:79px;border-radius:50%;background:linear-gradient(#d5b593,#a88769); }
+.tmz-lounge--architecture[data-room-theme="rain"] .tmz-desk-front { inset-inline:44%;height:20px;top:96px;background:#3c5257;border:0;border-radius:2px;box-shadow:0 5px 0 3px #3c5257; }
+.tmz-lounge--architecture[data-room-theme="rain"] .tmz-desk-lamp { display:none; }
+/* Forest cabin: chunky picnic tables and backless timber benches. */
+.tmz-lounge--architecture[data-room-theme="forest"] .tmz-lounge-people { gap:12px 28px; }
+.tmz-lounge--architecture[data-room-theme="forest"] .tmz-desk::before { top:69%;bottom:11%;left:7%;right:7%;border-radius:3px;background:repeating-linear-gradient(0deg,#98764a 0 6px,#705b42 6px 8px); }
+.tmz-lounge--architecture[data-room-theme="forest"] .tmz-desk-top { height:15px;border-radius:3px;background:repeating-linear-gradient(0deg,#c9a778 0 5px,#ad8b60 5px 6px); }
+.tmz-lounge--architecture[data-room-theme="forest"] .tmz-desk-front { height:23px;border-inline:0;background:linear-gradient(63deg,transparent 18%,#73583c 19% 26%,transparent 27%),linear-gradient(-63deg,transparent 18%,#73583c 19% 26%,transparent 27%); }
+.tmz-lounge--architecture[data-room-theme="forest"] .tmz-desk-lamp { display:none; }
+/* Historic library: paired carrels, brass reading lamps and side partitions. */
+.tmz-lounge--architecture[data-room-theme="library"] .tmz-lounge-people { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(125px,100%),132px)); justify-content:center; gap:12px 4px; }
+.tmz-lounge--architecture[data-room-theme="library"] .tmz-desk::before { left:8%;right:8%;top:12%;bottom:10%;border-radius:7px;background:linear-gradient(90deg,#76503b 0 9%,#b18c67 9% 91%,#76503b 91%); }
+.tmz-lounge--architecture[data-room-theme="library"] .tmz-desk-top { height:12px;border-radius:2px;background:linear-gradient(#cb9d68,#825233); }
+.tmz-lounge--architecture[data-room-theme="library"] .tmz-desk-front { inset-inline:3%;height:22px;border-inline:6px solid #795139;background:#ab794c; }
+.tmz-lounge--architecture[data-room-theme="library"] .tmz-desk-lamp::before { background:linear-gradient(#79a78a,#3d7456);box-shadow:0 6px 14px 5px #ffe1a866; }
+/* Coastal deck: airy wicker seating, pale oval cafe tables. */
+.tmz-lounge--architecture[data-room-theme="ocean"] .tmz-lounge-people { gap:22px 18px; }
+.tmz-lounge--architecture[data-room-theme="ocean"] .tmz-desk::before { left:10%;right:10%;top:23%;border-radius:35px 35px 15px 15px;background:repeating-linear-gradient(45deg,#ccb593 0 3px,#ae9573 3px 4px);border:3px solid #f4e7cb; }
+.tmz-lounge--architecture[data-room-theme="ocean"] .tmz-desk-top { top:79px;height:18px;border-radius:50%;background:linear-gradient(#fff3d9,#dfcba5); }
+.tmz-lounge--architecture[data-room-theme="ocean"] .tmz-desk-front { inset-inline:25%;height:20px;background:none;border-inline:4px solid #e9d7b9; }
+.tmz-lounge--architecture[data-room-theme="ocean"] .tmz-desk-lamp { display:none; }
+@media (prefers-reduced-motion:no-preference) {
+  .tmz-lounge--architecture .tmz-scene-rain { animation:tmz-architect-rain 1.3s linear infinite; }
+  .tmz-lounge--architecture .tmz-scene-waves { animation:tmz-architect-waves 7s ease-in-out infinite alternate; }
+}
+@keyframes tmz-architect-rain { from { opacity:.85; } to { opacity:.3;transform:translate(-3px,7px); } }
+@keyframes tmz-architect-waves { to { transform:translateX(14px) translateY(2px); } }
+@media(max-width:400px) {
+  .tmz-lounge--architecture { --scene-height:145px; }
+  .tmz-lounge--architecture .tmz-lounge-people { gap:12px 5px; }
+  .tmz-lounge--architecture .tmz-room-art { width:100%;height:100%; }
+}
