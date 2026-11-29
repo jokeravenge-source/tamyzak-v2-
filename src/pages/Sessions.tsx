@@ -32,6 +32,7 @@ import { roomSessionSubject } from "@/lib/pinnedStudyRooms";
 import { pushTodos, pullTodos } from "@/lib/todosSync";
 import { notifyStudyTimerChanged } from "@/hooks/useStudyTimerPresence";
 import { OPEN_FLOATING_STUDY_TIMER } from "@/components/FloatingStudyTimer";
+import { registerFloatingTimerControl } from "@/lib/floatingTimerControl";
 import { useSessionStudyStatus } from "@/hooks/useStudyStatus";
 import { TripApp } from "@/features/trip/TripApp";
 import type { CharacterTraits, Gender } from "@/components/CharacterAvatar";
@@ -1067,6 +1068,17 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
     beginStudyClock();
     void pushPresence();
   };
+
+  useEffect(() => {
+    if (!userId) return;
+    return registerFloatingTimerControl(userId, command => {
+      if (!startedRef.current || savingRef.current || phaseRef.current === "rest") return false;
+      if (command === "pause") { pauseStudyClock(); return true; }
+      if (hourPauseDue || secondsRef.current >= MAX_SECONDS) return false;
+      resumeSession();
+      return true;
+    });
+  }, [userId, hourPauseDue, running, phase]);
 
   const skipPomodoroRest = () => {
     if (!pomodoro || phaseRef.current !== "rest") return;
