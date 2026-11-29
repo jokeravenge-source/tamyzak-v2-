@@ -161,7 +161,6 @@ const WeaknessCheckInAgent = lazy(() =>
   ),
 );
 import PageTransition from "./components/PageTransition";
-import TelegramChannelGate from "./components/TelegramChannelGate";
 import BottomGroupNav from "./components/BottomGroupNav";
 import { startAnalyticsSession, captureSignupSource } from "@/lib/analytics";
 import { captureReferralCode, redeemPendingReferral } from "@/lib/referral";
@@ -247,7 +246,7 @@ const McqBankDeepLink = () => {
     {checking ? null : authed ? <McqBank language={language} onBack={() => { window.location.href = "/"; }} /> : <Auth onAuthed={() => setAuthed(true)} />}
     {!checking && authed && userId && <StudentCharacter key={userId} userId={userId} language={language} visible />}
   </Suspense></TooltipProvider></StudyRoomActivityProvider></QueryClientProvider>;
-  return authed ? <TelegramChannelGate userId={userId} language={language}>{content}</TelegramChannelGate> : content;
+  return content;
 };
 
 const App = () => {
@@ -518,6 +517,7 @@ const StudentApp = () => {
   useFlightStudySync(authed);
   const [authLoading, setAuthLoading] = useState(() => !hasPersistedAuthSession());
   
+  const [nadiaAuthOpen, setNadiaAuthOpen] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [authRole, setAuthRole] = useState<"student" | "admin" | "guest">(
     () => {
@@ -1192,7 +1192,7 @@ const StudentApp = () => {
         ) : (
           <AdminDashboard onLogout={adminLogout} />
         )
-      ) : authRole === "guest" && authed ? (
+      ) : authRole === "guest" ? (
         menuChoice === "whoIsBest" ? (
           <WhoIsBest language={language ?? "ar"} onBack={exitSpecialRoute} isAdmin={false} />
         ) : (
@@ -1202,6 +1202,49 @@ const StudentApp = () => {
             isAdmin={false}
           />
         )
+      ) : !authed && subject && typeof window !== "undefined" && window.location.pathname.startsWith("/flashcards") ? (
+        // Guests can study flashcards without an account.
+        <BrowserRouter>
+          <Routes>
+            <Route path="/flashcards/ahmed-al-nadawi" element={<Chapters language={language ?? "ar"} subject={subject} onChangeLanguage={resetSubject} />} />
+            <Route path="/flashcards" element={<Index language={language ?? "ar"} subject={subject} />} />
+            <Route path="/flashcards/:chapter" element={<Index language={language ?? "ar"} subject={subject} />} />
+            <Route path="*" element={<Auth onAuthed={() => setAuthed(true)} />} />
+          </Routes>
+        </BrowserRouter>
+      ) : !authed && isNadiaMinisterialRoute ? (
+        // Guests can use Nadia's ministerial bank without an account.
+        <>
+          {nadiaAuthOpen && (
+            <Auth
+              onAuthed={() => {
+                // Keep the guest on the same questions page after signing up (no language screen detour).
+                if (!language) {
+                  localStorage.setItem(LANGUAGE_STORAGE_KEY, "ar");
+                  setLanguage("ar");
+                }
+                setNadiaAuthOpen(false);
+                setAuthed(true);
+              }}
+              onGuest={() => setNadiaAuthOpen(false)}
+              initialMode="signup"
+            />
+          )}
+          {/* Stay mounted while signing up so the guest returns to the same question. */}
+          <div hidden={nadiaAuthOpen}>
+            <MinisterialBank
+              language={language ?? "ar"}
+              onBack={leaveMinisterialBank}
+              initialSubject="biology"
+              initialChapter={nadiaMinisterialInitialChapter}
+              questionSource="nadia"
+              onCreateAccount={() => {
+                setNadiaAuthOpen(true);
+                window.scrollTo(0, 0);
+              }}
+            />
+          </div>
+        </>
       ) : !language ? (
         <LanguageGate onSelect={selectLanguage} showWelcome={!changingLanguage} />
       ) : !authed ? (
@@ -1448,10 +1491,7 @@ const StudentApp = () => {
     </StudyRoomActivityProvider>
   </QueryClientProvider>
   );
-  // Keep public landing pages and authenticated admin routes working; gate student app content before mounting it.
-  return authed && !(authRole === "admin" && isAdmin)
-    ? <TelegramChannelGate userId={userId} language={language ?? "ar"}>{content}</TelegramChannelGate>
-    : content;
+  return content;
 };
 
 export default App;
