@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { answerTimedNadawi, getTimedNadawiState, startTimedNadawi, type TimedNadawiState, type AhmedCurriculum } from "@/lib/ahmedNadawiContestApi";
+import { ahmedRemainingSeconds, answerTimedNadawi, getTimedNadawiState, startTimedNadawi, type TimedNadawiState, type AhmedCurriculum } from "@/lib/ahmedNadawiContestApi";
 
 type Reply = { state: TimedNadawiState; clockOffset: number };
 export function useTimedAhmedNadawiContest(curriculum: AhmedCurriculum | null, adminTest = false) {
@@ -51,6 +51,6 @@ export function useTimedAhmedNadawiContest(curriculum: AhmedCurriculum | null, a
   }, [state?.status, submit]);
   const serverNow = now + offset.current;
   return { state, pending, error, refresh, start, restart, submit, serverNow,
-    seconds: state?.status === "active" ? Math.max(0, Math.min(60, Math.ceil((Date.parse(state.deadline_at) - serverNow) / 1000))) : 0,
+    seconds: ahmedRemainingSeconds(state, serverNow),
     elapsed: state?.status === "active" ? Math.max(0, serverNow - Date.parse(state.started_at)) : state?.status === "completed" ? state.elapsed_ms : 0 };
 }
