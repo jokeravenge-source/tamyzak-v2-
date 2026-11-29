@@ -1,12 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ExternalLink, Timer, X } from "lucide-react";
+import { createPortal } from "react-dom";
+import { useQuery } from "@tanstack/react-query";
+import { ExternalLink, Pause, Play, X } from "lucide-react";
+import { toPng } from "html-to-image";
+import { CharacterAvatar } from "./CharacterAvatar";
+import { loadProfileCharacter, type ProfileCharacter } from "@/lib/profileCharacter";
+import { controlFloatingTimer } from "@/lib/floatingTimerControl";
 import { formatStudyTimer, STUDY_SESSION_STORAGE_KEY, timerDisplayFromPersistedSession } from "@/lib/studyTimerDisplay";
 import { STUDY_TIMER_CHANGED } from "@/hooks/useStudyTimerPresence";
+import "./FloatingStudyTimer.css";
 
 export const OPEN_FLOATING_STUDY_TIMER = "tamayzak:open-floating-study-timer";
 type DocPiP = { requestWindow: (options: { width: number; height: number }) => Promise<Window> };
-type VideoPiP = HTMLVideoElement & { requestPictureInPicture?: () => Promise<unknown> };
-type PiPDocument = Document & { pictureInPictureEnabled?: boolean; pictureInPictureElement?: Element | null; exitPictureInPicture?: () => Promise<void> };
 type Snapshot = { time: string; phase: "focus" | "rest" | "paused"; subject: string };
 const SUBJECTS: Record<string, [string, string]> = { general:["General","عام"], physics:["Physics","الفيزياء"], chemistry:["Chemistry","الكيمياء"], biology:["Biology","الأحياء"], math:["Math","الرياضيات"], arabic:["Arabic","العربية"], english:["English","الإنجليزية"], french:["French","الفرنسية"], islamic:["Islamic","الإسلامية"] };
 
@@ -24,120 +29,210 @@ function readSnapshot(user: string | null, ar: boolean): Snapshot | null {
 function status(phase: Snapshot["phase"], ar: boolean) {
   return ar ? ({ focus: "تركيز", rest: "استراحة", paused: "متوقف مؤقتاً" })[phase] : ({ focus: "Focusing", rest: "Break", paused: "Paused" })[phase];
 }
+const DEFAULT_CLOCK: Snapshot = { time: "00:00:00", phase: "focus", subject: "" };
 
-export default function FloatingStudyTimer({ user, language, inSessions, onReturn }: { user: string | null; language: "ar" | "en"; inSessions: boolean; onReturn: () => void }) {
+function Widget({ value, profile, ar, onToggle, onReturn, onPop, onClose, notice }: {
+  value: Snapshot; profile?: ProfileCharacter | null; ar: boolean; onToggle: () => void; onReturn: () => void;
+  onPop?: () => void; onClose?: () => void; notice?: string;
+}) {
+  const paused = value.phase === "paused";
+  return <section className="tmz-pet-timer" data-phase={value.phase} dir={ar ? "rtl" : "ltr"}>
+    {onClose && <button className="tmz-pet-timer-close" type="button" onClick={onClose} aria-label={ar ? "إخفاء" : "Hide timer"}><X size={15}/></button>}
+    <div className="tmz-pet-timer-caption">{value.subject ? value.subject + " · " : ""}{status(value.phase, ar)}</div>
+    <div className="tmz-pet-timer-clock" dir="ltr">{value.time}</div>
+    <div className="tmz-pet-timer-avatar"><CharacterAvatar gender={profile?.gender} traits={profile?.traits} size={108} reading={value.phase === "focus"}/></div>
+    <div className="tmz-pet-timer-actions">
+      <button type="button" onClick={onToggle} disabled={value.phase === "rest"}>{paused ? <Play size={15}/> : <Pause size={15}/>} {paused ? (ar ? "متابعة" : "Resume") : (ar ? "إيقاف مؤقت" : "Pause")}</button>
+      <button type="button" onClick={onReturn}><ExternalLink size={14}/> {ar ? "رجوع" : "Return"}</button>
+    </div>
+    {onPop && <button className="tmz-pet-timer-pop" type="button" onClick={onPop}>{ar ? "فتح النافذة العائمة" : "Float outside app"}</button>}
+    {notice && <p className="tmz-pet-timer-notice" role="status">{notice}</p>}
+  </section>;
+}
+
+export default function FloatingStudyTimer({ user, language, onReturn }: { user: string | null; language: "ar" | "en"; inSessions: boolean; onReturn: () => void }) {
   const ar = language === "ar";
+  const profile = useQuery({ queryKey: ["profile-character", user], queryFn: () => loadProfileCharacter(user!), enabled: !!user }).data;
   const [snapshot, setSnapshot] = useState<Snapshot | null>(() => readSnapshot(user, ar));
-  const [external, setExternal] = useState(false);
+  const [target, setTarget] = useState<HTMLElement | null>(null);
+  const [videoOpen, setVideoOpen] = useState(false);
   const [dismissed, setDismissed] = useState(false);
-  const [unavailable, setUnavailable] = useState(false);
+  const [notice, setNotice] = useState("");
   const pip = useRef<Window | null>(null);
-  const media = useRef<{ video: VideoPiP; stream: MediaStream; canvas: HTMLCanvasElement } | null>(null);
+  const media = useRef<{ video: HTMLVideoElement; stream: MediaStream; canvas: HTMLCanvasElement } | null>(null);
   const opening = useRef(false);
   const grace = useRef(0);
   const returnRef = useRef(onReturn);
   returnRef.current = onReturn;
+  const source = useRef<HTMLDivElement>(null);
+  const avatarImage = useRef<HTMLImageElement | null>(null);
+  const current = useRef(snapshot);
+  current.current = snapshot;
+
+  // Cache a composite of the exact selected character, including its accessories.
+  // Only the video fallback needs a raster image; desktop uses the actual React avatar.
+  useEffect(() => {
+    avatarImage.current = null;
+    if (!user || !source.current) return;
+    let canceled = false;
+    let timer: number | undefined;
+    let attempts = 0;
+    const renderAvatar = async () => {
+      const node = source.current;
+      if (!node || canceled) return;
+      const images = Array.from(node.querySelectorAll("img"));
+      if (images.some(img => !img.complete || !img.naturalWidth)) {
+        if (++attempts < 12) timer = window.setTimeout(renderAvatar, 350);
+        return;
+      }
+      try {
+        const data = await toPng(node, { pixelRatio: 2, cacheBust: false, skipFonts: true });
+        const img = new Image();
+        img.onload = () => { if (!canceled) avatarImage.current = img; };
+        img.src = data;
+      } catch { /* Keep the live HTML avatar available even if video compositing fails. */ }
+    };
+    timer = window.setTimeout(renderAvatar, 600);
+    return () => { canceled = true; window.clearTimeout(timer); };
+  }, [user, profile]);
+
   const close = useCallback(() => {
     const popup = pip.current;
     pip.current = null;
+    setTarget(null);
     if (popup && !popup.closed) popup.close();
     const active = media.current;
     media.current = null;
     if (active) {
-      const doc = document as PiPDocument;
-      if (doc.pictureInPictureElement === active.video) void doc.exitPictureInPicture?.().catch(() => {});
+      if (document.pictureInPictureElement === active.video) void document.exitPictureInPicture().catch(() => {});
       active.video.pause();
       active.stream.getTracks().forEach(track => track.stop());
       active.video.srcObject = null;
       active.video.remove();
+      if ("mediaSession" in navigator) {
+        try { navigator.mediaSession.setActionHandler("play", null); navigator.mediaSession.setActionHandler("pause", null); } catch {}
+      }
     }
-    setExternal(false);
+    setVideoOpen(false);
   }, []);
 
-  const paint = useCallback((value: Snapshot | null) => {
-    const v = value ?? { time: "00:00:00", phase: "focus" as const, subject: ar ? "جلسة دراسة" : "Study session" };
-    if (pip.current && !pip.current.closed) {
-      const d = pip.current.document;
-      const time = d.getElementById("tmz-time");
-      const detail = d.getElementById("tmz-detail");
-      if (time) time.textContent = v.time;
-      if (detail) detail.textContent = v.subject + " · " + status(v.phase, ar);
+  const back = useCallback(() => {
+    returnRef.current();
+    window.focus();
+    close();
+  }, [close]);
+
+  const command = useCallback((desired?: "pause" | "resume") => {
+    if (!user) return;
+    const v = readSnapshot(user, ar);
+    if (!v || v.phase === "rest") return;
+    const action = desired ?? (v.phase === "paused" ? "resume" : "pause");
+    if (!controlFloatingTimer(user, action)) {
+      setNotice(ar ? "ارجع للجلسة حتى تكمّل التحقق أو تغيّر المرحلة." : "Return to the session to complete the check-in or phase change.");
+      return;
     }
+    setNotice("");
+    setSnapshot(readSnapshot(user, ar));
+  }, [user, ar]);
+
+  const paint = useCallback(() => {
     const canvas = media.current?.canvas;
     const ctx = canvas?.getContext("2d");
-    if (ctx && canvas) {
-      ctx.fillStyle = "#17152a"; ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.textAlign = "center"; ctx.fillStyle = "#c4b5fd"; ctx.font = "bold 23px sans-serif";
-      ctx.fillText("TAMAYZAK", 240, 35);
-      ctx.fillStyle = "#ffffff"; ctx.font = "bold 66px monospace"; ctx.fillText(v.time, 240, 114);
-      ctx.fillStyle = v.phase === "rest" ? "#facc80" : "#a7f3d0"; ctx.font = "24px sans-serif";
-      ctx.fillText(v.subject + " · " + status(v.phase, ar), 240, 159, 450);
+    if (!ctx || !canvas) return;
+    const v = readSnapshot(user, ar) ?? DEFAULT_CLOCK;
+    ctx.fillStyle = "#17152a"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.textAlign = "center"; ctx.fillStyle = "#a7f3d0"; ctx.font = "22px sans-serif";
+    ctx.fillText((v.subject ? v.subject + " · " : "") + status(v.phase, ar), 180, 29, 340);
+    ctx.fillStyle = "#ffffff"; ctx.font = "bold 48px monospace"; ctx.fillText(v.time, 180, 85);
+    const t = Date.now() / 1000;
+    const bob = v.phase === "focus" ? Math.sin(t * 2) * 3 : 0;
+    const img = avatarImage.current;
+    if (img) {
+      ctx.save(); ctx.translate(180, 174 + bob);
+      if (v.phase === "focus") ctx.rotate(Math.sin(t * 1.4) * .035);
+      ctx.drawImage(img, -72, -72, 144, 144);
+      if (v.phase === "focus") {
+        ctx.fillStyle = "#4078bb"; ctx.fillRect(-24, 36, 48, 20);
+        ctx.fillStyle = "#f6f1e6";
+        ctx.beginPath(); ctx.moveTo(0,40);ctx.lineTo(-22,32);ctx.lineTo(-22,48);ctx.lineTo(0,55);ctx.lineTo(22,48);ctx.lineTo(22,32);ctx.closePath();ctx.fill();
+        ctx.strokeStyle="#93a5b9";ctx.beginPath();ctx.moveTo(0,40);ctx.lineTo(0,55);ctx.stroke();
+      }
+      ctx.restore();
+    } else {
+      ctx.fillStyle="#c4b5fd"; ctx.font="24px sans-serif"; ctx.fillText("Tamayzak",180,170);
     }
-  }, [ar]);
+    ctx.fillStyle="#b9b6d0"; ctx.font="17px sans-serif";
+    ctx.fillText(ar ? "استخدم أزرار النافذة للرجوع أو التحكم" : "Use window controls to return or pause",180,270,345);
+  }, [user, ar]);
 
   const open = useCallback(async () => {
     if (!user || opening.current || (pip.current && !pip.current.closed) || media.current) return;
     opening.current = true;
     grace.current = Date.now() + 5000;
-    setDismissed(false);
-    setUnavailable(false);
+    setDismissed(false); setNotice("");
     try {
       const api = (window as Window & { documentPictureInPicture?: DocPiP }).documentPictureInPicture;
       if (api) {
-        const win = await api.requestWindow({ width: 300, height: 190 });
+        const win = await api.requestWindow({ width: 252, height: 290 });
         pip.current = win;
         const d = win.document;
         d.documentElement.lang = language;
         d.documentElement.dir = ar ? "rtl" : "ltr";
         d.title = "Tamayzak Focus";
-        d.body.style.cssText = "margin:0;min-height:100vh;display:grid;place-items:center;background:linear-gradient(140deg,#25213f,#131224);color:#fff;font-family:system-ui,sans-serif;text-align:center";
-        const wrap = d.createElement("main"); wrap.style.cssText = "padding:12px;max-width:100%;box-sizing:border-box";
-        const brand = d.createElement("div"); brand.textContent = "TAMAYZAK · FOCUS"; brand.style.cssText = "font-size:11px;letter-spacing:.14em;color:#c4b5fd;font-weight:800";
-        const clock = d.createElement("div"); clock.id = "tmz-time"; clock.dir = "ltr"; clock.style.cssText = "font:bold clamp(24px,12vw,44px) monospace;margin:6px 0";
-        const detail = d.createElement("div"); detail.id = "tmz-detail"; detail.style.cssText = "font-size:12px;color:#a7f3d0";
-        const back = d.createElement("button"); back.type = "button"; back.textContent = ar ? "العودة للجلسة" : "Return to session";
-        back.style.cssText = "margin-top:10px;padding:7px 13px;border:1px solid #7768ae;border-radius:9px;background:#39305c;color:#fff;cursor:pointer;font:inherit;font-size:12px";
-        back.onclick = () => { returnRef.current(); window.focus(); };
-        wrap.append(brand, clock, detail, back); d.body.append(wrap);
-        win.addEventListener("pagehide", () => { if (pip.current === win) { pip.current = null; setExternal(false); } }, { once: true });
-        setExternal(true); paint(readSnapshot(user, ar)); return;
+        d.body.style.cssText = "margin:0;display:grid;min-height:100vh;place-items:center;background:#17152a";
+        // Copy linked and injected CSS for the actual avatar and its accessories.
+        document.querySelectorAll('link[rel="stylesheet"], style').forEach(node => d.head.append(node.cloneNode(true)));
+        const root = d.createElement("div");
+        root.style.cssText = "width:100%;min-width:0";
+        d.body.append(root);
+        setTarget(root);
+        win.addEventListener("pagehide", () => { if (pip.current === win) { pip.current = null; setTarget(null); } }, { once: true });
+        return;
       }
-      const doc = document as PiPDocument;
-      const video = document.createElement("video") as VideoPiP;
+      const video = document.createElement("video");
       const canvas = document.createElement("canvas");
-      if (!doc.pictureInPictureEnabled || !video.requestPictureInPicture || !canvas.captureStream) throw new Error("PiP unsupported");
-      canvas.width = 480; canvas.height = 180;
-      const stream = canvas.captureStream(2);
+      if (!document.pictureInPictureEnabled || !video.requestPictureInPicture || !canvas.captureStream) throw new Error("PiP unsupported");
+      canvas.width = 360; canvas.height = 282;
+      const stream = canvas.captureStream(8);
       video.srcObject = stream; video.muted = true; video.playsInline = true;
       video.style.cssText = "position:fixed;bottom:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none";
       video.setAttribute("aria-hidden", "true"); document.body.append(video);
       media.current = { video, stream, canvas };
       video.addEventListener("leavepictureinpicture", () => { if (media.current?.video === video) close(); }, { once: true });
-      paint(readSnapshot(user, ar));
+      paint();
       await video.play();
       await video.requestPictureInPicture();
-      if (media.current?.video === video) setExternal(true);
+      if (media.current?.video === video) {
+        setVideoOpen(true);
+        if ("mediaSession" in navigator) {
+          try {
+            navigator.mediaSession.setActionHandler("pause", () => command("pause"));
+            navigator.mediaSession.setActionHandler("play", () => command("resume"));
+          } catch { /* mobile controls are browser managed */ }
+        }
+      }
     } catch {
-      close(); setUnavailable(true);
+      close();
+      setNotice(ar ? "النافذة الخارجية غير متاحة بهذا المتصفح. المؤقت يبقى داخل تميّزك." : "External floating windows are unavailable here. The timer stays in Tamayzak.");
     } finally { opening.current = false; }
-  }, [user, ar, language, paint, close]);
+  }, [user, ar, language, command, paint, close]);
 
   useEffect(() => {
     const tick = () => {
       const next = readSnapshot(user, ar);
       setSnapshot(next);
-      if (next || Date.now() < grace.current) paint(next);
-      else if (pip.current || media.current) close();
+      if (!next && Date.now() >= grace.current && (pip.current || media.current)) close();
     };
     const start = () => { setDismissed(false); void open(); };
     tick();
     const id = window.setInterval(tick, 1000);
+    const frames = window.setInterval(() => { if (media.current) paint(); }, 125);
     window.addEventListener(STUDY_TIMER_CHANGED, tick);
     window.addEventListener("storage", tick);
     window.addEventListener(OPEN_FLOATING_STUDY_TIMER, start);
     document.addEventListener("visibilitychange", tick);
     return () => {
-      window.clearInterval(id);
+      window.clearInterval(id); window.clearInterval(frames);
       window.removeEventListener(STUDY_TIMER_CHANGED, tick);
       window.removeEventListener("storage", tick);
       window.removeEventListener(OPEN_FLOATING_STUDY_TIMER, start);
@@ -147,18 +242,9 @@ export default function FloatingStudyTimer({ user, language, inSessions, onRetur
 
   useEffect(() => () => close(), [user, close]);
 
-  if (!snapshot || external || dismissed) return null;
-  return (
-    <aside dir={ar ? "rtl" : "ltr"} className="fixed bottom-[calc(var(--nav-safe,4.5rem)+0.75rem)] end-3 z-[80] max-w-[calc(100vw-1.5rem)] rounded-2xl border border-border bg-card p-2.5 text-card-foreground shadow-xl">
-      <div className="flex items-center gap-2">
-        <button type="button" onClick={onReturn} className="flex items-center gap-2 rounded-lg px-1 text-start" aria-label={ar ? "العودة للجلسة" : "Return to session"}>
-          <Timer className="size-4 text-primary" /><span dir="ltr" className="font-mono text-base font-bold tabular-nums">{snapshot.time}</span>
-          <span className="text-xs text-muted-foreground">{status(snapshot.phase, ar)}</span>
-        </button>
-        <button type="button" onClick={() => void open()} className="grid size-9 place-items-center rounded-lg bg-primary/10 text-primary" aria-label={ar ? "فتح المؤقت العائم" : "Open floating timer"} title={ar ? "فتح المؤقت العائم" : "Open floating timer"}><ExternalLink className="size-4"/></button>
-        <button type="button" onClick={() => setDismissed(true)} className="grid size-8 place-items-center rounded-lg text-muted-foreground" aria-label={ar ? "إخفاء المؤقت" : "Hide timer"}><X className="size-4"/></button>
-      </div>
-      {unavailable && <p className="mt-1 max-w-64 text-[10px] text-muted-foreground">{ar ? "المتصفح لم يسمح بالنافذة العائمة. المؤقت مستمر داخل تميّزك." : "Browser did not allow PiP. Your timer continues in Tamayzak."}</p>}
-    </aside>
-  );
+  return <>
+    {user && <div aria-hidden="true" style={{position:"fixed", left:-10000, top:0, pointerEvents:"none"}}><div ref={source} style={{width:144,height:144}}><CharacterAvatar gender={profile?.gender} traits={profile?.traits} size={144}/></div></div>}
+    {target && createPortal(<Widget value={snapshot ?? DEFAULT_CLOCK} profile={profile} ar={ar} onToggle={() => command()} onReturn={back} notice={notice}/>, target)}
+    {snapshot && !target && !videoOpen && !dismissed && <aside className="tmz-pet-timer-overlay"><Widget value={snapshot} profile={profile} ar={ar} onToggle={() => command()} onReturn={back} onPop={() => void open()} onClose={() => setDismissed(true)} notice={notice}/></aside>}
+  </>;
 }
