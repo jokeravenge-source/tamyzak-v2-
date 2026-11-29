@@ -18,6 +18,7 @@ import AdminFrenchFlashcardsTab from "@/components/AdminFrenchFlashcardsTab";
 import AdminMalazamTab from "@/components/AdminMalazamTab";
 import AdminBattleChannelTab from "@/components/AdminBattleChannelTab";
 import AdminCouponsTab from "@/components/AdminCouponsTab";
+import AdminPaidPremiumActivation from "@/components/AdminPaidPremiumActivation";
 import { Button } from "@/components/ui/button";
 import NadawiAdminTestButton from "@/components/NadawiAdminTestButton";
 import WhoIsBest from "./WhoIsBest";
@@ -1256,6 +1257,16 @@ const AdminDashboard = ({ onLogout }: { onLogout: () => void }) => {
                         {premiumBusyId === u.user_id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Crown className="w-4 h-4" />}
                         {u.is_premium ? "Revoke Premium" : "Grant Premium"}
                       </button>
+                      <AdminPaidPremiumActivation
+                        studentId={u.user_id}
+                        name={u.display_name}
+                        onActivated={(expiresAt, alreadyRecorded) => {
+                          toast.success(alreadyRecorded ? "Payment was already recorded" : "Paid Premium activated");
+                          if (!alreadyRecorded) setUserResults(rows => rows.map(row => row.user_id === u.user_id
+                            ? { ...row, is_premium: true, premium_expires_at: expiresAt }
+                            : row));
+                        }}
+                      />
                       <button
                         onClick={() => toggleSessions(u)}
                         className="inline-flex items-center gap-1.5 px-3 h-9 rounded-lg border border-white/10 hover:border-primary/40 text-sm"

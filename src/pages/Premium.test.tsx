@@ -26,6 +26,21 @@ describe("Premium activation", () => {
     expect(screen.getByRole("link")).toHaveTextContent(language === "ar" ? "تواصل للاشتراك عبر إنستغرام" : "Contact on Instagram");
     expect(screen.queryByRole("heading", { name: /premium with points|بريميوم بالنقاط/i })).not.toBeInTheDocument();
   });
+  it.each([
+    ["en", "Weekly", "2,000", "Monthly", "6,000", "monthly plan", "no automatic renewal"],
+    ["ar", "أسبوعي", "٢٬٠٠٠", "شهري", "٦٬٠٠٠", "اشتراك شهري", "بدون تجديد تلقائي"],
+  ] as const)("shows both one-time plans and carries the plan choice to the activation instructions in %s", (language, weekly, weekPrice, monthly, monthPrice, nextStep, renewal) => {
+    render(<Premium language={language} onBack={vi.fn()} />);
+    const weeklyOption = screen.getByRole("radio", { name: new RegExp(weekly) });
+    const monthlyOption = screen.getByRole("radio", { name: new RegExp(monthly) });
+    expect(weeklyOption).toHaveAccessibleName(expect.stringContaining(weekPrice));
+    expect(monthlyOption).toHaveAccessibleName(expect.stringContaining(monthPrice));
+    expect(weeklyOption).toBeChecked();
+    fireEvent.click(monthlyOption);
+    expect(monthlyOption).toBeChecked();
+    expect(screen.getByRole("link")).toHaveAccessibleDescription(expect.stringContaining(nextStep));
+    expect(screen.getByText(new RegExp(renewal))).toBeInTheDocument();
+  });
   it("does not claim a membership just because the URL says success", () => {
     window.history.replaceState({}, "", "/?premium=success");
     render(<Premium language="en" onBack={vi.fn()} />);

@@ -18,6 +18,13 @@ describe("Premium lock screen", () => {
     fireEvent.click(screen.getByRole("button", { name: language === "ar" ? "رجوع" : "Back" }));
     expect(onBack).toHaveBeenCalledOnce();
   });
+  it("takes a student from a locked tool to the available plans", () => {
+    const onPlans = vi.fn();
+    render(<PremiumToolLock language="ar" loading={false} onBack={vi.fn()} onPlans={onPlans} />);
+    fireEvent.click(screen.getByRole("button", { name: "شوف باقات بريميوم" }));
+    expect(onPlans).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
   it("does not show an upgrade action until membership has been checked", () => {
     render(<PremiumToolLock language="en" loading onBack={vi.fn()} />);
     expect(screen.getByRole("status")).toHaveTextContent("Checking your membership");

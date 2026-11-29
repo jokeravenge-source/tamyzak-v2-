@@ -645,6 +645,13 @@
       "when": 1795987137000,
       "tag": "0091_close_ahmed_nadawi_contest",
       "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1795990557932,
+      "tag": "0092_student_premium_paid_plans",
+      "breakpoints": true
     }
   ]
 }

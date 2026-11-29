@@ -1,4 +1,5 @@
 import { protect } from "../_shared/guard.ts";
+import { findStudentPremiumPlan } from "../_shared/student-premium-plans.ts";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -122,9 +123,10 @@ Deno.serve(async (req) => {
           const u = await getAuthUser(p.user_id);
           const banned_until = u?.banned_until ?? null;
           const isBanned = !!banned_until && new Date(banned_until).getTime() > Date.now();
-          // Check active premium subscription (any environment)
+          // Ignore expired rows before selecting the longest live entitlement.
+          const nowIso = encodeURIComponent(new Date().toISOString());
           const subRes = await fetch(
-            `${SUPABASE_URL}/rest/v1/subscriptions?user_id=eq.${p.user_id}&status=in.(active,trialing,past_due)&select=id,current_period_end,environment&order=created_at.desc&limit=1`,
+            `${SUPABASE_URL}/rest/v1/subscriptions?user_id=eq.${p.user_id}&environment=eq.live&status=in.(active,trialing,past_due)&or=(current_period_end.is.null,current_period_end.gt.${nowIso})&select=id,current_period_end&order=current_period_end.desc.nullsfirst&limit=1`,
             { headers: { apikey: SERVICE_ROLE, Authorization: `Bearer ${SERVICE_ROLE}` } },
           );
           const subs: any[] = await subRes.json().catch(() => []);
@@ -287,6 +289,34 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ ok: true }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
+    }
+
+    if (action === "activate_paid_premium") {
+      const targetId = body?.user_id;
+      const plan = findStudentPremiumPlan(body?.plan);
+      const reference = typeof body?.payment_reference === "string" ? body.payment_reference.trim() : "";
+      const H = { ...corsHeaders, "Content-Type": "application/json" };
+      if (typeof targetId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetId)) {
+        return new Response(JSON.stringify({ error: "invalid_user_id" }), { status: 400, headers: H });
+      }
+      if (!plan || body?.amount_iqd !== plan.amountIqd) {
+        return new Response(JSON.stringify({ error: "incorrect_plan_amount" }), { status: 400, headers: H });
+      }
+      if (!/^[A-Za-z0-9:_./-]{6,120}$/.test(reference)) {
+        return new Response(JSON.stringify({ error: "invalid_payment_reference" }), { status: 400, headers: H });
+      }
+      const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/activate_student_premium_plan`, {
+        method: "POST",
+        headers: { apikey: SERVICE_ROLE, Authorization: `Bearer ${SERVICE_ROLE}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          _user_id: targetId, _plan: plan.id, _amount_iqd: plan.amountIqd, _payment_reference: reference,
+        }),
+      });
+      const result = await r.json().catch(() => null);
+      if (!r.ok || typeof result?.ok !== "boolean") {
+        return new Response(JSON.stringify({ error: "premium_activation_unavailable" }), { status: 502, headers: H });
+      }
+      return new Response(JSON.stringify(result), { headers: H });
     }
 
     if (action === "grant_premium") {

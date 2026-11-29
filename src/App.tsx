@@ -1252,7 +1252,7 @@ const StudentApp = () => {
       ) : ["mutamayiz", "companion", "psych", "subjectTutor"].includes(menuChoice ?? "") ? (
         <div className="h-[calc(100dvh-var(--nav-safe,7rem))]"><MutamayizChat embedded language={language} onBack={resetMenu} onOpenTool={(key) => { if (isGuideToolKey(key)) chooseMenu(key as MenuChoice); }} /></div>
       ) : isPremiumTool(menuChoice) && (subscriptionLoading || !isPremium) ? (
-        <PremiumToolLock language={language} loading={subscriptionLoading} userId={userId} onBack={resetMenu} />
+        <PremiumToolLock language={language} loading={subscriptionLoading} userId={userId} onBack={resetMenu} onPlans={() => chooseMenu("premium")} />
       ) : !menuChoice || menuChoice === "basics" ? (
         <Basics
           language={language}

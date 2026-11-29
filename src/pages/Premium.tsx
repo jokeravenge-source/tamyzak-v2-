@@ -1,5 +1,5 @@
-import { useEffect } from "react";
-import { ArrowLeft, Check, Crown, Instagram } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowLeft, Check, Instagram } from "lucide-react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { useSubscription } from "@/hooks/useSubscription";
@@ -8,6 +8,7 @@ import type { AppLanguage } from "@/components/LanguageGate";
 import { PREMIUM_INSTAGRAM_URL } from "@/lib/premium";
 import PremiumPointsRedemption from "@/components/PremiumPointsRedemption";
 import PremiumPromoCodeForm from "@/components/PremiumPromoCodeForm";
+import { STUDENT_PREMIUM_PLANS } from "../../supabase/functions/_shared/student-premium-plans";
 
 const copy = {
   en: {
@@ -15,17 +16,17 @@ const copy = {
     badge: "Premium",
     title: "Unlock Premium",
     subtitle: "Unlimited AI everywhere, plus exclusive looks for your character.",
-    price: "7.99 dinar",
-    per: "/ month",
+    plans: "Choose a Premium plan",
+    currency: "IQD",
+    oneTime: "Same Premium benefits. One-time payment, no automatic renewal.",
+    instructions: (plan: string) => `Tell @s_o_v_e0 you want the ${plan.toLowerCase()} plan on Instagram. We activate it after confirming payment.`,
     cta: "Contact on Instagram",
-    ctaSub: "Message @s_o_v_e0 on Instagram to activate",
     active: "You're a Premium member",
     activeDesc: "Enjoy unlimited AI and your premium perks.",
     features: [
       "Unlimited Al-Musahhih, MCQ Generator & Video to Notes",
       "Animated Premium badge next to your name",
       "Exclusive character styles & royal crown accessory",
-      "Cancel anytime",
     ],
   },
   ar: {
@@ -33,17 +34,17 @@ const copy = {
     badge: "بريميوم",
     title: "افتح ميزات البريميوم",
     subtitle: "استخدام غير محدود للذكاء الاصطناعي وأزياء حصرية لشخصيتك.",
-    price: "٧٫٩٩ دينار",
-    per: "/ شهرياً",
+    plans: "اختَر باقة بريميوم",
+    currency: "د.ع",
+    oneTime: "نفس ميزات بريميوم بالباقتين. دفعة وحدة بدون تجديد تلقائي.",
+    instructions: (plan: string) => `راسل @s_o_v_e0 على إنستغرام واذكر إنك تريد اشتراك ${plan}. نفعّله بعد تأكيد الدفع.`,
     cta: "تواصل للاشتراك عبر إنستغرام",
-    ctaSub: "راسل @s_o_v_e0 على إنستغرام للتفعيل",
     active: "أنت عضو بريميوم",
     activeDesc: "استمتع بذكاء اصطناعي غير محدود ومميزاتك البريميوم.",
     features: [
       "استخدام غير محدود لمدرّب المقالات ومولد الأسئلة وملاحظات الفيديو",
       "شارة بريميوم متحركة بجانب اسمك",
       "أزياء حصرية للشخصية وتاج ملكي",
-      "إلغاء في أي وقت",
     ],
   },
 } as const;
@@ -51,6 +52,9 @@ const copy = {
 export default function Premium({ language, onBack }: { language: AppLanguage; onBack: () => void }) {
   const t = copy[language];
   const { isPremium, loading: subLoading, premiumExpiresAt, userId } = useSubscription();
+  const [planId, setPlanId] = useState<(typeof STUDENT_PREMIUM_PLANS)[number]["id"]>("weekly");
+  const selectedPlan = STUDENT_PREMIUM_PLANS.find(plan => plan.id === planId)!;
+  const amountFormat = new Intl.NumberFormat(language === "ar" ? "ar-IQ" : "en-GB");
 
   useEffect(() => {
     if (subLoading) return;
@@ -65,8 +69,8 @@ export default function Premium({ language, onBack }: { language: AppLanguage; o
 
   return (
     <main className="min-h-screen px-4 py-12 md:py-20 pb-32 relative overflow-hidden" dir={language === "ar" ? "rtl" : "ltr"}>
-      <div className="pointer-events-none absolute -top-40 -left-40 w-[28rem] h-[28rem] rounded-full bg-amber-500/20 blur-3xl animate-float" />
-      <div className="pointer-events-none absolute -bottom-40 -right-40 w-[28rem] h-[28rem] rounded-full bg-yellow-300/20 blur-3xl animate-float" style={{ animationDelay: "2s" }} />
+      <div className="pointer-events-none absolute -top-40 -left-40 w-[28rem] h-[28rem] rounded-full bg-amber-500/20 blur-3xl animate-float motion-reduce:animate-none" />
+      <div className="pointer-events-none absolute -bottom-40 -right-40 w-[28rem] h-[28rem] rounded-full bg-yellow-300/20 blur-3xl animate-float motion-reduce:animate-none" style={{ animationDelay: "2s" }} />
 
       <button
         onClick={onBack}
@@ -94,14 +98,30 @@ export default function Premium({ language, onBack }: { language: AppLanguage; o
           whileHover={{ y: -4 }}
           className="relative rounded-3xl border border-amber-400/40 bg-gradient-to-br from-amber-500/10 via-secondary/60 to-yellow-300/10 backdrop-blur-xl p-8 overflow-hidden shadow-[0_20px_60px_-20px_rgba(251,191,36,0.4)]"
         >
-          <div className="absolute top-4 right-4 opacity-20">
-            <Crown className="w-24 h-24 text-amber-400" />
-          </div>
-
-          <div className="relative flex items-baseline gap-2 mb-6">
-            <span className="text-5xl font-bold text-foreground">{t.price}</span>
-            <span className="text-muted-foreground">{t.per}</span>
-          </div>
+          {!subLoading && !isPremium && (
+            <fieldset className="relative mb-6">
+              <legend className="mb-3 text-lg font-bold">{t.plans}</legend>
+              <div className="grid grid-cols-1 gap-2 min-[350px]:grid-cols-2">
+                {STUDENT_PREMIUM_PLANS.map((plan) => (
+                  <label key={plan.id} className="relative cursor-pointer">
+                    <input
+                      className="peer sr-only"
+                      type="radio"
+                      name="student-premium-plan"
+                      value={plan.id}
+                      checked={plan.id === planId}
+                      onChange={() => setPlanId(plan.id)}
+                    />
+                    <span className="flex min-h-24 flex-col justify-center gap-1 rounded-2xl border border-border bg-card/80 px-3 py-3 peer-checked:border-amber-500 peer-checked:bg-amber-500/15 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary sm:px-4">
+                      <span className="text-sm font-bold">{plan.name[language]}<span className="ms-1 text-xs text-muted-foreground">· {plan.term[language]}</span></span>
+                      <span className="whitespace-nowrap text-2xl font-black">{amountFormat.format(plan.amountIqd)} <span className="text-sm font-medium">{t.currency}</span></span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+              <p className="mt-3 text-xs text-muted-foreground">{t.oneTime}</p>
+            </fieldset>
+          )}
 
           <ul className="relative space-y-3 mb-8">
             {t.features.map((f, i) => (
@@ -134,9 +154,10 @@ export default function Premium({ language, onBack }: { language: AppLanguage; o
               <PremiumPromoCodeForm language={language} />
               <a
                 href={PREMIUM_INSTAGRAM_URL}
+                aria-describedby="premium-manual-activation"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="relative w-full h-12 rounded-xl font-bold text-white inline-flex items-center justify-center gap-2 transition"
+                className="relative w-full h-12 rounded-xl font-bold text-slate-950 inline-flex items-center justify-center gap-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 style={{
                   background: "linear-gradient(110deg, #f59e0b, #fbbf24, #f59e0b)",
                   boxShadow: "0 10px 30px -10px rgba(251, 191, 36, 0.6)",
@@ -144,7 +165,7 @@ export default function Premium({ language, onBack }: { language: AppLanguage; o
               >
                 <Instagram className="w-4 h-4" />{t.cta}
               </a>
-              <p className="text-xs text-center text-muted-foreground">{t.ctaSub}</p>
+              <p id="premium-manual-activation" className="text-xs text-center text-muted-foreground">{t.instructions(selectedPlan.name[language])}</p>
             </div>
           )}
         </motion.div>
