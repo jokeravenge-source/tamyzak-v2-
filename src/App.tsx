@@ -161,6 +161,7 @@ const WeaknessCheckInAgent = lazy(() =>
   ),
 );
 import PageTransition from "./components/PageTransition";
+import TelegramChannelGate from "./components/TelegramChannelGate";
 import BottomGroupNav from "./components/BottomGroupNav";
 import { startAnalyticsSession, captureSignupSource } from "@/lib/analytics";
 import { captureReferralCode, redeemPendingReferral } from "@/lib/referral";
@@ -242,10 +243,11 @@ const McqBankDeepLink = () => {
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => updateUser(session?.user.id ?? null));
     return () => { active = false; listener.subscription.unsubscribe(); };
   }, []);
-  return <QueryClientProvider client={queryClient}><StudyRoomActivityProvider user={!checking && authed ? userId : null} language={language}><TooltipProvider><Suspense fallback={null}>
+  const content = <QueryClientProvider client={queryClient}><StudyRoomActivityProvider user={!checking && authed ? userId : null} language={language}><TooltipProvider><Suspense fallback={null}>
     {checking ? null : authed ? <McqBank language={language} onBack={() => { window.location.href = "/"; }} /> : <Auth onAuthed={() => setAuthed(true)} />}
     {!checking && authed && userId && <StudentCharacter key={userId} userId={userId} language={language} visible />}
   </Suspense></TooltipProvider></StudyRoomActivityProvider></QueryClientProvider>;
+  return authed ? <TelegramChannelGate userId={userId} language={language}>{content}</TelegramChannelGate> : content;
 };
 
 const App = () => {
@@ -1102,7 +1104,7 @@ const StudentApp = () => {
   const paperReviewParams = menuChoice === "paperReview" && window.location.pathname.replace(/\/+$/, "") === PAPER_REVIEW_PATH
     ? new URLSearchParams(window.location.search) : null;
 
-  return (
+  const content = (
   <QueryClientProvider client={queryClient}>
     <StudyRoomActivityProvider user={authed && language ? userId : null} language={language ?? "ar"} inSessions={menuChoice === "sessions"}>
     <TooltipProvider>
@@ -1491,6 +1493,10 @@ const StudentApp = () => {
     </StudyRoomActivityProvider>
   </QueryClientProvider>
   );
+  // Keep public landing pages and authenticated admin routes working; gate student app content before mounting it.
+  return authed && language && !(authRole === "admin" && isAdmin)
+    ? <TelegramChannelGate userId={userId} language={language}>{content}</TelegramChannelGate>
+    : content;
 };
 
 export default App;
