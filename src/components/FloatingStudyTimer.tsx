@@ -40,11 +40,11 @@ function Widget({ value, profile, ar, onToggle, onReturn, onPop, onClose, notice
     {onClose && <button className="tmz-pet-timer-close" type="button" onClick={onClose} aria-label={ar ? "إخفاء" : "Hide timer"}><X size={15}/></button>}
     <div className="tmz-pet-timer-caption">{value.subject ? value.subject + " · " : ""}{status(value.phase, ar)}</div>
     <div className="tmz-pet-timer-clock" dir="ltr">{value.time}</div>
-    <div className="tmz-pet-timer-avatar"><CharacterAvatar gender={profile?.gender} traits={profile?.traits} size={108} reading={value.phase === "focus"}/></div>
     <div className="tmz-pet-timer-actions">
       <button type="button" onClick={onToggle} disabled={value.phase === "rest"}>{paused ? <Play size={15}/> : <Pause size={15}/>} {paused ? (ar ? "متابعة" : "Resume") : (ar ? "إيقاف مؤقت" : "Pause")}</button>
       <button type="button" onClick={onReturn}><ExternalLink size={14}/> {ar ? "رجوع" : "Return"}</button>
     </div>
+    <div className="tmz-pet-timer-avatar"><CharacterAvatar gender={profile?.gender} traits={profile?.traits} size={108} reading={value.phase === "focus"}/></div>
     {onPop && <button className="tmz-pet-timer-pop" type="button" onClick={onPop}>{ar ? "فتح النافذة العائمة" : "Float outside app"}</button>}
     {notice && <p className="tmz-pet-timer-notice" role="status">{notice}</p>}
   </section>;
@@ -66,8 +66,6 @@ export default function FloatingStudyTimer({ user, language, onReturn }: { user:
   returnRef.current = onReturn;
   const source = useRef<HTMLDivElement>(null);
   const avatarImage = useRef<HTMLImageElement | null>(null);
-  const current = useRef(snapshot);
-  current.current = snapshot;
 
   // Cache a composite of the exact selected character, including its accessories.
   // Only the video fallback needs a raster image; desktop uses the actual React avatar.
@@ -179,6 +177,7 @@ export default function FloatingStudyTimer({ user, language, onReturn }: { user:
         d.documentElement.lang = language;
         d.documentElement.dir = ar ? "rtl" : "ltr";
         d.title = "Tamayzak Focus";
+        const base = d.createElement("base"); base.href = document.baseURI; d.head.append(base);
         d.body.style.cssText = "margin:0;display:grid;min-height:100vh;place-items:center;background:#17152a";
         // Copy linked and injected CSS for the actual avatar and its accessories.
         document.querySelectorAll('link[rel="stylesheet"], style').forEach(node => d.head.append(node.cloneNode(true)));
