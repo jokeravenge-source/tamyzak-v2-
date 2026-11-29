@@ -152,17 +152,35 @@ describe("simplified home navigation", () => {
     expect(onSelect).toHaveBeenCalledWith("todo");
 
     const highlights = screen.getByRole("group", { name: "Tamayzak highlights" });
-    fireEvent.click(within(highlights).getByRole("button", { name: "Join the challenge" }));
-    expect(onSelect).toHaveBeenCalledWith("sessions");
-    expect(within(highlights).getByRole("link", { name: "Buy from Houdini" })).toHaveAttribute("href", "https://www.instagram.com/houdini_st0re/");
-    expect(within(highlights).getByRole("region", { name: "Connect Telegram" })).toBeInTheDocument();
+    const premium = within(highlights).getByRole("button", { name: "Premium subscription" });
     const points = within(highlights).getByRole("button", { name: "What can you do with points?" });
-    expect(highlights.firstElementChild).toBe(points);
-    expect(points.querySelector("img")).toHaveAttribute("src", expect.stringContaining("points-guide-lightning.webp"));
-    expect(screen.getByRole("button", { name: "Show card 1 of 5" })).toHaveAttribute("aria-current", "true");
+    expect(highlights.firstElementChild).toBe(premium);
+    expect(premium).toHaveAttribute("data-home-tone", "premium");
+    expect(premium).toHaveTextContent("Weekly 2,000 IQD · Monthly 6,000 IQD");
+    expect(points).toHaveAttribute("data-home-tone", "points");
+    expect(within(highlights).getAllByRole("button")).toHaveLength(3);
+    expect(within(highlights).queryByRole("button", { name: "Join the challenge" })).not.toBeInTheDocument();
+    expect(within(highlights).queryByRole("link", { name: "Buy from Houdini" })).not.toBeInTheDocument();
+    expect(within(highlights).queryByRole("region", { name: "Connect Telegram" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Show card 1 of 3" })).toHaveAttribute("aria-current", "true");
+    expect(screen.getByRole("button", { name: "Show card 3 of 3" })).toBeInTheDocument();
     expect(plan.compareDocumentPosition(highlights) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(highlights.compareDocumentPosition(screen.getByRole("button", { name: "Continue studying" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "What will you finish today?" })).not.toBeInTheDocument();
+  });
+
+  it("opens Premium from the first Arabic highlight and keeps the points and study cards", async () => {
+    const onNav = vi.fn();
+    await act(async () => { render(<Basics language="ar" onChangeLanguage={vi.fn()} onSelect={vi.fn()} onNav={onNav} />); });
+    const highlights = screen.getByRole("group", { name: "عروض تميّزك" });
+    const premium = within(highlights).getByRole("button", { name: "اشتراك بريميوم" });
+    expect(highlights.firstElementChild).toBe(premium);
+    expect(premium).toHaveTextContent("أسبوعي ٢٬٠٠٠ د.ع · شهري ٦٬٠٠٠ د.ع");
+    expect(within(highlights).getByRole("button", { name: "عندي ١٥ دقيقة" })).toBeInTheDocument();
+    expect(within(highlights).getAllByRole("button")).toHaveLength(3);
+    expect(screen.getByRole("button", { name: "عرض البطاقة 1 من 3" })).toHaveAttribute("aria-current", "true");
+    fireEvent.click(premium);
+    expect(onNav).toHaveBeenCalledExactlyOnceWith("premium");
   });
 
   it.each([

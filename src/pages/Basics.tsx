@@ -1475,10 +1475,7 @@ const Basics = ({
             onOpenPointsGuide={() => openDetail("points")}
             quickStudyTitle={quickStudyTitle}
             onOpenQuickStudy={() => openDetail("quickStudy")}
-            onOpenChallenge={() => {
-              try { sessionStorage.setItem("tmz:sessions-entry", "challenge"); } catch { /* ignore */ }
-              navigate("sessions");
-            }}
+            onOpenPremium={() => navigate("premium")}
           />
 
           <AhmedNadawiContestCard language={language} />

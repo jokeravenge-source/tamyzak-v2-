@@ -8,6 +8,15 @@
   --home-gradient-end: #725221;
 }
 
+[data-home-tone="premium"] {
+  --home-card-light: #FFB9AA;
+  --home-card-swatch: #A92542;
+  --home-card-base: #7D223D;
+  --home-card-shadow: #7D223D66;
+  --home-gradient-start: #A7332B;
+  --home-gradient-end: #7D223D;
+}
+
 [data-home-tone="quick-study"] {
   --home-card-light: #9AE7BC;
   --home-card-swatch: #26715F;

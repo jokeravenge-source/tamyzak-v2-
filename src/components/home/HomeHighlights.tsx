@@ -1,11 +1,8 @@
 import FeatureIcon3D from "@/components/ui/FeatureIcon3D";
 import { useLayoutEffect, useRef, useState, type ReactElement } from "react";
-import { ChevronLeft, ChevronRight, Timer, Zap } from "lucide-react";
-import challengeArt from "@/assets/challenge-3d-icon.png";
-import hoodieArt from "@/assets/houdini-hoodie-icon.png";
+import { ChevronLeft, ChevronRight, Crown, Timer, Zap } from "lucide-react";
 import type { AppLanguage } from "@/components/LanguageGate";
-import { TelegramLinkCard } from "@/components/TelegramLinkCard";
-import { HOUDINI_STORE_URL } from "@/lib/storeLinks";
+import { STUDENT_PREMIUM_PLANS } from "../../../supabase/functions/_shared/student-premium-plans";
 import "./homeCards.css";
 
 function getCardOffset(card: Element, start: number, rtl: boolean) {
@@ -24,21 +21,21 @@ function getTrackStart(track: HTMLElement) {
 
 const promoClass = "home-illustrated-card group grid min-h-[8.5rem] grid-cols-[minmax(0,1fr)_37%] items-center gap-2 overflow-hidden rounded-[1.4rem] border px-3.5 py-3 text-start transition-colors focus-visible:!outline-offset-[-3px] sm:min-h-40 sm:gap-3 sm:px-5";
 
-function PromoContent({ art, title, description, artSize = 816 }: { art: string | ReactElement; title: string; description?: string; artSize?: number }) {
+function PromoContent({ art, title, description }: { art: ReactElement; title: string; description?: string }) {
   return (
     <>
       <span className="min-w-0">
         <span className="block text-[clamp(1.125rem,5.4vw,1.625rem)] font-black leading-snug tracking-tight">{title}</span>
         {description && <span className="home-card-muted mt-1.5 block text-[13px] leading-relaxed sm:text-sm">{description}</span>}
       </span>
-      {typeof art === "string" ? <img src={art} alt="" width={artSize} height={artSize} className="aspect-square max-h-32 w-full object-contain drop-shadow-[0_12px_14px_rgba(0,0,0,0.35)] motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover:scale-105" /> : art}
+      {art}
     </>
   );
 }
 
-export default function HomeHighlights({ language, onOpenChallenge, pointsGuideTitle, onOpenPointsGuide, quickStudyTitle, onOpenQuickStudy }: {
+export default function HomeHighlights({ language, onOpenPremium, pointsGuideTitle, onOpenPointsGuide, quickStudyTitle, onOpenQuickStudy }: {
   language: AppLanguage;
-  onOpenChallenge: () => void;
+  onOpenPremium: () => void;
   pointsGuideTitle: string;
   onOpenPointsGuide: () => void;
   quickStudyTitle: string;
@@ -46,12 +43,12 @@ export default function HomeHighlights({ language, onOpenChallenge, pointsGuideT
 }) {
   const isRTL = language === "ar";
   const trackRef = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState({ index: 0, count: 4 });
+  const [position, setPosition] = useState({ index: 0, count: 3 });
 
   useLayoutEffect(() => {
     const track = trackRef.current;
     if (!track) return;
-    const wide = window.matchMedia("(min-width: 640px)");
+    const wide = window.matchMedia("(min-width: 768px)");
     let frame = 0;
 
     const measure = () => {
@@ -67,7 +64,7 @@ export default function HomeHighlights({ language, onOpenChallenge, pointsGuideT
           index = candidate;
         }
       }
-      if (wide.matches || !track.clientWidth) {
+      if (wide.matches || !track.clientWidth || !count) {
         track.style.removeProperty("--highlight-height");
       } else {
         const cardHeight = track.children[index].getBoundingClientRect().height;
@@ -112,23 +109,31 @@ export default function HomeHighlights({ language, onOpenChallenge, pointsGuideT
   };
 
   const Direction = isRTL ? ChevronLeft : ChevronRight;
-  const challengeTitle = isRTL ? "انضم إلى التحدي" : "Join the challenge";
-  const houdiniTitle = isRTL ? "اشتري من هوديني" : "Buy from Houdini";
+  const premiumTitle = isRTL ? "اشتراك بريميوم" : "Premium subscription";
+  const amount = new Intl.NumberFormat(isRTL ? "ar-IQ" : "en-GB");
+  const weeklyPrice = amount.format(STUDENT_PREMIUM_PLANS[0].amountIqd);
+  const monthlyPrice = amount.format(STUDENT_PREMIUM_PLANS[1].amountIqd);
+  const premiumPrices = isRTL
+    ? `أسبوعي ${weeklyPrice} د.ع · شهري ${monthlyPrice} د.ع`
+    : `Weekly ${weeklyPrice} IQD · Monthly ${monthlyPrice} IQD`;
 
   return (
     <section className="mb-3 min-w-0" aria-labelledby="home-highlights-title">
       <div className="mb-2.5 flex items-center justify-between gap-2">
         <h2 id="home-highlights-title" className="text-lg font-black leading-snug tracking-tight sm:text-2xl">{isRTL ? "مختارات تميّزك" : "Tamayzak highlights"}</h2>
-        <span className="flex shrink-0 items-center gap-1 text-xs font-bold text-muted-foreground lg:hidden">
+        <span className="flex shrink-0 items-center gap-1 text-xs font-bold text-muted-foreground md:hidden">
           {isRTL ? "اسحب للمزيد" : "Swipe for more"}<Direction aria-hidden="true" className="size-4" />
         </span>
       </div>
       <div
         ref={trackRef}
-        className="-mx-3 flex h-[var(--highlight-height,auto)] min-w-0 snap-x snap-mandatory items-start gap-2.5 overflow-x-auto overflow-y-hidden overscroll-x-contain scroll-px-3 px-3 pb-2 pt-0.5 [scrollbar-width:none] after:shrink-0 after:basis-[calc(12%_-_0.625rem)] after:content-[''] sm:mx-0 sm:h-auto sm:items-stretch sm:scroll-px-0 sm:px-0 sm:after:basis-[calc(50%_-_0.3125rem)] lg:after:basis-[calc(66.666667%_-_0.208333rem)] [&::-webkit-scrollbar]:hidden [&>*]:min-w-0 [&>*]:shrink-0 [&>*]:basis-[88%] [&>*]:snap-start [&>*]:snap-always sm:[&>*]:basis-[calc(50%_-_0.3125rem)] lg:[&>*]:basis-[calc(33.333333%_-_0.416667rem)]"
+        className="-mx-3 flex h-[var(--highlight-height,auto)] min-w-0 snap-x snap-mandatory items-start gap-2.5 overflow-x-auto overflow-y-hidden overscroll-x-contain scroll-px-3 px-3 pb-2 pt-0.5 [scrollbar-width:none] md:mx-0 md:grid md:h-auto md:grid-cols-3 md:items-stretch md:overflow-visible md:px-0 md:pb-0 [&::-webkit-scrollbar]:hidden [&>*]:min-w-0 [&>*]:shrink-0 [&>*]:basis-[88%] [&>*]:snap-start [&>*]:snap-always [&>*:last-child]:snap-end"
         role="group"
         aria-label={isRTL ? "عروض تميّزك" : "Tamayzak highlights"}
       >
+        <button type="button" data-home-tone="premium" onClick={onOpenPremium} className={promoClass} aria-label={premiumTitle}>
+          <PromoContent art={<FeatureIcon3D icon={Crown} />} title={premiumTitle} description={premiumPrices} />
+        </button>
         <button type="button" id="points-details-trigger" data-home-tone="points" onClick={onOpenPointsGuide} className={promoClass} aria-label={pointsGuideTitle}>
           <PromoContent
             art={
@@ -149,15 +154,8 @@ export default function HomeHighlights({ language, onOpenChallenge, pointsGuideT
             description={isRTL ? "اختار المادة والفصل وابدأ المراجعة" : "Choose a subject and chapter to review"}
           />
         </button>
-        <button type="button" data-home-tone="challenge" onClick={onOpenChallenge} className={promoClass} aria-label={challengeTitle}>
-          <PromoContent art={challengeArt} title={challengeTitle} description={isRTL ? "اختبر مستواك وتنافس ويّه طلاب تميّزك" : "Test your skills against other Tamayzak students"} />
-        </button>
-        <a href={HOUDINI_STORE_URL} target="_blank" rel="noopener noreferrer" data-home-tone="houdini" className={promoClass} aria-label={houdiniTitle}>
-          <PromoContent art={hoodieArt} title={houdiniTitle} description={isRTL ? "اطلب هودي تميّزك من هوديني على إنستغرام" : "Order your Tamayzak hoodie from Houdini on Instagram"} />
-        </a>
-        <TelegramLinkCard language={language} source="home" variant="home" />
       </div>
-      <div className="flex justify-center" role="group" aria-label={isRTL ? "اختيار بطاقة" : "Choose a highlight card"}>
+      <div className="flex justify-center md:hidden" role="group" aria-label={isRTL ? "اختيار بطاقة" : "Choose a highlight card"}>
         {Array.from({ length: position.count }, (_, index) => (
           <button
             type="button"
