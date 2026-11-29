@@ -281,3 +281,46 @@ it("holds an incoming cheer until the recipient returns to the tab", () => {
     visibility.mockRestore();
   }
 });
+
+
+it("animates taps without replacing the saved avatar and keeps the status toggle", async () => {
+  backend.row = { gender: "female", character: { variant: 16, accessory: "crown" } };
+  open();
+  const button = await screen.findByRole("button", { name: "Your study status" });
+  const sprite = button.querySelector(".student-character__sprite");
+  const crown = button.querySelector('[data-avatar-accessory="crown"]');
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  fireEvent.click(button);
+  expect(button).toHaveAttribute("aria-expanded", "false");
+  expect(button).toHaveAttribute("data-tapped", "true");
+  const first = button.querySelector(".student-character__tap-fx");
+  expect(first).toBeInTheDocument();
+  fireEvent.click(button);
+  expect(button).toHaveAttribute("aria-expanded", "true");
+  expect(button.querySelector(".student-character__tap-fx")).not.toBe(first);
+  expect(button.querySelector(".student-character__sprite")).toBe(sprite);
+  expect(button.querySelector('[data-avatar-accessory="crown"]')).toBe(crown);
+  act(() => vi.advanceTimersByTime(850));
+  expect(button.querySelector(".student-character__tap-fx")).toBeNull();
+  expect(button).not.toHaveAttribute("data-tapped");
+});
+
+it("shows break and pause effects only for their matching study states", async () => {
+  backend.row = { gender: "male", character: { variant: 1 } };
+  open();
+  const button = await screen.findByRole("button", { name: "Your study status" });
+  const setTimer = (state: object) => act(() => {
+    localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify({ userId: "student", subject: "physics", started: true, ...state }));
+    notifyStudyTimerChanged();
+  });
+  setTimer({ running: false });
+  expect(button.querySelector(".student-character__extra--paused")).toBeInTheDocument();
+  expect(button.querySelector(".student-character__extra--rest")).toBeNull();
+  setTimer({ pomodoro: true, phase: "rest", restEndsAt: Date.now() + 30_000 });
+  expect(button.querySelector(".student-character__extra--rest")).toBeInTheDocument();
+  expect(button.querySelector(".student-character__extra--paused")).toBeNull();
+  setTimer({ running: true });
+  expect(button.querySelector(".student-character__focus-glint")).toBeInTheDocument();
+  expect(button.querySelector(".student-character__extra--rest")).toBeNull();
+  expect(button.querySelector(".character-avatar__book")).toBeInTheDocument();
+});
