@@ -524,3 +524,92 @@
   65% { opacity: 1; transform: translate(0,-1px) scale(1.025,1.04); }
   100% { opacity: 1; transform: none; }
 }
+
+
+/* Desktop-pet presentation: free-standing artwork, no circular icon container.
+   Only the floating companion is enlarged; profile and study-room avatars
+   continue to use their existing sizes. */
+.student-character {
+  --pet-scale: 1;
+  --pet-size: 112px;
+  gap: 5px;
+}
+.student-character .student-character__button,
+.student-character:is([data-study-status="solving"], [data-study-status="bored"]) .student-character__button,
+.student-character .student-character__button[data-tapped] {
+  width: var(--pet-size);
+  height: var(--pet-size);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+.student-character__pet-scale {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 112px;
+  height: 112px;
+  display: grid;
+  place-items: center;
+  transform: translateX(-50%) scale(var(--pet-scale));
+  transform-origin: center bottom;
+}
+.student-character__pet-scale::before {
+  position: absolute;
+  bottom: 4%;
+  left: 21%;
+  right: 21%;
+  height: 9%;
+  content: "";
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgb(15 23 42 / .24), transparent 74%);
+  pointer-events: none;
+}
+.student-character__pet-scale .student-character__sprite {
+  width: 112px;
+  height: 112px;
+  filter: drop-shadow(0 3px 2px rgb(15 23 42 / .14));
+}
+/* Existing pen and sigh art was fitted to a 52px sprite. Keep its percentage
+   anchor point, and enlarge its local drawing without moving the grip. */
+.student-character__pet-scale .student-character__writing {
+  scale: 2.153846;
+  transform-origin: 0 0;
+}
+.student-character__pet-scale .student-character__sigh {
+  scale: 2.153846;
+  transform-origin: 0 0;
+}
+.student-character__pet-scale .student-character__thought {
+  top: 1px;
+  bottom: auto;
+  left: 82%;
+  z-index: 8;
+}
+.student-character__pet-scale .student-character__extra {
+  top: 3px;
+  right: 0;
+}
+.student-character__pet-scale .student-character__cheer {
+  top: 2px;
+  right: 4px;
+}
+.student-character .student-character__message {
+  max-width: min(160px, 43vw);
+  overflow-wrap: anywhere;
+}
+.student-character__pet-scale .student-character__tap-fx i:nth-child(1){--tap-x:-48px;--tap-y:-30px}
+.student-character__pet-scale .student-character__tap-fx i:nth-child(2){--tap-x:40px;--tap-y:-42px}
+.student-character__pet-scale .student-character__tap-fx i:nth-child(3){--tap-x:46px;--tap-y:14px}
+@media (max-width: 380px) {
+  .student-character { --pet-size: 96px; --pet-scale: .857143; }
+  .student-character .student-character__message { max-width: 40vw; }
+}
+@media (min-width: 768px) {
+  .student-character { --pet-size: 148px; --pet-scale: 1.321429; }
+}
+@media (max-height: 480px) {
+  .student-character { --pet-size: 88px; --pet-scale: .785714; }
+}
