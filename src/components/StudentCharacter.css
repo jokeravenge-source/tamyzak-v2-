@@ -495,3 +495,32 @@
   32%,52%{transform:translate(-27%,-25%) rotate(-12deg)}
   42%,64%{transform:translate(-55%,-30%) rotate(-33deg)}
 }
+
+
+/* Spring-like entrance for the floating student. Runs once on mount, not on
+   timer ticks or status changes. The existing inner pose animations keep
+   running independently, with accessories attached to the same avatar. */
+@media (prefers-reduced-motion: no-preference) {
+  .student-character__button {
+    transform-origin: 50% 100%;
+    animation: student-character-screen-entrance 820ms linear backwards;
+  }
+  .student-character__message {
+    transform-origin: left bottom;
+    animation: student-character-bubble-reveal 440ms cubic-bezier(.18,.8,.24,1) 110ms backwards;
+  }
+}
+@keyframes student-character-screen-entrance {
+  0% { opacity: 0; transform: translateY(28px) rotate(-13deg) scale(.48,.62); }
+  18% { opacity: 1; transform: translateY(10px) rotate(-8deg) scale(.76,.85); }
+  36% { transform: translateY(-9px) rotate(5deg) scale(1.07,1.12); }
+  51% { transform: translateY(1px) rotate(-3deg) scale(1.07,.92); }
+  67% { transform: translateY(-3px) rotate(2deg) scale(.98,1.045); }
+  81% { transform: translateY(0) rotate(-1deg) scale(1.015,.985); }
+  92%, 100% { opacity: 1; transform: none; }
+}
+@keyframes student-character-bubble-reveal {
+  0% { opacity: 0; transform: translate(-7px,7px) scale(.75,.66); }
+  65% { opacity: 1; transform: translate(0,-1px) scale(1.025,1.04); }
+  100% { opacity: 1; transform: none; }
+}
