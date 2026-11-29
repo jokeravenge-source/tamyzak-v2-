@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { BookOpen, Check, Palette } from "lucide-react";
+import { RoomScene } from "./StudyRoomScene";
 import "./StudyLounge.css";
 
 export type LoungeState = "focus" | "break" | "idle";
@@ -55,14 +56,14 @@ function JoinedLoungeView({ language, storageKey, children }: {
         <div className="tmz-theme-options" role="group" aria-label={ar ? "اختيار ثيم الغرفة" : "Choose room theme"}>
           {LOUNGE_THEMES.map(option => <button key={option.id} type="button" aria-pressed={theme === option.id} onClick={() => selectTheme(option.id)}
             className="tmz-theme-option rounded-xl border border-border p-1.5 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-            <span className="tmz-theme-swatch" data-room-theme={option.id} aria-hidden="true"><i/><b/><em/>{theme === option.id && <Check size={15} className="tmz-theme-selected"/>}</span>
+            <span className="tmz-theme-swatch tmz-theme-swatch--scene" data-room-theme={option.id} aria-hidden="true"><RoomScene theme={option.id} preview/>{theme === option.id && <Check size={15} className="tmz-theme-selected"/>}</span>
             <span className="block px-0.5 pt-1 text-xs font-semibold leading-snug">{option[language]}</span>
           </button>)}
         </div>
       </div>}
     </div>
-    <div className="tmz-lounge" data-room-theme={theme}>
-      <LoungeScenery language={language} />
+    <div className="tmz-lounge tmz-lounge--architecture" data-room-theme={theme}>
+      <div className="tmz-architectural-backdrop"><RoomScene theme={theme}/></div>
       {children}
     </div>
   </div>;
@@ -85,6 +86,7 @@ export function LoungeDesk({ state, children }: { state: LoungeState; children: 
     <div className="tmz-desk-lamp" aria-hidden="true"/>
     <div className="tmz-desk-avatar">{children}</div>
     <div className="tmz-desk-front" aria-hidden="true"/>
+    <div className="tmz-desk-detail" aria-hidden="true"><i/><i/><i/></div>
     <div className="tmz-desk-top" aria-hidden="true"/>
     {state === "break" ? <div className="tmz-desk-cup" aria-hidden="true"/> : <div className="tmz-desk-books" aria-hidden="true"/>}
   </div>;
