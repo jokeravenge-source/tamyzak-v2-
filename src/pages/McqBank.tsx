@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useCharacterPractice } from "@/hooks/useCharacterPractice";
+import { notifyCharacterAnswer, useCharacterPractice } from "@/hooks/useCharacterPractice";
 import confetti from "canvas-confetti";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -314,6 +314,7 @@ export default function McqBank({ language, onBack }: { language: AppLanguage; o
       });
     };
     const trackPractice = (correct: boolean) => {
+      notifyCharacterAnswer(correct);
       const chapterNumber = resolveMcqChapter(current)?.n ?? current.chapter;
       void recordTopicPractice({
         subject: current.subject,
