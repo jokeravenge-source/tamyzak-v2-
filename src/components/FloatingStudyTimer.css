@@ -1,0 +1,35 @@
+.tmz-pet-timer-overlay {
+  position:fixed; left:max(.65rem,env(safe-area-inset-left)); bottom:calc(var(--nav-safe,4.5rem) + .65rem);
+  z-index:80; width:min(220px,calc(100vw - 1.3rem)); pointer-events:none;
+}
+.tmz-pet-timer {
+  box-sizing:border-box; position:relative; width:100%; padding:10px 9px;
+  color:#f9f8ff; background:linear-gradient(145deg,#292541,#17152a); border:1px solid #8f85bf55;
+  border-radius:20px; text-align:center; font:13px/1.4 system-ui,sans-serif; pointer-events:auto;
+  box-shadow:0 10px 35px #17152a35;
+}
+.tmz-pet-timer-caption { font-size:11px; font-weight:650; color:#a7f3d0; padding-inline:12px; overflow-wrap:anywhere; }
+.tmz-pet-timer[data-phase="rest"] .tmz-pet-timer-caption { color:#facc80; }
+.tmz-pet-timer[data-phase="paused"] .tmz-pet-timer-caption { color:#c4bfdc; }
+.tmz-pet-timer-clock { font:bold clamp(26px,10vw,38px)/1.2 monospace; font-variant-numeric:tabular-nums; margin:4px 0 0; }
+.tmz-pet-timer-avatar { width:108px;height:108px;position:relative;display:grid;place-items:center;margin:0 auto 2px;transform-origin:50% 90%; }
+.tmz-pet-timer-avatar::before { content:"";position:absolute;bottom:4px;left:20%;right:20%;height:9px;background:radial-gradient(ellipse,#0006,transparent 72%);border-radius:50%; }
+.tmz-pet-timer-actions { display:flex;gap:6px;justify-content:center; }
+.tmz-pet-timer button { box-sizing:border-box;cursor:pointer;font:inherit;color:inherit; }
+.tmz-pet-timer-actions button { display:flex;align-items:center;justify-content:center;gap:5px;flex:1;min-height:36px;padding:6px 4px;border:1px solid #9186c066;border-radius:10px;background:#403761;font-size:11px;font-weight:700; }
+.tmz-pet-timer-actions button:disabled { opacity:.45;cursor:default; }
+.tmz-pet-timer button:focus-visible { outline:2px solid #d4c9ff;outline-offset:2px; }
+.tmz-pet-timer-close { position:absolute;top:5px;inset-inline-end:5px;display:grid;place-items:center;width:26px;height:26px;border:0;background:transparent;color:#c4bfdc; }
+.tmz-pet-timer-pop { margin-top:7px;min-height:30px;padding:5px 8px;border:0;border-radius:8px;background:#ffffff14;font-size:11px; }
+.tmz-pet-timer-notice { margin:5px 0 0;color:#e9d6b7;font-size:10px; }
+@media(prefers-reduced-motion:no-preference) {
+  .tmz-pet-timer[data-phase="focus"] .tmz-pet-timer-avatar { animation:tmz-pet-timer-breathe 4.5s ease-in-out infinite; }
+  .tmz-pet-timer[data-phase="rest"] .tmz-pet-timer-avatar { animation:tmz-pet-timer-rest 5s ease-in-out infinite; }
+}
+@keyframes tmz-pet-timer-breathe { 0%,100%{transform:none}50%{transform:translateY(-2px) scale(1,1.025)} }
+@keyframes tmz-pet-timer-rest { 0%,100%{transform:none}50%{transform:translateY(-2px) rotate(3deg)} }
+/* The active study widget replaces the normal pet, except when it needs
+   to deliver a quiz reaction. In that case keep the quiz pet on the left. */
+body:has(.tmz-pet-timer-overlay) .student-character:not([data-study-status="solving"]):not([data-answer-reaction]) { display:none; }
+body:has(.student-character[data-study-status="solving"],.student-character[data-answer-reaction]) .tmz-pet-timer-overlay { left:auto;right:max(.65rem,env(safe-area-inset-right));width:min(195px,48vw); }
+@media(max-height:500px) { .tmz-pet-timer-overlay .tmz-pet-timer-avatar{height:84px;transform:scale(.76);transform-origin:center top;margin-bottom:0} .tmz-pet-timer-overlay .tmz-pet-timer{padding:6px} }
