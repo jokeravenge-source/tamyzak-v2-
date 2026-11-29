@@ -33,18 +33,18 @@ export default function AhmedNadawiLeaderboard({ language, completed = false, cu
   return <section className="space-y-4 text-start" aria-label={heading}>
     {mine && <div role="status" className="rounded-2xl border border-amber-200/40 bg-amber-100/10 p-5 text-center">
       <Trophy aria-hidden="true" className="mx-auto mb-2 h-8 w-8 text-amber-200" />
-      <p className="text-sm font-bold text-amber-100">{ar ? "مركزك الحالي" : "Your current rank"}</p>
+      <p className="text-sm font-bold text-amber-100">{ar ? "مركزك النهائي" : "Your final rank"}</p>
       <p className="my-2 text-5xl font-black tabular-nums" dir="ltr">#{mine.rank}</p>
       <p className="text-sm text-blue-100">{ar ? "نقاطك" : "Your score"}: {mine.score} · {ar ? "وقتك" : "Your time"}: <span dir="ltr" className="inline-block font-mono">{formatNadawiDuration(mine.elapsed_ms, true)}</span></p>
     </div>}
     <h3 className="font-bold">{heading}</h3>
-    <p className="text-xs leading-6 text-blue-200">{ar ? "النقاط الأعلى أولاً، ثم الوقت الأقل. إذا تساوت النقاط والوقت تماماً يتشاركون المركز. الترتيب يتحدّث كل ١٥ ثانية ويتغيّر مع نتائج الطلاب." : "Score first, then faster time. Exactly equal score and time share the same rank. Standings refresh every 15 seconds and can change as students finish."}</p>
+    <p className="text-xs leading-6 text-blue-200">{ar ? "النقاط الأعلى أولاً، ثم الوقت الأقل. إذا تساوت النقاط والوقت تماماً يتشاركون المركز. انتهت المسابقة والنتائج محفوظة." : "Score first, then faster time. Exactly equal score and time share the same rank. The competition has ended and results are saved."}</p>
     {error ? <div role="alert" className="space-y-2 text-sm text-amber-100">
       <p>{error.includes("AUTH_REQUIRED") ? (ar ? "سجّل دخولك حتى تشوف ترتيب المسابقة." : "Sign in to view the competition leaderboard.") : (ar ? "تعذّر تحديث الترتيب. راح نعيد المحاولة تلقائياً." : "Could not update the standings. We will retry automatically.")}</p>
       {rankings !== null && <p>{ar ? "المعروض هو آخر ترتيب تم تحميله." : "Showing the last loaded standings."}</p>}
       <button type="button" className="min-h-11 rounded-xl border border-white/25 px-4 py-2 font-bold hover:bg-white/10" onClick={() => setRefresh((value) => value + 1)}>{ar ? "إعادة المحاولة" : "Retry leaderboard"}</button>
     </div> : rankings === null ? <p role="status" className="flex items-center gap-2 text-sm text-blue-100"><Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />{ar ? "جاري تحميل مركزك والترتيب…" : "Loading your rank and standings…"}</p> : null}
-    {rankings !== null && !error && !mine && <p className="text-sm leading-7 text-blue-100">{completed ? (ar ? "نتيجتك محفوظة، ننتظر تحديث مركزك بالترتيب." : "Your result is saved. Waiting for your rank to update.") : (rankings.length === 0 ? (ar ? "بعد ماكو نتائج مكتملة. أول ما يكمل الطلاب تظهر مراكزهم هنا." : "No completed results yet. Students appear here once they finish.") : (ar ? "كمّل المسابقة حتى يظهر مركزك هنا." : "Finish the competition to see your rank here."))}</p>}
+    {rankings !== null && !error && !mine && <p className="text-sm leading-7 text-blue-100">{completed ? (ar ? "نتيجتك محفوظة، ننتظر تحديث مركزك بالترتيب." : "Your result is saved. Waiting for your rank to update.") : (rankings.length === 0 ? (ar ? "لا توجد نتائج مكتملة لهذا المنهج." : "No completed results for this curriculum.") : (ar ? "لا توجد نتيجة مسجلة لحسابك." : "No result is recorded for your account."))}</p>}
     {!!rankings?.length && <div className="overflow-x-auto"><table className="w-full text-start text-sm">
       <caption className="pb-2 text-start text-xs text-blue-200">{ar ? "أفضل ٢٠ متسابق، ونتيجتك حتى لو خارجهم" : "Top 20 students, plus your result even if outside the top 20"}</caption>
       <thead><tr className="border-b border-white/20"><th scope="col" className="p-2">#</th><th scope="col" className="p-2">{ar ? "الطالب" : "Student"}</th><th scope="col" className="p-2">{ar ? "النقاط" : "Score"}</th><th scope="col" className="p-2">{ar ? "الوقت" : "Time"}</th></tr></thead>
