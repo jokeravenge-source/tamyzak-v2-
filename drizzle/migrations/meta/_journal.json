@@ -582,6 +582,13 @@
       "when": 1795966200000,
       "tag": "0082_ahmed_nadawi_chemistry_contest",
       "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1795966200001,
+      "tag": "0083_ahmed_nadawi_contest_release",
+      "breakpoints": true
     }
   ]
 }
