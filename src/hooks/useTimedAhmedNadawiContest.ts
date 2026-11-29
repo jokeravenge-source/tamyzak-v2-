@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { answerTimedNadawi, getTimedNadawiState, startTimedNadawi, type TimedNadawiState, type AhmedCurriculum } from "@/lib/ahmedNadawiContestApi";
 
 type Reply = { state: TimedNadawiState; clockOffset: number };
-export function useTimedAhmedNadawiContest(curriculum: AhmedCurriculum, adminTest = false) {
+export function useTimedAhmedNadawiContest(curriculum: AhmedCurriculum | null, adminTest = false) {
   const [state, setState] = useState<TimedNadawiState | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -25,8 +25,8 @@ export function useTimedAhmedNadawiContest(curriculum: AhmedCurriculum, adminTes
     } finally { busy.current = false; if (alive.current) setPending(false); }
   }, []);
   const refresh = useCallback(() => perform(() => getTimedNadawiState(adminTest)), [perform, adminTest]);
-  const start = useCallback(() => perform(() => startTimedNadawi(curriculum, adminTest)), [perform, adminTest, curriculum]);
-  const restart = useCallback(() => adminTest ? perform(() => startTimedNadawi(curriculum, true, true)) : Promise.resolve(), [perform, adminTest, curriculum]);
+  const start = useCallback(() => curriculum ? perform(() => startTimedNadawi(curriculum, adminTest)) : Promise.resolve(), [perform, adminTest, curriculum]);
+  const restart = useCallback(() => adminTest && curriculum ? perform(() => startTimedNadawi(curriculum, true, true)) : Promise.resolve(), [perform, adminTest, curriculum]);
   const submit = useCallback((answer: string | null) => {
     const current = stateRef.current;
     if (current?.status !== "active") return Promise.resolve();
@@ -39,7 +39,7 @@ export function useTimedAhmedNadawiContest(curriculum: AhmedCurriculum, adminTes
     return () => { alive.current = false; document.removeEventListener("visibilitychange", visible); };
   }, [refresh]);
   useEffect(() => {
-    if (state?.status !== "active") return;
+    if (state?.status !== "active" && state?.status !== "not_started") return;
     const timer = setInterval(() => {
       const local = Date.now(); setNow(local);
       const current = stateRef.current;
@@ -50,7 +50,7 @@ export function useTimedAhmedNadawiContest(curriculum: AhmedCurriculum, adminTes
     return () => clearInterval(timer);
   }, [state?.status, submit]);
   const serverNow = now + offset.current;
-  return { state, pending, error, refresh, start, restart, submit,
+  return { state, pending, error, refresh, start, restart, submit, serverNow,
     seconds: state?.status === "active" ? Math.max(0, Math.min(60, Math.ceil((Date.parse(state.deadline_at) - serverNow) / 1000))) : 0,
     elapsed: state?.status === "active" ? Math.max(0, serverNow - Date.parse(state.started_at)) : state?.status === "completed" ? state.elapsed_ms : 0 };
 }
