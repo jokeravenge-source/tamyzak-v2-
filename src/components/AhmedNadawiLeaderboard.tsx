@@ -49,7 +49,7 @@ export default function AhmedNadawiLeaderboard({ language, completed = false, cu
       <caption className="pb-2 text-start text-xs text-blue-200">{ar ? "أفضل ٢٠ متسابق، ونتيجتك حتى لو خارجهم" : "Top 20 students, plus your result even if outside the top 20"}</caption>
       <thead><tr className="border-b border-white/20"><th scope="col" className="p-2">#</th><th scope="col" className="p-2">{ar ? "الطالب" : "Student"}</th><th scope="col" className="p-2">{ar ? "النقاط" : "Score"}</th><th scope="col" className="p-2">{ar ? "الوقت" : "Time"}</th></tr></thead>
       <tbody>{rankings.map((row, index) => <tr key={index} className={`border-b border-white/10 ${row.is_me ? "bg-cyan-200/15 font-bold" : ""}`}>
-        <td className="p-2">{row.rank}</td><td className="max-w-36 break-words p-2">{row.display_name}{row.is_me ? (ar ? " (أنت)" : " (you)") : ""}</td><td className="p-2" dir="ltr">{row.score}/17</td><td dir="ltr" className="whitespace-nowrap p-2 font-mono text-xs">{formatNadawiDuration(row.elapsed_ms, true)}</td>
+        <td className="p-2">{row.rank}</td><td className="max-w-36 break-words p-2">{row.display_name}{row.is_me ? (ar ? " (أنت)" : " (you)") : ""}</td><td className="p-2" dir="ltr">{row.score}/20</td><td dir="ltr" className="whitespace-nowrap p-2 font-mono text-xs">{formatNadawiDuration(row.elapsed_ms, true)}</td>
       </tr>)}</tbody>
     </table></div>}
   </section>;
