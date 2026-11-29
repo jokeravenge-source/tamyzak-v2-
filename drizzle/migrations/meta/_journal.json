@@ -610,6 +610,13 @@
       "when": 1795968247000,
       "tag": "0086_ahmed_nadawi_numerical_question_time",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1795968681000,
+      "tag": "0087_ahmed_nadawi_twenty_minute_problems",
+      "breakpoints": true
     }
   ]
 }
