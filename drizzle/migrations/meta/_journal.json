@@ -575,6 +575,13 @@
       "when": 1795888384250,
       "tag": "0081_apply_pending_mutamayiz_budget",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1795966200000,
+      "tag": "0082_ahmed_nadawi_chemistry_contest",
+      "breakpoints": true
     }
   ]
 }
