@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowUpLeft, ArrowUpRight, FlaskConical, Clock3, Trophy, ShieldCheck } from "lucide-react";
+import { ArrowUpLeft, ArrowUpRight, FlaskConical, LockKeyhole, Trophy, ShieldCheck } from "lucide-react";
 import type { AppLanguage } from "./LanguageGate";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "./ui/dialog";
 import AhmedNadawiContest from "./AhmedNadawiContest";
@@ -25,7 +25,7 @@ export default function AhmedNadawiContestCard({ language }: { language: AppLang
     <DialogTrigger asChild>
       <button type="button" aria-label={title} dir={ar ? "rtl" : "ltr"} className="group relative mb-5 flex w-full items-center gap-4 overflow-hidden rounded-3xl border border-emerald-300/30 bg-gradient-to-br from-[#103447] via-[#17576a] to-[#298c83] p-4 text-start text-white shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 sm:p-6">
         <span aria-hidden="true" className="relative grid h-24 w-24 shrink-0 place-items-center rounded-3xl border border-emerald-200/30 bg-emerald-200/15 shadow-inner sm:h-32 sm:w-32"><FlaskConical className="h-14 w-14 text-emerald-100 drop-shadow-lg sm:h-20 sm:w-20" strokeWidth={1.5}/></span>
-        <span className="min-w-0 flex-1"><span className="mb-2 inline-flex rounded-full bg-white/15 px-2.5 py-1 text-xs font-bold text-emerald-100">{ar ? "تحدّي الكيمياء • الفصل الثاني" : "Chemistry challenge · Chapter 2"}</span><span dir="rtl" className="block text-lg font-black leading-8 sm:text-2xl">{title}</span><span className="mt-2 flex items-center gap-1.5 text-xs text-emerald-100 sm:text-sm"><Clock3 className="h-4 w-4 shrink-0"/>{ar ? "اليوم ٨:٣٠ مساءً بتوقيت بغداد • ٢٠ سؤال" : "29 Nov · 8:30 PM Baghdad time · 20 questions"}</span></span>
+        <span className="min-w-0 flex-1"><span className="mb-2 inline-flex rounded-full bg-white/15 px-2.5 py-1 text-xs font-bold text-emerald-100">{ar ? "تحدّي الكيمياء • الفصل الثاني" : "Chemistry challenge · Chapter 2"}</span><span dir="rtl" className="block text-lg font-black leading-8 sm:text-2xl">{title}</span><span className="mt-2 flex items-center gap-1.5 text-xs text-emerald-100 sm:text-sm"><LockKeyhole className="h-4 w-4 shrink-0"/>{ar ? "انتهت المسابقة • عرض النتائج" : "Competition ended · View results"}</span></span>
         <Arrow className="hidden h-9 w-9 shrink-0 rounded-full bg-white/10 p-2 sm:block" aria-hidden="true"/>
       </button>
     </DialogTrigger>
