@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import AhmedNadawiContest from "./AhmedNadawiContest";
-import { AHMED_CONTEST_START } from "@/lib/ahmedNadawiContestApi";
+import { AHMED_CONTEST_START, AHMED_CONTEST_END } from "@/lib/ahmedNadawiContestApi";
 const mock = vi.hoisted(() => ({ now: 0, start: vi.fn(), selected: null as "ar" | "en" | null }));
 vi.mock("@/hooks/useTimedAhmedNadawiContest", () => ({
   useTimedAhmedNadawiContest: (curriculum: "ar" | "en" | null) => {
@@ -30,6 +30,19 @@ it("never defaults the question language and leaves admin tests open before rele
   expect(screen.getByRole("button", { name: "Choose a curriculum first" })).toBeDisabled();
   fireEvent.click(screen.getByRole("button", { name: "المنهج العربي" }));
   expect(mock.selected).toBe("ar");
+  fireEvent.click(screen.getByRole("button", { name: "Start test" }));
+  expect(mock.start).toHaveBeenCalledTimes(1);
+});
+
+it("closes student entry at the requested cutoff but leaves isolated admin previews available", () => {
+  mock.now = AHMED_CONTEST_END;
+  const view = render(<AhmedNadawiContest language="en" />);
+  expect(screen.getByText("Competition ended")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Start challenge" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "English curriculum" })).toBeNull();
+  expect(mock.start).not.toHaveBeenCalled();
+  view.rerender(<AhmedNadawiContest language="en" adminTest />);
+  fireEvent.click(screen.getByRole("button", { name: "English curriculum" }));
   fireEvent.click(screen.getByRole("button", { name: "Start test" }));
   expect(mock.start).toHaveBeenCalledTimes(1);
 });
