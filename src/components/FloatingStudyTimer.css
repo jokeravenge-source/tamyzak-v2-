@@ -1,4 +1,4 @@
-/* Free-standing study pet. Only the small HUD and its controls use glass. */
+/* Compact floating clock; the regular student avatar is independent. */
 .tmz-pet-timer-overlay {
   position:fixed; left:max(.65rem,env(safe-area-inset-left)); bottom:calc(var(--nav-safe,4.5rem) + .65rem);
   z-index:80; width:min(218px,calc(100vw - 1.3rem)); pointer-events:none;
@@ -9,7 +9,7 @@
   --pet-muted:#47566b;
   --pet-outline:rgb(100 116 139 / .20);
   --pet-status:#177653;
-  box-sizing:border-box; position:relative; width:100%; padding:3px 4px 0;
+  box-sizing:border-box; position:relative; width:100%; padding:3px 4px;
   display:flex; flex-direction:column; align-items:center; gap:5px;
   color:var(--pet-ink); background:transparent; border:0;
   text-align:center; font:13px/1.4 system-ui,sans-serif; pointer-events:none;
@@ -50,20 +50,10 @@
 .tmz-pet-timer-actions button:disabled { opacity:.65; cursor:default; }
 .tmz-pet-timer button:focus-visible { outline:2px solid #6c8ce0; outline-offset:2px; }
 @media(hover:hover) { .tmz-pet-timer-actions button:not(:disabled):hover { transform:translateY(-1px); box-shadow:0 4px 12px rgb(15 23 42 / .16); } }
-.tmz-pet-timer-avatar { width:136px;height:136px;position:relative;display:grid;place-items:center;margin:1px auto 0;transform-origin:50% 90%; filter:drop-shadow(0 3px 3px rgb(15 23 42 / .13)); }
-.tmz-pet-timer-avatar::before { content:"";position:absolute;bottom:4px;left:24%;right:24%;height:8px;background:radial-gradient(ellipse,#0003,transparent 74%);border-radius:50%; }
 .tmz-pet-timer-notice { box-sizing:border-box; max-width:100%; margin:0; padding:5px 9px; background:var(--pet-glass); border-radius:10px; color:var(--pet-ink); font-size:10px; }
-@media(prefers-reduced-motion:no-preference) {
-  .tmz-pet-timer[data-phase="focus"] .tmz-pet-timer-avatar { animation:tmz-pet-timer-breathe 4.5s ease-in-out infinite; }
-  .tmz-pet-timer[data-phase="rest"] .tmz-pet-timer-avatar { animation:tmz-pet-timer-rest 5s ease-in-out infinite; }
-}
-@keyframes tmz-pet-timer-breathe { 0%,100%{transform:none}50%{transform:translateY(-2px) scale(1,1.025)} }
-@keyframes tmz-pet-timer-rest { 0%,100%{transform:none}50%{transform:translateY(-2px) rotate(3deg)} }
-/* Preserve answer reactions from the regular student character. */
-body:has(.tmz-pet-timer-overlay) .student-character:not([data-study-status="solving"]):not([data-answer-reaction]) { display:none; }
-body:has(.student-character[data-study-status="solving"],.student-character[data-answer-reaction]) .tmz-pet-timer-overlay { left:auto;right:max(.65rem,env(safe-area-inset-right));width:min(195px,48vw); }
+/* Keep the regular student avatar and floating clock on opposite sides. */
+body:has(.student-character) .tmz-pet-timer-overlay { left:auto;right:max(.65rem,env(safe-area-inset-right));width:min(218px,calc(100vw - 1.3rem)); }
 @media(max-height:500px) {
-  .tmz-pet-timer-overlay .tmz-pet-timer-avatar { zoom:.75; }
   .tmz-pet-timer-overlay .tmz-pet-timer { gap:3px; }
   .tmz-pet-timer-overlay .tmz-pet-timer-hud { padding:4px 10px; }
 }
