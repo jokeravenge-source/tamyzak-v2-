@@ -6,7 +6,7 @@ import type { AppLanguage } from "./LanguageGate";
 import UsageIntroGate from "./UsageIntroGate";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "./ui/dialog";
 import { STUDY_ROOM_CHEER_RECEIVED, type StudyRoomCheerEvent } from "@/hooks/useStudyRoomActivity";
-import { useIsCharacterPracticing } from "@/hooks/useCharacterPractice";
+import { CHARACTER_ANSWER_EVENT, useIsCharacterPracticing } from "@/hooks/useCharacterPractice";
 import { useStudyStatus } from "@/hooks/useStudyStatus";
 import { getCharacterPenGrip, getCharacterSighPosition } from "@/lib/characterAccessoryFit";
 import { PROFILE_CHARACTER_CHANGED, loadProfileCharacter, saveInitialProfileCharacter, type ProfileCharacter } from "@/lib/profileCharacter";
@@ -28,6 +28,8 @@ const copy = {
       paused: "من تصير جاهز، نكمّل سوا.",
       bored: "شنو رأيك نراجع كم بطاقة؟",
       cheer: "وصلنا تشجيع! يلا نكمل.",
+      correct: "عاشت إيدك! جواب صحيح، استمر!",
+      incorrect: "عادي، نتعلم من الخطأ. راجع الجواب ونكمل!",
     },
   },
   en: {
@@ -44,6 +46,8 @@ const copy = {
       paused: "Ready when you are. Let’s keep going.",
       bored: "How about reviewing a few flashcards?",
       cheer: "We got a cheer! Let’s keep going.",
+      correct: "You got it! Great work, keep going!",
+      incorrect: "Mistakes help us learn. Review the answer and keep going!",
     },
   },
 } as const;
@@ -104,6 +108,21 @@ function CharacterStatus({ userId, character, language }: { userId: string; char
   const [open, setOpen] = useState(true);
   const [cheer, setCheer] = useState(0);
   const [tap, setTap] = useState(0);
+  const [answer, setAnswer] = useState<{ kind: "correct" | "incorrect"; id: number } | null>(null);
+  const answerSequence = useRef(0);
+  useEffect(() => {
+    let timeout: number | undefined;
+    const onAnswer = (event: Event) => {
+      const correct = (event as CustomEvent<{ correct?: unknown }>).detail?.correct;
+      if (typeof correct !== "boolean") return;
+      window.clearTimeout(timeout);
+      setAnswer({ kind: correct ? "correct" : "incorrect", id: ++answerSequence.current });
+      setOpen(true);
+      timeout = window.setTimeout(() => setAnswer(null), 2400);
+    };
+    window.addEventListener(CHARACTER_ANSWER_EVENT, onAnswer);
+    return () => { window.clearTimeout(timeout); window.removeEventListener(CHARACTER_ANSWER_EVENT, onAnswer); };
+  }, []);
   const tapSequence = useRef(0);
   const tapTimeout = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(tapTimeout.current), []);
@@ -143,7 +162,7 @@ function CharacterStatus({ userId, character, language }: { userId: string; char
   }, [userId]);
 
   return (
-    <aside data-study-status={status} className="student-character pointer-events-none fixed bottom-[calc(var(--nav-safe)+.5rem)] left-[max(.625rem,env(safe-area-inset-left))] z-[34] flex max-w-[75vw] items-end gap-2" dir="ltr">
+    <aside data-study-status={status} data-answer-reaction={answer?.kind} data-answer-cycle={answer ? answer.id % 2 : undefined} className="student-character pointer-events-none fixed bottom-[calc(var(--nav-safe)+.5rem)] left-[max(.625rem,env(safe-area-inset-left))] z-[34] flex max-w-[75vw] items-end gap-2" dir="ltr">
       <button type="button" onClick={onTap} data-tapped={tap > 0 || undefined} aria-label={t.toggle} aria-expanded={open} aria-controls={open ? messageId : undefined}
         className="student-character__button pointer-events-auto relative grid shrink-0 place-items-center rounded-3xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
         <span className="student-character__pet-scale">
@@ -166,14 +185,18 @@ function CharacterStatus({ userId, character, language }: { userId: string; char
           {status === "studying" && <span className="student-character__focus-glint" />}
           {status === "ready" && <span className="student-character__ready-glint" />}
         </span>
+        {answer && <span key={`answer-${answer.id}`} className="student-character__answer-fx" data-kind={answer.kind} aria-hidden="true">
+          <span className="student-character__answer-motion"><i/><i/><i/><i/><i/><i/></span>
+          <span className="student-character__answer-badge">{answer.kind === "correct" ? <Check size={20} strokeWidth={3}/> : <Heart size={18} strokeWidth={2.5}/>}</span>
+        </span>}
         {tap > 0 && <span key={`tap-${tap}`} aria-hidden="true" className="student-character__tap-fx"><i/><i/><i/><Sparkles size={13} /></span>}
         {cheer > 0 && <span key={cheer} aria-hidden="true" className="student-character__cheer"><Heart fill="currentColor" className="size-2.5" /></span>}
         </span>
       </button>
-      {open && <div key={`${status}:${cheer > 0 ? "cheer" : "normal"}`} id={messageId} role="status" aria-live="polite" aria-atomic="true" dir={language === "ar" ? "rtl" : "ltr"}
+      {open && <div key={`${status}:${answer ? answer.id : cheer > 0 ? "cheer" : "normal"}`} id={messageId} role="status" aria-live="polite" aria-atomic="true" dir={language === "ar" ? "rtl" : "ltr"}
         className="student-character__message student-character__speech-bubble">
         <span className="student-character__speech-status">{t[status]}</span>
-        <span className="student-character__speech-text">{cheer > 0 ? t.speech.cheer : t.speech[status]}</span>
+        <span className="student-character__speech-text">{answer ? t.speech[answer.kind] : cheer > 0 ? t.speech.cheer : t.speech[status]}</span>
       </div>}
     </aside>
   );
