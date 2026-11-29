@@ -1,6 +1,6 @@
 import { useState, useRef } from "react";
 import { useFeatureUsed } from "@/hooks/useFeatureUsed";
-import { useCharacterPractice } from "@/hooks/useCharacterPractice";
+import { notifyCharacterAnswer, useCharacterPractice } from "@/hooks/useCharacterPractice";
 import { ArrowLeft, Upload, Sparkles, Loader2, FileText, Check, X, RotateCw, Lightbulb } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
@@ -168,6 +168,7 @@ const MCQ = ({ language, onBack, initialSubject }: { language: AppLanguage; onBa
   const submitAnswer = () => {
     if (selected === null || revealed) return;
     const q = questions[current];
+    notifyCharacterAnswer(selected === q.answer_index);
     if (selected === q.answer_index) {
       setScore((s) => s + 1);
     } else {
