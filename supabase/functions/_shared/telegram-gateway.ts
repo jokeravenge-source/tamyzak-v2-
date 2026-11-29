@@ -1,3 +1,4 @@
+declare const Deno: { env: { get(name: string): string | undefined } };
 export const TAMAYZAK_BOT_USERNAME = "sovforcejoin_bot";
 const GATEWAY_URL = "https://connector-gateway.lovable.dev/telegram";
 
