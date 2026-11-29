@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 export type TimedNadawiQuestion = { kind: "mcq" | "short"; prompt: string; choices: string[]; word_bank: string[]; time_limit_seconds: 60 | 1200; max_words?: number };
 export type AhmedCurriculum = "ar" | "en";
 export const AHMED_CONTEST_START = Date.parse("2026-11-29T20:30:00+03:00");
+export const AHMED_CONTEST_END = Date.parse("2026-11-30T00:18:57+03:00");
 type Base = { server_now: string };
 export type TimedNadawiState =
   | (Base & { status: "not_started" })
