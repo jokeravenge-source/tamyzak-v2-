@@ -5,7 +5,7 @@ import { useState } from "react";
 import StudentCharacter from "./StudentCharacter";
 import StudyRoomCheerCelebration from "./StudyRoomCheerCelebration";
 import StudyRoomActivityProvider from "./StudyRoomActivityProvider";
-import { useCharacterPractice } from "@/hooks/useCharacterPractice";
+import { notifyCharacterAnswer, useCharacterPractice } from "@/hooks/useCharacterPractice";
 import { notifyStudyTimerChanged } from "@/hooks/useStudyTimerPresence";
 import { STUDY_ROOM_CHEER_RECEIVED, useJoinedStudyRoomActivity, type RoomActivity } from "@/hooks/useStudyRoomActivity";
 import { setActiveStudyRoomId } from "@/lib/activeStudyRoom";
@@ -346,4 +346,26 @@ it("speaks contextually above the pet and reopens a dismissed bubble when study 
     notifyStudyTimerChanged();
   });
   expect(screen.getByRole("status")).toHaveTextContent("Ready when you are.");
+});
+
+it("reacts to correct and incorrect answers and resumes the existing study status", async () => {
+  backend.row = { gender: "male", character: { variant: 1 } };
+  open();
+  const button = await screen.findByRole("button", { name: "Your study status" });
+  const avatar = button.querySelector(".student-character__sprite");
+  const pet = button.closest("aside");
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  act(() => notifyCharacterAnswer(true));
+  expect(pet).toHaveAttribute("data-answer-reaction", "correct");
+  expect(screen.getByRole("status")).toHaveTextContent("Great work, keep going!");
+  const first = button.querySelector(".student-character__answer-fx");
+  act(() => notifyCharacterAnswer(true));
+  expect(button.querySelector(".student-character__answer-fx")).not.toBe(first);
+  act(() => notifyCharacterAnswer(false));
+  expect(pet).toHaveAttribute("data-answer-reaction", "incorrect");
+  expect(screen.getByRole("status")).toHaveTextContent("Mistakes help us learn.");
+  expect(button.querySelector(".student-character__sprite")).toBe(avatar);
+  act(() => vi.advanceTimersByTime(2400));
+  expect(pet).not.toHaveAttribute("data-answer-reaction");
+  expect(screen.getByRole("status")).toHaveTextContent("Ready to study");
 });
