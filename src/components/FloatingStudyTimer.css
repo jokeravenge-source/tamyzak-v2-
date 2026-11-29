@@ -19,7 +19,7 @@
   --pet-outline:rgb(180 195 220 / .20); --pet-status:#a4ebc8;
 }
 @media(prefers-color-scheme:dark) {
-  .tmz-pet-timer:not(.light .tmz-pet-timer) {
+  .tmz-pet-timer:not(.light .tmz-pet-timer):not([data-theme="light"] .tmz-pet-timer) {
     --pet-glass:rgb(28 34 48 / .84); --pet-ink:#f3f6fc; --pet-muted:#bec8d9;
     --pet-outline:rgb(180 195 220 / .20); --pet-status:#a4ebc8;
   }
@@ -63,7 +63,7 @@
 body:has(.tmz-pet-timer-overlay) .student-character:not([data-study-status="solving"]):not([data-answer-reaction]) { display:none; }
 body:has(.student-character[data-study-status="solving"],.student-character[data-answer-reaction]) .tmz-pet-timer-overlay { left:auto;right:max(.65rem,env(safe-area-inset-right));width:min(195px,48vw); }
 @media(max-height:500px) {
-  .tmz-pet-timer-overlay .tmz-pet-timer-avatar { width:102px;height:102px;zoom:.75; }
+  .tmz-pet-timer-overlay .tmz-pet-timer-avatar { zoom:.75; }
   .tmz-pet-timer-overlay .tmz-pet-timer { gap:3px; }
   .tmz-pet-timer-overlay .tmz-pet-timer-hud { padding:4px 10px; }
 }
