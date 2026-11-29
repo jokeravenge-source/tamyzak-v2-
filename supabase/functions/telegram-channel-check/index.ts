@@ -11,7 +11,7 @@ Deno.serve(async req => {
   try {
     const auth=await requireUser(req);
     if(!auth.ok) return json({ok:false,joined:false,error:"unauthenticated"},401);
-    // All legacy scopes also require BOTH channels, never a client-selected subset.
-    return json(await verifyRequiredTelegram(auth.userId));
+    // Membership checks remain available for optional linking; never a site-wide requirement.
+    return json({ ...(await verifyRequiredTelegram(auth.userId)), required: false });
   } catch {return json({ok:false,joined:false,error:"verification_unavailable"},503);}
 });
