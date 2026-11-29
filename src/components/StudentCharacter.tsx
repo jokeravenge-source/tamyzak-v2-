@@ -1,6 +1,6 @@
-import { useEffect, useId, useState, type CSSProperties } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Heart, Loader2 } from "lucide-react";
+import { Check, Coffee, Heart, Loader2, Pause, Sparkles } from "lucide-react";
 import { CharacterAvatar, FEMALE_VARIANTS, MALE_VARIANTS, SKIN_COLORS, getAvatarStyle, type Gender, type CharacterVariant } from "./CharacterAvatar";
 import type { AppLanguage } from "./LanguageGate";
 import UsageIntroGate from "./UsageIntroGate";
@@ -85,6 +85,16 @@ function useBoredCharacter(enabled: boolean) {
 function CharacterStatus({ userId, character, language }: { userId: string; character: ProfileCharacter; language: AppLanguage }) {
   const [open, setOpen] = useState(true);
   const [cheer, setCheer] = useState(0);
+  const [tap, setTap] = useState(0);
+  const tapSequence = useRef(0);
+  const tapTimeout = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(tapTimeout.current), []);
+  const onTap = () => {
+    setOpen(value => !value);
+    setTap(++tapSequence.current);
+    window.clearTimeout(tapTimeout.current);
+    tapTimeout.current = window.setTimeout(() => setTap(0), 850);
+  };
   const messageId = useId();
   const studyStatus = useStudyStatus(userId);
   const practicing = useIsCharacterPracticing();
@@ -111,7 +121,7 @@ function CharacterStatus({ userId, character, language }: { userId: string; char
 
   return (
     <aside data-study-status={status} className="student-character pointer-events-none fixed bottom-[calc(var(--nav-safe)+.5rem)] left-[max(.625rem,env(safe-area-inset-left))] z-[34] flex max-w-[75vw] items-end gap-2" dir="ltr">
-      <button type="button" onClick={() => setOpen(value => !value)} aria-label={t.toggle} aria-expanded={open} aria-controls={open ? messageId : undefined}
+      <button type="button" onClick={onTap} data-tapped={tap > 0 || undefined} aria-label={t.toggle} aria-expanded={open} aria-controls={open ? messageId : undefined}
         className={cn("student-character__button pointer-events-auto relative grid shrink-0 place-items-center rounded-full border border-primary/30 bg-card shadow-md transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary", hasPose ? "size-[3.625rem]" : "size-12")}>
         <span aria-hidden="true" className="student-character__reaction" data-cheering={cheer > 0 || undefined}>
           <span className="student-character__sprite">
@@ -127,10 +137,15 @@ function CharacterStatus({ userId, character, language }: { userId: string; char
           </span>
           {status === "solving" && <span className="student-character__thought student-character__thought--question">{language === "ar" ? "؟" : "?"}</span>}
           {status === "bored" && <span className="student-character__thought student-character__thought--bored">…</span>}
+          {status === "rest" && <span className="student-character__extra student-character__extra--rest"><Coffee size={13} strokeWidth={2.4} /><i /><i /></span>}
+          {status === "paused" && <span className="student-character__extra student-character__extra--paused"><Pause size={11} fill="currentColor" /></span>}
+          {status === "studying" && <span className="student-character__focus-glint" />}
+          {status === "ready" && <span className="student-character__ready-glint" />}
         </span>
+        {tap > 0 && <span key={`tap-${tap}`} aria-hidden="true" className="student-character__tap-fx"><i/><i/><i/><Sparkles size={13} /></span>}
         {cheer > 0 && <span key={cheer} aria-hidden="true" className="student-character__cheer"><Heart fill="currentColor" className="size-2.5" /></span>}
       </button>
-      {open && <p id={messageId} role="status" dir={language === "ar" ? "rtl" : "ltr"}
+      {open && <p key={status} id={messageId} role="status" dir={language === "ar" ? "rtl" : "ltr"}
         className="student-character__message relative mb-2 rounded-2xl rounded-bl-sm border border-border bg-card px-3 py-2 text-start text-xs font-semibold leading-5 text-foreground shadow-sm">
         {t[status]}
       </p>}
