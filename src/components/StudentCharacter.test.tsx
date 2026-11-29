@@ -324,3 +324,26 @@ it("shows break and pause effects only for their matching study states", async (
   expect(button.querySelector(".student-character__extra--rest")).toBeNull();
   expect(button.querySelector(".character-avatar__book")).toBeInTheDocument();
 });
+
+
+it("speaks contextually above the pet and reopens a dismissed bubble when study status changes", async () => {
+  backend.row = { gender: "male", character: { variant: 1 } };
+  open();
+  const bubble = await screen.findByRole("status");
+  expect(bubble).toHaveClass("student-character__speech-bubble");
+  expect(bubble).toHaveTextContent("What shall we start with?");
+  const button = screen.getByRole("button", { name: "Your study status" });
+  fireEvent.click(button);
+  expect(screen.queryByRole("status")).toBeNull();
+  act(() => {
+    localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify({ userId: "student", subject: "physics", started: true, running: true }));
+    notifyStudyTimerChanged();
+  });
+  expect(screen.getByRole("status")).toHaveTextContent("Every minute counts!");
+  expect(button).toHaveAttribute("aria-expanded", "true");
+  act(() => {
+    localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify({ userId: "student", subject: "physics", started: true, running: false }));
+    notifyStudyTimerChanged();
+  });
+  expect(screen.getByRole("status")).toHaveTextContent("Ready when you are.");
+});
