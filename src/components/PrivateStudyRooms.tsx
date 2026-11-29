@@ -12,7 +12,7 @@ import { Ban, ChevronDown, ChevronUp, Copy, Crown, DoorOpen, Globe2, Link2, Lock
 import { censorText, findBannedWords } from "@/lib/censor";
 import { CharacterAvatar, type CharacterTraits, type Gender } from "./CharacterAvatar";
 import StudentProfileDialog from "./StudentProfileDialog";
-import { LoungeScenery, LoungeDesk, LoungeStatus, type LoungeState } from "./StudyLounge";
+import { JoinedLounge, LoungeDesk, LoungeStatus, type LoungeState } from "./StudyLounge";
 import StudyRoomActivity, { EncourageStudyRoomMember } from "./StudyRoomActivity";
 import { Button } from "@/components/ui/button";
 import { PINNED_STUDY_ROOMS } from "@/lib/pinnedStudyRooms";
@@ -703,8 +703,7 @@ export default function PrivateStudyRooms({
       </div>
 
       {/* Client-rendered focus lounge */}
-      <div className="tmz-lounge mb-4">
-        <LoungeScenery language={language} />
+      <JoinedLounge language={language} roomId={room.id} userId={userId}>
         <div className="tmz-lounge-people">
           {visibleMembers.map((m) => {
             const mine = m.user_id === userId;
@@ -780,7 +779,7 @@ export default function PrivateStudyRooms({
             </button>
           </div>
         )}
-      </div>
+      </JoinedLounge>
 
       {isOwner && (
         <div className="mb-3 rounded-xl border border-primary/20 bg-background/40 p-3">
