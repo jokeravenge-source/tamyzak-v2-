@@ -225,6 +225,105 @@ export type Database = {
         }
         Relationships: []
       }
+      ahmed_nadawi_contest_attempts: {
+        Row: {
+          answers: Json
+          completed_at: string | null
+          curriculum: string
+          elapsed_ms: number | null
+          id: string
+          items: Json
+          question_index: number
+          question_started_at: string
+          score: number
+          started_at: string
+          user_id: string
+        }
+        Insert: {
+          answers?: Json
+          completed_at?: string | null
+          curriculum: string
+          elapsed_ms?: number | null
+          id?: string
+          items: Json
+          question_index?: number
+          question_started_at: string
+          score?: number
+          started_at: string
+          user_id: string
+        }
+        Update: {
+          answers?: Json
+          completed_at?: string | null
+          curriculum?: string
+          elapsed_ms?: number | null
+          id?: string
+          items?: Json
+          question_index?: number
+          question_started_at?: string
+          score?: number
+          started_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      ahmed_nadawi_contest_questions: {
+        Row: {
+          id: string
+          item: Json
+        }
+        Insert: {
+          id: string
+          item: Json
+        }
+        Update: {
+          id?: string
+          item?: Json
+        }
+        Relationships: []
+      }
+      ahmed_nadawi_contest_test_attempts: {
+        Row: {
+          answers: Json
+          completed_at: string | null
+          curriculum: string
+          elapsed_ms: number | null
+          id: string
+          items: Json
+          question_index: number
+          question_started_at: string
+          score: number
+          started_at: string
+          user_id: string
+        }
+        Insert: {
+          answers?: Json
+          completed_at?: string | null
+          curriculum: string
+          elapsed_ms?: number | null
+          id?: string
+          items: Json
+          question_index?: number
+          question_started_at: string
+          score?: number
+          started_at: string
+          user_id: string
+        }
+        Update: {
+          answers?: Json
+          completed_at?: string | null
+          curriculum?: string
+          elapsed_ms?: number | null
+          id?: string
+          items?: Json
+          question_index?: number
+          question_started_at?: string
+          score?: number
+          started_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       bank_problems: {
         Row: {
           chapter: number
@@ -5015,6 +5114,24 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      _ahmed_nadawi_admin_contest_step: {
+        Args: {
+          _accept?: boolean
+          _answer?: string
+          _id: string
+          _index?: number
+        }
+        Returns: Json
+      }
+      _ahmed_nadawi_contest_step: {
+        Args: {
+          _accept?: boolean
+          _answer?: string
+          _id: string
+          _index?: number
+        }
+        Returns: Json
+      }
       _channel_battle_payload: {
         Args: { a: Database["public"]["Tables"]["channel_battles"]["Row"] }
         Returns: Json
@@ -5290,6 +5407,22 @@ export type Database = {
       ensure_tamayzak_public_challenges: { Args: never; Returns: undefined }
       feature_usage_today: { Args: { _feature: string }; Returns: number }
       french_flashcard_access: { Args: never; Returns: Json }
+      get_ahmed_nadawi_admin_test_state: { Args: never; Returns: Json }
+      get_ahmed_nadawi_contest_leaderboard: {
+        Args: { _curriculum: string }
+        Returns: {
+          display_name: string
+          elapsed_ms: number
+          is_me: boolean
+          rank: number
+          score: number
+        }[]
+      }
+      get_ahmed_nadawi_contest_mistakes: {
+        Args: { _admin_test?: boolean }
+        Returns: Json
+      }
+      get_ahmed_nadawi_contest_state: { Args: never; Returns: Json }
       get_battle_channel_config: { Args: never; Returns: Json }
       get_channel_battle: {
         Args: { _heartbeat?: boolean; _id: string }
@@ -5585,6 +5718,14 @@ export type Database = {
         }
         Returns: undefined
       }
+      start_ahmed_nadawi_admin_test: {
+        Args: { _curriculum: string; _restart?: boolean }
+        Returns: Json
+      }
+      start_ahmed_nadawi_contest: {
+        Args: { _curriculum: string }
+        Returns: Json
+      }
       start_all_or_nothing_challenge: {
         Args: { _challenge_id: string }
         Returns: Json
@@ -5640,6 +5781,14 @@ export type Database = {
           _id: string
           _index?: number
         }
+        Returns: Json
+      }
+      submit_ahmed_nadawi_admin_test_answer: {
+        Args: { _answer?: string; _attempt_id: string; _question_index: number }
+        Returns: Json
+      }
+      submit_ahmed_nadawi_contest_answer: {
+        Args: { _answer?: string; _attempt_id: string; _question_index: number }
         Returns: Json
       }
       submit_literature_mcq: {
