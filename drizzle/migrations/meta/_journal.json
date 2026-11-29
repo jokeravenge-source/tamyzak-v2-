@@ -603,6 +603,13 @@
       "when": 1795967914000,
       "tag": "0085_replace_ahmed_contest_with_chapter2",
       "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1795968247000,
+      "tag": "0086_ahmed_nadawi_numerical_question_time",
+      "breakpoints": true
     }
   ]
 }
