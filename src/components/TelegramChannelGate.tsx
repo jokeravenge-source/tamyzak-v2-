@@ -1,0 +1,110 @@
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { CheckCircle2, ExternalLink, Link2, Loader2, LogOut, Send } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { invokeTelegramStart } from "@/lib/telegramStart";
+import { TAMAYZAK_BOT_URL, tamayzakBotLink } from "@/lib/tamayzakTelegram";
+import type { AppLanguage } from "./LanguageGate";
+
+const CHANNELS = [
+  { channel:"@Tamayuzak", name:"تميّزك", en:"Tamayzak" },
+  { channel:"@a6th_DHS", name:"6th D'H'S", en:"6th D'H'S" },
+] as const;
+type Check = { userId?:string; required?:boolean; ok?:boolean; joined?:boolean; linked?:boolean; error?:string|null;
+  channels?: {channel:string;ok:boolean;joined:boolean}[]; telegramAccount?:{username?:string|null} };
+export function canOpenTelegramGate(data: Check | null, userId: string): boolean {
+  return !!data && data.userId === userId && data.required === true && data.ok === true && data.joined === true &&
+    data.linked === true && Array.isArray(data.channels) && data.channels.length === CHANNELS.length &&
+    CHANNELS.every(c => data.channels!.some(row=>row.channel===c.channel && row.ok===true && row.joined===true));
+}
+
+export default function TelegramChannelGate({userId,language,children}:{userId:string|null;language:AppLanguage;children:ReactNode}) {
+  // Key by account: a previous user's membership is never reused.
+  if(!userId) return <main className="grid min-h-screen place-items-center bg-background"><Loader2 className="size-6 animate-spin text-primary" aria-label="Checking account"/></main>;
+  return <VerifiedGate key={userId} userId={userId} language={language}>{children}</VerifiedGate>;
+}
+function VerifiedGate({userId,language,children}:{userId:string;language:AppLanguage;children:ReactNode}) {
+  const ar=language==="ar";
+  const [result,setResult]=useState<Check|null>(null);
+  const [checking,setChecking]=useState(true);
+  const [link,setLink]=useState<string|null>(null);
+  const [linking,setLinking]=useState(false);
+  const [linkError,setLinkError]=useState(false);
+  const [copied,setCopied]=useState(false);
+  const pending=useRef(false), active=useRef(false), last=useRef(0), generation=useRef(0);
+  const verify=useCallback(async(force=false)=>{
+    if(!active.current||pending.current||(!force&&Date.now()-last.current<3000)) return;
+    pending.current=true; last.current=Date.now(); setChecking(true);
+    const version=++generation.current;
+    try{
+      let {data:{session}}=await supabase.auth.getSession();
+      if(!session|| (session.expires_at??0)*1000-Date.now()<60000){
+        const {data}=await supabase.auth.refreshSession(); session=data.session;
+      }
+      if(!session||session.user.id!==userId) throw Error("unauthenticated");
+      const check=()=>supabase.functions.invoke<Check>("telegram-channel-check",{body:{scope:"site"},headers:{Authorization:`Bearer ${session!.access_token}`}});
+      let response=await check();
+      if((response.error as {context?:{status?:number}}|null)?.context?.status===401){
+        const {data}=await supabase.auth.refreshSession(); session=data.session;
+        if(!session||session.user.id!==userId) throw Error("unauthenticated");
+        response=await check();
+      }
+      if(!active.current||version!==generation.current) return;
+      if(response.error||response.data?.userId!==userId) throw Error("verification_unavailable");
+      setResult(response.data);
+      if(response.data.linked) setLink(null);
+    }catch{
+      if(active.current&&version===generation.current) setResult({error:"verification_unavailable",joined:false});
+    }finally{
+      if(active.current&&version===generation.current){pending.current=false;setChecking(false);}
+    }
+  },[userId]);
+  useEffect(()=>{
+    active.current=true;void verify(true);
+    const resume=()=>{if(document.visibilityState==="visible")void verify();};
+    const interval=window.setInterval(resume,60000);
+    window.addEventListener("focus",resume);document.addEventListener("visibilitychange",resume);
+    return()=>{active.current=false;++generation.current;pending.current=false;window.clearInterval(interval);window.removeEventListener("focus",resume);document.removeEventListener("visibilitychange",resume);};
+  },[verify]);
+  const prepare=async(relink=false)=>{
+    if(linking||checking)return;
+    setLinking(true);setLinkError(false);setLink(null);setCopied(false);
+    try{
+      const res=await invokeTelegramStart({source:"site-gate",action:relink?"relink":"start"});
+      if(!active.current)return;
+      if(res.error||res.signedOut)throw Error("link");
+      const next=tamayzakBotLink(res.data);
+      if(!next){void verify(true);return;}
+      setResult({userId,required:true,linked:false,joined:false,error:"not_linked"});setLink(next);
+    }catch{if(active.current)setLinkError(true);}
+    finally{if(active.current)setLinking(false);}
+  };
+  if(canOpenTelegramGate(result,userId))return <>{children}</>;
+  const btn="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold transition disabled:opacity-50";
+  const token=link?new URL(link).searchParams.get("start"):null;
+  return <main dir={ar?"rtl":"ltr"} className="flex min-h-[100dvh] items-center justify-center bg-background p-4">
+    <section className="w-full max-w-md space-y-4 rounded-3xl border border-border bg-card p-6 shadow-xl">
+      <div className="flex items-center gap-3"><span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-sky-500/15 text-sky-500"><Send className="size-6"/></span>
+        <div><h1 className="text-xl font-black">{ar?"الاشتراك بالقنوات إجباري":"Join both Telegram channels"}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{ar?"اشترك بالقناتين واربط حسابك بالتليگرام حتى تفتح تميّزك.":"Join both channels and connect your Telegram account to unlock Tamayzak."}</p></div></div>
+      {CHANNELS.map(c=>{
+        const joined=result?.channels?.some(r=>r.channel===c.channel&&r.ok&&r.joined);
+        return <a key={c.channel} href={`https://t.me/${c.channel.slice(1)}`} target="_blank" rel="noopener noreferrer" className={btn+" border border-border bg-muted/50 text-foreground"}>
+          {joined?<CheckCircle2 className="size-5 text-emerald-600"/>:<Send className="size-5 text-sky-500"/>}
+          <span className="flex-1 text-start">{ar?c.name:c.en}<small dir="ltr" className="block font-medium text-muted-foreground">{c.channel}</small></span>
+          <span className="text-xs">{joined?(ar?"مشترك":"Joined"):(ar?"انضمام":"Join")}</span><ExternalLink className="size-4"/>
+        </a>;
+      })}
+      {result?.linked ? <div className="rounded-xl border border-border p-3 text-sm">
+        <p className="flex items-center gap-2 font-bold"><CheckCircle2 className="size-4 text-emerald-600"/>{ar?"حساب التليگرام مربوط":"Telegram connected"} {result.telegramAccount?.username&&<span dir="ltr">@{result.telegramAccount.username}</span>}</p>
+        <button type="button" className="mt-2 text-xs text-primary underline" disabled={linking||checking} onClick={()=>void prepare(true)}>{ar?"اربط حساباً آخر":"Link another account"}</button>
+      </div> : link ? <div className="space-y-2">
+        <a href={link} target="_blank" rel="noopener noreferrer" className={btn+" bg-sky-600 text-white"}><Link2 className="size-4"/>{ar?"افتح البوت واضغط Start":"Open bot and press Start"}</a>
+        {token&&<details className="rounded-xl border border-border p-2 text-xs"><summary>{ar?"إذا ما اشتغل الربط المباشر":"If the direct link fails"}</summary><p className="my-2">{ar?"انسخ الكود وأرسله للبوت:":"Copy this code and send it to the bot:"}</p><p dir="ltr" className="select-all break-all rounded bg-muted p-2 font-mono">{token}</p><div className="mt-2 flex gap-2"><button type="button" onClick={async()=>{try{await navigator.clipboard.writeText(token);setCopied(true);}catch{/* selectable token */}}}>{copied?(ar?"تم النسخ":"Copied"):(ar?"نسخ":"Copy")}</button><a href={TAMAYZAK_BOT_URL} target="_blank" rel="noopener noreferrer" className="text-primary">{ar?"فتح البوت":"Open bot"}</a></div></details>}
+      </div>:<button type="button" disabled={linking||checking} onClick={()=>void prepare()} className={btn+" bg-sky-600 text-white"}><Link2 className="size-4"/>{linking?(ar?"جاري تجهيز الربط…":"Preparing link…"):(ar?"اربط حساب التليگرام":"Connect Telegram")}</button>}
+      {(linkError||(!checking&&result?.error&&result.error!=="not_linked"))&&<p role="alert" className="rounded-xl bg-destructive/10 p-3 text-xs text-destructive">{result?.error==="bot_not_channel_admin"?(ar?"البوت يحتاج صلاحية أدمن بالقناتين. تواصل مع إدارة تميّزك.":"The bot needs administrator access in both channels. Contact support."):(ar?"تعذّر التحقق حالياً. حاول مرة ثانية.":"Verification unavailable. Please retry.")}</p>}
+      {!checking&&result?.linked&&result.ok&&!result.joined&&<p role="status" className="text-sm text-muted-foreground">{ar?"لازم تكون مشترك بالقناتين من نفس الحساب.":"Join both channels from your linked account."}</p>}
+      <button type="button" className={btn+" bg-primary text-primary-foreground"} disabled={checking||linking} onClick={()=>void verify(true)}>{checking?<Loader2 className="size-4 animate-spin"/>:<CheckCircle2 className="size-4"/>}{checking?(ar?"جاري التحقق…":"Checking…"):(ar?"تحقق من اشتراكي":"Verify membership")}</button>
+      <button type="button" onClick={async()=>{await supabase.auth.signOut();window.location.reload();}} className="flex w-full items-center justify-center gap-2 text-xs text-muted-foreground"><LogOut className="size-4"/>{ar?"تسجيل الخروج":"Sign out"}</button>
+    </section>
+  </main>;
+}
