@@ -20,6 +20,15 @@ const copy = {
     save: "اختار هاي الشخصية", saving: "جاري الحفظ…", later: "لاحقاً", error: "تعذّر حفظ الشخصية. جرّب مرة ثانية.",
     toggle: "حالة دراستك", ready: "جاهز للدراسة", studying: "دا أدرس هسه", paused: "موقّف الدراسة مؤقتاً", rest: "دا آخذ استراحة",
     bored: "ملّيت شوي…", solving: "دا أحل أسئلة",
+    speech: {
+      ready: "يلا ندرس سوا! شنو نبدأ اليوم؟",
+      studying: "كمل، كل دقيقة تقرّبك لهدفك!",
+      solving: "فكّر بهدوء، سؤال سؤال!",
+      rest: "استراحة صغيرة ونرجع بنشاط.",
+      paused: "من تصير جاهز، نكمّل سوا.",
+      bored: "شنو رأيك نراجع كم بطاقة؟",
+      cheer: "وصلنا تشجيع! يلا نكمل.",
+    },
   },
   en: {
     title: "Choose your character", description: "This character represents you on Tamayzak. You can customize it in your account.",
@@ -27,6 +36,15 @@ const copy = {
     save: "Use this character", saving: "Saving…", later: "Later", error: "Could not save your character. Please try again.",
     toggle: "Your study status", ready: "Ready to study", studying: "Studying now", paused: "Study paused", rest: "On a break",
     bored: "Getting a little bored…", solving: "Solving questions",
+    speech: {
+      ready: "Let’s study! What shall we start with?",
+      studying: "Keep going. Every minute counts!",
+      solving: "Take it one question at a time!",
+      rest: "A little break, then back to it.",
+      paused: "Ready when you are. Let’s keep going.",
+      bored: "How about reviewing a few flashcards?",
+      cheer: "We got a cheer! Let’s keep going.",
+    },
   },
 } as const;
 
@@ -100,6 +118,9 @@ function CharacterStatus({ userId, character, language }: { userId: string; char
   const practicing = useIsCharacterPracticing();
   const bored = useBoredCharacter(studyStatus === "ready" && !practicing);
   const status = practicing ? "solving" : bored ? "bored" : studyStatus;
+  // A newly entered state speaks automatically, even if the previous bubble
+  // was dismissed. Tapping the pet still toggles the current bubble.
+  useEffect(() => { setOpen(true); }, [status]);
   // A full-size screen companion, rather than a small circular avatar badge.
   const avatarSize = 112;
   const handStyle = { "--student-character-hand": character.traits?.skin ?? SKIN_COLORS[0] } as CSSProperties;
@@ -110,6 +131,7 @@ function CharacterStatus({ userId, character, language }: { userId: string; char
     const onCheer = (event: Event) => {
       if ((event as StudyRoomCheerEvent).detail?.recipient !== userId) return;
       setCheer(previous => previous + 1);
+      setOpen(true);
       window.clearTimeout(reset);
       reset = window.setTimeout(() => setCheer(0), CHEER_REACTION_MS);
     };
@@ -148,10 +170,11 @@ function CharacterStatus({ userId, character, language }: { userId: string; char
         {cheer > 0 && <span key={cheer} aria-hidden="true" className="student-character__cheer"><Heart fill="currentColor" className="size-2.5" /></span>}
         </span>
       </button>
-      {open && <p key={status} id={messageId} role="status" dir={language === "ar" ? "rtl" : "ltr"}
-        className="student-character__message relative min-w-0 mb-2 rounded-2xl rounded-bl-sm border border-border bg-card px-3 py-2 text-start text-xs font-semibold leading-5 text-foreground shadow-sm">
-        {t[status]}
-      </p>}
+      {open && <div key={`${status}:${cheer > 0 ? "cheer" : "normal"}`} id={messageId} role="status" aria-live="polite" aria-atomic="true" dir={language === "ar" ? "rtl" : "ltr"}
+        className="student-character__message student-character__speech-bubble">
+        <span className="student-character__speech-status">{t[status]}</span>
+        <span className="student-character__speech-text">{cheer > 0 ? t.speech.cheer : t.speech[status]}</span>
+      </div>}
     </aside>
   );
 }
