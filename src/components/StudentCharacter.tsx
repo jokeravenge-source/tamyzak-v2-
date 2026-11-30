@@ -11,6 +11,7 @@ import { useStudyStatus } from "@/hooks/useStudyStatus";
 import { getCharacterPenGrip, getCharacterSighPosition } from "@/lib/characterAccessoryFit";
 import { PROFILE_CHARACTER_CHANGED, loadProfileCharacter, saveInitialProfileCharacter, type ProfileCharacter } from "@/lib/profileCharacter";
 import { cn } from "@/lib/utils";
+import { useStudentCharacterShown } from "@/lib/studentCharacterVisibility";
 import "./StudentCharacter.css";
 
 const copy = {
@@ -206,6 +207,7 @@ export default function StudentCharacter({ userId, language, visible, onNeedHelp
   userId: string; language: AppLanguage; visible: boolean; onNeedHelp?: () => void;
 }) {
   const t = copy[language];
+  const shown = useStudentCharacterShown(userId);
   const queryClient = useQueryClient();
   const queryKey = ["profile-character", userId];
   const profile = useQuery({ queryKey, queryFn: () => loadProfileCharacter(userId) });
@@ -229,10 +231,10 @@ export default function StudentCharacter({ userId, language, visible, onNeedHelp
 
   if (!visible) return null;
   if (profile.data) return <>
-    <CharacterStatus userId={userId} character={profile.data} language={language} />
+    {shown && <CharacterStatus userId={userId} character={profile.data} language={language} />}
     {onNeedHelp && <UsageIntroGate language={language} onNeedHelp={onNeedHelp} />}
   </>;
-  if (!profile.isSuccess) return null;
+  if (!shown || !profile.isSuccess) return null;
 
   return (
     <Dialog open={!skipped} onOpenChange={open => { if (!open && !save.isPending) setSkipped(true); }}>
