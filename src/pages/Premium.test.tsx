@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PREMIUM_ACCESS_CHANGED_EVENT } from "@/lib/premium";
 import Premium from "./Premium";
+import { TESLA_STORE_URL } from "@/lib/storeLinks";
 
 const state = vi.hoisted(() => ({ isPremium: false, loading: false, userId: null as string | null }));
 const success = vi.hoisted(() => vi.fn());
@@ -20,6 +21,19 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe("Premium activation", () => {
+  it.each(["ar", "en"] as const)("shows the Tesla discount only inside the %s Extras tab", (language) => {
+    render(<Premium language={language} onBack={vi.fn()} />);
+    const label = language === "ar" ? "خصم على تسلا ستور" : "Tesla Store discount";
+    expect(screen.queryByText(label)).not.toBeInTheDocument();
+    const extras = screen.getByRole("tab", { name: language === "ar" ? "مزايا إضافية" : "Extras" });
+    fireEvent.mouseDown(extras, { button: 0, ctrlKey: false });
+    expect(extras).toHaveAttribute("aria-selected", "true");
+    const panel = screen.getByRole("tabpanel");
+    expect(panel).toHaveTextContent(label);
+    expect(panel.querySelectorAll("a")).toHaveLength(1);
+    expect(screen.getByRole("link", { name: new RegExp(label) })).toHaveAttribute("href", TESLA_STORE_URL);
+    expect(panel).not.toHaveTextContent(/delivery|توصيل|\d/);
+  });
   it.each(["en", "ar"] as const)("provides Instagram as the %s activation action", (language) => {
     render(<Premium language={language} onBack={vi.fn()} />);
     expect(screen.getByRole("link")).toHaveAttribute("href", "https://www.instagram.com/s_o_v_e0/");
