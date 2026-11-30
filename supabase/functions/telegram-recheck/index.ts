@@ -25,11 +25,11 @@ Deno.serve(async (req) => {
     const admin = createClient(SUPABASE_URL, SERVICE_KEY);
     const { data: row } = await admin
       .from("telegram_verifications")
-      .select("telegram_user_id")
+      .select("telegram_user_id,verified")
       .eq("user_id", u.user.id)
       .maybeSingle();
 
-    if (!row?.telegram_user_id) {
+    if (!row?.telegram_user_id || row.verified !== true) {
       return new Response(JSON.stringify({ ok: false, linked: false, error: "Not linked yet" }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -37,14 +37,6 @@ Deno.serve(async (req) => {
 
     const verified = true;
     const missing: string[] = [];
-    await admin
-      .from("telegram_verifications")
-      .update({
-        verified,
-        last_checked_at: new Date().toISOString(),
-        last_error: null,
-      })
-      .eq("user_id", u.user.id);
 
     return new Response(JSON.stringify({ ok: true, linked: true, verified, missing }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
