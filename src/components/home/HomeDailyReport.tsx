@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import "./homeCards.css";
+import FeatureIcon3D from "@/components/ui/FeatureIcon3D";
 import { ChartNoAxesColumnIncreasing, ChevronLeft, ChevronRight } from "lucide-react";
 import type { AppLanguage } from "@/components/LanguageGate";
 import { supabase } from "@/integrations/supabase/client";
@@ -12,7 +13,7 @@ const copy = {
   ar: { title: "تقريري اليومي", cta: "افتح التقرير", empty: "لهسه ماكو جلسات دراسة محفوظة اليوم.", guest: "سجّل دخولك حتى تشوف دراستك اليوم.", loading: "دا نحمل ملخص دراستك…", error: "ملخص دراسة اليوم مو متوفر هسه.", minutes: "دقيقة تركيز", session: "جلسة", sessions: "جلسات" },
 } as const;
 
-export default function HomeDailyReport({ language, userId, authLoading, onOpen }: { language: AppLanguage; userId?: string | null; authLoading?: boolean; onOpen: () => void }) {
+export default function HomeDailyReport({ language, userId, authLoading, onOpen, highlightClassName }: { language: AppLanguage; userId?: string | null; authLoading?: boolean; onOpen: () => void; highlightClassName?: string }) {
   const [snapshot, setSnapshot] = useState<SessionsSummary | null>(null);
   const [day, setDay] = useState(() => baghdadReportDate());
   const t = copy[language];
@@ -53,6 +54,16 @@ export default function HomeDailyReport({ language, userId, authLoading, onOpen 
   const today = snapshot && snapshot.userId === userId && snapshot.day === day ? snapshot : null;
   const description = !userId ? (authLoading ? t.loading : t.guest) : !today ? t.loading : "error" in today ? t.error : !today.sessions ? t.empty
     : `${number.format(today.minutes)} ${t.minutes} · ${number.format(today.sessions)} ${today.sessions === 1 ? t.session : t.sessions}`;
+
+  if (highlightClassName) return (
+    <button type="button" data-home-tone="report" onClick={onOpen} aria-labelledby="home-daily-report-title" aria-describedby="home-daily-report-summary" className={highlightClassName}>
+      <span className="min-w-0">
+        <span id="home-daily-report-title" className="block text-[clamp(1.125rem,5.4vw,1.625rem)] font-black leading-snug tracking-tight">{t.title}</span>
+        <span id="home-daily-report-summary" className="home-card-muted mt-1.5 block text-[13px] leading-relaxed sm:text-sm">{description}</span>
+      </span>
+      <FeatureIcon3D icon={ChartNoAxesColumnIncreasing} />
+    </button>
+  );
 
   return (
     <button type="button" data-home-tone="report" onClick={onOpen} aria-labelledby="home-daily-report-title" aria-describedby="home-daily-report-summary"
