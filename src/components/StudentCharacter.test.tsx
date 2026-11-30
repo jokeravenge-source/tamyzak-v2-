@@ -1,3 +1,4 @@
+import { isStudentCharacterShown, setStudentCharacterShown } from "@/lib/studentCharacterVisibility";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -368,4 +369,20 @@ it("reacts to correct and incorrect answers and resumes the existing study statu
   act(() => vi.advanceTimersByTime(2400));
   expect(pet).not.toHaveAttribute("data-answer-reaction");
   expect(screen.getByRole("status")).toHaveTextContent("Ready to study");
+});
+
+it("hides and restores the floating character immediately without changing the saved avatar", async () => {
+  backend.row = { gender: "female", character: { variant: 16, accessory: "crown" } };
+  const visit = open();
+  expect(await screen.findByRole("button", { name: "Your study status" })).toBeVisible();
+  act(() => setStudentCharacterShown("student", false));
+  expect(screen.queryByRole("button", { name: "Your study status" })).toBeNull();
+  expect(isStudentCharacterShown("another-student")).toBe(true);
+  visit.unmount();
+  open();
+  expect(screen.queryByRole("button", { name: "Your study status" })).toBeNull();
+  act(() => setStudentCharacterShown("student", true));
+  expect(await screen.findByRole("button", { name: "Your study status" })).toBeVisible();
+  expect(backend.update).not.toHaveBeenCalled();
+  expect(backend.row?.character?.variant).toBe(16);
 });
