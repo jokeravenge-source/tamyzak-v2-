@@ -1,3 +1,4 @@
+import { isStudentCharacterShown } from "@/lib/studentCharacterVisibility";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import AccountCenter from "./AccountCenter";
@@ -159,4 +160,20 @@ it("previews adjustments locally and saves or resets them for only the selected 
   fireEvent.click(screen.getByRole("button", { name: "Save fit" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   expect(api.character.accessoryFits).toEqual({ "female:6": { "red-cap": otherFit }, "female:16": { "gold-chain": otherFit } });
+});
+
+it("allows the student to hide and show their floating character from Account", async () => {
+  const view = render(<AccountCenter language="en" onBack={() => {}} />);
+  const toggle = await screen.findByRole("switch", { name: "Show character" });
+  expect(toggle).toHaveAttribute("aria-checked", "true");
+  fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute("aria-checked", "false");
+  expect(isStudentCharacterShown("student")).toBe(false);
+  expect(api.update).not.toHaveBeenCalled();
+  view.unmount();
+  render(<AccountCenter language="en" onBack={() => {}} />);
+  const restored = await screen.findByRole("switch", { name: "Show character" });
+  expect(restored).toHaveAttribute("aria-checked", "false");
+  fireEvent.click(restored);
+  expect(isStudentCharacterShown("student")).toBe(true);
 });
