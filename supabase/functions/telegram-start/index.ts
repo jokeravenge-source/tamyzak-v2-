@@ -83,10 +83,11 @@ Deno.serve(async (req) => {
       last_error: null,
     };
 
-    const { error: writeError } = existing
-      ? await admin.from("telegram_verifications").update(pendingRow).eq("user_id", userId)
-      : await admin.from("telegram_verifications").insert({ user_id: userId, ...pendingRow });
+    const { data: saved, error: writeError } = existing
+      ? await admin.from("telegram_verifications").update(pendingRow).eq("user_id", userId).eq("token", existing.token).eq("verified", existing.verified).select("token").maybeSingle()
+      : await admin.from("telegram_verifications").insert({ user_id: userId, ...pendingRow }).select("token").single();
     if (writeError) throw new Error(writeError.message);
+    if (!saved) return new Response(JSON.stringify({ error: "Connection changed; retry" }), { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
     return new Response(JSON.stringify({
       token,
