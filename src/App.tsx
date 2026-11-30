@@ -36,6 +36,7 @@ const Sessions = lazy(() => import("./pages/Sessions"));
 const Community = lazy(() => import("./pages/Community"));
 const Friends = lazy(() => import("./pages/Friends"));
 const CommunityChat = lazy(() => import("./pages/CommunityChat"));
+const CommunityCodeMarket = lazy(() => import("./pages/CommunityCodeMarket"));
 const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
 const AdminMalazamPortal = lazy(() => import("./pages/AdminMalazamPortal"));
 const AdminCouponsTab = lazy(() => import("./components/AdminCouponsTab"));
@@ -1242,11 +1243,13 @@ const StudentApp = () => {
       ) : menuChoice === "sessions" ? (
         <Sessions key={userId} language={language} onBack={resetMenu} currentUserId={userId} />
       ) : menuChoice === "community" ? (
-        <Community language={language} onOpenSessions={() => chooseMenu("sessions")} onOpenFriends={() => chooseMenu("friends")} onOpenChat={() => chooseMenu("communityChat")} />
+        <Community language={language} onOpenSessions={() => chooseMenu("sessions")} onOpenFriends={() => chooseMenu("friends")} onOpenChat={() => chooseMenu("communityChat")} onOpenMarket={() => chooseMenu("communityCodeMarket")} />
       ) : menuChoice === "friends" ? (
         <Friends key={userId} language={language} userId={userId} onBack={backToCommunity} />
       ) : menuChoice === "communityChat" ? (
         <CommunityChat key={userId} language={language} userId={userId} canModerate={isAdmin} onBack={backToCommunity} />
+      ) : menuChoice === "communityCodeMarket" ? (
+        <CommunityCodeMarket key={userId} language={language} userId={userId} canModerate={isAdmin} onBack={backToCommunity} />
       ) : menuChoice === "account" ? (
         <AccountCenter language={language} onBack={resetMenu} onNav={chooseMenu} onChangeLanguage={resetLanguage} />
       ) : menuChoice === "essay" ? (
