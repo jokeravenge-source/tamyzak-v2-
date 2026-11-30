@@ -70,6 +70,7 @@ const Basics = lazy(() => import("./pages/Basics"));
 import { captureAttribution, syncAttribution, logSignupCompleted, logFirstFeatureTouch } from "@/lib/userEvents";
 import { recordToolUse } from "@/lib/recentTools";
 import { useSubscription } from "@/hooks/useSubscription";
+import PremiumActivationCelebration from "@/components/PremiumActivationCelebration";
 import { isPremiumTool } from "@/lib/premium";
 import PremiumToolLock from "@/components/PremiumToolLock";
 import StudyRoomActivityProvider from "@/components/StudyRoomActivityProvider";
@@ -936,7 +937,7 @@ const StudentApp = () => {
     setEnglishCategory(null);
     localStorage.removeItem(MENU_STORAGE_KEY);
   };
-  const { isPremium, loading: subscriptionLoading, userId } = useSubscription();
+  const { isPremium, loading: subscriptionLoading, userId, activationConfirmed, premiumExpiresAt, subscription } = useSubscription({ watchActivation: true });
   const chooseMenu = useCallback((choice: MenuChoice) => {
     setStudyToolScope(null);
     if (choice !== "paperReview" && window.location.pathname.replace(/\/+$/, "") === PAPER_REVIEW_PATH) {
@@ -1109,6 +1110,7 @@ const StudentApp = () => {
       <Toaster />
       <Sonner />
       <ZombieGuard />
+      {authed && language && <PremiumActivationCelebration language={language} userId={userId} isPremium={isPremium} confirmed={activationConfirmed} loading={subscriptionLoading} expiresAt={premiumExpiresAt ?? subscription?.current_period_end ?? null} subscriptionId={subscription?.id ?? null} />}
       <FloatingStudyTimer user={authed && language ? userId : null} language={language ?? "ar"} inSessions={menuChoice === "sessions"} onReturn={() => { if (menuChoice !== "sessions") chooseMenu("sessions"); }} />
       <SpotifyAuthCallback />
       {menuChoice !== "studyRace" && <PaymentTestModeBanner />}
