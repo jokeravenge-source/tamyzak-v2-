@@ -652,6 +652,13 @@
       "when": 1795990557932,
       "tag": "0092_student_premium_paid_plans",
       "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1796056902000,
+      "tag": "0093_redeem_telegram_connection_code",
+      "breakpoints": true
     }
   ]
 }
