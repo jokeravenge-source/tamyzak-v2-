@@ -51,24 +51,26 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ ok: true, verified: false, telegramUsername: null }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
-    const { data: existing } = await admin
+    const { data: existing, error: existingError } = await admin
       .from("telegram_verifications")
       .select("token, verified, telegram_username, token_expires_at, token_used_at")
       .eq("user_id", userId)
       .maybeSingle();
 
+    if (existingError) throw existingError;
     if (existing?.verified && action !== "relink") {
       return new Response(JSON.stringify({
         verified: true,
         telegramUsername: existing.telegram_username ?? null,
         botUsername: BOT_USERNAME,
-        deepLink: null,
+        botUrl: `https://t.me/${BOT_USERNAME}`,
       }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
     const expired = !existing?.token_expires_at || new Date(existing.token_expires_at).getTime() <= Date.now();
-    const needsFreshToken = action === "relink" || !existing?.token || Boolean(existing?.token_used_at) || expired;
-    const token = needsFreshToken ? randomToken() : existing.token;
+    const needsFreshToken = action === "relink" || action === "renew" || !existing?.token || Boolean(existing?.token_used_at) || expired;
+    if (!needsFreshToken && existing) return new Response(JSON.stringify({ token: existing.token, botUrl: `https://t.me/${BOT_USERNAME}`, botUsername: BOT_USERNAME, expiresAt: existing.token_expires_at, verified: false, telegramUsername: null }), { headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" } });
+    const token = randomToken();
     const pendingRow = {
       token,
       verified: false,
@@ -88,12 +90,12 @@ Deno.serve(async (req) => {
 
     return new Response(JSON.stringify({
       token,
-      deepLink: `https://t.me/${BOT_USERNAME}?start=${token}`,
+      botUrl: `https://t.me/${BOT_USERNAME}`,
       botUsername: BOT_USERNAME,
       expiresAt: pendingRow.token_expires_at,
       verified: false,
       telegramUsername: null,
-    }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }), { headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" } });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     return new Response(JSON.stringify({ error: message }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
