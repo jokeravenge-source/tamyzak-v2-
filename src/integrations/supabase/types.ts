@@ -772,6 +772,36 @@ export type Database = {
         }
         Relationships: []
       }
+      community_code_listings: {
+        Row: {
+          author_id: string
+          body: string
+          created_at: string
+          id: string
+          price_iqd: number | null
+          sold_at: string | null
+          telegram_username: string
+        }
+        Insert: {
+          author_id: string
+          body: string
+          created_at?: string
+          id?: string
+          price_iqd?: number | null
+          sold_at?: string | null
+          telegram_username: string
+        }
+        Update: {
+          author_id?: string
+          body?: string
+          created_at?: string
+          id?: string
+          price_iqd?: number | null
+          sold_at?: string | null
+          telegram_username?: string
+        }
+        Relationships: []
+      }
       community_comments: {
         Row: {
           author_id: string
@@ -5186,6 +5216,15 @@ export type Database = {
       _royale_finalize: { Args: { _slot: string }; Returns: string }
       _royale_slot: { Args: { _at: string }; Returns: string }
       _royale_study_member: { Args: { _user: string }; Returns: boolean }
+      activate_student_premium_plan: {
+        Args: {
+          _amount_iqd: number
+          _payment_reference: string
+          _plan: string
+          _user_id: string
+        }
+        Returns: Json
+      }
       adjust_parent_student_score: {
         Args: { _delta: number; _link_id: string; _student_user_id: string }
         Returns: number
@@ -5379,6 +5418,15 @@ export type Database = {
         }
         Returns: Json
       }
+      create_community_code_listing: {
+        Args: {
+          _body: string
+          _id: string
+          _price_iqd?: number
+          _telegram_username: string
+        }
+        Returns: string
+      }
       create_literature_codes: {
         Args: {
           code_label?: string
@@ -5543,6 +5591,20 @@ export type Database = {
           viewer_reaction: string
         }[]
       }
+      list_community_code_listings: {
+        Args: { _before_at?: string; _before_id?: string }
+        Returns: {
+          author_id: string
+          author_name: string
+          body: string
+          contact_available: boolean
+          created_at: string
+          id: string
+          price_iqd: number
+          sold_at: string
+          telegram_username: string
+        }[]
+      }
       list_literature_mcq_sets: { Args: never; Returns: Json }
       list_subject_chapters: {
         Args: { _subject: string }
@@ -5552,6 +5614,10 @@ export type Database = {
         }[]
       }
       literature_course_access: { Args: never; Returns: Json }
+      manage_community_code_listing: {
+        Args: { _action: string; _id: string }
+        Returns: boolean
+      }
       manage_french_flashcard_staff: {
         Args: { action?: string; staff_email?: string }
         Returns: {
@@ -5620,6 +5686,10 @@ export type Database = {
         Returns: Json
       }
       redeem_referral: { Args: { _code: string }; Returns: Json }
+      redeem_telegram_connection_code: {
+        Args: { _code: string; _telegram_id: number; _username: string }
+        Returns: boolean
+      }
       refund_all_or_nothing_stake: {
         Args: { _challenge_id: string; _user_id: string }
         Returns: undefined

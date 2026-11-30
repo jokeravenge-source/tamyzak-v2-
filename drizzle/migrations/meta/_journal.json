@@ -666,6 +666,13 @@
       "when": 1796064841000,
       "tag": "0094_community_code_market",
       "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1796065258954,
+      "tag": "0095_apply_pending",
+      "breakpoints": true
     }
   ]
 }
