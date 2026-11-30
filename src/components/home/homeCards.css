@@ -178,3 +178,13 @@
 .dark .home-rank-name {
   color: color-mix(in srgb, var(--home-rank-tone) 48%, white);
 }
+
+/* Social media: saturated analogous rose and violet, matching Home artwork. */
+[data-home-tone="social"] {
+  --home-card-light: #FFD0C7;
+  --home-card-swatch: #A63F79;
+  --home-card-base: #743B94;
+  --home-card-shadow: #743B9466;
+  --home-gradient-start: #B74D68;
+  --home-gradient-end: #743B94;
+}
