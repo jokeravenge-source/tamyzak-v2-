@@ -35,7 +35,7 @@ import MutamayizMascot from "@/components/MutamayizMascot";
 import { openMutamayizStudyGuide } from "@/lib/mutamayizLaunch";
 import { resetStudySubjectFocus } from "@/lib/studySubjectFocus";
 import HomeHighlights from "@/components/home/HomeHighlights";
-import HomeDailyReport from "@/components/home/HomeDailyReport";
+import HomeSocialCard from "@/components/home/HomeSocialCard";
 import PointsGuideCards from "@/components/home/PointsGuideCards";
 import QuickStudy from "@/components/home/QuickStudy";
 import { getRecentTools, recordToolUse } from "@/lib/recentTools";
@@ -1467,7 +1467,7 @@ const Basics = ({
             </div>
           </section>
 
-          <div className="mb-4"><HomeDailyReport language={language} userId={userId} authLoading={subscriptionLoading} onOpen={() => navigate("report")} /></div>
+          <div className="mb-4"><HomeSocialCard language={language} /></div>
 
           <HomeHighlights
             language={language}
@@ -1476,6 +1476,9 @@ const Basics = ({
             quickStudyTitle={quickStudyTitle}
             onOpenQuickStudy={() => openDetail("quickStudy")}
             onOpenPremium={() => navigate("premium")}
+            userId={userId}
+            authLoading={subscriptionLoading}
+            onOpenReport={() => navigate("report")}
           />
 
           <AhmedNadawiContestCard language={language} />
