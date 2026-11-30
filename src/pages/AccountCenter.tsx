@@ -29,7 +29,6 @@ import { useSubscription } from "@/hooks/useSubscription";
 import { openPremiumInstagram } from "@/lib/premium";
 import { CUSTOMIZABLE_STUDY_TOOLS, saveHiddenStudyTools, useHiddenStudyTools } from "@/lib/studyToolVisibility";
 import { setStudentCharacterShown, useStudentCharacterShown } from "@/lib/studentCharacterVisibility";
-import { Switch } from "@/components/ui/switch";
 import {
   CharacterAvatar,
   type Gender,
@@ -406,16 +405,20 @@ const AccountCenter = ({
 
           <div className="min-w-0 space-y-4">
         {!loading && userId && (
-          <section className="flex items-center gap-3 rounded-[1.5rem] border border-border/80 bg-card p-4 shadow-sm">
-            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-              {characterShown ? <Eye aria-hidden="true" className="size-5" /> : <EyeOff aria-hidden="true" className="size-5" />}
+          <section className="account-character-visibility" data-visible={characterShown}>
+            <span className="account-character-visibility__icon" aria-hidden="true">
+              {characterShown ? <Eye className="size-5" /> : <EyeOff className="size-5" />}
             </span>
-            <div className="min-w-0 flex-1">
-              <label htmlFor="student-character-visibility" className="block text-sm font-black text-foreground">{language === "ar" ? "إظهار الشخصية" : "Show character"}</label>
-              <p id="student-character-visibility-desc" className="mt-1 text-xs leading-relaxed text-muted-foreground">{language === "ar" ? "إظهار أو إخفاء الشخصية العائمة أثناء الدراسة، بدون تغيير مظهرها أو إكسسواراتها." : "Show or hide your floating character while studying. Your appearance and accessories stay saved."}</p>
+            <div className="min-w-0">
+              <label id="student-character-visibility-label" htmlFor="student-character-visibility" className="block text-sm font-bold leading-snug text-foreground">{language === "ar" ? "إظهار الشخصية" : "Show character"}</label>
+              <p id="student-character-visibility-desc" className="mt-1 text-xs leading-snug text-muted-foreground">{characterShown ? (language === "ar" ? "ظاهرة أثناء الدراسة" : "Visible while studying") : (language === "ar" ? "مخفية أثناء الدراسة" : "Hidden while studying")}</p>
             </div>
-            <Switch id="student-character-visibility" aria-describedby="student-character-visibility-desc" checked={characterShown}
-              onCheckedChange={shown => setStudentCharacterShown(userId, shown)} className="shrink-0" />
+            <button type="button" id="student-character-visibility" role="switch" aria-checked={characterShown}
+              aria-labelledby="student-character-visibility-label" aria-describedby="student-character-visibility-desc"
+              onClick={() => setStudentCharacterShown(userId, !characterShown)}
+              className="account-character-visibility__toggle">
+              <span className="account-character-visibility__track" aria-hidden="true"><span className="account-character-visibility__thumb" /></span>
+            </button>
           </section>
         )}
         {!loading && (
