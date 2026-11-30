@@ -4,7 +4,7 @@ import { PREMIUM_INSTAGRAM_URL } from "@/lib/premium";
 import PremiumPointsRedemption from "@/components/PremiumPointsRedemption";
 import PremiumPromoCodeForm from "@/components/PremiumPromoCodeForm";
 
-export default function PremiumToolLock({ language, loading, userId, onBack, onPlans, onUnlocked = () => window.location.reload() }: {
+export default function PremiumToolLock({ language, loading, userId, onBack, onPlans, onUnlocked }: {
   language: AppLanguage; loading: boolean; userId?: string | null; onBack: () => void; onPlans?: () => void; onUnlocked?: () => void;
 }) {
   const ar = language === "ar";
