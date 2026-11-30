@@ -1,4 +1,5 @@
 import FeatureIcon3D from "@/components/ui/FeatureIcon3D";
+import HomeDailyReport from "./HomeDailyReport";
 import { useLayoutEffect, useRef, useState, type ReactElement } from "react";
 import { ChevronLeft, ChevronRight, Crown, Timer, Zap } from "lucide-react";
 import type { AppLanguage } from "@/components/LanguageGate";
@@ -33,17 +34,20 @@ function PromoContent({ art, title, description }: { art: ReactElement; title: s
   );
 }
 
-export default function HomeHighlights({ language, onOpenPremium, pointsGuideTitle, onOpenPointsGuide, quickStudyTitle, onOpenQuickStudy }: {
+export default function HomeHighlights({ language, onOpenPremium, pointsGuideTitle, onOpenPointsGuide, quickStudyTitle, onOpenQuickStudy, userId, authLoading, onOpenReport }: {
   language: AppLanguage;
   onOpenPremium: () => void;
   pointsGuideTitle: string;
   onOpenPointsGuide: () => void;
   quickStudyTitle: string;
   onOpenQuickStudy: () => void;
+  userId?: string | null;
+  authLoading?: boolean;
+  onOpenReport: () => void;
 }) {
   const isRTL = language === "ar";
   const trackRef = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState({ index: 0, count: 3 });
+  const [position, setPosition] = useState({ index: 0, count: 4 });
 
   useLayoutEffect(() => {
     const track = trackRef.current;
@@ -127,7 +131,7 @@ export default function HomeHighlights({ language, onOpenPremium, pointsGuideTit
       </div>
       <div
         ref={trackRef}
-        className="-mx-3 flex h-[var(--highlight-height,auto)] min-w-0 snap-x snap-mandatory items-start gap-2.5 overflow-x-auto overflow-y-hidden overscroll-x-contain scroll-px-3 px-3 pb-2 pt-0.5 [scrollbar-width:none] md:mx-0 md:grid md:h-auto md:grid-cols-3 md:items-stretch md:overflow-visible md:px-0 md:pb-0 [&::-webkit-scrollbar]:hidden [&>*]:min-w-0 [&>*]:shrink-0 [&>*]:basis-[88%] [&>*]:snap-start [&>*]:snap-always [&>*:last-child]:snap-end"
+        className="-mx-3 flex h-[var(--highlight-height,auto)] min-w-0 snap-x snap-mandatory items-start gap-2.5 overflow-x-auto overflow-y-hidden overscroll-x-contain scroll-px-3 px-3 pb-2 pt-0.5 [scrollbar-width:none] md:mx-0 md:grid md:h-auto md:grid-cols-2 xl:grid-cols-4 md:items-stretch md:overflow-visible md:px-0 md:pb-0 [&::-webkit-scrollbar]:hidden [&>*]:min-w-0 [&>*]:shrink-0 [&>*]:basis-[88%] [&>*]:snap-start [&>*]:snap-always [&>*:last-child]:snap-end"
         role="group"
         aria-label={isRTL ? "عروض تميّزك" : "Tamayzak highlights"}
       >
@@ -154,6 +158,7 @@ export default function HomeHighlights({ language, onOpenPremium, pointsGuideTit
             description={isRTL ? "اختار المادة والفصل وابدأ المراجعة" : "Choose a subject and chapter to review"}
           />
         </button>
+        <HomeDailyReport language={language} userId={userId} authLoading={authLoading} onOpen={onOpenReport} highlightClassName={promoClass} />
       </div>
       <div className="flex justify-center md:hidden" role="group" aria-label={isRTL ? "اختيار بطاقة" : "Choose a highlight card"}>
         {Array.from({ length: position.count }, (_, index) => (
