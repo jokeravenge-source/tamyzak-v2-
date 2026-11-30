@@ -16,13 +16,14 @@ vi.mock("@/components/StudentProfileDialog", () => ({ default: () => null }));
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
 
 it.each([
-  { language: "en", title: "Community", session: "Sessions", friends: "Friends", chat: "Chat" },
-  { language: "ar", title: "المجتمع", session: "الجلسات", friends: "الأصدقاء", chat: "الدردشة" },
-] as const)("opens all three Community destinations in $language", ({ language, title, session, friends, chat }) => {
+  { language: "en", title: "Community", session: "Sessions", friends: "Friends", chat: "Chat", market: "Code marketplace" },
+  { language: "ar", title: "المجتمع", session: "الجلسات", friends: "الأصدقاء", chat: "الدردشة", market: "بيع الكودات" },
+] as const)("opens all four Community destinations in $language", ({ language, title, session, friends, chat, market }) => {
   const openSessions = vi.fn();
   const openFriends = vi.fn();
   const openChat = vi.fn();
-  render(<Community language={language} onOpenSessions={openSessions} onOpenFriends={openFriends} onOpenChat={openChat} />);
+  const openMarket = vi.fn();
+  render(<Community language={language} onOpenSessions={openSessions} onOpenFriends={openFriends} onOpenChat={openChat} onOpenMarket={openMarket} />);
   expect(screen.getByRole("heading", { name: title })).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: new RegExp(session) }));
   fireEvent.click(screen.getByRole("button", { name: new RegExp(friends) }));
@@ -32,6 +33,8 @@ it.each([
   expect(screen.getAllByRole("button")[2]).toBe(chatCard);
   fireEvent.click(chatCard);
   expect(openChat).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${market}`) }));
+  expect(openMarket).toHaveBeenCalledOnce();
 });
 
 it("loads the account's friends, adds a name match once, and supports undoing a saved friend", async () => {
