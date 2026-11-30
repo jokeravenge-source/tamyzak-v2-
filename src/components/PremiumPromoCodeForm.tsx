@@ -2,12 +2,13 @@ import { useState, type FormEvent } from "react";
 import { KeyRound, Loader2 } from "lucide-react";
 import type { AppLanguage } from "@/components/LanguageGate";
 import { supabase } from "@/integrations/supabase/client";
+import { PREMIUM_ACCESS_CHANGED_EVENT } from "@/lib/premium";
 
 type PromoResult = { ok?: boolean; expires_at?: string; reason?: "expired" | "invalid_code" | "unauthenticated" | "already_redeemed" };
 
 export default function PremiumPromoCodeForm({
   language,
-  onUnlocked = () => window.location.reload(),
+  onUnlocked,
 }: {
   language: AppLanguage;
   onUnlocked?: () => void;
@@ -63,7 +64,8 @@ export default function PremiumPromoCodeForm({
         const deadline = result.expires_at ? new Date(result.expires_at) : null;
         const until = deadline && Number.isFinite(deadline.getTime()) ? deadline.toLocaleString(ar ? "ar-IQ" : "en-GB", { timeZone: "Asia/Baghdad" }) : null;
         setMessage({ kind: "success", text: until ? `${copy.success} ${ar ? "صالح لغاية" : "Valid until"} ${until} ${ar ? "بتوقيت بغداد" : "Baghdad time"}.` : copy.success });
-        onUnlocked();
+        window.dispatchEvent(new Event(PREMIUM_ACCESS_CHANGED_EVENT));
+        onUnlocked?.();
         return;
       }
       const text = result.reason === "already_redeemed" ? copy.used : result.reason === "expired"
