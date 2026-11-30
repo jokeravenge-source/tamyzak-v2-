@@ -5528,18 +5528,6 @@ export type Database = {
           id: string
         }[]
       }
-      create_community_code_listing: {
-        Args: { _id: string; _body: string; _telegram_username: string; _price_iqd?: number | null }
-        Returns: string
-      }
-      list_community_code_listings: {
-        Args: { _before_at?: string; _before_id?: string }
-        Returns: { id: string; author_id: string; author_name: string; body: string; telegram_username: string; price_iqd: number | null; created_at: string; sold_at: string | null; contact_available: boolean }[]
-      }
-      manage_community_code_listing: {
-        Args: { _id: string; _action: string }
-        Returns: boolean
-      }
       list_community_chat_posts_v2: {
         Args: { _before_at?: string; _before_id?: string }
         Returns: {
