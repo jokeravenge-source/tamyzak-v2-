@@ -21,14 +21,14 @@ const SITE_URL = "https://tamyazak.site/?src=telegram";
 const WELCOME_TEXT =
   "👋 <b>أهلاً بك في تميّزك!</b>\n\n" +
   "تم فتح البوت بنجاح ✅\n" +
-  "الآن انتقل إلى الموقع وأكمل تسجيل الدخول لربط حسابك واستلام التذكيرات:\n" +
+  "انسخ كود الربط من موقع تميّزك وأرسله هنا برسالة خاصة. فتح البوت وحده لا يربط الحساب.\n" +
   `${SITE_URL}`;
 const WELCOME_KEYBOARD = {
   inline_keyboard: [[{ text: "🌐 افتح الموقع وأكمل التسجيل", url: SITE_URL }]],
 };
 const EXPIRED_TEXT =
-  "⏳ <b>انتهت صلاحية رابط الربط</b>\n\n" +
-  "حفاظاً على أمان حسابك، رابط الربط يعمل لمدة 15 دقيقة ولمرة واحدة. ارجع إلى تميّزك واضغط «اربط عبر تيليجرام» للحصول على رابط جديد.";
+  "⏳ <b>كود الربط غير صالح</b>\n\n" +
+  "كود الربط صالح لمدة 15 دقيقة ولمرة واحدة. ارجع إلى تميّزك وولّد كوداً جديداً، ثم أرسله هنا برسالة.";
 
 /** Never throws and never hangs: a slow connector must not crash the worker. */
 async function tg(method: string, body: unknown) {
@@ -61,7 +61,7 @@ Deno.serve(async (req) => {
   );
 
   const update = await req.json().catch(() => null);
-  const message = update?.message ?? update?.edited_message;
+  const message = update?.message;
   const chatId = message?.chat?.id;
   const chatType = message?.chat?.type;
   const fromId = message?.from?.id;
@@ -84,82 +84,26 @@ Deno.serve(async (req) => {
     return new Response(JSON.stringify({ ok: true }));
   }
 
-  let token: string | null = null;
-  if (text.startsWith("/start")) {
-    const parts = text.split(/\s+/);
-    token = parts[1] ?? null;
-  } else if (/^[a-f0-9]{48}$/i.test(text.trim())) {
-    // Students can paste their link code directly when the deep link drops it.
-    token = text.trim();
-  }
-
-  // Find the verification row. Prefer match by token (new link); fall back to telegram_user_id (re-check).
-  type VerificationRow = {
-    user_id: string;
-    token: string;
-    telegram_user_id: number | null;
-    verified: boolean;
-    token_expires_at: string | null;
-    token_used_at: string | null;
-  };
-  let row: VerificationRow | null = null;
-  let invalidToken = false;
-  if (token) {
-    const { data } = await supabase
-      .from("telegram_verifications")
-      .select("user_id, token, telegram_user_id, verified, token_expires_at, token_used_at")
-      .eq("token", token)
-      .maybeSingle();
-    if (data) {
-      const expired = !data.token_expires_at || new Date(data.token_expires_at).getTime() <= Date.now();
-      const alreadyUsedByThisAccount = data.verified && data.telegram_user_id === fromId;
-      invalidToken = (expired || Boolean(data.token_used_at)) && !alreadyUsedByThisAccount;
-      if (!invalidToken) row = data as VerificationRow;
-    } else {
-      invalidToken = true;
-    }
-  }
-  if (!row) {
-    const { data } = await supabase
-      .from("telegram_verifications")
-      .select("user_id, token, telegram_user_id, verified, token_expires_at, token_used_at")
-      .eq("telegram_user_id", fromId)
-      .maybeSingle();
-    row = (data as VerificationRow | null) ?? null;
-  }
-
-  if (!row) {
+  // A new connection requires the actual code as a private message.
+  // /start (with or without a payload) is informational only.
+  const code = typeof text === "string" ? text.trim().toLowerCase() : "";
+  if (!/^[a-f0-9]{48}$/.test(code)) {
     await tg("sendMessage", {
-      chat_id: chatId,
-      text: invalidToken ? EXPIRED_TEXT : WELCOME_TEXT,
-      parse_mode: "HTML",
-      disable_web_page_preview: true,
-      reply_markup: WELCOME_KEYBOARD,
+      chat_id: chatId, text: WELCOME_TEXT, parse_mode: "HTML",
+      disable_web_page_preview: true, reply_markup: WELCOME_KEYBOARD,
     });
     return new Response(JSON.stringify({ ok: true }));
   }
-
-  // A Telegram account can only be linked to one app account: clear stale links
-  // on other rows before attaching it to this one.
-  await supabase
-    .from("telegram_verifications")
-    .update({ telegram_user_id: null, telegram_username: null, verified: false })
-    .eq("telegram_user_id", fromId)
-    .neq("user_id", row.user_id);
-
-  await supabase
-    .from("telegram_verifications")
-    .update({
-      telegram_user_id: fromId,
-      telegram_username: username,
-      token_used_at: new Date().toISOString(),
-      token_expires_at: null,
-      connected_at: new Date().toISOString(),
-      last_checked_at: new Date().toISOString(),
-      last_error: null,
-      verified: true,
-    })
-    .eq("user_id", row.user_id);
+  const { data: redeemed, error: redeemError } = await supabase.rpc("redeem_telegram_connection_code", {
+    _code: code, _telegram_id: fromId, _username: username,
+  });
+  if (redeemError || redeemed !== true) {
+    await tg("sendMessage", {
+      chat_id: chatId, text: redeemError ? "تعذّر الربط حالياً. حاول مرة ثانية أو تواصل مع الدعم @ias404." : EXPIRED_TEXT,
+      parse_mode: "HTML", disable_web_page_preview: true, reply_markup: WELCOME_KEYBOARD,
+    });
+    return new Response(JSON.stringify({ ok: true, linked: false }));
+  }
 
   await tg("sendMessage", {
     chat_id: chatId,
