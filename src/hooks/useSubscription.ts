@@ -47,11 +47,12 @@ export function useSubscription({ watchActivation = false }: { watchActivation?:
         const legacy = details ? null : await supabase.rpc("can_use_premium_tools");
         if (active && version === requestVersion) {
           const validDeadline = details?.expires_at == null || Number.isFinite(Date.parse(details.expires_at));
-          setActivationConfirmed(details ? typeof details.is_premium === "boolean" && validDeadline : !legacy?.error && typeof legacy?.data === "boolean");
+          const activeSubscription = error ? null : ((data as SubscriptionRow[] | null) ?? [])
+            .find((row) => hasActivePremiumSubscription(row, env)) ?? null;
+          setActivationConfirmed(Boolean(activeSubscription) || (details ? typeof details.is_premium === "boolean" && validDeadline : !legacy?.error && typeof legacy?.data === "boolean"));
           setServerEntitled(details ? details.is_premium === true && validDeadline : !legacy?.error && legacy?.data === true);
           setServerExpiresAt(details?.expires_at ?? null);
-          setSub(error ? null : ((data as SubscriptionRow[] | null) ?? [])
-            .find((row) => hasActivePremiumSubscription(row, env)) ?? null);
+          setSub(activeSubscription);
         }
       } catch {
         if (active && version === requestVersion) { setActivationConfirmed(false); setSub(null); setServerEntitled(false); setServerExpiresAt(null); }
