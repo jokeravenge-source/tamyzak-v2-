@@ -4,7 +4,8 @@ import { invokeTelegramStart } from "@/lib/telegramStart";
 import { BellRing, CheckCircle2, Gift, Loader2, RefreshCw, Send, ShieldCheck, Unlink } from "lucide-react";
 import { toast } from "sonner";
 import type { AppLanguage } from "@/components/LanguageGate";
-import { TAMAYZAK_BOT_USERNAME, tamayzakBotLink } from "@/lib/tamayzakTelegram";
+import { TAMAYZAK_BOT_USERNAME, tamayzakConnectionCode } from "@/lib/tamayzakTelegram";
+import TelegramCodeConnect from "./TelegramCodeConnect";
 
 type TelegramLinkVariant = "profile" | "home";
 
@@ -15,11 +16,11 @@ const T = {
     linked: "Telegram connected",
     linkedDesc: "Reminders and important Tamayzak updates can reach you here.",
     connect: "Connect in Telegram", reconnect: "Connect another account", disconnect: "Disconnect",
-    opened: "Press Start in Telegram. We’ll confirm the connection automatically when you return.",
+    opened: "Copy the code and send it as a private message to the bot. We’ll check when you return.",
     check: "Check connection", checking: "Checking…",
-    stillNot: "We still can’t see the connection. Open the bot, press Start, then return here.",
+    stillNot: "Not connected yet. Send the code to the bot, then return here.",
     done: "Telegram connected successfully", removed: "Telegram disconnected",
-    daily: "Daily gift", review: "Due reviews", updates: "Exam updates", secure: "Secure one-time link",
+    daily: "Daily gift", review: "Due reviews", updates: "Exam updates", secure: "Secure one-time code",
   },
   ar: {
     title: "اربط تيليجرام",
@@ -27,11 +28,11 @@ const T = {
     linked: "تيليجرام مرتبط",
     linkedDesc: "توصلك تذكيرات الدراسة وتحديثات تميّزك المهمة هنا.",
     connect: "اربط عبر تيليجرام", reconnect: "ربط حساب آخر", disconnect: "فصل الربط",
-    opened: "اضغط Start داخل تيليجرام. سنتأكد من الربط تلقائياً عند رجوعك.",
+    opened: "انسخ الكود وأرسله برسالة للبوت. سنتأكد من الربط تلقائياً عند رجوعك.",
     check: "تحقق من الربط", checking: "جارٍ التحقق…",
-    stillNot: "لم يظهر الربط بعد. افتح البوت واضغط Start ثم ارجع هنا.",
+    stillNot: "لم يظهر الربط بعد. أرسل الكود للبوت ثم ارجع هنا.",
     done: "تم ربط تيليجرام بنجاح", removed: "تم فصل تيليجرام",
-    daily: "الهدية اليومية", review: "المراجعات المستحقة", updates: "تحديثات الامتحانات", secure: "رابط آمن لمرة واحدة",
+    daily: "الهدية اليومية", review: "المراجعات المستحقة", updates: "تحديثات الامتحانات", secure: "كود آمن لمرة واحدة",
   },
 } as const;
 
@@ -43,7 +44,7 @@ export function TelegramLinkCard({ language, source = "profile", variant = "prof
   const [busy, setBusy] = useState(false);
   const [verified, setVerified] = useState(false);
   const [username, setUsername] = useState<string | null>(null);
-  const [link, setLink] = useState<string | null>(null);
+  const [code, setCode] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
   const load = useCallback(async () => {
@@ -53,8 +54,8 @@ export function TelegramLinkCard({ language, source = "profile", variant = "prof
       if (error) throw error;
       setVerified(Boolean(data?.verified));
       setUsername(data?.telegramUsername ?? null);
-      setLink(tamayzakBotLink(data));
-      if (data?.verified) setPending(false);
+      setCode(tamayzakConnectionCode(data));
+      setPending(!data?.verified);
     } catch {
       // Retry after the next focus event or explicit action.
     } finally {
@@ -95,17 +96,15 @@ export function TelegramLinkCard({ language, source = "profile", variant = "prof
     };
   }, [pending, recheck]);
 
-  const openBot = async () => {
+  const generateCode = async () => {
     setBusy(true);
     try {
-      const { data, error } = await invokeTelegramStart({ action: verified ? "relink" : "start", source });
-      if (error) throw error;
-      const deepLink = tamayzakBotLink(data) ?? link;
-      setLink(deepLink ?? null);
-      setPending(true);
-      setVerified(false);
-      setUsername(null);
-      if (deepLink) window.open(deepLink, "_blank", "noopener,noreferrer");
+      const { data, error, signedOut } = await invokeTelegramStart({ action: verified ? "relink" : "renew", source });
+      if (error || signedOut) throw Error("Could not generate connection code");
+      if (data?.verified) { await load(); return; }
+      const next = tamayzakConnectionCode(data);
+      if (!next) throw Error("Could not generate connection code");
+      setCode(next); setPending(true); setVerified(false); setUsername(null);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Failed");
     } finally { setBusy(false); }
@@ -116,7 +115,7 @@ export function TelegramLinkCard({ language, source = "profile", variant = "prof
     try {
       const { error } = await invokeTelegramStart({ action: "disconnect", source });
       if (error) throw error;
-      setVerified(false); setUsername(null); setLink(null); setPending(false);
+      setVerified(false); setUsername(null); setCode(null); setPending(false);
       toast.success(t.removed);
       await load();
     } catch (error) {
@@ -140,10 +139,8 @@ export function TelegramLinkCard({ language, source = "profile", variant = "prof
             <span className="inline-flex items-center gap-1"><RefreshCw aria-hidden="true" className="size-3" />{t.review}</span>
             <span className="inline-flex items-center gap-1"><BellRing aria-hidden="true" className="size-3" />{t.updates}</span>
           </div>
+          <div className="col-span-2"><TelegramCodeConnect language={language} code={code} busy={busy} onGenerate={()=>void generateCode()} /></div>
           <div className="col-span-2 mt-0.5 flex gap-2">
-            <button type="button" onClick={openBot} disabled={busy} className="home-card-action inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl px-3 text-sm font-black transition-colors hover:brightness-105 disabled:opacity-60">
-              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}{t.connect}
-            </button>
             {pending && <button type="button" onClick={() => void recheck(false)} disabled={busy} aria-label={busy ? t.checking : t.check} className="home-card-tile inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border px-3 text-xs font-bold hover:brightness-110 disabled:opacity-60"><CheckCircle2 aria-hidden="true" className="size-4" /><span className="hidden sm:inline">{busy ? t.checking : t.check}</span></button>}
           </div>
         </div>
@@ -164,8 +161,9 @@ export function TelegramLinkCard({ language, source = "profile", variant = "prof
           <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"><ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />{t.secure}</p>
         </div>
       </div>
+      {!verified && <div className="mt-4"><TelegramCodeConnect language={language} code={code} busy={busy || loading} onGenerate={()=>void generateCode()} /></div>}
       <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-        <button type="button" onClick={openBot} disabled={busy} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-60">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : verified ? <RefreshCw className="h-4 w-4" /> : <Send className="h-4 w-4" />}{verified ? t.reconnect : t.connect}</button>
+        {verified && <button type="button" onClick={()=>void generateCode()} disabled={busy} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground"><RefreshCw className="size-4"/>{t.reconnect}</button>}
         {pending && <button type="button" onClick={() => void recheck(false)} disabled={busy} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border px-4 text-sm font-bold hover:bg-secondary disabled:opacity-60"><CheckCircle2 className="h-4 w-4" />{busy ? t.checking : t.check}</button>}
         {verified && <button type="button" onClick={disconnect} disabled={busy} aria-label={t.disconnect} title={t.disconnect} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-destructive/30 px-4 text-sm font-bold text-destructive hover:bg-destructive/10 disabled:opacity-60"><Unlink className="h-4 w-4" /><span className="sm:hidden">{t.disconnect}</span></button>}
       </div>
