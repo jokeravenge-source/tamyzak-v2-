@@ -27,3 +27,9 @@ export function tamayzakBotLink(payload: TelegramStartPayload | null | undefined
     return null;
   }
 }
+
+/** The connection secret is sent as a private bot message, never in the bot URL. */
+export function tamayzakConnectionCode(payload: TelegramStartPayload | null | undefined): string | null {
+  const code = typeof payload?.token === "string" ? payload.token.trim().toLowerCase() : "";
+  return /^[a-f0-9]{48}$/.test(code) ? code : null;
+}
