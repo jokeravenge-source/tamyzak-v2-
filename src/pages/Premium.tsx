@@ -82,8 +82,8 @@ export default function Premium({ language, onBack }: { language: AppLanguage; o
   useEffect(() => {
     if (subLoading) return;
     const params = new URLSearchParams(window.location.search);
-    if (params.get("premium") === "success") {
-      if (isPremium) toast.success(language === "ar" ? "🎉 مرحباً بك في البريميوم!" : "🎉 Welcome to Premium!");
+    if (params.get("premium") === "success" && isPremium) {
+      toast.success(language === "ar" ? "🎉 مرحباً بك في البريميوم!" : "🎉 Welcome to Premium!");
       const url = new URL(window.location.href);
       url.searchParams.delete("premium");
       window.history.replaceState({}, "", url.toString());
