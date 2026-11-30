@@ -12,9 +12,10 @@ export type SubscriptionRow = {
   environment: string;
 };
 
-export function useSubscription() {
+export function useSubscription({ watchActivation = false }: { watchActivation?: boolean } = {}) {
   const [sub, setSub] = useState<SubscriptionRow | null>(null);
   const [loading, setLoading] = useState(true);
+  const [activationConfirmed, setActivationConfirmed] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now);
   // Admins and the owner account are entitled server-side without a subscription row.
@@ -46,13 +47,14 @@ export function useSubscription() {
         const legacy = details ? null : await supabase.rpc("can_use_premium_tools");
         if (active && version === requestVersion) {
           const validDeadline = details?.expires_at == null || Number.isFinite(Date.parse(details.expires_at));
+          setActivationConfirmed(details ? typeof details.is_premium === "boolean" && validDeadline : !legacy?.error && typeof legacy?.data === "boolean");
           setServerEntitled(details ? details.is_premium === true && validDeadline : !legacy?.error && legacy?.data === true);
           setServerExpiresAt(details?.expires_at ?? null);
           setSub(error ? null : ((data as SubscriptionRow[] | null) ?? [])
             .find((row) => hasActivePremiumSubscription(row, env)) ?? null);
         }
       } catch {
-        if (active && version === requestVersion) { setSub(null); setServerEntitled(false); setServerExpiresAt(null); }
+        if (active && version === requestVersion) { setActivationConfirmed(false); setSub(null); setServerEntitled(false); setServerExpiresAt(null); }
       } finally {
         if (active && version === requestVersion) {
           setNow(Date.now());
@@ -65,6 +67,7 @@ export function useSubscription() {
       uid = nextUid;
       ++requestVersion;
       setUserId(uid);
+      setActivationConfirmed(false);
       setSub(null);
       setServerEntitled(false);
       setServerExpiresAt(null);
@@ -82,8 +85,12 @@ export function useSubscription() {
     const onFocus = () => {
       if (!uid || document.hidden) return;
       setNow(Date.now());
-      if (Date.now() - lastFetch >= 30000) refresh();
+      if (Date.now() - lastFetch >= (watchActivation ? 3000 : 30000)) refresh();
     };
+    // Only the root observer polls, not every useSubscription consumer.
+    const activationTimer = watchActivation ? window.setInterval(() => {
+      if (uid && !document.hidden && Date.now() - lastFetch >= 30000) refresh();
+    }, 30000) : null;
     const promoRemaining = PREMIUM_PROMO_ENDS_AT - Date.now();
     const promoTimer = promoRemaining > 0
       ? window.setTimeout(refresh, Math.min(promoRemaining + 250, 2_147_483_647))
@@ -117,8 +124,9 @@ export function useSubscription() {
       window.removeEventListener(PREMIUM_ACCESS_CHANGED_EVENT, refresh);
       document.removeEventListener("visibilitychange", onFocus);
       if (promoTimer !== null) window.clearTimeout(promoTimer);
+      if (activationTimer !== null) window.clearInterval(activationTimer);
     };
-  }, []);
+  }, [watchActivation]);
 
   // Re-lock an expired membership even when the student leaves the tab open.
   useEffect(() => {
@@ -132,6 +140,7 @@ export function useSubscription() {
 
   return {
     subscription: sub,
+    activationConfirmed,
     isPremium: !loading && ((serverEntitled && (serverExpiresAt === null || Date.parse(serverExpiresAt) > now)) || hasActivePremiumSubscription(sub, PREMIUM_ENVIRONMENT, now)),
     premiumExpiresAt: serverEntitled ? serverExpiresAt : sub?.current_period_end ?? null,
     loading,
