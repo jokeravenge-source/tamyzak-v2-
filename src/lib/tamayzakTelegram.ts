@@ -6,26 +6,17 @@ type TelegramStartPayload = {
   deepLink?: unknown;
 };
 
-/**
- * Builds the connection URL locally so a stale server environment variable
- * can never send a student to a different Telegram bot.
- */
+/** Legacy callers may open only the official bot, never embed the code. */
 export function tamayzakBotLink(payload: TelegramStartPayload | null | undefined): string | null {
-  const token = typeof payload?.token === "string" ? payload.token.trim() : "";
-  if (/^[a-f0-9]{48}$/i.test(token)) return `${TAMAYZAK_BOT_URL}?start=${token}`;
-
+  if (tamayzakConnectionCode(payload)) return TAMAYZAK_BOT_URL;
   const deepLink = typeof payload?.deepLink === "string" ? payload.deepLink : "";
   if (!deepLink) return null;
   try {
     const url = new URL(deepLink);
-    const expectedPath = `/${TAMAYZAK_BOT_USERNAME}`.toLowerCase();
     return url.protocol === "https:" && url.hostname.toLowerCase() === "t.me" &&
-      url.pathname.replace(/\/+$/, "").toLowerCase() === expectedPath
-      ? url.toString()
-      : null;
-  } catch {
-    return null;
-  }
+      url.pathname.replace(/\/+$/, "").toLowerCase() === `/${TAMAYZAK_BOT_USERNAME}`.toLowerCase()
+      ? TAMAYZAK_BOT_URL : null;
+  } catch { return null; }
 }
 
 /** The connection secret is sent as a private bot message, never in the bot URL. */
