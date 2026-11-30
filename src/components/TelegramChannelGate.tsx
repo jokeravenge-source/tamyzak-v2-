@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { CheckCircle2, ExternalLink, Link2, Loader2, LogOut, Send } from "lucide-react";
+import { CheckCircle2, ExternalLink, Loader2, LogOut, Send } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { invokeTelegramStart } from "@/lib/telegramStart";
-import { TAMAYZAK_BOT_URL, tamayzakBotLink } from "@/lib/tamayzakTelegram";
+import { tamayzakConnectionCode } from "@/lib/tamayzakTelegram";
+import TelegramCodeConnect from "./TelegramCodeConnect";
 import type { AppLanguage } from "./LanguageGate";
 
 // Same support account already configured in Account Center.
@@ -38,10 +39,9 @@ function VerifiedGate({userId,language,children}:{userId:string;language:AppLang
   const ar=language==="ar";
   const [result,setResult]=useState<Check|null>(null);
   const [checking,setChecking]=useState(true);
-  const [link,setLink]=useState<string|null>(null);
+  const [code,setCode]=useState<string|null>(null);
   const [linking,setLinking]=useState(false);
   const [linkError,setLinkError]=useState(false);
-  const [copied,setCopied]=useState(false);
   const pending=useRef(false), active=useRef(false), last=useRef(0), generation=useRef(0);
   const verify=useCallback(async(force=false)=>{
     if(!active.current||pending.current||(!force&&Date.now()-last.current<3000)) return;
@@ -63,7 +63,7 @@ function VerifiedGate({userId,language,children}:{userId:string;language:AppLang
       if(!active.current||version!==generation.current) return;
       if(response.error||response.data?.userId!==userId) throw Error("verification_unavailable");
       setResult(response.data);
-      if(response.data.linked) setLink(null);
+      if(response.data.linked) setCode(null);
     }catch{
       if(active.current&&version===generation.current) setResult({error:"verification_unavailable",joined:false});
     }finally{
@@ -79,20 +79,19 @@ function VerifiedGate({userId,language,children}:{userId:string;language:AppLang
   },[verify]);
   const prepare=async(relink=false)=>{
     if(linking||checking)return;
-    setLinking(true);setLinkError(false);setLink(null);setCopied(false);
+    setLinking(true);setLinkError(false);setCode(null);
     try{
-      const res=await invokeTelegramStart({source:"site-gate",action:relink?"relink":"start"});
+      const res=await invokeTelegramStart({source:"site-gate",action:relink?"relink":code?"renew":"start"});
       if(!active.current)return;
       if(res.error||res.signedOut)throw Error("link");
-      const next=tamayzakBotLink(res.data);
-      if(!next){void verify(true);return;}
-      setResult({userId,required:true,linked:false,joined:false,error:"not_linked"});setLink(next);
+      const next=tamayzakConnectionCode(res.data);
+      if(!next){if(res.data?.verified){void verify(true);return;}throw Error("missing_code");}
+      setResult({userId,required:true,linked:false,joined:false,error:"not_linked"});setCode(next);
     }catch{if(active.current)setLinkError(true);}
     finally{if(active.current)setLinking(false);}
   };
   if(canOpenTelegramGate(result,userId))return <>{children}</>;
   const btn="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold transition disabled:opacity-50";
-  const token=link?new URL(link).searchParams.get("start"):null;
   return <main dir={ar?"rtl":"ltr"} className="flex min-h-[100dvh] items-center justify-center bg-background p-4">
     <section className="w-full max-w-md space-y-4 rounded-3xl border border-border bg-card p-6 shadow-xl">
       <div className="flex items-center gap-3"><span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-sky-500/15 text-sky-500"><Send className="size-6"/></span>
@@ -109,10 +108,7 @@ function VerifiedGate({userId,language,children}:{userId:string;language:AppLang
       {result?.linked ? <div className="rounded-xl border border-border p-3 text-sm">
         <p className="flex items-center gap-2 font-bold"><CheckCircle2 className="size-4 text-emerald-600"/>{ar?"حساب التليگرام مربوط":"Telegram connected"} {result.telegramAccount?.username&&<span dir="ltr">@{result.telegramAccount.username}</span>}</p>
         <button type="button" className="mt-2 text-xs text-primary underline" disabled={linking||checking} onClick={()=>void prepare(true)}>{ar?"اربط حساباً آخر":"Link another account"}</button>
-      </div> : link ? <div className="space-y-2">
-        <a href={link} target="_blank" rel="noopener noreferrer" className={btn+" bg-sky-600 text-white"}><Link2 className="size-4"/>{ar?"افتح البوت واضغط Start":"Open bot and press Start"}</a>
-        {token&&<details className="rounded-xl border border-border p-2 text-xs"><summary>{ar?"إذا ما اشتغل الربط المباشر":"If the direct link fails"}</summary><p className="my-2">{ar?"انسخ الكود وأرسله للبوت:":"Copy this code and send it to the bot:"}</p><p dir="ltr" className="select-all break-all rounded bg-muted p-2 font-mono">{token}</p><div className="mt-2 flex gap-2"><button type="button" onClick={async()=>{try{await navigator.clipboard.writeText(token);setCopied(true);}catch{/* selectable token */}}}>{copied?(ar?"تم النسخ":"Copied"):(ar?"نسخ":"Copy")}</button><a href={TAMAYZAK_BOT_URL} target="_blank" rel="noopener noreferrer" className="text-primary">{ar?"فتح البوت":"Open bot"}</a></div></details>}
-      </div>:<button type="button" disabled={linking||checking} onClick={()=>void prepare()} className={btn+" bg-sky-600 text-white"}><Link2 className="size-4"/>{linking?(ar?"جاري تجهيز الربط…":"Preparing link…"):(ar?"اربط حساب التليگرام":"Connect Telegram")}</button>}
+      </div> : <TelegramCodeConnect language={language} code={code} busy={checking||linking} onGenerate={()=>void prepare()} />}
       {(linkError||(!checking&&result?.error&&result.error!=="not_linked"))&&<p role="alert" className="rounded-xl bg-destructive/10 p-3 text-xs text-destructive">{result?.error==="bot_not_channel_admin"?(ar?"البوت يحتاج صلاحية أدمن بالقناتين. تواصل مع إدارة تميّزك.":"The bot needs administrator access in both channels. Contact support."):(ar?"تعذّر التحقق حالياً. حاول مرة ثانية.":"Verification unavailable. Please retry.")}</p>}
       {!checking&&result?.linked&&result.ok&&!result.joined&&<p role="status" className="text-sm text-muted-foreground">{ar?"لازم تكون مشترك بالقناتين من نفس الحساب.":"Join both channels from your linked account."}</p>}
       <button type="button" className={btn+" bg-primary text-primary-foreground"} disabled={checking||linking} onClick={()=>void verify(true)}>{checking?<Loader2 className="size-4 animate-spin"/>:<CheckCircle2 className="size-4"/>}{checking?(ar?"جاري التحقق…":"Checking…"):(ar?"تحقق من اشتراكي":"Verify membership")}</button>
