@@ -659,6 +659,13 @@
       "when": 1796056902000,
       "tag": "0093_redeem_telegram_connection_code",
       "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1796064841000,
+      "tag": "0094_community_code_market",
+      "breakpoints": true
     }
   ]
 }
