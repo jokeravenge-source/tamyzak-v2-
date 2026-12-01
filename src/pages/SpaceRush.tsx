@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
-import { ArrowLeft, ArrowRight, ArrowUp, Crosshair, Gauge, Pause, Play, Rocket, Shield, Zap } from "lucide-react";
+import { ArrowLeft, ArrowRight, Crosshair, Gauge, Pause, Play, Rocket, Shield, Zap } from "lucide-react";
 import type { AppLanguage } from "@/components/LanguageGate";
 import type { RaceQuestion } from "@/lib/raceQuestionBank";
 
@@ -12,8 +12,8 @@ const START_SPEED_KMH = 65;
 const ACCELERATION_KMH_PER_SECOND = 0.5;
 const BOOST_SPEED_KMH = 20;
 const speedKmh = (elapsed: number, boost: number) => START_SPEED_KMH + elapsed * ACCELERATION_KMH_PER_SECOND + (boost > 0 ? BOOST_SPEED_KMH : 0);
-type Run = { lane: number; lives: number; score: number; energy: number; totalEnergy: number; elapsed: number; untilQuestion: number; boost: number; correct: number; answered: number; jump: number; cooldown: number; invulnerable: number; fire: boolean };
-const fresh = (): Run => ({ lane: 1, lives: 3, score: 0, energy: 0, totalEnergy: 0, elapsed: 0, untilQuestion: 10, boost: 0, correct: 0, answered: 0, jump: 0, cooldown: 0, invulnerable: 0, fire: false });
+type Run = { lane: number; lives: number; score: number; energy: number; totalEnergy: number; elapsed: number; untilQuestion: number; boost: number; correct: number; answered: number;  invulnerable: number; fire: boolean };
+const fresh = (): Run => ({ lane: 1, lives: 3, score: 0, energy: 0, totalEnergy: 0, elapsed: 0, untilQuestion: 10, boost: 0, correct: 0, answered: 0, invulnerable: 0, fire: false });
 const laneX = (lane: number) => (lane - 1) * 3.2;
 const shuffle = <T,>(items: T[]) => {
   const copy = [...items];
@@ -48,7 +48,6 @@ export default function SpaceRush({ language, questions, onBack }: { language: A
     if (phaseRef.current === "flight") run.current.lane = Math.min(2, Math.max(0, run.current.lane + delta));
   };
   const shoot = () => { if (phaseRef.current === "flight") run.current.fire = true; };
-  const dodge = () => { if (phaseRef.current === "flight" && run.current.jump <= 0 && run.current.cooldown <= 0) { run.current.jump = .8; run.current.cooldown = 1.7; } };
   const activateBoost = () => {
     const r = run.current;
     if (phaseRef.current !== "flight" || r.energy < BOOST_COST || r.boost > 0) return;
@@ -58,11 +57,10 @@ export default function SpaceRush({ language, questions, onBack }: { language: A
   };
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (phaseRef.current !== "flight" || !["ArrowLeft", "ArrowRight", "ArrowUp", " ", "b", "B"].includes(e.key)) return;
+      if (phaseRef.current !== "flight" || !["ArrowLeft", "ArrowRight", " ", "b", "B"].includes(e.key)) return;
       e.preventDefault();
       if (e.key === "ArrowLeft") move(-1);
       if (e.key === "ArrowRight") move(1);
-      if (e.key === "ArrowUp") dodge();
       if (e.key === " ") shoot();
       if (e.key.toLowerCase() === "b" && !e.repeat) activateBoost();
     };
@@ -102,6 +100,10 @@ export default function SpaceRush({ language, questions, onBack }: { language: A
       const m = new THREE.Mesh(geo, material); m.position.set(x,y,z); parent.add(m); return m;
     };
     const ship = new THREE.Group(); ship.position.set(0,.85,3); scene.add(ship);
+    // Retarget from the visible pose when the player switches lanes rapidly.
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const maneuver = { lane: 1, fromX: 0, toX: 0, fromRoll: 0, toRoll: 0, direction: 0, time: 1 };
+    const smooth = (p: number) => p*p*(3-2*p);
     const body = meshes(new THREE.CylinderGeometry(.12,.65,2.7,8),hull,ship,0,0,0); body.rotation.x = -Math.PI/2;
     const canopy = new THREE.MeshStandardMaterial({ color: "#17375e", metalness: .85, roughness: .12, emissive: "#0c5b83", emissiveIntensity: .45 });
     const cockpit = meshes(new THREE.SphereGeometry(.48,20,14),canopy,ship,0,.31,-.36); cockpit.scale.set(.8,.65,1.5);
@@ -178,7 +180,7 @@ export default function SpaceRush({ language, questions, onBack }: { language: A
       const r = run.current;
       if (phaseRef.current === "flight") {
         r.elapsed+=dt; r.untilQuestion-=dt; r.boost=Math.max(0,r.boost-dt);
-        r.jump=Math.max(0,r.jump-dt); r.cooldown=Math.max(0,r.cooldown-dt); r.invulnerable=Math.max(0,r.invulnerable-dt);
+        r.invulnerable=Math.max(0,r.invulnerable-dt);
         // One world unit represents one meter; use the same speed for physics and HUD.
         const speed = speedKmh(r.elapsed, r.boost) / 3.6;
         r.score+=dt*(r.boost>0?20:10);
@@ -186,9 +188,29 @@ export default function SpaceRush({ language, questions, onBack }: { language: A
         shotIn=Math.max(0,shotIn-dt);
         if(r.fire && shotIn<=0){const mesh=meshes(shotGeo,cyan,scene,laneX(r.lane),.9,1.5);shots.push({mesh,lane:r.lane});shotIn=.28;}
         r.fire=false;
-        const desired=laneX(r.lane); const dx=desired-ship.position.x;
-        ship.position.x+=dx*Math.min(1,dt*12); ship.rotation.z=THREE.MathUtils.lerp(ship.rotation.z,-dx*.13,Math.min(1,dt*9));
-        ship.position.y=.85+(r.jump>0?Math.sin((r.jump/.8)*Math.PI)*1.8:0)+Math.sin(r.elapsed*4)*.045;
+        if (r.lane !== maneuver.lane) {
+          const direction = Math.sign(r.lane - maneuver.lane);
+          maneuver.lane = r.lane;
+          maneuver.fromX = ship.position.x;
+          maneuver.toX = laneX(r.lane);
+          maneuver.fromRoll = ship.rotation.z;
+          maneuver.direction = direction;
+          // Continue to an upright pose in the requested roll direction, even mid-animation.
+          const turn = Math.PI * 2;
+          maneuver.toRoll = reduceMotion ? 0 : direction > 0
+            ? (Math.ceil(maneuver.fromRoll / turn - .0001) - 1) * turn
+            : (Math.floor(maneuver.fromRoll / turn + .0001) + 1) * turn;
+          maneuver.time = 0;
+        }
+        maneuver.time = Math.min(1, maneuver.time + dt / (reduceMotion ? .24 : .50));
+        const p = maneuver.time;
+        const bank = Math.sin(Math.PI * p);
+        ship.position.x = THREE.MathUtils.lerp(maneuver.fromX, maneuver.toX, smooth(Math.min(1, p / .72)));
+        ship.rotation.z = THREE.MathUtils.lerp(maneuver.fromRoll, maneuver.toRoll, smooth(p));
+        ship.rotation.y = reduceMotion ? 0 : -maneuver.direction * bank * .24;
+        ship.rotation.x = reduceMotion ? 0 : bank * .08;
+        ship.position.y = .85 + Math.sin(r.elapsed * 4) * .045;
+        if (p === 1) ship.rotation.z = 0;
         ring.visible=r.boost>0; ring.rotation.z+=dt*2;
         const boostVisual=r.boost>0;
         for(const [i,trail] of exhausts.entries()){trail.scale.y=THREE.MathUtils.lerp(trail.scale.y,(boostVisual?1.85:1)+.12*Math.sin(r.elapsed*18+i),Math.min(1,dt*9));}
@@ -209,10 +231,10 @@ export default function SpaceRush({ language, questions, onBack }: { language: A
         for(let i=targets.length-1;i>=0;i--){
           const v=targets[i];v.mesh.position.z+=dt*speed;v.mesh.rotation.y+=dt*(v.coin?2.8:.8);v.mesh.rotation.x+=dt*.5;
           if(v.mesh.position.z>=2.2){
-            if(v.lane===r.lane&&Math.abs(ship.position.x-laneX(v.lane))<1.5){
+            if(Math.abs(ship.position.x-laneX(v.lane))<1.5){
               if(v.coin){r.energy++;r.totalEnergy++;r.score+=r.boost>0?60:30;}
               else if(r.boost>0){r.score+=100;}
-              else if(r.jump<=0&&r.invulnerable<=0){r.lives--;r.invulnerable=1.2;}
+              else if(r.invulnerable<=0){r.lives--;r.invulnerable=1.2;}
             }
             remove(v.mesh);targets.splice(i,1);
           }
@@ -255,7 +277,7 @@ export default function SpaceRush({ language, questions, onBack }: { language: A
     <main dir={ar?"rtl":"ltr"} className="fixed inset-0 z-[110] flex flex-col overflow-hidden bg-[#040922] text-white">
       <header className="z-10 flex shrink-0 items-center justify-between gap-2 border-b border-sky-400/15 bg-[#08132d] p-3">
         <button className={action} onClick={onBack}>{t("رجوع","Back")}</button>
-        <div className="text-center"><div className="text-[10px] font-bold tracking-[.22em] text-sky-300">TAMAYZAK</div><div className="font-black">SPACE RUSH</div></div>
+        <div className="min-w-0 flex-1 text-center"><div className="text-[10px] font-bold tracking-[.22em] text-sky-300">TAMAYZAK</div><div className="text-sm font-black">SPACE RUSH</div>{phase!=="ready"&&<div dir="ltr" aria-label={`${Math.round(speedKmh(hud.elapsed,hud.boost))} km/h`} className={"mx-auto mt-1 flex w-fit items-baseline justify-center gap-1.5 rounded-xl border px-3 py-1 tabular-nums "+(hud.boost>0?"border-cyan-300/60 bg-cyan-400/10 text-cyan-200 shadow-[0_0_16px_#22d3ee44]":"border-sky-400/20 bg-sky-400/5 text-sky-100")}><Gauge size={15} className="self-center text-sky-300" aria-hidden="true"/><span className="text-2xl font-black leading-none">{Math.round(speedKmh(hud.elapsed,hud.boost))}</span><span className="text-[10px] font-bold text-sky-300">km/h</span></div>}</div>
         <button className={action} disabled={phase!=="flight"&&phase!=="paused"} aria-label={t("إيقاف أو استئناف","Pause or resume")} onClick={()=>transition(phase==="flight"?"paused":"flight")}>{phase==="paused"?<Play size={18}/>:<Pause size={18}/>}</button>
       </header>
       {phase==="ready"?<section className="flex flex-1 items-center justify-center overflow-auto p-4">
@@ -266,20 +288,18 @@ export default function SpaceRush({ language, questions, onBack }: { language: A
           <button className={action+" mt-3 w-full bg-sky-500/40"} disabled={!questions.length} onClick={begin}>{t("ابدأ المهمة","Launch mission")}</button>
         </div>
       </section>:<>
-        <div className="grid shrink-0 grid-cols-5 gap-1 bg-[#071128] px-2 py-2 text-center text-xs font-bold tabular-nums sm:text-sm [&>span]:min-h-9 [&>span]:rounded-xl [&>span]:border [&>span]:border-sky-400/15 [&>span]:bg-sky-400/5 [&>span]:flex [&>span]:items-center [&>span]:justify-center [&>span]:gap-1">
+        <div className="grid shrink-0 grid-cols-4 gap-1 bg-[#071128] px-2 py-2 text-center text-xs font-bold tabular-nums sm:text-sm [&>span]:min-h-9 [&>span]:rounded-xl [&>span]:border [&>span]:border-sky-400/15 [&>span]:bg-sky-400/5 [&>span]:flex [&>span]:items-center [&>span]:justify-center [&>span]:gap-1">
           <span className="flex items-center justify-center gap-1"><Shield size={15} className="text-rose-300"/>{hud.lives}/3</span>
           <span>{Math.floor(hud.score)} <span className="text-sky-300">{t("نتيجة","Score")}</span></span>
           <span className="text-amber-300">{hud.energy} {t("طاقة","Energy")}</span>
           <span className="text-cyan-300"><Zap size={13} aria-hidden="true"/>{hud.boost>0?Math.ceil(hud.boost)+"s":hud.energy>=BOOST_COST?t("جاهز","Ready"):`${hud.energy}/${BOOST_COST}`}</span>
-          <span dir="ltr" aria-label={`${Math.round(speedKmh(hud.elapsed,hud.boost))} km/h`} className={hud.boost>0?"!border-cyan-300/60 text-cyan-200":"text-sky-100"}><Gauge size={13} className="hidden shrink-0 sm:block" aria-hidden="true"/><span className="flex flex-col items-center leading-none"><span className="text-sm font-black">{Math.round(speedKmh(hud.elapsed,hud.boost))}</span><span className="mt-0.5 text-[9px] text-sky-300">km/h</span></span></span>
         </div>
         <div className="h-1 shrink-0 bg-slate-800" aria-hidden="true"><div className="h-full bg-cyan-400 transition-[width]" style={{width:Math.max(0,hud.untilQuestion/10*100)+"%"}}/></div>
         <div className="relative min-h-0 flex-1">
-          <div ref={host} className="absolute inset-0 touch-none" onPointerDown={e=>{pointer.current={x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId);}} onPointerCancel={()=>{pointer.current=null;}} onPointerUp={e=>{const p=pointer.current;pointer.current=null;if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;if(Math.abs(dx)>30&&Math.abs(dx)>Math.abs(dy))move(dx>0?1:-1);else if(dy< -30)dodge();else if(Math.abs(dx)<25&&Math.abs(dy)<25)shoot();}}/>
+          <div ref={host} className="absolute inset-0 touch-none" onPointerDown={e=>{pointer.current={x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId);}} onPointerCancel={()=>{pointer.current=null;}} onPointerUp={e=>{const p=pointer.current;pointer.current=null;if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;if(Math.abs(dx)>30&&Math.abs(dx)>Math.abs(dy))move(dx>0?1:-1);else if(Math.abs(dx)<25&&Math.abs(dy)<25)shoot();}}/>
           {phase==="flight"&&hud.boost>0&&<div aria-hidden="true" className="pointer-events-none absolute inset-0 shadow-[inset_0_0_65px_#22d3ee55]"><div className="absolute inset-x-0 top-3 text-center text-xs font-black tracking-[.35em] text-cyan-200 drop-shadow-[0_0_12px_#22d3ee]">HYPERDRIVE <span dir="ltr" className="tracking-normal">+20 km/h</span></div></div>}
           {phase==="flight"&&<div dir="ltr" className="absolute inset-x-0 bottom-4 flex justify-center gap-1.5 px-2 sm:gap-2 sm:px-3">
             <button className={action+" !px-3 sm:!px-4"} aria-label={t("يسار","Left")} onClick={()=>move(-1)}><ArrowLeft size={20}/></button>
-            <button className={action+" !px-3 sm:!px-4"} aria-label={t("قفز","Jump")} onClick={dodge}><ArrowUp size={20}/></button>
             <button className={action+" !px-3 bg-cyan-500/40 sm:!px-4"} aria-label={t("إطلاق","Shoot")} onClick={shoot}><Crosshair size={20}/></button>
             <button className={action+" !px-3 sm:!px-4 "+(hud.energy>=BOOST_COST&&hud.boost<=0?"!border-amber-300 !bg-amber-400/30 !text-amber-200 shadow-[0_0_20px_#fbbf2466]":"disabled:opacity-50")} aria-label={t("تفعيل Boost مقابل ١٥ طاقة","Activate boost for 15 energy")} disabled={hud.energy<BOOST_COST||hud.boost>0} onClick={activateBoost}><Zap size={20}/></button>
             <button className={action+" !px-3 sm:!px-4"} aria-label={t("يمين","Right")} onClick={()=>move(1)}><ArrowRight size={20}/></button>
