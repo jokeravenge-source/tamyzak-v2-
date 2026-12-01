@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
-import { ArrowLeft, ArrowRight, Crosshair, Pause, Play, Rocket, Shield, Zap } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUp, Crosshair, Pause, Play, Rocket, Shield, Zap } from "lucide-react";
 import type { AppLanguage } from "@/components/LanguageGate";
 import type { RaceQuestion } from "@/lib/raceQuestionBank";
 
 type Phase = "ready" | "flight" | "question" | "feedback" | "paused" | "result" | "error";
-type Run = { lane: number; lives: number; score: number; coins: number; elapsed: number; untilQuestion: number; boost: number; charge: number; correct: number; answered: number; jump: number; cooldown: number; invulnerable: number; fire: boolean };
-const fresh = (): Run => ({ lane: 1, lives: 3, score: 0, coins: 0, elapsed: 0, untilQuestion: 10, boost: 0, charge: 0, correct: 0, answered: 0, jump: 0, cooldown: 0, invulnerable: 0, fire: false });
+const BOOST_COST = 15;
+const BOOST_DURATION = 6;
+const ANSWER_ENERGY = 2;
+type Run = { lane: number; lives: number; score: number; energy: number; totalEnergy: number; elapsed: number; untilQuestion: number; boost: number; correct: number; answered: number; jump: number; cooldown: number; invulnerable: number; fire: boolean };
+const fresh = (): Run => ({ lane: 1, lives: 3, score: 0, energy: 0, totalEnergy: 0, elapsed: 0, untilQuestion: 10, boost: 0, correct: 0, answered: 0, jump: 0, cooldown: 0, invulnerable: 0, fire: false });
 const laneX = (lane: number) => (lane - 1) * 3.2;
 const shuffle = <T,>(items: T[]) => {
   const copy = [...items];
@@ -42,14 +45,22 @@ export default function SpaceRush({ language, questions, onBack }: { language: A
   };
   const shoot = () => { if (phaseRef.current === "flight") run.current.fire = true; };
   const dodge = () => { if (phaseRef.current === "flight" && run.current.jump <= 0 && run.current.cooldown <= 0) { run.current.jump = .8; run.current.cooldown = 1.7; } };
+  const activateBoost = () => {
+    const r = run.current;
+    if (phaseRef.current !== "flight" || r.energy < BOOST_COST || r.boost > 0) return;
+    r.energy -= BOOST_COST;
+    r.boost = BOOST_DURATION;
+    setHud({ ...r });
+  };
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (phaseRef.current !== "flight" || !["ArrowLeft", "ArrowRight", "ArrowUp", " "].includes(e.key)) return;
+      if (phaseRef.current !== "flight" || !["ArrowLeft", "ArrowRight", "ArrowUp", " ", "b", "B"].includes(e.key)) return;
       e.preventDefault();
       if (e.key === "ArrowLeft") move(-1);
       if (e.key === "ArrowRight") move(1);
       if (e.key === "ArrowUp") dodge();
       if (e.key === " ") shoot();
+      if (e.key.toLowerCase() === "b" && !e.repeat) activateBoost();
     };
     const hidden = () => { if (document.hidden && phaseRef.current === "flight") transition("paused"); };
     window.addEventListener("keydown", key);
@@ -194,7 +205,7 @@ export default function SpaceRush({ language, questions, onBack }: { language: A
           const v=targets[i];v.mesh.position.z+=dt*speed;v.mesh.rotation.y+=dt*(v.coin?2.8:.8);v.mesh.rotation.x+=dt*.5;
           if(v.mesh.position.z>=2.2){
             if(v.lane===r.lane&&Math.abs(ship.position.x-laneX(v.lane))<1.5){
-              if(v.coin){r.coins++;r.score+=r.boost>0?60:30;}
+              if(v.coin){r.energy++;r.totalEnergy++;r.score+=r.boost>0?60:30;}
               else if(r.boost>0){r.score+=100;}
               else if(r.jump<=0&&r.invulnerable<=0){r.lives--;r.invulnerable=1.2;}
             }
@@ -227,7 +238,7 @@ export default function SpaceRush({ language, questions, onBack }: { language: A
     if (phaseRef.current !== "question" || !current) return;
     setSelected(index);
     const r=run.current;
-    if(index===current.answer_index){r.correct++;r.charge++;r.score+=150;if(r.charge===3){r.charge=0;r.boost=6;}}
+    if(index===current.answer_index){r.correct++;r.energy+=ANSWER_ENERGY;r.totalEnergy+=ANSWER_ENERGY;r.score+=150;}
     transition("feedback");setHud({...r});
   };
   const continueFlight = () => {
@@ -246,37 +257,38 @@ export default function SpaceRush({ language, questions, onBack }: { language: A
         <div className={panel+" w-full max-w-md text-center"}>
           <Rocket className="mx-auto mb-4 size-20 text-sky-300 drop-shadow-[0_0_18px_#38bdf8]"/>
           <h1 className="text-3xl font-black">{t("مهمة فضائية","Space mission")}</h1>
-          <p className="my-3 text-sm leading-relaxed text-sky-100/80">{t("تفادى النيازك، أطلق الليزر واجمع الطاقة. كل ١٠ ثواني سؤال من الفصل. ٣ إجابات صحيحة تشحن تعزيزاً لمدة ٦ ثواني.","Dodge asteroids, shoot lasers and collect energy. Every 10 seconds, answer a chapter question. Three correct answers charge a six-second boost.")}</p>
+          <p className="my-3 text-sm leading-relaxed text-sky-100/80">{t("تفادى النيازك، أطلق الليزر واجمع الطاقة. كل إجابة صحيحة تعطيك ٢ طاقة. اجمع ١٥ طاقة واضغط زر البرق لتفعيل Boost لمدة ٦ ثواني.","Dodge asteroids, shoot lasers and collect energy. Each correct answer earns 2 energy. Spend 15 energy by tapping the lightning button for a six-second boost (B on keyboard).")}</p>
           <button className={action+" mt-3 w-full bg-sky-500/40"} disabled={!questions.length} onClick={begin}>{t("ابدأ المهمة","Launch mission")}</button>
         </div>
       </section>:<>
         <div className="grid shrink-0 grid-cols-4 gap-1.5 bg-[#071128] px-2 py-2 text-center text-xs font-bold tabular-nums sm:text-sm [&>span]:min-h-9 [&>span]:rounded-xl [&>span]:border [&>span]:border-sky-400/15 [&>span]:bg-sky-400/5 [&>span]:flex [&>span]:items-center [&>span]:justify-center [&>span]:gap-1">
           <span className="flex items-center justify-center gap-1"><Shield size={15} className="text-rose-300"/>{hud.lives}/3</span>
           <span>{Math.floor(hud.score)} <span className="text-sky-300">{t("نتيجة","Score")}</span></span>
-          <span className="text-amber-300">{hud.coins} {t("طاقة","Energy")}</span>
-          <span className="text-cyan-300">{hud.boost>0?"BOOST "+Math.ceil(hud.boost):hud.charge+"/3"}</span>
+          <span className="text-amber-300">{hud.energy} {t("طاقة","Energy")}</span>
+          <span className="text-cyan-300"><Zap size={13} aria-hidden="true"/>{hud.boost>0?Math.ceil(hud.boost)+"s":hud.energy>=BOOST_COST?t("جاهز","Ready"):`${hud.energy}/${BOOST_COST}`}</span>
         </div>
         <div className="h-1 shrink-0 bg-slate-800" aria-hidden="true"><div className="h-full bg-cyan-400 transition-[width]" style={{width:Math.max(0,hud.untilQuestion/10*100)+"%"}}/></div>
         <div className="relative min-h-0 flex-1">
           <div ref={host} className="absolute inset-0 touch-none" onPointerDown={e=>{pointer.current={x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId);}} onPointerCancel={()=>{pointer.current=null;}} onPointerUp={e=>{const p=pointer.current;pointer.current=null;if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;if(Math.abs(dx)>30&&Math.abs(dx)>Math.abs(dy))move(dx>0?1:-1);else if(dy< -30)dodge();else if(Math.abs(dx)<25&&Math.abs(dy)<25)shoot();}}/>
           {phase==="flight"&&hud.boost>0&&<div aria-hidden="true" className="pointer-events-none absolute inset-0 shadow-[inset_0_0_65px_#22d3ee55]"><div className="absolute inset-x-0 top-3 text-center text-xs font-black tracking-[.35em] text-cyan-200 drop-shadow-[0_0_12px_#22d3ee]">HYPERDRIVE</div></div>}
-          {phase==="flight"&&<div dir="ltr" className="absolute inset-x-0 bottom-4 flex justify-center gap-2 px-3">
-            <button className={action} aria-label={t("يسار","Left")} onClick={()=>move(-1)}><ArrowLeft/></button>
-            <button className={action} aria-label={t("تفادي","Dodge")} onClick={dodge}><Zap/></button>
-            <button className={action+" bg-cyan-500/40"} aria-label={t("إطلاق","Shoot")} onClick={shoot}><Crosshair/></button>
-            <button className={action} aria-label={t("يمين","Right")} onClick={()=>move(1)}><ArrowRight/></button>
+          {phase==="flight"&&<div dir="ltr" className="absolute inset-x-0 bottom-4 flex justify-center gap-1.5 px-2 sm:gap-2 sm:px-3">
+            <button className={action+" !px-3 sm:!px-4"} aria-label={t("يسار","Left")} onClick={()=>move(-1)}><ArrowLeft size={20}/></button>
+            <button className={action+" !px-3 sm:!px-4"} aria-label={t("قفز","Jump")} onClick={dodge}><ArrowUp size={20}/></button>
+            <button className={action+" !px-3 bg-cyan-500/40 sm:!px-4"} aria-label={t("إطلاق","Shoot")} onClick={shoot}><Crosshair size={20}/></button>
+            <button className={action+" !px-3 sm:!px-4 "+(hud.energy>=BOOST_COST&&hud.boost<=0?"!border-amber-300 !bg-amber-400/30 !text-amber-200 shadow-[0_0_20px_#fbbf2466]":"disabled:opacity-50")} aria-label={t("تفعيل Boost مقابل ١٥ طاقة","Activate boost for 15 energy")} disabled={hud.energy<BOOST_COST||hud.boost>0} onClick={activateBoost}><Zap size={20}/></button>
+            <button className={action+" !px-3 sm:!px-4"} aria-label={t("يمين","Right")} onClick={()=>move(1)}><ArrowRight size={20}/></button>
           </div>}
           {(phase==="question"||phase==="feedback")&&current&&<div className="absolute inset-0 flex items-center justify-center overflow-auto bg-[#020617]/65 p-3 backdrop-blur-sm">
             <section className={panel+" max-h-full w-full max-w-lg overflow-auto"} aria-label={t("سؤال المهمة","Mission question")}>
               <p className="mb-2 text-xs font-bold text-cyan-300">{t("سؤال","QUESTION")} {hud.answered+1}/{round.length}</p>
               <h2 dir="auto" className="mb-4 text-lg font-bold leading-relaxed">{current.question}</h2>
               <div className="grid gap-2">{current.choices.map((choice,i)=><button key={i} dir="auto" disabled={phase==="feedback"} onClick={()=>answer(i)} className={action+" text-start "+(phase==="feedback"?(i===current.answer_index?"!border-emerald-400 !bg-emerald-500/25":i===selected?"!border-rose-400 !bg-rose-500/25":"opacity-60"):"")}>{choice}</button>)}</div>
-              {phase==="feedback"&&<div className="mt-3" aria-live="polite"><p className="font-bold">{selected===current.answer_index?t("إجابة صحيحة","Correct"):t("الإجابة غير صحيحة؛ شوف الجواب الصحيح باللون الأخضر.","Incorrect; see the correct answer in green.")}</p>{current.explanation&&<p dir="auto" className="mt-2 text-sm text-sky-100/80">{current.explanation}</p>}<button className={action+" mt-3 w-full"} onClick={continueFlight}>{t("كمّل المهمة","Continue mission")}</button></div>}
+              {phase==="feedback"&&<div className="mt-3" aria-live="polite"><p className="font-bold">{selected===current.answer_index?t("إجابة صحيحة • +٢ طاقة","Correct • +2 Energy"):t("الإجابة غير صحيحة؛ شوف الجواب الصحيح باللون الأخضر.","Incorrect; see the correct answer in green.")}</p>{current.explanation&&<p dir="auto" className="mt-2 text-sm text-sky-100/80">{current.explanation}</p>}<button className={action+" mt-3 w-full"} onClick={continueFlight}>{t("كمّل المهمة","Continue mission")}</button></div>}
             </section>
           </div>}
           {(phase==="paused"||phase==="result"||phase==="error")&&<div className="absolute inset-0 flex items-center justify-center overflow-auto bg-[#020617]/75 p-4 backdrop-blur-sm"><section className={panel+" w-full max-w-md text-center"}>
             <h2 className="text-2xl font-black">{phase==="paused"?t("المهمة متوقفة","Mission paused"):phase==="error"?t("تعذّر تشغيل محرك 3D","3D engine unavailable"):t("انتهت المهمة","Mission complete")}</h2>
-            {phase==="error"?<p className="my-4 text-sm">{t("جرّب متصفحاً يدعم WebGL أو ارجع للسباق العادي.","Try a WebGL-compatible browser or return to the original race.")}</p>:phase==="result"?<div className="my-5 space-y-2"><p className="text-4xl font-black text-cyan-300">{Math.floor(hud.score)}</p><p>{t("إجابات صحيحة","Correct answers")}: {hud.correct}/{hud.answered}</p><p>{t("الطاقة المجمّعة","Energy collected")}: {hud.coins}</p><p className="text-xs text-slate-400">{t("هذه نتيجة داخل اللعبة فقط، مو نقاط الحساب.","This is a game score, not account points.")}</p></div>:null}
+            {phase==="error"?<p className="my-4 text-sm">{t("جرّب متصفحاً يدعم WebGL أو ارجع للسباق العادي.","Try a WebGL-compatible browser or return to the original race.")}</p>:phase==="result"?<div className="my-5 space-y-2"><p className="text-4xl font-black text-cyan-300">{Math.floor(hud.score)}</p><p>{t("إجابات صحيحة","Correct answers")}: {hud.correct}/{hud.answered}</p><p>{t("الطاقة المجمّعة","Energy collected")}: {hud.totalEnergy}</p><p className="text-xs text-slate-400">{t("هذه نتيجة داخل اللعبة فقط، مو نقاط الحساب.","This is a game score, not account points.")}</p></div>:null}
             <button className={action+" mt-4 w-full"} onClick={phase==="paused"?()=>transition("flight"):begin}>{phase==="paused"?t("استئناف","Resume"):t("جولة جديدة","New run")}</button>
             <button className="mt-3 w-full rounded-xl py-2 text-sky-200" onClick={onBack}>{t("العودة للسباق","Return to race")}</button>
           </section></div>}
