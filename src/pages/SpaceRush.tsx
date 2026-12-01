@@ -15,8 +15,8 @@ const shuffle = <T,>(items: T[]) => {
 };
 type Target = { mesh: THREE.Mesh; lane: number; coin: boolean };
 type Shot = { mesh: THREE.Mesh; lane: number };
-const panel = "rounded-3xl border border-sky-400/25 bg-[#0b1637]/95 p-5 shadow-2xl backdrop-blur";
-const action = "rounded-2xl border border-sky-300/30 bg-sky-500/15 px-4 py-3 font-bold text-sky-100 hover:bg-sky-500/30 focus-visible:ring-2 focus-visible:ring-sky-300";
+const panel = "rounded-3xl border border-cyan-300/25 bg-[#07142e]/95 p-5 shadow-[0_20px_80px_#0008,inset_0_1px_0_#ffffff15] backdrop-blur";
+const action = "rounded-2xl border border-sky-300/30 bg-sky-500/15 px-4 py-3 font-bold text-sky-100 shadow-[inset_0_1px_0_#ffffff20] transition-colors hover:bg-sky-500/30 focus-visible:ring-2 focus-visible:ring-sky-300";
 
 export default function SpaceRush({ language, questions, onBack }: { language: AppLanguage; questions: RaceQuestion[]; onBack: () => void }) {
   const ar = language === "ar";
@@ -64,12 +64,14 @@ export default function SpaceRush({ language, questions, onBack }: { language: A
     try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "low-power" }); }
     catch { transition("error"); return; }
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color("#040922");
-    scene.fog = new THREE.FogExp2("#090d2c", .019);
-    const camera = new THREE.PerspectiveCamera(60, 1, .1, 160);
+    scene.background = new THREE.Color("#030619");
+    scene.fog = new THREE.FogExp2("#090d2c", .011);
+    const camera = new THREE.PerspectiveCamera(60, 1, .1, 200);
     camera.position.set(0, 6.7, 12); camera.lookAt(0, 1, -16);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.25;
     mount.appendChild(renderer.domElement);
     renderer.domElement.style.cssText = "display:block;width:100%;height:100%;";
     const resize = () => { const w = Math.max(1, mount.clientWidth), h = Math.max(1, mount.clientHeight); renderer.setSize(w, h, false); camera.aspect = w/h; camera.updateProjectionMatrix(); };
@@ -78,7 +80,7 @@ export default function SpaceRush({ language, questions, onBack }: { language: A
     const key = new THREE.DirectionalLight("#8ce7ff", 2.7); key.position.set(4, 8, 5); scene.add(key);
     const rim = new THREE.DirectionalLight("#b077ff", 2); rim.position.set(-5, 2, -10); scene.add(rim);
     const mat = (color: string, metalness = .3, roughness = .35) => new THREE.MeshStandardMaterial({ color, metalness, roughness });
-    const glow = (color: string) => new THREE.MeshBasicMaterial({ color });
+    const glow = (color: string) => new THREE.MeshBasicMaterial({ color, toneMapped: false });
     const hull = mat("#5c9cff", .75, .25), silver = mat("#bfdcff", .7, .23), dark = mat("#173965", .6, .3);
     const cyan = glow("#6bffff"), purple = glow("#a48dff"), orange = glow("#ffd16e");
     const meshes = (geo: THREE.BufferGeometry, material: THREE.Material, parent: THREE.Object3D, x: number, y: number, z: number) => {
@@ -86,28 +88,62 @@ export default function SpaceRush({ language, questions, onBack }: { language: A
     };
     const ship = new THREE.Group(); ship.position.set(0,.85,3); scene.add(ship);
     const body = meshes(new THREE.CylinderGeometry(.12,.65,2.7,8),hull,ship,0,0,0); body.rotation.x = -Math.PI/2;
-    const cockpit = meshes(new THREE.SphereGeometry(.48,14,10),dark,ship,0,.31,-.36); cockpit.scale.set(.8,.65,1.5);
+    const canopy = new THREE.MeshStandardMaterial({ color: "#17375e", metalness: .85, roughness: .12, emissive: "#0c5b83", emissiveIntensity: .45 });
+    const cockpit = meshes(new THREE.SphereGeometry(.48,20,14),canopy,ship,0,.31,-.36); cockpit.scale.set(.8,.65,1.5);
+    meshes(new THREE.BoxGeometry(.075,.045,1.7),cyan,ship,0,.23,.25);
+    const exhausts: THREE.Mesh[] = [];
     for (const side of [-1,1]) {
       const wing = meshes(new THREE.BoxGeometry(1.2,.15,1.15),silver,ship,side*.73,-.06,.47); wing.rotation.y = side*.38;
+      const fin = meshes(new THREE.BoxGeometry(.13,.54,.8),hull,ship,side*1.04,.19,.65); fin.rotation.z = -side*.32;
+      meshes(new THREE.BoxGeometry(.08,.065,.72),cyan,ship,side*1.2,.05,.54);
       const engine = meshes(new THREE.CylinderGeometry(.24,.28,.95,10),dark,ship,side*.85,.03,.74); engine.rotation.x = Math.PI/2;
       meshes(new THREE.SphereGeometry(.23,10,8),cyan,ship,side*.85,.03,1.25);
-      const trail = meshes(new THREE.ConeGeometry(.22,1.7,10),cyan,ship,side*.85,.03,2); trail.rotation.x = Math.PI/2;
+      const trail = meshes(new THREE.ConeGeometry(.22,1.7,12),cyan,ship,side*.85,.03,2); trail.rotation.x = Math.PI/2; exhausts.push(trail);
+      const halo = new THREE.MeshBasicMaterial({ color: "#45aaff", transparent: true, opacity: .23, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+      const plume = meshes(new THREE.ConeGeometry(.36,2.4,12),halo,ship,side*.85,.03,2.35); plume.rotation.x = Math.PI/2; exhausts.push(plume);
     }
     const ring = meshes(new THREE.TorusGeometry(1.5,.06,8,32),purple,ship,0,0,.3); ring.visible = false;
-    const planet = meshes(new THREE.SphereGeometry(10,28,20),mat("#473d91"),scene,-26,13,-93);
+    const planet = meshes(new THREE.SphereGeometry(10,36,24),mat("#473d91",.12,.86),scene,-26,13,-93);
+    const atmosphere = new THREE.MeshBasicMaterial({color:"#8a9bff",transparent:true,opacity:.13,side:THREE.BackSide,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false});
+    meshes(new THREE.SphereGeometry(10.55,36,24),atmosphere,scene,-26,13,-93);
+    meshes(new THREE.SphereGeometry(5,24,18),mat("#456b9e",.1,.8),scene,29,17,-115);
+    // Procedural, self-contained nebula: one small texture reused by three sprites.
+    const nebulaCanvas = document.createElement("canvas"); nebulaCanvas.width = nebulaCanvas.height = 128;
+    const ctx = nebulaCanvas.getContext("2d");
+    let nebulaTexture: THREE.CanvasTexture | undefined;
+    if(ctx){
+      const g=ctx.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,"rgba(255,255,255,.85)");g.addColorStop(.28,"rgba(255,255,255,.32)");g.addColorStop(1,"rgba(255,255,255,0)");ctx.fillStyle=g;ctx.fillRect(0,0,128,128);
+      nebulaTexture=new THREE.CanvasTexture(nebulaCanvas);
+      for(const [x,y,z,w,h,color] of [[-28,23,-135,95,44,"#784fff"],[34,9,-145,105,47,"#1786d7"],[0,39,-150,75,50,"#af3caa"]] as const){
+        const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:nebulaTexture,color,opacity:.48,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:false,toneMapped:false}));sprite.position.set(x,y,z);sprite.scale.set(w,h,1);scene.add(sprite);
+      }
+    }
     const planetRing = meshes(new THREE.TorusGeometry(14,.32,8,70),mat("#8067c8"),scene,-26,13,-93); planetRing.rotation.set(1.15,.25,.25);
     const track = meshes(new THREE.PlaneGeometry(12,140),mat("#111d47",.2,.9),scene,0,-.05,-60); track.rotation.x=-Math.PI/2;
     const railGeo = new THREE.BoxGeometry(.045,.035,135);
     [-5,-1.6,1.6,5].forEach(x => meshes(railGeo,glow(x===-5||x===5?"#64d4ff":"#343a84"),scene,x,.015,-59));
     const stripes: THREE.Mesh[] = [];
     const stripeGeo = new THREE.BoxGeometry(.16,.035,1.6);
+    const gridGeo = new THREE.BoxGeometry(10,.018,.035);
+    const gridMat = glow("#233d79");
+    const gridLines: THREE.Mesh[] = [];
+    for(let i=0;i<30;i++)gridLines.push(meshes(gridGeo,gridMat,scene,0,.005,7-i*4));
     for(let i=0;i<30;i++) for(const x of [-5,5]) stripes.push(meshes(stripeGeo,purple,scene,x,.035,7-i*4));
     const starGeo = new THREE.BufferGeometry();
     const stars = new Float32Array(420*3);
     for(let i=0;i<stars.length;i+=3) {stars[i]=(Math.random()-.5)*145;stars[i+1]=2+Math.random()*60;stars[i+2]=-130+Math.random()*145;}
     starGeo.setAttribute("position",new THREE.BufferAttribute(stars,3));
-    const starField = new THREE.Points(starGeo,new THREE.PointsMaterial({ color:"#c8dcff",size:.19,transparent:true,opacity:.85 })); scene.add(starField);
-    const rockGeo = new THREE.IcosahedronGeometry(.83,1), rockMat = mat("#655a90",.3,.8);
+    const starField = new THREE.Points(starGeo,new THREE.PointsMaterial({ color:"#c8dcff",size:.19,transparent:true,opacity:.85,toneMapped:false })); scene.add(starField);
+    const streakGeo = new THREE.BufferGeometry();
+    const streaks = new Float32Array(36*6);
+    for(let i=0;i<streaks.length;i+=6){const x=(Math.random()-.5)*24,y=1+Math.random()*12,z=-90+Math.random()*100;streaks.set([x,y,z,x,y,z-2],i);}
+    streakGeo.setAttribute("position",new THREE.BufferAttribute(streaks,3));
+    const streakMat = new THREE.LineBasicMaterial({color:"#91e9ff",transparent:true,opacity:.14,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false});
+    const speedLines=new THREE.LineSegments(streakGeo,streakMat);speedLines.frustumCulled=false;scene.add(speedLines);
+    const rockGeo = new THREE.IcosahedronGeometry(.83,1), rockMat = mat("#80799d",.22,.93);
+    const vertices=rockGeo.attributes.position;
+    for(let i=0;i<vertices.count;i++){const x=vertices.getX(i),y=vertices.getY(i),z=vertices.getZ(i),k=1+.18*Math.sin(x*11+y*7+z*13);vertices.setXYZ(i,x*k,y*k,z*k);}
+    rockGeo.computeVertexNormals();
     const coinGeo = new THREE.TorusGeometry(.43,.12,8,18), shotGeo = new THREE.BoxGeometry(.13,.13,2);
     const targets: Target[] = [], shots: Shot[] = [];
     const remove = (m: THREE.Object3D) => scene.remove(m);
@@ -138,8 +174,14 @@ export default function SpaceRush({ language, questions, onBack }: { language: A
         ship.position.x+=dx*Math.min(1,dt*12); ship.rotation.z=THREE.MathUtils.lerp(ship.rotation.z,-dx*.13,Math.min(1,dt*9));
         ship.position.y=.85+(r.jump>0?Math.sin((r.jump/.8)*Math.PI)*1.8:0)+Math.sin(r.elapsed*4)*.045;
         ring.visible=r.boost>0; ring.rotation.z+=dt*2;
+        const boostVisual=r.boost>0;
+        for(const [i,trail] of exhausts.entries()){trail.scale.y=THREE.MathUtils.lerp(trail.scale.y,(boostVisual?1.85:1)+.12*Math.sin(r.elapsed*18+i),Math.min(1,dt*9));}
+        const desiredFov=boostVisual?72:60;camera.fov=THREE.MathUtils.lerp(camera.fov,desiredFov,Math.min(1,dt*3));camera.updateProjectionMatrix();
+        streakMat.opacity=boostVisual?.62:.14;
+        for(let i=0;i<streaks.length;i+=6){let z=streaks[i+2]+dt*speed*1.7;if(z>14)z-=104;streaks[i+2]=z;streaks[i+5]=z-(boostVisual?7:2);}
+        streakGeo.attributes.position.needsUpdate=true;
         ship.visible=r.invulnerable<=0||Math.floor(now/90)%2===0;
-        for(const stripe of stripes){stripe.position.z+=dt*speed;if(stripe.position.z>9)stripe.position.z-=120;}
+        for(const stripe of [...stripes,...gridLines]){stripe.position.z+=dt*speed;if(stripe.position.z>9)stripe.position.z-=120;}
         for(let i=0;i<stars.length;i+=3){stars[i+2]+=dt*speed*.45;if(stars[i+2]>15)stars[i+2]-=145;}
         starGeo.attributes.position.needsUpdate=true;
         for(let i=shots.length-1;i>=0;i--){
@@ -173,7 +215,8 @@ export default function SpaceRush({ language, questions, onBack }: { language: A
     return () => {
       cancelAnimationFrame(frame);observer.disconnect();renderer.domElement.removeEventListener("webglcontextlost",lost);
       const geometries=new Set<THREE.BufferGeometry>(),materials=new Set<THREE.Material>();
-      scene.traverse(o=>{ if(o instanceof THREE.Mesh||o instanceof THREE.Points){geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m);} });
+      scene.traverse(o=>{ if(o instanceof THREE.Mesh||o instanceof THREE.Points||o instanceof THREE.LineSegments){geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m);} else if(o instanceof THREE.Sprite){materials.add(o.material);} });
+      nebulaTexture?.dispose();
       [rockGeo,coinGeo,shotGeo,railGeo,stripeGeo].forEach(g=>geometries.add(g));[rockMat,orange,cyan,purple,hull,silver,dark].forEach(m=>materials.add(m));
       geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());renderer.dispose();renderer.domElement.remove();
     };
@@ -207,7 +250,7 @@ export default function SpaceRush({ language, questions, onBack }: { language: A
           <button className={action+" mt-3 w-full bg-sky-500/40"} disabled={!questions.length} onClick={begin}>{t("ابدأ المهمة","Launch mission")}</button>
         </div>
       </section>:<>
-        <div className="grid shrink-0 grid-cols-4 gap-1 bg-[#0b1532] px-2 py-2 text-center text-xs sm:text-sm">
+        <div className="grid shrink-0 grid-cols-4 gap-1.5 bg-[#071128] px-2 py-2 text-center text-xs font-bold tabular-nums sm:text-sm [&>span]:min-h-9 [&>span]:rounded-xl [&>span]:border [&>span]:border-sky-400/15 [&>span]:bg-sky-400/5 [&>span]:flex [&>span]:items-center [&>span]:justify-center [&>span]:gap-1">
           <span className="flex items-center justify-center gap-1"><Shield size={15} className="text-rose-300"/>{hud.lives}/3</span>
           <span>{Math.floor(hud.score)} <span className="text-sky-300">{t("نتيجة","Score")}</span></span>
           <span className="text-amber-300">{hud.coins} {t("طاقة","Energy")}</span>
@@ -216,6 +259,7 @@ export default function SpaceRush({ language, questions, onBack }: { language: A
         <div className="h-1 shrink-0 bg-slate-800" aria-hidden="true"><div className="h-full bg-cyan-400 transition-[width]" style={{width:Math.max(0,hud.untilQuestion/10*100)+"%"}}/></div>
         <div className="relative min-h-0 flex-1">
           <div ref={host} className="absolute inset-0 touch-none" onPointerDown={e=>{pointer.current={x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId);}} onPointerCancel={()=>{pointer.current=null;}} onPointerUp={e=>{const p=pointer.current;pointer.current=null;if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;if(Math.abs(dx)>30&&Math.abs(dx)>Math.abs(dy))move(dx>0?1:-1);else if(dy< -30)dodge();else if(Math.abs(dx)<25&&Math.abs(dy)<25)shoot();}}/>
+          {phase==="flight"&&hud.boost>0&&<div aria-hidden="true" className="pointer-events-none absolute inset-0 shadow-[inset_0_0_65px_#22d3ee55]"><div className="absolute inset-x-0 top-3 text-center text-xs font-black tracking-[.35em] text-cyan-200 drop-shadow-[0_0_12px_#22d3ee]">HYPERDRIVE</div></div>}
           {phase==="flight"&&<div dir="ltr" className="absolute inset-x-0 bottom-4 flex justify-center gap-2 px-3">
             <button className={action} aria-label={t("يسار","Left")} onClick={()=>move(-1)}><ArrowLeft/></button>
             <button className={action} aria-label={t("تفادي","Dodge")} onClick={dodge}><Zap/></button>
