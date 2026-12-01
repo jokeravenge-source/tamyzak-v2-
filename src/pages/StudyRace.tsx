@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Flag, Trophy, Pause, Play, Rocket } from "lucide-react";
+import { Flag, Trophy, Pause, Play, Rocket, Gamepad2, ChevronRight } from "lucide-react";
 import type { AppLanguage } from "@/components/LanguageGate";
 import { Button } from "@/components/ui/button";
 import {
@@ -74,6 +74,7 @@ export default function StudyRace({
   const [chapter, setChapter] = useState(2);
   const [avatar, setAvatar] = useState(boy);
   const [phase, setPhase] = useState<"setup" | "play" | "result">("setup");
+  const [game, setGame] = useState<"race" | "space" | null>(null);
   const [spaceRush, setSpaceRush] = useState(false);
   const [queue, setQueue] = useState<Turn[]>([]);
   const [index, setIndex] = useState(0);
@@ -269,11 +270,11 @@ export default function StudyRace({
   return createPortal(
     <main className="study-race" dir={ar ? "rtl" : "ltr"}>
       <header className="race-header">
-        <Button variant="ghost" onClick={onBack}>
+        <Button variant="ghost" onClick={() => { if (game === null) onBack(); else { setPhase("setup"); setGame(null); } }}>
           {tr("رجوع", "Back")}
         </Button>
         <span>
-          <Flag size={18} /> {tr("سباق تميّزك", "Tamayzak Race")}
+          <Gamepad2 size={18} /> Tamaka Games
         </span>
         {phase === "play" && (
           <Button
@@ -285,14 +286,39 @@ export default function StudyRace({
           </Button>
         )}
       </header>
-      {phase === "setup" && (
+      {game === null && (
+        <section className="mx-auto mt-8 grid w-full max-w-2xl gap-5">
+          <div className="px-1 text-center">
+            <p className="text-xs font-bold tracking-[.25em] text-cyan-300">TAMAKA GAMES</p>
+            <h1 className="mt-2 text-3xl font-black">{tr("اختَر لعبتك", "Choose your game")}</h1>
+            <p className="mt-2 text-sm text-slate-300">{tr("لعبتين، وتحديات من منهجك الدراسي.", "Two games, challenges from your curriculum.")}</p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <button type="button" aria-label="Race" onClick={() => setGame("race")} className="group relative isolate flex min-h-56 flex-col items-start justify-end overflow-hidden rounded-[2rem] border border-emerald-300/25 bg-gradient-to-br from-[#124c4b] via-[#17364c] to-[#10253b] p-5 text-start shadow-xl transition-transform hover:-translate-y-1">
+              <span aria-hidden="true" className="absolute -end-8 -top-10 size-48 rounded-full bg-emerald-400/15 blur-2xl"/>
+              <Flag aria-hidden="true" size={74} className="absolute end-6 top-6 rotate-[-12deg] text-emerald-200 drop-shadow-[0_8px_15px_#34d39955]"/>
+              <span className="relative mt-20 block text-2xl font-black text-white">Race</span>
+              <span className="relative mt-1 block text-sm text-emerald-100/80">{tr("اركض، تفادى الحواجز وجاوب", "Run, dodge barriers and answer")}</span>
+              <span aria-hidden="true" className="relative mt-4 grid size-9 place-items-center rounded-full bg-white/10"><ChevronRight size={20} className={ar?"rotate-180":""}/></span>
+            </button>
+            <button type="button" aria-label="Space" onClick={() => setGame("space")} className="group relative isolate flex min-h-56 flex-col items-start justify-end overflow-hidden rounded-[2rem] border border-violet-300/25 bg-gradient-to-br from-[#272066] via-[#153c70] to-[#111c42] p-5 text-start shadow-xl transition-transform hover:-translate-y-1">
+              <span aria-hidden="true" className="absolute -end-8 -top-10 size-48 rounded-full bg-sky-400/20 blur-2xl"/>
+              <Rocket aria-hidden="true" size={74} className="absolute end-6 top-6 rotate-[12deg] text-sky-200 drop-shadow-[0_8px_15px_#38bdf855]"/>
+              <span className="relative mt-20 block text-2xl font-black text-white">Space</span>
+              <span className="relative mt-1 block text-sm text-sky-100/80">{tr("حلق بالفضاء واجمع الطاقة", "Fly through space and collect energy")}</span>
+              <span aria-hidden="true" className="relative mt-4 grid size-9 place-items-center rounded-full bg-white/10"><ChevronRight size={20} className={ar?"rotate-180":""}/></span>
+            </button>
+          </div>
+        </section>
+      )}
+      {game !== null && phase === "setup" && (
         <section className="race-panel">
           <div className="race-emblem">
-            <Flag size={40} />
+            {game === "space" ? <Rocket size={40} /> : <Flag size={40} />}
           </div>
-          <h1>{tr("اركض، تفادى، وجاوب", "Run, dodge and answer")}</h1>
+          <h1>{game === "space" ? "Space Rush" : tr("اركض، تفادى، وجاوب", "Run, dodge and answer")}</h1>
           <p>
-            {tr(
+            {game === "space" ? tr("اختَر المادة والفصل وانطلق بمهمة فضائية ثلاثية الأبعاد.", "Select your subject and chapter for a 3D space mission.") : tr(
               "اجمع النجوم وتفادى الحواجز بثلاث مسارات. كل ١٠ ثواني يوقف اللعب لسؤال من فصلك. عندك ٣ قلوب، والسؤال يبقى لحد ما تجاوب.",
               "Collect stars and dodge barriers in three lanes. Every 10 seconds, play pauses for a chapter question. You have 3 lives and unlimited reading time.",
             )}
@@ -343,7 +369,7 @@ export default function StudyRace({
                   ))}
                 </select>
               </label>
-              <fieldset>
+              {game === "race" && <fieldset>
                 <legend>{tr("شخصيتك", "Your runner")}</legend>
                 <div className="race-avatars">
                   {[boy, girl].map((src, i) => (
@@ -361,27 +387,23 @@ export default function StudyRace({
                     </button>
                   ))}
                 </div>
-              </fieldset>
-              <button type="button" className="mb-3 flex w-full items-center gap-3 rounded-2xl border border-sky-400/35 bg-gradient-to-br from-[#0c2052] to-[#392267] p-4 text-start text-white shadow-lg" onClick={() => setSpaceRush(true)} disabled={!bank.some(q => q.subject === subject && q.chapter === chapter)}>
-                <Rocket size={32} className="shrink-0 text-sky-300" aria-hidden="true" />
-                <span><span className="block font-black">SPACE RUSH</span><span className="block text-sm text-sky-100/80">{tr("مهمة فضائية ثلاثية الأبعاد بأسئلة فصلك", "3D space mission with your chapter questions")}</span></span>
-              </button>
+              </fieldset>}
               <Button
                 className="race-start"
-                onClick={start}
+                onClick={game === "space" ? () => setSpaceRush(true) : start}
                 disabled={
                   !bank.some(
                     (q) => q.subject === subject && q.chapter === chapter,
                   )
                 }
               >
-                {tr("ابدأ السباق", "Start race")}
+                {game === "space" ? tr("ابدأ المهمة الفضائية", "Start space mission") : tr("ابدأ السباق", "Start race")}
               </Button>
             </>
           )}
         </section>
       )}
-      {phase === "play" && current && (
+      {game === "race" && phase === "play" && current && (
         <>
           <div className="race-progress">
             <span>
@@ -482,7 +504,7 @@ export default function StudyRace({
           )}
         </>
       )}
-      {phase === "result" && (
+      {game === "race" && phase === "result" && (
         <section className="race-panel">
           <Trophy className="race-trophy" size={60} />
           <h1>
