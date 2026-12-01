@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
-import { ArrowLeft, ArrowRight, ArrowUp, Crosshair, Pause, Play, Rocket, Shield, Zap } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUp, Crosshair, Gauge, Pause, Play, Rocket, Shield, Zap } from "lucide-react";
 import type { AppLanguage } from "@/components/LanguageGate";
 import type { RaceQuestion } from "@/lib/raceQuestionBank";
 
@@ -8,6 +8,10 @@ type Phase = "ready" | "flight" | "question" | "feedback" | "paused" | "result" 
 const BOOST_COST = 15;
 const BOOST_DURATION = 6;
 const ANSWER_ENERGY = 2;
+const START_SPEED_KMH = 65;
+const ACCELERATION_KMH_PER_SECOND = 0.5;
+const BOOST_SPEED_KMH = 20;
+const speedKmh = (elapsed: number, boost: number) => START_SPEED_KMH + elapsed * ACCELERATION_KMH_PER_SECOND + (boost > 0 ? BOOST_SPEED_KMH : 0);
 type Run = { lane: number; lives: number; score: number; energy: number; totalEnergy: number; elapsed: number; untilQuestion: number; boost: number; correct: number; answered: number; jump: number; cooldown: number; invulnerable: number; fire: boolean };
 const fresh = (): Run => ({ lane: 1, lives: 3, score: 0, energy: 0, totalEnergy: 0, elapsed: 0, untilQuestion: 10, boost: 0, correct: 0, answered: 0, jump: 0, cooldown: 0, invulnerable: 0, fire: false });
 const laneX = (lane: number) => (lane - 1) * 3.2;
@@ -175,7 +179,8 @@ export default function SpaceRush({ language, questions, onBack }: { language: A
       if (phaseRef.current === "flight") {
         r.elapsed+=dt; r.untilQuestion-=dt; r.boost=Math.max(0,r.boost-dt);
         r.jump=Math.max(0,r.jump-dt); r.cooldown=Math.max(0,r.cooldown-dt); r.invulnerable=Math.max(0,r.invulnerable-dt);
-        const speed = (18+Math.min(14,r.elapsed*.09))*(r.boost>0?1.65:1);
+        // One world unit represents one meter; use the same speed for physics and HUD.
+        const speed = speedKmh(r.elapsed, r.boost) / 3.6;
         r.score+=dt*(r.boost>0?20:10);
         spawnIn-=dt; if(spawnIn<=0){spawn();spawnIn=Math.max(.85,1.7-r.elapsed*.003);}
         shotIn=Math.max(0,shotIn-dt);
@@ -257,20 +262,21 @@ export default function SpaceRush({ language, questions, onBack }: { language: A
         <div className={panel+" w-full max-w-md text-center"}>
           <Rocket className="mx-auto mb-4 size-20 text-sky-300 drop-shadow-[0_0_18px_#38bdf8]"/>
           <h1 className="text-3xl font-black">{t("مهمة فضائية","Space mission")}</h1>
-          <p className="my-3 text-sm leading-relaxed text-sky-100/80">{t("تفادى النيازك، أطلق الليزر واجمع الطاقة. كل إجابة صحيحة تعطيك ٢ طاقة. اجمع ١٥ طاقة واضغط زر البرق لتفعيل Boost لمدة ٦ ثواني.","Dodge asteroids, shoot lasers and collect energy. Each correct answer earns 2 energy. Spend 15 energy by tapping the lightning button for a six-second boost (B on keyboard).")}</p>
+          <p className="my-3 text-sm leading-relaxed text-sky-100/80">{t("تفادى النيازك، أطلق الليزر واجمع الطاقة. كل إجابة صحيحة تعطيك ٢ طاقة. السرعة تزداد تدريجيًا. اجمع ١٥ طاقة واضغط زر البرق لزيادة السرعة ٢٠ كم/ساعة لمدة ٦ ثواني.","Dodge asteroids, shoot lasers and collect energy. Each correct answer earns 2 energy. Speed increases as you fly. Spend 15 energy by tapping lightning for +20 km/h over six seconds (B on keyboard).")}</p>
           <button className={action+" mt-3 w-full bg-sky-500/40"} disabled={!questions.length} onClick={begin}>{t("ابدأ المهمة","Launch mission")}</button>
         </div>
       </section>:<>
-        <div className="grid shrink-0 grid-cols-4 gap-1.5 bg-[#071128] px-2 py-2 text-center text-xs font-bold tabular-nums sm:text-sm [&>span]:min-h-9 [&>span]:rounded-xl [&>span]:border [&>span]:border-sky-400/15 [&>span]:bg-sky-400/5 [&>span]:flex [&>span]:items-center [&>span]:justify-center [&>span]:gap-1">
+        <div className="grid shrink-0 grid-cols-5 gap-1 bg-[#071128] px-2 py-2 text-center text-xs font-bold tabular-nums sm:text-sm [&>span]:min-h-9 [&>span]:rounded-xl [&>span]:border [&>span]:border-sky-400/15 [&>span]:bg-sky-400/5 [&>span]:flex [&>span]:items-center [&>span]:justify-center [&>span]:gap-1">
           <span className="flex items-center justify-center gap-1"><Shield size={15} className="text-rose-300"/>{hud.lives}/3</span>
           <span>{Math.floor(hud.score)} <span className="text-sky-300">{t("نتيجة","Score")}</span></span>
           <span className="text-amber-300">{hud.energy} {t("طاقة","Energy")}</span>
           <span className="text-cyan-300"><Zap size={13} aria-hidden="true"/>{hud.boost>0?Math.ceil(hud.boost)+"s":hud.energy>=BOOST_COST?t("جاهز","Ready"):`${hud.energy}/${BOOST_COST}`}</span>
+          <span dir="ltr" aria-label={`${Math.round(speedKmh(hud.elapsed,hud.boost))} km/h`} className={hud.boost>0?"!border-cyan-300/60 text-cyan-200":"text-sky-100"}><Gauge size={13} className="hidden shrink-0 sm:block" aria-hidden="true"/><span className="flex flex-col items-center leading-none"><span className="text-sm font-black">{Math.round(speedKmh(hud.elapsed,hud.boost))}</span><span className="mt-0.5 text-[9px] text-sky-300">km/h</span></span></span>
         </div>
         <div className="h-1 shrink-0 bg-slate-800" aria-hidden="true"><div className="h-full bg-cyan-400 transition-[width]" style={{width:Math.max(0,hud.untilQuestion/10*100)+"%"}}/></div>
         <div className="relative min-h-0 flex-1">
           <div ref={host} className="absolute inset-0 touch-none" onPointerDown={e=>{pointer.current={x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId);}} onPointerCancel={()=>{pointer.current=null;}} onPointerUp={e=>{const p=pointer.current;pointer.current=null;if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;if(Math.abs(dx)>30&&Math.abs(dx)>Math.abs(dy))move(dx>0?1:-1);else if(dy< -30)dodge();else if(Math.abs(dx)<25&&Math.abs(dy)<25)shoot();}}/>
-          {phase==="flight"&&hud.boost>0&&<div aria-hidden="true" className="pointer-events-none absolute inset-0 shadow-[inset_0_0_65px_#22d3ee55]"><div className="absolute inset-x-0 top-3 text-center text-xs font-black tracking-[.35em] text-cyan-200 drop-shadow-[0_0_12px_#22d3ee]">HYPERDRIVE</div></div>}
+          {phase==="flight"&&hud.boost>0&&<div aria-hidden="true" className="pointer-events-none absolute inset-0 shadow-[inset_0_0_65px_#22d3ee55]"><div className="absolute inset-x-0 top-3 text-center text-xs font-black tracking-[.35em] text-cyan-200 drop-shadow-[0_0_12px_#22d3ee]">HYPERDRIVE <span dir="ltr" className="tracking-normal">+20 km/h</span></div></div>}
           {phase==="flight"&&<div dir="ltr" className="absolute inset-x-0 bottom-4 flex justify-center gap-1.5 px-2 sm:gap-2 sm:px-3">
             <button className={action+" !px-3 sm:!px-4"} aria-label={t("يسار","Left")} onClick={()=>move(-1)}><ArrowLeft size={20}/></button>
             <button className={action+" !px-3 sm:!px-4"} aria-label={t("قفز","Jump")} onClick={dodge}><ArrowUp size={20}/></button>
