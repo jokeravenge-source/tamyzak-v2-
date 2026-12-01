@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Flag, Trophy, Pause, Play } from "lucide-react";
+import { Flag, Trophy, Pause, Play, Rocket } from "lucide-react";
 import type { AppLanguage } from "@/components/LanguageGate";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,6 +12,8 @@ import girl from "@/assets/character-girl-1.png";
 import "./StudyRace.css";
 import StudyRunner from "@/components/StudyRunner";
 import { saveRaceReward, type RaceReward } from "@/lib/racePoints";
+
+const SpaceRush = lazy(() => import("./SpaceRush"));
 
 type Turn = {
   question: Question;
@@ -72,6 +74,7 @@ export default function StudyRace({
   const [chapter, setChapter] = useState(2);
   const [avatar, setAvatar] = useState(boy);
   const [phase, setPhase] = useState<"setup" | "play" | "result">("setup");
+  const [spaceRush, setSpaceRush] = useState(false);
   const [queue, setQueue] = useState<Turn[]>([]);
   const [index, setIndex] = useState(0);
   const [lane, setLane] = useState(1);
@@ -258,6 +261,11 @@ export default function StudyRace({
   const chapters = [
     ...new Set(bank.filter((q) => q.subject === subject).map((q) => q.chapter)),
   ].sort((a, b) => a - b);
+  if (spaceRush) return createPortal(
+    <Suspense fallback={<div className="fixed inset-0 z-[110] grid place-items-center bg-[#040922] text-white" role="status">{tr("جارٍ تحميل المهمة الفضائية…", "Loading Space Rush…")}</div>}>
+      <SpaceRush language={language} questions={bank.filter(q => q.subject === subject && q.chapter === chapter)} onBack={() => setSpaceRush(false)} />
+    </Suspense>, document.body,
+  );
   return createPortal(
     <main className="study-race" dir={ar ? "rtl" : "ltr"}>
       <header className="race-header">
@@ -354,6 +362,10 @@ export default function StudyRace({
                   ))}
                 </div>
               </fieldset>
+              <button type="button" className="mb-3 flex w-full items-center gap-3 rounded-2xl border border-sky-400/35 bg-gradient-to-br from-[#0c2052] to-[#392267] p-4 text-start text-white shadow-lg" onClick={() => setSpaceRush(true)} disabled={!bank.some(q => q.subject === subject && q.chapter === chapter)}>
+                <Rocket size={32} className="shrink-0 text-sky-300" aria-hidden="true" />
+                <span><span className="block font-black">SPACE RUSH</span><span className="block text-sm text-sky-100/80">{tr("مهمة فضائية ثلاثية الأبعاد بأسئلة فصلك", "3D space mission with your chapter questions")}</span></span>
+              </button>
               <Button
                 className="race-start"
                 onClick={start}
