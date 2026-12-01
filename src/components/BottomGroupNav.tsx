@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { createPortal } from "react-dom";
-import { Ellipsis, GraduationCap, Home, UserRound, UsersRound, Zap } from "lucide-react";
+import { Ellipsis, Gamepad2, GraduationCap, Home, UserRound, UsersRound, Zap } from "lucide-react";
 import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
 import type { AppLanguage } from "@/components/LanguageGate";
 import MutamayizMascot from "@/components/MutamayizMascot";
@@ -33,7 +33,7 @@ const PRIMARY_NAV_ITEMS: NavItem[] = [
 ];
 
 const OVERFLOW_ITEMS: OverflowItem[] = [
-  { key: "studyRace", labelAr: "سباق تميّزك", labelEn: "Tamayzak Race", Icon: Zap },
+  { key: "studyRace", labelAr: "Tamaka Games", labelEn: "Tamaka Games", Icon: Gamepad2 },
   { key: "account", labelAr: "حسابي", labelEn: "Account", Icon: UserRound },
   {
     key: "tesla",
