@@ -53,9 +53,30 @@ vi.mock("@/integrations/supabase/client", () => ({
   },
 }));
 
+vi.mock("./SpaceRush", () => ({
+  default: ({ onBack, questions }: { onBack: () => void; questions: { subject: string }[] }) => <><p>Space questions: {questions[0]?.subject}</p><button onClick={onBack}>Exit space</button></>,
+}));
+
 describe("StudyRace", () => {
+  it("selects between Race and Space before choosing the subject", async () => {
+    const view = render(<StudyRace language="en" onBack={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "Race" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Space" })).toBeVisible();
+    expect(screen.queryByLabelText("Subject")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Space" }));
+    await screen.findByLabelText("Subject");
+    fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "chemistry" } });
+    expect(screen.queryByText("Your runner")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Start space mission" }));
+    expect(await screen.findByText("Space questions: chemistry")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Exit space" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(screen.getByRole("button", { name: "Race" })).toBeVisible();
+    view.unmount();
+  });
   it("plays a newly loaded subject with two-choice keyboard selection", async () => {
     const view = render(<StudyRace language="en" onBack={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Race" }));
     await screen.findByRole("button", { name: "Start race" });
     fireEvent.change(screen.getByLabelText("Subject"), {
       target: { value: "chemistry" },
@@ -79,6 +100,7 @@ describe("StudyRace", () => {
     expect(document.body.querySelector(".study-race")?.parentElement).toBe(
       document.body,
     );
+    fireEvent.click(screen.getByRole("button", { name: "Race" }));
     const start = await screen.findByRole("button", { name: "ابدأ السباق" });
     fireEvent.click(start);
     fireEvent.click(screen.getByRole("button", { name: "إيقاف أو استئناف" }));
