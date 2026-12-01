@@ -1,0 +1,243 @@
+import { useEffect, useRef, useState } from "react";
+import * as THREE from "three";
+import { ArrowLeft, ArrowRight, Crosshair, Pause, Play, Rocket, Shield, Zap } from "lucide-react";
+import type { AppLanguage } from "@/components/LanguageGate";
+import type { RaceQuestion } from "@/lib/raceQuestionBank";
+
+type Phase = "ready" | "flight" | "question" | "feedback" | "paused" | "result" | "error";
+type Run = { lane: number; lives: number; score: number; coins: number; elapsed: number; untilQuestion: number; boost: number; charge: number; correct: number; answered: number; jump: number; cooldown: number; invulnerable: number; fire: boolean };
+const fresh = (): Run => ({ lane: 1, lives: 3, score: 0, coins: 0, elapsed: 0, untilQuestion: 10, boost: 0, charge: 0, correct: 0, answered: 0, jump: 0, cooldown: 0, invulnerable: 0, fire: false });
+const laneX = (lane: number) => (lane - 1) * 3.2;
+const shuffle = <T,>(items: T[]) => {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [copy[i], copy[j]] = [copy[j], copy[i]]; }
+  return copy;
+};
+type Target = { mesh: THREE.Mesh; lane: number; coin: boolean };
+type Shot = { mesh: THREE.Mesh; lane: number };
+const panel = "rounded-3xl border border-sky-400/25 bg-[#0b1637]/95 p-5 shadow-2xl backdrop-blur";
+const action = "rounded-2xl border border-sky-300/30 bg-sky-500/15 px-4 py-3 font-bold text-sky-100 hover:bg-sky-500/30 focus-visible:ring-2 focus-visible:ring-sky-300";
+
+export default function SpaceRush({ language, questions, onBack }: { language: AppLanguage; questions: RaceQuestion[]; onBack: () => void }) {
+  const ar = language === "ar";
+  const t = (a: string, e: string) => ar ? a : e;
+  const host = useRef<HTMLDivElement>(null);
+  const run = useRef<Run>(fresh());
+  const phaseRef = useRef<Phase>("ready");
+  const [phase, setPhase] = useState<Phase>("ready");
+  const [hud, setHud] = useState<Run>(fresh());
+  const [round, setRound] = useState<RaceQuestion[]>([]);
+  const [generation, setGeneration] = useState(0);
+  const [selected, setSelected] = useState<number | null>(null);
+  const pointer = useRef<{ x: number; y: number } | null>(null);
+  const transition = (next: Phase) => { phaseRef.current = next; setPhase(next); };
+  const begin = () => {
+    if (!questions.length) return;
+    run.current = fresh(); setHud({ ...run.current });
+    setRound(shuffle(questions).slice(0, 12)); setSelected(null);
+    setGeneration(n => n + 1); transition("flight");
+  };
+  const move = (delta: number) => {
+    if (phaseRef.current === "flight") run.current.lane = Math.min(2, Math.max(0, run.current.lane + delta));
+  };
+  const shoot = () => { if (phaseRef.current === "flight") run.current.fire = true; };
+  const dodge = () => { if (phaseRef.current === "flight" && run.current.jump <= 0 && run.current.cooldown <= 0) { run.current.jump = .8; run.current.cooldown = 1.7; } };
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (phaseRef.current !== "flight" || !["ArrowLeft", "ArrowRight", "ArrowUp", " "].includes(e.key)) return;
+      e.preventDefault();
+      if (e.key === "ArrowLeft") move(-1);
+      if (e.key === "ArrowRight") move(1);
+      if (e.key === "ArrowUp") dodge();
+      if (e.key === " ") shoot();
+    };
+    const hidden = () => { if (document.hidden && phaseRef.current === "flight") transition("paused"); };
+    window.addEventListener("keydown", key);
+    document.addEventListener("visibilitychange", hidden);
+    return () => { window.removeEventListener("keydown", key); document.removeEventListener("visibilitychange", hidden); };
+  }, []);
+
+  useEffect(() => {
+    if (!generation || !host.current) return;
+    const mount = host.current;
+    let renderer: THREE.WebGLRenderer;
+    try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "low-power" }); }
+    catch { transition("error"); return; }
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color("#040922");
+    scene.fog = new THREE.FogExp2("#090d2c", .019);
+    const camera = new THREE.PerspectiveCamera(60, 1, .1, 160);
+    camera.position.set(0, 6.7, 12); camera.lookAt(0, 1, -16);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    mount.appendChild(renderer.domElement);
+    renderer.domElement.style.cssText = "display:block;width:100%;height:100%;";
+    const resize = () => { const w = Math.max(1, mount.clientWidth), h = Math.max(1, mount.clientHeight); renderer.setSize(w, h, false); camera.aspect = w/h; camera.updateProjectionMatrix(); };
+    resize(); const observer = new ResizeObserver(resize); observer.observe(mount);
+    scene.add(new THREE.HemisphereLight("#c8e8ff", "#25133a", 2.3));
+    const key = new THREE.DirectionalLight("#8ce7ff", 2.7); key.position.set(4, 8, 5); scene.add(key);
+    const rim = new THREE.DirectionalLight("#b077ff", 2); rim.position.set(-5, 2, -10); scene.add(rim);
+    const mat = (color: string, metalness = .3, roughness = .35) => new THREE.MeshStandardMaterial({ color, metalness, roughness });
+    const glow = (color: string) => new THREE.MeshBasicMaterial({ color });
+    const hull = mat("#5c9cff", .75, .25), silver = mat("#bfdcff", .7, .23), dark = mat("#173965", .6, .3);
+    const cyan = glow("#6bffff"), purple = glow("#a48dff"), orange = glow("#ffd16e");
+    const meshes = (geo: THREE.BufferGeometry, material: THREE.Material, parent: THREE.Object3D, x: number, y: number, z: number) => {
+      const m = new THREE.Mesh(geo, material); m.position.set(x,y,z); parent.add(m); return m;
+    };
+    const ship = new THREE.Group(); ship.position.set(0,.85,3); scene.add(ship);
+    const body = meshes(new THREE.CylinderGeometry(.12,.65,2.7,8),hull,ship,0,0,0); body.rotation.x = -Math.PI/2;
+    const cockpit = meshes(new THREE.SphereGeometry(.48,14,10),dark,ship,0,.31,-.36); cockpit.scale.set(.8,.65,1.5);
+    for (const side of [-1,1]) {
+      const wing = meshes(new THREE.BoxGeometry(1.2,.15,1.15),silver,ship,side*.73,-.06,.47); wing.rotation.y = side*.38;
+      const engine = meshes(new THREE.CylinderGeometry(.24,.28,.95,10),dark,ship,side*.85,.03,.74); engine.rotation.x = Math.PI/2;
+      meshes(new THREE.SphereGeometry(.23,10,8),cyan,ship,side*.85,.03,1.25);
+      const trail = meshes(new THREE.ConeGeometry(.22,1.7,10),cyan,ship,side*.85,.03,2); trail.rotation.x = Math.PI/2;
+    }
+    const ring = meshes(new THREE.TorusGeometry(1.5,.06,8,32),purple,ship,0,0,.3); ring.visible = false;
+    const planet = meshes(new THREE.SphereGeometry(10,28,20),mat("#473d91"),scene,-26,13,-93);
+    const planetRing = meshes(new THREE.TorusGeometry(14,.32,8,70),mat("#8067c8"),scene,-26,13,-93); planetRing.rotation.set(1.15,.25,.25);
+    const track = meshes(new THREE.PlaneGeometry(12,140),mat("#111d47",.2,.9),scene,0,-.05,-60); track.rotation.x=-Math.PI/2;
+    const railGeo = new THREE.BoxGeometry(.045,.035,135);
+    [-5,-1.6,1.6,5].forEach(x => meshes(railGeo,glow(x===-5||x===5?"#64d4ff":"#343a84"),scene,x,.015,-59));
+    const stripes: THREE.Mesh[] = [];
+    const stripeGeo = new THREE.BoxGeometry(.16,.035,1.6);
+    for(let i=0;i<30;i++) for(const x of [-5,5]) stripes.push(meshes(stripeGeo,purple,scene,x,.035,7-i*4));
+    const starGeo = new THREE.BufferGeometry();
+    const stars = new Float32Array(420*3);
+    for(let i=0;i<stars.length;i+=3) {stars[i]=(Math.random()-.5)*145;stars[i+1]=2+Math.random()*60;stars[i+2]=-130+Math.random()*145;}
+    starGeo.setAttribute("position",new THREE.BufferAttribute(stars,3));
+    const starField = new THREE.Points(starGeo,new THREE.PointsMaterial({ color:"#c8dcff",size:.19,transparent:true,opacity:.85 })); scene.add(starField);
+    const rockGeo = new THREE.IcosahedronGeometry(.83,1), rockMat = mat("#655a90",.3,.8);
+    const coinGeo = new THREE.TorusGeometry(.43,.12,8,18), shotGeo = new THREE.BoxGeometry(.13,.13,2);
+    const targets: Target[] = [], shots: Shot[] = [];
+    const remove = (m: THREE.Object3D) => scene.remove(m);
+    let spawnIn = .6, last = performance.now(), frame = 0, hudTick = 0, shotIn = 0;
+    const spawn = () => {
+      const blocked = Math.floor(Math.random()*3);
+      for (let lane=0; lane<3; lane++) {
+        if (lane !== blocked && Math.random()>.58) continue;
+        const coin = lane !== blocked;
+        const mesh = meshes(coin?coinGeo:rockGeo,coin?orange:rockMat,scene,laneX(lane),coin?1.1:.85,-72);
+        if(!coin) mesh.scale.set(1.1,1.2,1);
+        targets.push({mesh,lane,coin});
+      }
+    };
+    const loop = (now: number) => {
+      const dt = Math.min(.05,Math.max(0,(now-last)/1000)); last=now;
+      const r = run.current;
+      if (phaseRef.current === "flight") {
+        r.elapsed+=dt; r.untilQuestion-=dt; r.boost=Math.max(0,r.boost-dt);
+        r.jump=Math.max(0,r.jump-dt); r.cooldown=Math.max(0,r.cooldown-dt); r.invulnerable=Math.max(0,r.invulnerable-dt);
+        const speed = (18+Math.min(14,r.elapsed*.09))*(r.boost>0?1.65:1);
+        r.score+=dt*(r.boost>0?20:10);
+        spawnIn-=dt; if(spawnIn<=0){spawn();spawnIn=Math.max(.85,1.7-r.elapsed*.003);}
+        shotIn=Math.max(0,shotIn-dt);
+        if(r.fire && shotIn<=0){const mesh=meshes(shotGeo,cyan,scene,laneX(r.lane),.9,1.5);shots.push({mesh,lane:r.lane});shotIn=.28;}
+        r.fire=false;
+        const desired=laneX(r.lane); const dx=desired-ship.position.x;
+        ship.position.x+=dx*Math.min(1,dt*12); ship.rotation.z=THREE.MathUtils.lerp(ship.rotation.z,-dx*.13,Math.min(1,dt*9));
+        ship.position.y=.85+(r.jump>0?Math.sin((r.jump/.8)*Math.PI)*1.8:0)+Math.sin(r.elapsed*4)*.045;
+        ring.visible=r.boost>0; ring.rotation.z+=dt*2;
+        ship.visible=r.invulnerable<=0||Math.floor(now/90)%2===0;
+        for(const stripe of stripes){stripe.position.z+=dt*speed;if(stripe.position.z>9)stripe.position.z-=120;}
+        for(let i=0;i<stars.length;i+=3){stars[i+2]+=dt*speed*.45;if(stars[i+2]>15)stars[i+2]-=145;}
+        starGeo.attributes.position.needsUpdate=true;
+        for(let i=shots.length-1;i>=0;i--){
+          const s=shots[i];s.mesh.position.z-=dt*65;
+          const hit=targets.findIndex(v=>!v.coin&&v.lane===s.lane&&Math.abs(v.mesh.position.z-s.mesh.position.z)<2.6);
+          if(hit>=0){remove(targets[hit].mesh);targets.splice(hit,1);r.score+=r.boost>0?100:50;}
+          if(hit>=0||s.mesh.position.z< -95){remove(s.mesh);shots.splice(i,1);}
+        }
+        for(let i=targets.length-1;i>=0;i--){
+          const v=targets[i];v.mesh.position.z+=dt*speed;v.mesh.rotation.y+=dt*(v.coin?2.8:.8);v.mesh.rotation.x+=dt*.5;
+          if(v.mesh.position.z>=2.2){
+            if(v.lane===r.lane&&Math.abs(ship.position.x-laneX(v.lane))<1.5){
+              if(v.coin){r.coins++;r.score+=r.boost>0?60:30;}
+              else if(r.boost>0){r.score+=100;}
+              else if(r.jump<=0&&r.invulnerable<=0){r.lives--;r.invulnerable=1.2;}
+            }
+            remove(v.mesh);targets.splice(i,1);
+          }
+        }
+        hudTick+=dt;
+        if(hudTick>=.1){setHud({...r});hudTick=0;}
+        if(r.lives<=0){setHud({...r});transition("result");}
+        else if(r.untilQuestion<=0){r.untilQuestion=0;setHud({...r});setSelected(null);transition("question");}
+      }
+      renderer.render(scene,camera);
+      frame=requestAnimationFrame(loop);
+    };
+    const lost = (event: Event) => { event.preventDefault(); transition("error"); };
+    renderer.domElement.addEventListener("webglcontextlost",lost);
+    frame=requestAnimationFrame(loop);
+    return () => {
+      cancelAnimationFrame(frame);observer.disconnect();renderer.domElement.removeEventListener("webglcontextlost",lost);
+      const geometries=new Set<THREE.BufferGeometry>(),materials=new Set<THREE.Material>();
+      scene.traverse(o=>{ if(o instanceof THREE.Mesh||o instanceof THREE.Points){geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m);} });
+      [rockGeo,coinGeo,shotGeo,railGeo,stripeGeo].forEach(g=>geometries.add(g));[rockMat,orange,cyan,purple,hull,silver,dark].forEach(m=>materials.add(m));
+      geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());renderer.dispose();renderer.domElement.remove();
+    };
+  }, [generation]);
+
+  const current = round[hud.answered];
+  const answer = (index: number) => {
+    if (phaseRef.current !== "question" || !current) return;
+    setSelected(index);
+    const r=run.current;
+    if(index===current.answer_index){r.correct++;r.charge++;r.score+=150;if(r.charge===3){r.charge=0;r.boost=6;}}
+    transition("feedback");setHud({...r});
+  };
+  const continueFlight = () => {
+    if(phaseRef.current!=="feedback")return;
+    const r=run.current;r.answered++;r.untilQuestion=10;setHud({...r});setSelected(null);
+    transition(r.answered>=round.length?"result":"flight");
+  };
+  return (
+    <main dir={ar?"rtl":"ltr"} className="fixed inset-0 z-[110] flex flex-col overflow-hidden bg-[#040922] text-white">
+      <header className="z-10 flex shrink-0 items-center justify-between gap-2 border-b border-sky-400/15 bg-[#08132d] p-3">
+        <button className={action} onClick={onBack}>{t("رجوع","Back")}</button>
+        <div className="text-center"><div className="text-[10px] font-bold tracking-[.22em] text-sky-300">TAMAYZAK</div><div className="font-black">SPACE RUSH</div></div>
+        <button className={action} disabled={phase!=="flight"&&phase!=="paused"} aria-label={t("إيقاف أو استئناف","Pause or resume")} onClick={()=>transition(phase==="flight"?"paused":"flight")}>{phase==="paused"?<Play size={18}/>:<Pause size={18}/>}</button>
+      </header>
+      {phase==="ready"?<section className="flex flex-1 items-center justify-center overflow-auto p-4">
+        <div className={panel+" w-full max-w-md text-center"}>
+          <Rocket className="mx-auto mb-4 size-20 text-sky-300 drop-shadow-[0_0_18px_#38bdf8]"/>
+          <h1 className="text-3xl font-black">{t("مهمة فضائية","Space mission")}</h1>
+          <p className="my-3 text-sm leading-relaxed text-sky-100/80">{t("تفادى النيازك، أطلق الليزر واجمع الطاقة. كل ١٠ ثواني سؤال من الفصل. ٣ إجابات صحيحة تشحن تعزيزاً لمدة ٦ ثواني.","Dodge asteroids, shoot lasers and collect energy. Every 10 seconds, answer a chapter question. Three correct answers charge a six-second boost.")}</p>
+          <button className={action+" mt-3 w-full bg-sky-500/40"} disabled={!questions.length} onClick={begin}>{t("ابدأ المهمة","Launch mission")}</button>
+        </div>
+      </section>:<>
+        <div className="grid shrink-0 grid-cols-4 gap-1 bg-[#0b1532] px-2 py-2 text-center text-xs sm:text-sm">
+          <span className="flex items-center justify-center gap-1"><Shield size={15} className="text-rose-300"/>{hud.lives}/3</span>
+          <span>{Math.floor(hud.score)} <span className="text-sky-300">{t("نتيجة","Score")}</span></span>
+          <span className="text-amber-300">{hud.coins} {t("طاقة","Energy")}</span>
+          <span className="text-cyan-300">{hud.boost>0?"BOOST "+Math.ceil(hud.boost):hud.charge+"/3"}</span>
+        </div>
+        <div className="h-1 shrink-0 bg-slate-800" aria-hidden="true"><div className="h-full bg-cyan-400 transition-[width]" style={{width:Math.max(0,hud.untilQuestion/10*100)+"%"}}/></div>
+        <div className="relative min-h-0 flex-1">
+          <div ref={host} className="absolute inset-0 touch-none" onPointerDown={e=>{pointer.current={x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId);}} onPointerCancel={()=>{pointer.current=null;}} onPointerUp={e=>{const p=pointer.current;pointer.current=null;if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;if(Math.abs(dx)>30&&Math.abs(dx)>Math.abs(dy))move(dx>0?1:-1);else if(dy< -30)dodge();else if(Math.abs(dx)<25&&Math.abs(dy)<25)shoot();}}/>
+          {phase==="flight"&&<div dir="ltr" className="absolute inset-x-0 bottom-4 flex justify-center gap-2 px-3">
+            <button className={action} aria-label={t("يسار","Left")} onClick={()=>move(-1)}><ArrowLeft/></button>
+            <button className={action} aria-label={t("تفادي","Dodge")} onClick={dodge}><Zap/></button>
+            <button className={action+" bg-cyan-500/40"} aria-label={t("إطلاق","Shoot")} onClick={shoot}><Crosshair/></button>
+            <button className={action} aria-label={t("يمين","Right")} onClick={()=>move(1)}><ArrowRight/></button>
+          </div>}
+          {(phase==="question"||phase==="feedback")&&current&&<div className="absolute inset-0 flex items-center justify-center overflow-auto bg-[#020617]/65 p-3 backdrop-blur-sm">
+            <section className={panel+" max-h-full w-full max-w-lg overflow-auto"} aria-label={t("سؤال المهمة","Mission question")}>
+              <p className="mb-2 text-xs font-bold text-cyan-300">{t("سؤال","QUESTION")} {hud.answered+1}/{round.length}</p>
+              <h2 dir="auto" className="mb-4 text-lg font-bold leading-relaxed">{current.question}</h2>
+              <div className="grid gap-2">{current.choices.map((choice,i)=><button key={i} dir="auto" disabled={phase==="feedback"} onClick={()=>answer(i)} className={action+" text-start "+(phase==="feedback"?(i===current.answer_index?"!border-emerald-400 !bg-emerald-500/25":i===selected?"!border-rose-400 !bg-rose-500/25":"opacity-60"):"")}>{choice}</button>)}</div>
+              {phase==="feedback"&&<div className="mt-3" aria-live="polite"><p className="font-bold">{selected===current.answer_index?t("إجابة صحيحة","Correct"):t("الإجابة غير صحيحة؛ شوف الجواب الصحيح باللون الأخضر.","Incorrect; see the correct answer in green.")}</p>{current.explanation&&<p dir="auto" className="mt-2 text-sm text-sky-100/80">{current.explanation}</p>}<button className={action+" mt-3 w-full"} onClick={continueFlight}>{t("كمّل المهمة","Continue mission")}</button></div>}
+            </section>
+          </div>}
+          {(phase==="paused"||phase==="result"||phase==="error")&&<div className="absolute inset-0 flex items-center justify-center overflow-auto bg-[#020617]/75 p-4 backdrop-blur-sm"><section className={panel+" w-full max-w-md text-center"}>
+            <h2 className="text-2xl font-black">{phase==="paused"?t("المهمة متوقفة","Mission paused"):phase==="error"?t("تعذّر تشغيل محرك 3D","3D engine unavailable"):t("انتهت المهمة","Mission complete")}</h2>
+            {phase==="error"?<p className="my-4 text-sm">{t("جرّب متصفحاً يدعم WebGL أو ارجع للسباق العادي.","Try a WebGL-compatible browser or return to the original race.")}</p>:phase==="result"?<div className="my-5 space-y-2"><p className="text-4xl font-black text-cyan-300">{Math.floor(hud.score)}</p><p>{t("إجابات صحيحة","Correct answers")}: {hud.correct}/{hud.answered}</p><p>{t("الطاقة المجمّعة","Energy collected")}: {hud.coins}</p><p className="text-xs text-slate-400">{t("هذه نتيجة داخل اللعبة فقط، مو نقاط الحساب.","This is a game score, not account points.")}</p></div>:null}
+            <button className={action+" mt-4 w-full"} onClick={phase==="paused"?()=>transition("flight"):begin}>{phase==="paused"?t("استئناف","Resume"):t("جولة جديدة","New run")}</button>
+            <button className="mt-3 w-full rounded-xl py-2 text-sky-200" onClick={onBack}>{t("العودة للسباق","Return to race")}</button>
+          </section></div>}
+        </div>
+      </>}
+    </main>
+  );
+}
