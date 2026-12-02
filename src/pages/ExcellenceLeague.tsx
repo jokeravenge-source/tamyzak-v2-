@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, Trophy, School, Search, Clock3, Users, RefreshCw, CheckCircle2, ChevronDown, Crown, Medal, TrendingUp, Flag, Timer } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,15 @@ export default function ExcellenceLeague({language,userId,onBack,onStudy}:{langu
  const [query,setQuery]=useState(""),[province,setProvince]=useState(""),[selected,setSelected]=useState<SchoolRow|null>(null),[request,setRequest]=useState(false),[schoolName,setSchoolName]=useState(""),[schoolProvince,setSchoolProvince]=useState(""),[feedback,setFeedback]=useState(""),[limit,setLimit]=useState(30),[adminConfirm,setAdminConfirm]=useState<"start"|"end"|null>(null);
  const feed=useQuery({queryKey:key,queryFn:()=>rpc<League>("get_excellence_league"),enabled:!!userId,staleTime:120000,refetchInterval:120000,refetchIntervalInBackground:false,refetchOnWindowFocus:false,retry:1});
  const data=feed.data,schools=data?.schools??[],mine=schools.find(s=>s.id===data?.my_school_id),ended=!!data?.ends_at;
+ const [now,setNow]=useState(()=>Date.now());
+ const scheduledStart=data?.starts_at?Date.parse(data.starts_at):null;
+ const started=scheduledStart!==null&&now>=scheduledStart;
+ const upcoming=scheduledStart!==null&&!started&&!ended;
+ useEffect(()=>{if(!upcoming)return;const id=window.setInterval(()=>setNow(Date.now()),1000);return()=>window.clearInterval(id);},[upcoming]);
+ useEffect(()=>{if(started&&scheduledStart!==null)void client.invalidateQueries({queryKey:["excellence-league",userId]});},[started,scheduledStart,client,userId]);
+ const startLabel=scheduledStart===null?"":new Intl.DateTimeFormat(ar?"ar-IQ":"en-GB",{timeZone:"Asia/Baghdad",hour:"numeric",minute:"2-digit",hour12:true}).format(scheduledStart);
+ const remaining=Math.max(0,Math.ceil(((scheduledStart??now)-now)/1000));
+ const countdown=[Math.floor(remaining/3600),Math.floor(remaining%3600/60),remaining%60].map(n=>String(n).padStart(2,"0")).join(":");
  const number=new Intl.NumberFormat(ar?"ar-IQ":"en");
  const time=(seconds:number)=>{const h=Math.floor(seconds/3600),m=Math.floor((seconds%3600)/60);return ar?`${number.format(h)} ساعة ${number.format(m)} د`:`${number.format(h)}h ${number.format(m)}m`;};
  const filtered=useMemo(()=>schools.filter(s=>(!province||s.governorate===province)&&normalize(s.name+" "+s.governorate+" "+s.district).includes(normalize(query))),[schools,province,query]);
@@ -45,13 +54,14 @@ export default function ExcellenceLeague({language,userId,onBack,onStudy}:{langu
        <div className="min-w-0">
          <div className="flex flex-wrap items-center gap-2">
            <span className="text-[10px] font-black tracking-widest text-blue-100 sm:text-xs" dir="ltr">SCHOOLS LEAGUE · 2027</span>
-           <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/15 px-2 py-1 text-[10px] font-bold"><span className={`size-1.5 rounded-full ${ended?"bg-slate-300":data?.starts_at?"bg-emerald-300":"bg-amber-300"}`}/>{ended?t("انتهى الدوري","Ended"):data?.starts_at?t("الدوري مستمر","In progress"):data?t("التسجيل مفتوح","Registration open"):t("دوري المدارس","Schools league")}</span>
+           <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/15 px-2 py-1 text-[10px] font-bold"><span className={`size-1.5 rounded-full ${ended?"bg-slate-300":started?"bg-emerald-300":"bg-amber-300"}`}/>{ended?t("انتهى الدوري","Ended"):started?t("الدوري مستمر","In progress"):data?t("التسجيل مفتوح","Registration open"):t("دوري المدارس","Schools league")}</span>
          </div>
          <h1 className="mt-3 text-[clamp(1.45rem,5.8vw,2.5rem)] font-black leading-tight">{t("دوري المتميزين","Excellence League")}</h1>
          <p className="mt-2 max-w-sm text-xs leading-relaxed text-blue-100 sm:text-sm">{t("كل ساعة دراسة ترفع ترتيب مدرستك. خلّ مدرستك توصل للصدارة.","Every study hour brings your school closer to the top.")}</p>
        </div>
        <div data-home-tone="league" className="group relative flex items-center justify-center"><FeatureIcon3D icon={Trophy}/></div>
      </div>
+     {upcoming&&<div className="relative mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/20 bg-black/20 px-3 py-3"><div><p className="text-xs font-bold text-blue-100">{t("ينطلق الدوري الساعة","League starts at")} {startLabel} {t("بتوقيت بغداد","Baghdad time")}</p><p className="mt-1 text-[11px] text-blue-100">{t("التسجيل مفتوح الآن، وتبدأ المنافسة عند انتهاء العد التنازلي.","Registration is open; scoring begins when the countdown ends.")}</p></div><span dir="ltr" className="rounded-xl bg-white/10 px-3 py-2 text-xl font-black tabular-nums">{countdown}</span></div>}
      <div className="relative mt-5 grid grid-cols-3 gap-1.5 sm:gap-3">
        {[
          {Icon:School,label:t("المدارس","Schools"),value:data?number.format(schools.length):"—"},
@@ -104,7 +114,7 @@ export default function ExcellenceLeague({language,userId,onBack,onStudy}:{langu
      {filtered.length>limit&&<Button variant="outline" className="mt-3 w-full rounded-xl" onClick={()=>setLimit(n=>n+30)}>{t("عرض المزيد","Show more")}</Button>}
      {data&&!ended&&<Button variant="link" onClick={()=>{setFeedback("");setRequest(true)}} className="mt-2 w-full">{t("مدرستي مو موجودة بالقائمة","My school is missing")}</Button>}
    </section>
-   {data?.is_admin&&<section className="mt-6 space-y-3 rounded-2xl border bg-card p-4"><h2 className="font-black">{t("إدارة الدوري","League admin")}</h2>{!data.starts_at&&<Button onClick={()=>setAdminConfirm("start")}>{t("ابدأ الدوري الآن","Start league now")}</Button>}{data.starts_at&&!ended&&<Button variant="destructive" onClick={()=>setAdminConfirm("end")}>{t("إنهاء الدوري","End league")}</Button>}{data.requests.map(r=><div key={r.user_id} className="flex flex-wrap items-center gap-2 rounded-lg border p-2 text-sm"><span className="flex-1">{r.name} — {r.governorate}</span><Button size="sm" disabled={mutation.isPending||ended} onClick={()=>change("manage_excellence_league",{_action:"approve",_request_user:r.user_id})}>{t("إضافة","Approve")}</Button><Button size="sm" variant="outline" disabled={mutation.isPending} onClick={()=>change("manage_excellence_league",{_action:"reject",_request_user:r.user_id})}>{t("رفض","Reject")}</Button></div>)}</section>}
+   {data?.is_admin&&<section className="mt-6 space-y-3 rounded-2xl border bg-card p-4"><h2 className="font-black">{t("إدارة الدوري","League admin")}</h2>{!data.starts_at&&<Button onClick={()=>setAdminConfirm("start")}>{t("ابدأ الدوري الآن","Start league now")}</Button>}{started&&!ended&&<Button variant="destructive" onClick={()=>setAdminConfirm("end")}>{t("إنهاء الدوري","End league")}</Button>}{data.requests.map(r=><div key={r.user_id} className="flex flex-wrap items-center gap-2 rounded-lg border p-2 text-sm"><span className="flex-1">{r.name} — {r.governorate}</span><Button size="sm" disabled={mutation.isPending||ended} onClick={()=>change("manage_excellence_league",{_action:"approve",_request_user:r.user_id})}>{t("إضافة","Approve")}</Button><Button size="sm" variant="outline" disabled={mutation.isPending} onClick={()=>change("manage_excellence_league",{_action:"reject",_request_user:r.user_id})}>{t("رفض","Reject")}</Button></div>)}</section>}
    {feedback&&<p role="status" className="mt-3 rounded-lg bg-muted p-3 text-sm">{feedback}</p>}
    <Dialog open={!!selected} onOpenChange={v=>{if(!v)setSelected(null)}}><DialogContent dir={ar?"rtl":"ltr"}><DialogHeader><DialogTitle>{t("تأكيد اختيار مدرستك","Confirm your school")}</DialogTitle></DialogHeader><p className="font-bold">{selected?.name} — {selected?.governorate}</p><p className="text-sm text-muted-foreground">{t("اختيارك ثابت ولا يمكنك تغييره بنفسك. تأكد من المدرسة قبل الانضمام.","Your choice is locked. Confirm the correct school.")}</p>{feedback&&<p role="status" className="text-sm">{feedback}</p>}<Button disabled={mutation.isPending} onClick={()=>selected&&change("join_excellence_league",{_school_id:selected.id})}>{t("تأكيد الانضمام","Confirm join")}</Button></DialogContent></Dialog>
    <Dialog open={request} onOpenChange={setRequest}><DialogContent dir={ar?"rtl":"ltr"}><DialogHeader><DialogTitle>{t("طلب إضافة مدرسة","Request a school")}</DialogTitle></DialogHeader><Input value={schoolName} maxLength={160} onChange={e=>setSchoolName(e.target.value)} placeholder={t("الاسم الرسمي للمدرسة","Official school name")}/><Input value={schoolProvince} maxLength={80} onChange={e=>setSchoolProvince(e.target.value)} placeholder={t("المحافظة","Governorate")}/>{feedback&&<p role="status" className="text-sm">{feedback}</p>}<Button disabled={mutation.isPending||schoolName.trim().length<2||schoolProvince.trim().length<2} onClick={()=>change("request_excellence_school",{_name:schoolName.trim(),_governorate:schoolProvince.trim()})}>{t("إرسال الطلب","Submit request")}</Button></DialogContent></Dialog>
