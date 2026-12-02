@@ -1672,6 +1672,102 @@ export type Database = {
         }
         Relationships: []
       }
+      excellence_league_config: {
+        Row: {
+          cached_at: string | null
+          cached_rows: NonNullable<Json>
+          ends_at: string | null
+          id: boolean
+          starts_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          cached_at?: string | null
+          cached_rows?: NonNullable<Json>
+          ends_at?: string | null
+          id?: boolean
+          starts_at?: string | null
+        }
+        Update: {
+          cached_at?: string | null
+          cached_rows?: NonNullable<Json>
+          ends_at?: string | null
+          id?: boolean
+          starts_at?: string | null
+        }
+        Relationships: []
+      }
+      excellence_league_members: {
+        Row: {
+          joined_at: string
+          school_id: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          joined_at?: string
+          school_id: number
+          user_id: string
+        }
+        Update: {
+          joined_at?: string
+          school_id?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "excellence_league_members_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "excellence_league_schools"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      excellence_league_school_requests: {
+        Row: {
+          governorate: string
+          name: string
+          requested_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          governorate: string
+          name: string
+          requested_at?: string
+          user_id: string
+        }
+        Update: {
+          governorate?: string
+          name?: string
+          requested_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      excellence_league_schools: {
+        Row: {
+          district: string
+          governorate: string
+          id: number
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          district?: string
+          governorate: string
+          id?: number
+          name: string
+        }
+        Update: {
+          district?: string
+          governorate?: string
+          id?: number
+          name?: string
+        }
+        Relationships: []
+      }
       feature_announcements: {
         Row: {
           active: boolean
@@ -5744,6 +5840,7 @@ export type Database = {
         }[]
       }
       get_exam_answer_path: { Args: { _exam_id: string }; Returns: string }
+      get_excellence_league: { Args: Record<PropertyKey, never>; Returns: Json }
       get_home_dashboard_stats: {
         Args: Record<PropertyKey, never>
         Returns: Json
@@ -5820,6 +5917,10 @@ export type Database = {
       }
       is_study_room_member: { Args: { _room: string }; Returns: boolean }
       is_study_room_owner: { Args: { _room: string }; Returns: boolean }
+      join_excellence_league: {
+        Args: { _school_id: number }
+        Returns: undefined
+      }
       leave_all_or_nothing_challenge: {
         Args: { _challenge_id: string }
         Returns: undefined
@@ -5893,6 +5994,10 @@ export type Database = {
         Args: { _action: string; _id: string }
         Returns: boolean
       }
+      manage_excellence_league: {
+        Args: { _action: string; _request_user?: string }
+        Returns: undefined
+      }
       manage_french_flashcard_staff: {
         Args: { action?: string; staff_email?: string }
         Returns: {
@@ -5965,12 +6070,20 @@ export type Database = {
         Args: { _code: string; _telegram_id: number; _username: string }
         Returns: boolean
       }
+      refresh_excellence_league_cache: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       refund_all_or_nothing_stake: {
         Args: { _challenge_id: string; _user_id: string }
         Returns: undefined
       }
       register_push_token: {
         Args: { _platform?: string; _token: string; _user_agent?: string }
+        Returns: undefined
+      }
+      request_excellence_school: {
+        Args: { _governorate: string; _name: string }
         Returns: undefined
       }
       reserve_all_or_nothing_stake: {

@@ -708,6 +708,13 @@
       "when": 1796224500000,
       "tag": "0100_excellence_school_league",
       "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1796224738854,
+      "tag": "0101_apply_pending_school_league",
+      "breakpoints": true
     }
   ]
 }
