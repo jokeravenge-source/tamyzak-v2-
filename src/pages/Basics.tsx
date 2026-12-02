@@ -30,7 +30,6 @@ import RankStone from "@/components/RankStone";
 import { rankFor, RANKS } from "@/lib/points";
 import { totalDueCount, dueBreakdown, type DueGroup } from "@/lib/srs";
 import GiftMcqButton from "@/components/GiftMcqButton";
-import AhmedNadawiContestCard from "@/components/AhmedNadawiContestCard";
 import MutamayizMascot from "@/components/MutamayizMascot";
 import { openMutamayizStudyGuide } from "@/lib/mutamayizLaunch";
 import { resetStudySubjectFocus } from "@/lib/studySubjectFocus";
@@ -1480,8 +1479,6 @@ const Basics = ({
             authLoading={subscriptionLoading}
             onOpenReport={() => navigate("report")}
           />
-
-          <AhmedNadawiContestCard language={language} />
 
           <section aria-label={isRTL ? "الخطوات الرئيسية" : "Main study actions"} className="grid gap-2.5 sm:gap-3">
             <div data-home-tone="continue" className="home-illustrated-card relative overflow-hidden rounded-[1.4rem] border transition-colors">
