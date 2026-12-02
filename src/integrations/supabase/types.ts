@@ -793,6 +793,44 @@ export type Database = {
         }
         Relationships: []
       }
+      code_market_dm_deliveries: {
+        Row: {
+          campaign: string
+          next_attempt_at: string
+          reserved_at: string | null
+          state: string
+          telegram_id: number
+        }
+        ComputedFields: never
+        Insert: {
+          campaign: string
+          next_attempt_at?: string
+          reserved_at?: string | null
+          state?: string
+          telegram_id: number
+        }
+        Update: {
+          campaign?: string
+          next_attempt_at?: string
+          reserved_at?: string | null
+          state?: string
+          telegram_id?: number
+        }
+        Relationships: []
+      }
+      code_market_dm_opt_out: {
+        Row: {
+          telegram_id: number
+        }
+        ComputedFields: never
+        Insert: {
+          telegram_id: number
+        }
+        Update: {
+          telegram_id?: number
+        }
+        Relationships: []
+      }
       community_code_listings: {
         Row: {
           author_id: string
@@ -5525,6 +5563,12 @@ export type Database = {
         Returns: boolean
       }
       claim_channel_battle: { Args: { _id: string }; Returns: Json }
+      claim_code_market_dm_batch: {
+        Args: { _campaign: string }
+        Returns: {
+          telegram_id: number
+        }[]
+      }
       claim_daily_feature: { Args: { _feature: string }; Returns: boolean }
       claim_daily_feature_limit: {
         Args: { _feature: string; _limit?: number }
