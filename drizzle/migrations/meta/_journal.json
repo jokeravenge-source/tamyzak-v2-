@@ -722,6 +722,13 @@
       "when": 1796225000000,
       "tag": "0102_streak_account_exceptions",
       "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1796226300000,
+      "tag": "0103_schedule_excellence_league",
+      "breakpoints": true
     }
   ]
 }
