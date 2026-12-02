@@ -87,6 +87,14 @@ Deno.serve(async (req) => {
   // A new connection requires the actual code as a private message.
   // /start (with or without a payload) is informational only.
   const code = typeof text === "string" ? text.trim().toLowerCase() : "";
+  if (code === "/stop" || code === "/offers") {
+    const action = code === "/stop"
+      ? supabase.from("code_market_dm_opt_out").upsert({ telegram_id: fromId })
+      : supabase.from("code_market_dm_opt_out").delete().eq("telegram_id", fromId);
+    const { error } = await action;
+    await tg("sendMessage", { chat_id: chatId, text: error ? "تعذّر حفظ الإعداد. حاول مرة ثانية." : code === "/stop" ? "تم إيقاف إعلانات بيع الكودات بالخاص. لإعادتها أرسل /offers." : "تم السماح بإعلانات بيع الكودات بالخاص." });
+    return new Response(JSON.stringify({ ok: true }));
+  }
   if (!/^[a-f0-9]{48}$/.test(code)) {
     await tg("sendMessage", {
       chat_id: chatId, text: WELCOME_TEXT, parse_mode: "HTML",

@@ -4,6 +4,7 @@ import { botCanPostBattle, resolvedBattleChatId, telegramGroupTarget } from "../
 import { dueSessionPosts, makeSessionNotice, sessionAnnouncementSlot, type SessionNotice, type SessionTopic } from "../_shared/session-notice.ts";
 import { authenticateCronRequest } from "../_shared/cron-auth.ts";
 import { callTelegramGateway, TAMAYZAK_BOT_USERNAME } from "../_shared/telegram-gateway.ts";
+import { deliverMarketPrivateBatch } from "../_shared/code-market-private.ts";
 
 function hasScheduledServiceBearer(req: Request, key: string) {
   // The checked-in pg_cron job uses the service-role key. The platform-managed
@@ -26,15 +27,11 @@ Deno.serve(async (req) => {
     const now = Date.now();
     const slotTime = sessionAnnouncementSlot(now);
     const slot = new Date(slotTime).toISOString();
-    const scheduledMarketPost = Date.parse("2026-12-02T16:00:00+03:00");
-    const marketDue = now >= scheduledMarketPost && now < scheduledMarketPost + 5 * 60_000;
-    type DeliveryKind = SessionNotice["kind"] | "code_market";
-    const due: DeliveryKind[] = dueSessionPosts(slotTime, now);
-    if (marketDue && slotTime === scheduledMarketPost) due.push("code_market");
-    const stillDue = (kind: DeliveryKind) => kind === "code_market"
-      ? Date.now() >= scheduledMarketPost && Date.now() < scheduledMarketPost + 5 * 60_000
-      : dueSessionPosts(slotTime, Date.now()).includes(kind);
-    if (!due.length) return Response.json({ due: false });
+    const due = dueSessionPosts(slotTime, now);
+    // The existing minute cron drains the private queue only outside the
+    // session/battle/break posting windows. Never publish offers to a channel.
+    if (!due.length) return Response.json({ due: false, market: await deliverMarketPrivateBatch(admin) });
+    const stillDue = (kind: SessionNotice["kind"]) => dueSessionPosts(slotTime, Date.now()).includes(kind);
 
     const lookup = await admin.from("session_telegram_posts").select("kind").eq("slot", slot).in("kind", due);
     if (lookup.error) throw lookup.error;
@@ -53,15 +50,10 @@ Deno.serve(async (req) => {
       winner = round.data as SessionTopic;
     }
 
-    const sessionsChannel = battleDue ? "" : Deno.env.get("SESSION_TELEGRAM_CHAT_ID")?.trim();
-    let target: string | null;
-    if (sessionsChannel) {
-      target = telegramGroupTarget(sessionsChannel, "");
-    } else {
-      const { data: config, error } = await admin.from("battle_channel_settings").select("enabled,chat_id,invite_url").eq("id", true).single();
-      if (error || !config) throw new Error("BATTLE_GROUP_CONFIG_UNAVAILABLE");
-      target = config.enabled ? telegramGroupTarget(config.chat_id, config.invite_url ?? "") : null;
-    }
+    // All scheduled session notices, including the scheduled Royale, use
+    // the same sessions destination, independent of the student challenge group.
+    const sessionsChannel = Deno.env.get("SESSION_TELEGRAM_CHAT_ID")?.trim() || "@tamayzak";
+    const target = telegramGroupTarget(sessionsChannel, "");
     if (!target) return Response.json({ due: true, delivery: "destination_not_configured" });
 
     const [me, chat] = await Promise.all([callTelegramGateway("getMe", {}), callTelegramGateway("getChat", { chat_id: target })]);
@@ -85,41 +77,14 @@ Deno.serve(async (req) => {
     }
 
     const origin = Deno.env.get("PUBLIC_SITE_URL") || "https://tamyazak.site";
-    type DeliveryNotice = SessionNotice | { kind: "code_market" };
-    const notices: DeliveryNotice[] = winner
+    const notices: SessionNotice[] = winner
       ? [{ kind: "battle", winner }]
-      : pending.flatMap((kind): DeliveryNotice[] => kind === "battle" ? [] : kind === "code_market" ? [{ kind }] : [{ kind, studentCount }]);
+      : pending.flatMap((kind) => kind === "battle" ? [] : [{ kind, studentCount }]);
     const deliveries: Record<string, string> = {};
     for (const notice of notices) {
       const { kind } = notice;
       if (!stillDue(kind)) continue;
-      let message: ReturnType<typeof makeSessionNotice>;
-      if (notice.kind === "code_market") {
-        // Only publish the aggregate number of unsold advertisements. Listing
-        // details and seller contact information remain inside the signed-in app.
-        const { count, error } = await admin.from("community_code_listings")
-          .select("id", { head: true, count: "exact" }).is("sold_at", null);
-        if (error || count === null) {
-          console.error("code_market_count_unavailable", error);
-          deliveries[kind] = "count_unavailable";
-          continue;
-        }
-        if (count === 0) {
-          deliveries[kind] = "no_unsold_listings";
-          continue;
-        }
-        const number = new Intl.NumberFormat("ar-IQ").format(count);
-        const link = new URL("/", origin);
-        if (link.protocol !== "https:") throw new Error("INVALID_SITE_URL");
-        message = {
-          text: `🎟️ تدور على كود أستاذ بسعر مناسب؟\n\nهسه عدنا ${number} عرض غير مباع بقسم بيع الكودات على تميّزك.\nادخل للمجتمع ← بيع الكودات، وشوف التفاصيل والسعر وتواصل ويا البائع مباشرة.\n\nتأكد من صلاحية الكود قبل الشراء. تميّزك ما يستلم فلوس ولا يضمن عملية البيع.\n\n${link}`,
-          link_preview_options: { is_disabled: true },
-          reply_markup: { inline_keyboard: [[{ text: "افتح تميّزك", url: link.toString() }]] },
-        };
-      } else {
-        message = makeSessionNotice(slot, origin, notice);
-      }
-      if (!stillDue(kind)) continue;
+      const message = makeSessionNotice(slot, origin, notice);
       const reservation = await admin.from("session_telegram_posts")
         .upsert({ slot, kind }, { onConflict: "slot,kind", ignoreDuplicates: true }).select("slot").maybeSingle();
       if (reservation.error) throw reservation.error;

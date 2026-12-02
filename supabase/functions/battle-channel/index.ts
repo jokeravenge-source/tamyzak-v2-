@@ -3,7 +3,7 @@ import { requireAdmin, requireUser } from "../_shared/auth.ts";
 import { protect } from "../_shared/guard.ts";
 import { corsHeaders } from "../_shared/cors.ts";
 import { callTelegramGateway, TAMAYZAK_BOT_USERNAME, verifyTamayzakBotConnection } from "../_shared/telegram-gateway.ts";
-import { botCanPostBattle, isTelegramGroupLink, resolvedBattleChatId, telegramGroupTarget } from "../_shared/battle-group-target.ts";
+import { botCanPostToGroup, isTelegramGroupLink, resolvedGroupId, telegramGroupTarget } from "../_shared/battle-group-target.ts";
 import { battleChannelMessage, sendBattleChannelPost } from "../_shared/battle-channel-message.ts";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -53,10 +53,10 @@ Deno.serve(async (req) => {
         const user = me.data?.result as { id?: number } | undefined;
         const chat = await callTelegramGateway("getChat", { chat_id: target });
         if (!chat.ok) return json({ error: "GROUP_UNAVAILABLE" }, 409);
-        const groupId = resolvedBattleChatId(chat.data?.result);
+        const groupId = resolvedGroupId(chat.data?.result);
         if (!groupId) return json({ error: "GROUP_REQUIRED" }, 409);
         const member = await callTelegramGateway("getChatMember", { chat_id: groupId, user_id: user?.id });
-        if (!member.ok || !botCanPostBattle(chat.data?.result, member.data?.result)) return json({ error: "BOT_GROUP_PERMISSION_REQUIRED" }, 409);
+        if (!member.ok || !botCanPostToGroup(chat.data?.result, member.data?.result)) return json({ error: "BOT_GROUP_PERMISSION_REQUIRED" }, 409);
         destination = groupId;
       }
       const { error } = await admin.from("battle_channel_settings").update({ enabled, chat_id: destination, invite_url: invite, updated_at: new Date().toISOString() }).eq("id", true);
@@ -68,16 +68,16 @@ Deno.serve(async (req) => {
     if (body.action === "publish") {
       const { data: config, error: configError } = await admin.from("battle_channel_settings").select("enabled,chat_id").eq("id", true).single();
       if (configError || !config?.enabled || !config.chat_id) return json({ error: "CHANNEL_UNAVAILABLE" }, 409);
-      // Accept configured channels and groups, but never private user chats.
+      // Student challenges are group-only; never publish to the sessions channel or a private chat.
       const chat = await callTelegramGateway("getChat", { chat_id: config.chat_id });
       if (!chat.ok) return json({ error: "GROUP_UNAVAILABLE" }, 409);
-      const groupId = resolvedBattleChatId(chat.data?.result);
+      const groupId = resolvedGroupId(chat.data?.result);
       if (!groupId) return json({ error: "GROUP_REQUIRED" }, 409);
       const me = await callTelegramGateway("getMe", {});
       const bot = me.data?.result as { id?: unknown } | undefined;
       if (!me.ok || typeof bot?.id !== "number") return json({ error: "CHANNEL_UNAVAILABLE" }, 503);
       const member = await callTelegramGateway("getChatMember", { chat_id: groupId, user_id: bot.id });
-      if (!member.ok || !botCanPostBattle(chat.data?.result, member.data?.result)) {
+      if (!member.ok || !botCanPostToGroup(chat.data?.result, member.data?.result)) {
         const destination = chat.data?.result as { type?: string } | undefined;
         return json({ error: destination?.type === "channel" ? "BOT_CHANNEL_PERMISSION_REQUIRED" : "BOT_GROUP_PERMISSION_REQUIRED" }, 409);
       }
