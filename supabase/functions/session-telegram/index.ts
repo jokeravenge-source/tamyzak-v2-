@@ -133,14 +133,24 @@ Deno.serve(async (req) => {
       // a timeout does not, since Telegram might already have delivered the photo.
       let result;
       if (kind === "session" || kind === "break") {
-        const banner = kind === "session" ? "session-start.jpg" : "session-break.jpg";
-        result = await callTelegramGateway("sendPhoto", {
+        const banner = kind === "session" ? "session-start" : "session-break";
+        const assetBase = "https://raw.githubusercontent.com/jokeravenge-source/tamyzak-v2-/main/public/";
+        const photo = (filename: string) => callTelegramGateway("sendPhoto", {
           chat_id: chatId,
-          photo: `https://raw.githubusercontent.com/jokeravenge-source/tamyzak-v2-/main/public/${banner}`,
+          photo: assetBase + filename,
           caption: message.text,
           reply_markup: message.reply_markup,
         });
-        if (!result.ok && [400, 404, 405, 413, 415, 422].includes(result.status)) {
+        const rejected = (response: Awaited<ReturnType<typeof callTelegramGateway>>) =>
+          !response.ok && [400, 404, 405, 413, 415, 422].includes(response.status);
+        // Prefer the original-resolution PNGs. Preserve delivery during the
+        // asset rollout if Telegram explicitly rejects the new image URL.
+        result = await photo(banner + "-HD.png");
+        if (rejected(result)) {
+          console.warn("HD session banner rejected; using legacy banner", banner, result.status);
+          result = await photo(banner + ".jpg");
+        }
+        if (rejected(result)) {
           result = await callTelegramGateway("sendMessage", { chat_id: chatId, ...message });
         }
       } else {
