@@ -1,7 +1,7 @@
 import FeatureIcon3D from "@/components/ui/FeatureIcon3D";
 import HomeDailyReport from "./HomeDailyReport";
 import { useLayoutEffect, useRef, useState, type ReactElement } from "react";
-import { ChevronLeft, ChevronRight, Crown, Timer, Zap } from "lucide-react";
+import { ChevronLeft, ChevronRight, Crown, Timer, Trophy, Zap } from "lucide-react";
 import type { AppLanguage } from "@/components/LanguageGate";
 import { STUDENT_PREMIUM_PLANS } from "../../../supabase/functions/_shared/student-premium-plans";
 import "./homeCards.css";
@@ -34,7 +34,7 @@ function PromoContent({ art, title, description }: { art: ReactElement; title: s
   );
 }
 
-export default function HomeHighlights({ language, onOpenPremium, pointsGuideTitle, onOpenPointsGuide, quickStudyTitle, onOpenQuickStudy, userId, authLoading, onOpenReport }: {
+export default function HomeHighlights({ language, onOpenPremium, pointsGuideTitle, onOpenPointsGuide, quickStudyTitle, onOpenQuickStudy, userId, authLoading, onOpenReport, onOpenExcellenceLeague }: {
   language: AppLanguage;
   onOpenPremium: () => void;
   pointsGuideTitle: string;
@@ -44,10 +44,11 @@ export default function HomeHighlights({ language, onOpenPremium, pointsGuideTit
   userId?: string | null;
   authLoading?: boolean;
   onOpenReport: () => void;
+  onOpenExcellenceLeague?: () => void;
 }) {
   const isRTL = language === "ar";
   const trackRef = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState({ index: 0, count: 4 });
+  const [position, setPosition] = useState({ index: 0, count: onOpenExcellenceLeague ? 5 : 4 });
 
   useLayoutEffect(() => {
     const track = trackRef.current;
@@ -101,7 +102,7 @@ export default function HomeHighlights({ language, onOpenPremium, pointsGuideTit
       window.removeEventListener("resize", schedule);
       window.cancelAnimationFrame(frame);
     };
-  }, [language]);
+  }, [language, Boolean(onOpenExcellenceLeague)]);
 
   const showCard = (index: number) => {
     const track = trackRef.current;
@@ -131,7 +132,7 @@ export default function HomeHighlights({ language, onOpenPremium, pointsGuideTit
       </div>
       <div
         ref={trackRef}
-        className="-mx-3 flex h-[var(--highlight-height,auto)] min-w-0 snap-x snap-mandatory items-start gap-2.5 overflow-x-auto overflow-y-hidden overscroll-x-contain scroll-px-3 px-3 pb-2 pt-0.5 [scrollbar-width:none] md:mx-0 md:grid md:h-auto md:grid-cols-2 xl:grid-cols-4 md:items-stretch md:overflow-visible md:px-0 md:pb-0 [&::-webkit-scrollbar]:hidden [&>*]:min-w-0 [&>*]:shrink-0 [&>*]:basis-[88%] [&>*]:snap-start [&>*]:snap-always [&>*:last-child]:snap-end"
+        className="-mx-3 flex h-[var(--highlight-height,auto)] min-w-0 snap-x snap-mandatory items-start gap-2.5 overflow-x-auto overflow-y-hidden overscroll-x-contain scroll-px-3 px-3 pb-2 pt-0.5 [scrollbar-width:none] md:mx-0 md:grid md:h-auto md:grid-cols-2 xl:grid-cols-5 md:items-stretch md:overflow-visible md:px-0 md:pb-0 [&::-webkit-scrollbar]:hidden [&>*]:min-w-0 [&>*]:shrink-0 [&>*]:basis-[88%] [&>*]:snap-start [&>*]:snap-always [&>*:last-child]:snap-end"
         role="group"
         aria-label={isRTL ? "عروض تميّزك" : "Tamayzak highlights"}
       >
@@ -159,6 +160,11 @@ export default function HomeHighlights({ language, onOpenPremium, pointsGuideTit
           />
         </button>
         <HomeDailyReport language={language} userId={userId} authLoading={authLoading} onOpen={onOpenReport} highlightClassName={promoClass} />
+        {onOpenExcellenceLeague && (
+          <button type="button" data-home-tone="league" onClick={onOpenExcellenceLeague} className={promoClass} aria-label={isRTL ? "دوري المتميزين" : "Excellence League"}>
+            <PromoContent art={<FeatureIcon3D icon={Trophy} />} title={isRTL ? "دوري المتميزين" : "Excellence League"} description={isRTL ? "كل ساعة دراسة ترفع ترتيب مدرستك" : "Every study hour lifts your school"} />
+          </button>
+        )}
       </div>
       <div className="flex justify-center md:hidden" role="group" aria-label={isRTL ? "اختيار بطاقة" : "Choose a highlight card"}>
         {Array.from({ length: position.count }, (_, index) => (
