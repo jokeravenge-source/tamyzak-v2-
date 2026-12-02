@@ -128,14 +128,15 @@ Deno.serve(async (req) => {
         continue;
       }
 
-      // Send the supplied break banner with the existing caption and room button.
-      // A definite rejection permits a text-only fallback; a timeout does not,
-      // since Telegram might already have delivered the photo.
+      // Send the distinct study-start and break banners with the existing caption
+      // and room button. A definite rejection permits a text-only fallback;
+      // a timeout does not, since Telegram might already have delivered the photo.
       let result;
-      if (kind === "break") {
+      if (kind === "session" || kind === "break") {
+        const banner = kind === "session" ? "session-start.jpg" : "session-break.jpg";
         result = await callTelegramGateway("sendPhoto", {
           chat_id: chatId,
-          photo: "https://raw.githubusercontent.com/jokeravenge-source/tamyzak-v2-/main/public/session-break.jpg",
+          photo: `https://raw.githubusercontent.com/jokeravenge-source/tamyzak-v2-/main/public/${banner}`,
           caption: message.text,
           reply_markup: message.reply_markup,
         });
