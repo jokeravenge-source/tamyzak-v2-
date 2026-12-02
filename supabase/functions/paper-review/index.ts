@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { generateChatCompletion, GatewayError } from "npm:@lovable.dev/ai-gateway@0.1.11";
+import type {} from "../_shared/ai-gateway-models.d.ts";
 import { requireUser } from "../_shared/auth.ts";
 import { protect } from "../_shared/guard.ts";
 import { boardRecord, parseBoardJSON } from "../_shared/whiteboard.ts";
