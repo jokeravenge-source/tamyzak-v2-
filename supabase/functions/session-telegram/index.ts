@@ -26,7 +26,14 @@ Deno.serve(async (req) => {
     const now = Date.now();
     const slotTime = sessionAnnouncementSlot(now);
     const slot = new Date(slotTime).toISOString();
-    const due = dueSessionPosts(slotTime, now);
+    const scheduledMarketPost = Date.parse("2026-12-02T16:00:00+03:00");
+    const marketDue = now >= scheduledMarketPost && now < scheduledMarketPost + 5 * 60_000;
+    type DeliveryKind = SessionNotice["kind"] | "code_market";
+    const due: DeliveryKind[] = dueSessionPosts(slotTime, now);
+    if (marketDue && slotTime === scheduledMarketPost) due.push("code_market");
+    const stillDue = (kind: DeliveryKind) => kind === "code_market"
+      ? Date.now() >= scheduledMarketPost && Date.now() < scheduledMarketPost + 5 * 60_000
+      : dueSessionPosts(slotTime, Date.now()).includes(kind);
     if (!due.length) return Response.json({ due: false });
 
     const lookup = await admin.from("session_telegram_posts").select("kind").eq("slot", slot).in("kind", due);
@@ -67,9 +74,9 @@ Deno.serve(async (req) => {
     const member = await callTelegramGateway("getChatMember", { chat_id: chatId, user_id: bot.id });
     if (!member.ok || !botCanPostBattle(destination, member.data?.result)) return Response.json({ error: "BOT_POST_PERMISSION_REQUIRED" }, { status: 409 });
 
-    if (!dueSessionPosts(slotTime, Date.now()).includes(pending[0])) return Response.json({ due: false });
+    if (!stillDue(pending[0])) return Response.json({ due: false });
     let studentCount = 0;
-    if (!battleDue) {
+    if (pending.includes("session") || pending.includes("break")) {
       const count = await admin.rpc("session_telegram_room_count");
       if (count.error || typeof count.data !== "number" || !Number.isSafeInteger(count.data) || count.data < 0) {
         throw new Error("ROOM_COUNT_UNAVAILABLE");
@@ -78,14 +85,41 @@ Deno.serve(async (req) => {
     }
 
     const origin = Deno.env.get("PUBLIC_SITE_URL") || "https://tamyazak.site";
-    const notices: SessionNotice[] = winner
+    type DeliveryNotice = SessionNotice | { kind: "code_market" };
+    const notices: DeliveryNotice[] = winner
       ? [{ kind: "battle", winner }]
-      : pending.flatMap((kind) => kind === "battle" ? [] : [{ kind, studentCount }]);
+      : pending.flatMap((kind): DeliveryNotice[] => kind === "battle" ? [] : kind === "code_market" ? [{ kind }] : [{ kind, studentCount }]);
     const deliveries: Record<string, string> = {};
     for (const notice of notices) {
       const { kind } = notice;
-      if (!dueSessionPosts(slotTime, Date.now()).includes(kind)) break;
-      const message = makeSessionNotice(slot, origin, notice);
+      if (!stillDue(kind)) continue;
+      let message: ReturnType<typeof makeSessionNotice>;
+      if (notice.kind === "code_market") {
+        // Only publish the aggregate number of unsold advertisements. Listing
+        // details and seller contact information remain inside the signed-in app.
+        const { count, error } = await admin.from("community_code_listings")
+          .select("id", { head: true, count: "exact" }).is("sold_at", null);
+        if (error || count === null) {
+          console.error("code_market_count_unavailable", error);
+          deliveries[kind] = "count_unavailable";
+          continue;
+        }
+        if (count === 0) {
+          deliveries[kind] = "no_unsold_listings";
+          continue;
+        }
+        const number = new Intl.NumberFormat("ar-IQ").format(count);
+        const link = new URL("/", origin);
+        if (link.protocol !== "https:") throw new Error("INVALID_SITE_URL");
+        message = {
+          text: `🎟️ تدور على كود أستاذ بسعر مناسب؟\n\nهسه عدنا ${number} عرض غير مباع بقسم بيع الكودات على تميّزك.\nادخل للمجتمع ← بيع الكودات، وشوف التفاصيل والسعر وتواصل ويا البائع مباشرة.\n\nتأكد من صلاحية الكود قبل الشراء. تميّزك ما يستلم فلوس ولا يضمن عملية البيع.\n\n${link}`,
+          link_preview_options: { is_disabled: true },
+          reply_markup: { inline_keyboard: [[{ text: "افتح تميّزك", url: link.toString() }]] },
+        };
+      } else {
+        message = makeSessionNotice(slot, origin, notice);
+      }
+      if (!stillDue(kind)) continue;
       const reservation = await admin.from("session_telegram_posts")
         .upsert({ slot, kind }, { onConflict: "slot,kind", ignoreDuplicates: true }).select("slot").maybeSingle();
       if (reservation.error) throw reservation.error;

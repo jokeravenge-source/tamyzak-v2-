@@ -673,6 +673,13 @@
       "when": 1796065258954,
       "tag": "0095_apply_pending",
       "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1796192820000,
+      "tag": "0096_code_market_notice",
+      "breakpoints": true
     }
   ]
 }
