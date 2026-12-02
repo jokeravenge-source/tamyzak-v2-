@@ -1,32 +1,44 @@
 import { describe, expect, it } from "vitest";
-import { dueSessionPosts, makeSessionNotice } from "../../supabase/functions/_shared/session-notice";
+import { dueSessionPosts, makeSessionNotice, sessionAnnouncementSlot } from "../../supabase/functions/_shared/session-notice";
 
 describe("Baghdad session announcements", () => {
   const origin = "https://tamyazak.site";
-  it("maps all eight local start times to the right session and room", () => {
-    const orders = ["الثامن", "الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس", "السابع"];
-    orders.forEach((order, index) => {
-      const slot = `2026-11-23T${String(index * 3).padStart(2, "0")}:00:00+03:00`;
+  it("maps all 24 Baghdad hours to a numbered 55-minute session and the correct room", () => {
+    const number = new Intl.NumberFormat("ar-IQ");
+    for (let hour = 0; hour < 24; hour++) {
+      const slot = `2026-11-23T${String(hour).padStart(2, "0")}:00:00+03:00`;
       const post = makeSessionNotice(slot, origin, { kind: "session", studentCount: 12 });
-      expect(post.text).toContain(`بدأ السشن ${order}`);
+      expect(post.text).toContain(`بدأ السشن ${number.format(hour + 1)}`);
+      expect(post.text).toContain("٥٥ دقيقة دراسة + ٥ دقايق استراحة");
       expect(post.text).toContain("عدد الطلاب بالغرفة هسه · ١٢");
       expect(post.text).toContain(origin + "/room?code=37ECJK");
       expect(post.reply_markup.inline_keyboard[0][0].url).toBe(origin + "/room?code=37ECJK");
-    });
+    }
   });
-  it("schedules session and break together and keeps the existing voting and battle windows", () => {
-    const slot = Date.parse("2026-11-23T00:00:00+03:00");
-    expect(dueSessionPosts(slot, slot - 1)).toEqual([]);
-    expect(dueSessionPosts(slot, slot)).toEqual(["session", "break"]);
-    expect(dueSessionPosts(slot, slot + 179_999)).toEqual(["session", "break"]);
-    expect(dueSessionPosts(slot, slot + 180_000)).toEqual(["battle"]);
-    expect(dueSessionPosts(slot, slot + 299_999)).toEqual(["battle"]);
-    expect(dueSessionPosts(slot, slot + 300_000)).toEqual([]);
+  it("separates hourly starts from five-minute breaks and preserves three-hour battle windows", () => {
+    const minute = 60_000;
+    const day = Date.parse("2026-11-23T00:00:00+03:00");
+    for (let hour = 0; hour < 24; hour++) {
+      const start = day + hour * 60 * minute;
+      const rest = start + 55 * minute;
+      expect(sessionAnnouncementSlot(start)).toBe(start);
+      expect(dueSessionPosts(start, start)).toEqual(["session"]);
+      expect(dueSessionPosts(start, start + 3 * minute - 1)).toEqual(["session"]);
+      expect(dueSessionPosts(start, start + 3 * minute)).toEqual(hour % 3 === 0 ? ["battle"] : []);
+      expect(dueSessionPosts(start, start + 5 * minute)).toEqual([]);
+      expect(dueSessionPosts(start, rest - 1)).toEqual([]);
+      expect(sessionAnnouncementSlot(rest - 1)).toBe(start);
+      expect(sessionAnnouncementSlot(rest)).toBe(rest);
+      expect(dueSessionPosts(rest, rest)).toEqual(["break"]);
+      expect(dueSessionPosts(rest, rest + 5 * minute - 1)).toEqual(["break"]);
+      expect(dueSessionPosts(rest, rest + 5 * minute)).toEqual([]);
+      expect(sessionAnnouncementSlot(rest + 5 * minute)).toBe(start + 60 * minute);
+    }
   });
-  it("shows the five-minute return time and a real zero count in the break notice", () => {
-    const post = makeSessionNotice("2026-11-23T00:00:00+03:00", origin, { kind: "break", studentCount: 0 });
+  it("shows the five-minute return time across midnight and a real zero count", () => {
+    const post = makeSessionNotice("2026-11-23T23:55:00+03:00", origin, { kind: "break", studentCount: 0 });
     expect(post.text).toContain("استراحة ٥ دقايق");
-    expect(post.text).toContain("١٢:٠٥");
+    expect(post.text).toContain("١٢:٠٠");
     expect(post.text).toContain("عدد الطلاب بالغرفة هسه · ٠");
     expect(post.reply_markup.inline_keyboard[0][0].url).toBe(origin + "/room?code=37ECJK");
   });

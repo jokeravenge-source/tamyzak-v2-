@@ -18,12 +18,14 @@ Battle Royale destination come from **لوحة الأدمن → كروب الت�
    configured service-role bearer. Platform-managed schedules can use the cron secret.
 4. Confirm both posts in the sessions destination at the next Baghdad boundary.
 
-Cron runs every minute. A start post is due at 03:00, 06:00, 09:00, 12:00,
-15:00, 18:00, 21:00, and 00:00 Baghdad time. The five-minute break notice is
-due at that same boundary and gives the return time in Baghdad. Both notices
+Cron runs every minute. Session announcements run 24 times a day, starting at
+every full Baghdad hour (00:00 through 23:00), with 55 minutes of study followed
+by a break from :55 until the next hour. The break notice includes the supplied
+banner and return time; it has its own :55 delivery reservation. Both notices
 show a snapshot of the main room’s member count, using the room’s 15-minute
 membership and timer activity window. Paused students with a recent heartbeat
-count during the break. The previous session’s vote opens at the same boundary.
+count during the break. The existing Battle Royale vote still opens every three
+hours (00:00, 03:00, ..., 21:00); its database and voting window are unchanged.
 Students in the main study
 room can vote during the first three minutes. The server tallies whole
 combinations of subject, chapter and curriculum, with the earliest ballot for

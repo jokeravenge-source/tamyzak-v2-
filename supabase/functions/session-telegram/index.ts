@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { botCanPostBattle, resolvedBattleChatId, telegramGroupTarget } from "../_shared/battle-group-target.ts";
-import { dueSessionPosts, makeSessionNotice, type SessionNotice, type SessionTopic } from "../_shared/session-notice.ts";
+import { dueSessionPosts, makeSessionNotice, sessionAnnouncementSlot, type SessionNotice, type SessionTopic } from "../_shared/session-notice.ts";
 import { authenticateCronRequest } from "../_shared/cron-auth.ts";
 import { callTelegramGateway, TAMAYZAK_BOT_USERNAME } from "../_shared/telegram-gateway.ts";
 
@@ -24,9 +24,8 @@ Deno.serve(async (req) => {
   const admin = createClient(url, key);
   try {
     const now = Date.now();
-    const { data: slot, error: slotError } = await admin.rpc("_royale_slot", { _at: new Date(now).toISOString() });
-    if (slotError || !slot) throw new Error("SLOT_UNAVAILABLE");
-    const slotTime = Date.parse(slot);
+    const slotTime = sessionAnnouncementSlot(now);
+    const slot = new Date(slotTime).toISOString();
     const due = dueSessionPosts(slotTime, now);
     if (!due.length) return Response.json({ due: false });
 

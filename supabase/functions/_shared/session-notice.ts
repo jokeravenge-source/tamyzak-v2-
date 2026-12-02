@@ -1,13 +1,3 @@
-const starts = [
-  ["الأول", "03:00 فجرًا", "06:00 صباحًا", "سشن الفجر والتركيز العالي 🌅"],
-  ["الثاني", "06:00 صباحًا", "09:00 صباحًا", "انطلاقة الصباح ☀️"],
-  ["الثالث", "09:00 صباحًا", "12:00 ظهرًا", "📖"],
-  ["الرابع", "12:00 ظهرًا", "03:00 عصرًا", "⏳"],
-  ["الخامس", "03:00 عصرًا", "06:00 مساءً", "☕"],
-  ["السادس", "06:00 مساءً", "09:00 مساءً", "🌆"],
-  ["السابع", "09:00 مساءً", "12:00 منتصف الليل", "🌙"],
-  ["الثامن", "12:00 منتصف الليل", "03:00 فجرًا", "سشن الهدوء 🌌"],
-] as const;
 const subjects: Record<string, string> = {
   physics: "الفيزياء", chemistry: "الكيمياء", biology: "الأحياء", math: "الرياضيات",
   arabic: "العربي", english: "الإنكليزي", english_literature: "الأدب الإنكليزي", french: "الفرنسي", islamic: "الإسلامية",
@@ -21,10 +11,23 @@ export type SessionTopic = { subject: string; chapter: number; language: "ar" | 
 export type SessionPostKind = "session" | "break" | "battle";
 export type SessionNotice = { kind: "session" | "break"; studentCount: number } | { kind: "battle"; winner: SessionTopic };
 
+// Baghdad is UTC+03:00 year-round, so local hour boundaries align with UTC.
+// Breaks use their own :55 reservation key, including during the rollout from
+// the old schedule that reserved a break at the same time as the start post.
+export function sessionAnnouncementSlot(now: number): number {
+  const hour = Math.floor(now / (60 * minuteMs)) * 60 * minuteMs;
+  return now - hour >= 55 * minuteMs ? hour + 55 * minuteMs : hour;
+}
+
 export function dueSessionPosts(slotTime: number, now: number): SessionPostKind[] {
   const elapsed = now - slotTime;
   if (!Number.isFinite(elapsed) || elapsed < 0 || elapsed >= 5 * minuteMs) return [];
-  return elapsed < 3 * minuteMs ? ["session", "break"] : ["battle"];
+  const minute = new Date(slotTime).getUTCMinutes();
+  if (minute === 55) return ["break"];
+  if (minute !== 0) return [];
+  if (elapsed < 3 * minuteMs) return ["session"];
+  // Keep the existing three-hour Battle Royale schedule and voting windows.
+  return Number(localHour.format(slotTime)) % 3 === 0 ? ["battle"] : [];
 }
 
 export function makeSessionNotice(slot: string, origin: string, notice: SessionNotice) {
@@ -44,8 +47,9 @@ export function makeSessionNotice(slot: string, origin: string, notice: SessionN
       text = `☕ استراحة ٥ دقايق\nنرجع الساعة ${returnTime} بتوقيت بغداد.\n\n${countLine}`;
     } else {
       const hour = Number(localHour.format(slotTime));
-      const [order, from, until, label] = starts[(hour / 3 + 7) % 8];
-      text = `♥️ بدأ السشن ${order}\n${from} – ${until} بتوقيت بغداد\n${label}\n\n${countLine}\nادخل غرفة تميّزك واستعد للدراسة.`;
+      const from = timeInBaghdad.format(slotTime);
+      const until = timeInBaghdad.format(slotTime + 55 * minuteMs);
+      text = `♥️ بدأ السشن ${studentNumber.format(hour + 1)}\n${from} – ${until} بتوقيت بغداد\n٥٥ دقيقة دراسة + ٥ دقايق استراحة\n\n${countLine}\nادخل غرفة تميّزك واستعد للدراسة.`;
     }
   }
 
