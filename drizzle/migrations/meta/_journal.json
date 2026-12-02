@@ -701,6 +701,13 @@
       "when": 1796219393112,
       "tag": "0099_apply_pending_private_market",
       "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1796224500000,
+      "tag": "0100_excellence_school_league",
+      "breakpoints": true
     }
   ]
 }

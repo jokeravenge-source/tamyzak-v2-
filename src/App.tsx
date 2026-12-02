@@ -37,6 +37,7 @@ const Community = lazy(() => import("./pages/Community"));
 const Friends = lazy(() => import("./pages/Friends"));
 const CommunityChat = lazy(() => import("./pages/CommunityChat"));
 const CommunityCodeMarket = lazy(() => import("./pages/CommunityCodeMarket"));
+const ExcellenceLeague = lazy(() => import("./pages/ExcellenceLeague"));
 const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
 const AdminMalazamPortal = lazy(() => import("./pages/AdminMalazamPortal"));
 const AdminCouponsTab = lazy(() => import("./components/AdminCouponsTab"));
@@ -1248,6 +1249,8 @@ const StudentApp = () => {
         <Friends key={userId} language={language} userId={userId} onBack={backToCommunity} />
       ) : menuChoice === "communityChat" ? (
         <CommunityChat key={userId} language={language} userId={userId} canModerate={isAdmin} onBack={backToCommunity} />
+      ) : menuChoice === "excellenceLeague" ? (
+        <ExcellenceLeague key={userId} language={language} userId={userId} onBack={resetMenu} onStudy={() => chooseMenu("sessions")} />
       ) : menuChoice === "communityCodeMarket" ? (
         <CommunityCodeMarket key={userId} language={language} userId={userId} canModerate={isAdmin} onBack={backToCommunity} />
       ) : menuChoice === "account" ? (

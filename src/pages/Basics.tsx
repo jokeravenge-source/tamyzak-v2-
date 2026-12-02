@@ -34,6 +34,7 @@ import MutamayizMascot from "@/components/MutamayizMascot";
 import { openMutamayizStudyGuide } from "@/lib/mutamayizLaunch";
 import { resetStudySubjectFocus } from "@/lib/studySubjectFocus";
 import HomeHighlights from "@/components/home/HomeHighlights";
+import ExcellenceLeagueCard from "@/components/ExcellenceLeagueCard";
 import HomeSocialCard from "@/components/home/HomeSocialCard";
 import PointsGuideCards from "@/components/home/PointsGuideCards";
 import QuickStudy from "@/components/home/QuickStudy";
@@ -1479,6 +1480,8 @@ const Basics = ({
             authLoading={subscriptionLoading}
             onOpenReport={() => navigate("report")}
           />
+
+          <ExcellenceLeagueCard language={language} onOpen={() => navigate("excellenceLeague")} />
 
           <section aria-label={isRTL ? "الخطوات الرئيسية" : "Main study actions"} className="grid gap-2.5 sm:gap-3">
             <div data-home-tone="continue" className="home-illustrated-card relative overflow-hidden rounded-[1.4rem] border transition-colors">
