@@ -95,7 +95,23 @@ Deno.serve(async (req) => {
         continue;
       }
 
-      const result = await callTelegramGateway("sendMessage", { chat_id: chatId, ...message });
+      // Send the supplied break banner with the existing caption and room button.
+      // A definite rejection permits a text-only fallback; a timeout does not,
+      // since Telegram might already have delivered the photo.
+      let result;
+      if (kind === "break") {
+        result = await callTelegramGateway("sendPhoto", {
+          chat_id: chatId,
+          photo: "https://raw.githubusercontent.com/jokeravenge-source/tamyzak-v2-/main/public/session-break.jpg",
+          caption: message.text,
+          reply_markup: message.reply_markup,
+        });
+        if (!result.ok && [400, 404, 405, 413, 415, 422].includes(result.status)) {
+          result = await callTelegramGateway("sendMessage", { chat_id: chatId, ...message });
+        }
+      } else {
+        result = await callTelegramGateway("sendMessage", { chat_id: chatId, ...message });
+      }
       const messageId = (result.data?.result as { message_id?: number } | undefined)?.message_id;
       const state = result.ok && messageId ? "sent" : result.status >= 400 && result.status < 500 ? "failed" : "unknown";
       const { error } = await admin.from("session_telegram_posts").update({ state, telegram_message_id: messageId ? String(messageId) : null }).eq("slot", slot).eq("kind", kind);
