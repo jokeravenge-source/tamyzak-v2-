@@ -104,22 +104,96 @@ export default function SpaceRush({ language, questions, onBack }: { language: A
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const maneuver = { lane: 1, fromX: 0, toX: 0, fromRoll: 0, toRoll: 0, direction: 0, time: 1 };
     const smooth = (p: number) => p*p*(3-2*p);
-    const body = meshes(new THREE.CylinderGeometry(.12,.65,2.7,8),hull,ship,0,0,0); body.rotation.x = -Math.PI/2;
-    const canopy = new THREE.MeshStandardMaterial({ color: "#17375e", metalness: .85, roughness: .12, emissive: "#0c5b83", emissiveIntensity: .45 });
-    const cockpit = meshes(new THREE.SphereGeometry(.48,20,14),canopy,ship,0,.31,-.36); cockpit.scale.set(.8,.65,1.5);
-    meshes(new THREE.BoxGeometry(.075,.045,1.7),cyan,ship,0,.23,.25);
-    const exhausts: THREE.Mesh[] = [];
+    // Sculpted, low-poly spacecraft. All visual details stay inside the
+    // original lane footprint; the ship group remains the gameplay pivot.
+    const ceramic = mat("#e0efff", .48, .27);
+    const graphite = mat("#101e36", .62, .34);
+    const titanium = mat("#7795b9", .72, .29);
+    const canopy = new THREE.MeshStandardMaterial({
+      color: "#102d4a", metalness: .58, roughness: .16,
+      emissive: "#087fa9", emissiveIntensity: .36,
+    });
+    const engineLight = new THREE.MeshStandardMaterial({
+      color: "#c6ffff", emissive: "#45dfff", emissiveIntensity: 2.2,
+      metalness: .1, roughness: .25, toneMapped: false,
+    });
+    const plasmaCore = glow("#dcffff");
+    const plasmaHalo = new THREE.MeshBasicMaterial({
+      color: "#30adff", transparent: true, opacity: .30,
+      blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+    });
+    const shockMaterial = new THREE.MeshBasicMaterial({
+      color: "#71e9ff", transparent: true, opacity: .46,
+      blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+    });
+
+    // Beveled armor silhouettes in the horizontal X/Z plane.
+    const armor = (points: [number, number][], depth: number, bevel: number,
+      material: THREE.Material, x: number, y: number, z: number) => {
+      const shape = new THREE.Shape();
+      points.forEach(([px, pz], i) => i === 0 ? shape.moveTo(px, pz) : shape.lineTo(px, pz));
+      shape.closePath();
+      const geometry = new THREE.ExtrudeGeometry(shape, {
+        depth, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel,
+        bevelSegments: 1, curveSegments: 1, steps: 1,
+      });
+      geometry.rotateX(Math.PI / 2);
+      geometry.translate(0, depth / 2, 0);
+      return meshes(geometry, material, ship, x, y, z);
+    };
+    armor([[0,-1.65],[.27,-1.1],[.49,-.28],[.48,.64],[.29,1.28],
+      [-.29,1.28],[-.48,.64],[-.49,-.28],[-.27,-1.1]], .29,.07,hull,0,0,0);
+    armor([[0,-1.55],[.19,-.96],[.24,-.42],[-.24,-.42],[-.19,-.96]],
+      .075,.035,ceramic,0,.19,0);
+    armor([[0,-.35],[.40,.2],[.37,.87],[.21,1.12],[-.21,1.12],[-.37,.87],[-.40,.2]],
+      .11,.045,silver,0,-.15,0);
+
+    // A raised metallic cockpit frame with a dark glass canopy.
+    const cockpitFrame = meshes(new THREE.SphereGeometry(.43,20,12), titanium,ship,0,.23,-.27);
+    cockpitFrame.scale.set(.91,.53,1.66);
+    const cockpit = meshes(new THREE.SphereGeometry(.39,20,12),canopy,ship,0,.29,-.28);
+    cockpit.scale.set(.85,.56,1.57);
+    const cockpitHighlight = meshes(new THREE.SphereGeometry(.11,12,8),cyan,ship,-.15,.43,-.48);
+    cockpitHighlight.scale.set(.16,.14,2.8);
+    meshes(new THREE.BoxGeometry(.055,.035,.45),cyan,ship,0,.25,-1.06);
+    const dorsal = meshes(new THREE.BoxGeometry(.10,.31,.57),hull,ship,0,.30,.82);
+    dorsal.rotation.x = -.32;
+
+    type ThrusterTrail = { mesh: THREE.Mesh; length: number; nozzleZ: number; phase: number };
+    const exhausts: ThrusterTrail[] = [];
     for (const side of [-1,1]) {
-      const wing = meshes(new THREE.BoxGeometry(1.2,.15,1.15),silver,ship,side*.73,-.06,.47); wing.rotation.y = side*.38;
-      const fin = meshes(new THREE.BoxGeometry(.13,.54,.8),hull,ship,side*1.04,.19,.65); fin.rotation.z = -side*.32;
-      meshes(new THREE.BoxGeometry(.08,.065,.72),cyan,ship,side*1.2,.05,.54);
-      const engine = meshes(new THREE.CylinderGeometry(.24,.28,.95,10),dark,ship,side*.85,.03,.74); engine.rotation.x = Math.PI/2;
-      meshes(new THREE.SphereGeometry(.23,10,8),cyan,ship,side*.85,.03,1.25);
-      const trail = meshes(new THREE.ConeGeometry(.22,1.7,12),cyan,ship,side*.85,.03,2); trail.rotation.x = Math.PI/2; exhausts.push(trail);
-      const halo = new THREE.MeshBasicMaterial({ color: "#45aaff", transparent: true, opacity: .23, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-      const plume = meshes(new THREE.ConeGeometry(.36,2.4,12),halo,ship,side*.85,.03,2.35); plume.rotation.x = Math.PI/2; exhausts.push(plume);
+      // Swept wings with a second armor layer instead of rectangular blocks.
+      const wingPoints: [number,number][] = [[.30,-.52],[.69,-.10],[1.34,.66],[1.31,1.04],[.66,.79],[.30,.55]];
+      armor(wingPoints.map(([x,z]) => [side*x,z] as [number,number]),.13,.045,silver,0,-.04,0);
+      const panelPoints: [number,number][] = [[.43,-.18],[.73,.08],[1.19,.70],[.77,.59]];
+      armor(panelPoints.map(([x,z]) => [side*x,z] as [number,number]),.07,.025,hull,0,.075,0);
+      const fin = meshes(new THREE.BoxGeometry(.10,.40,.58),ceramic,ship,side*1.12,.21,.71);
+      fin.rotation.set(-.25,0,-side*.42);
+      const strip = meshes(new THREE.BoxGeometry(.052,.032,.64),cyan,ship,side*.96,.14,.48);
+      strip.rotation.y = side*.58;
+      meshes(new THREE.BoxGeometry(.055,.035,.45),purple,ship,side*.39,.23,.67);
+
+      const x = side*.77, y = .02, nozzleZ = 1.38;
+      const nacelle = meshes(new THREE.CylinderGeometry(.26,.20,1.18,16),hull,ship,x,y,.67);
+      nacelle.rotation.x = Math.PI/2;
+      const collar = meshes(new THREE.CylinderGeometry(.29,.27,.26,16),titanium,ship,x,y,1.18);
+      collar.rotation.x = Math.PI/2;
+      const nozzle = meshes(new THREE.CylinderGeometry(.218,.218,.14,16),graphite,ship,x,y,1.30);
+      nozzle.rotation.x = Math.PI/2;
+      meshes(new THREE.TorusGeometry(.216,.036,8,20),ceramic,ship,x,y,nozzleZ-.02);
+      meshes(new THREE.TorusGeometry(.145,.026,8,20),engineLight,ship,x,y,nozzleZ+.005);
+      const core = meshes(new THREE.SphereGeometry(.13,12,8),engineLight,ship,x,y,nozzleZ);
+      core.scale.z = .42;
+      for (const [radius,length,material] of [[.13,1.05,plasmaCore],[.235,1.65,plasmaHalo]] as const) {
+        const flame = meshes(new THREE.ConeGeometry(radius,length,12),material,ship,x,y,nozzleZ+length/2);
+        flame.rotation.x = Math.PI/2;
+        exhausts.push({ mesh: flame, length, nozzleZ, phase: side === 1 ? 1.6 : 0 });
+      }
     }
-    const ring = meshes(new THREE.TorusGeometry(1.5,.06,8,32),purple,ship,0,0,.3); ring.visible = false;
+    const ring = meshes(new THREE.TorusGeometry(1.43,.035,8,48),shockMaterial,ship,0,0,.32);
+    ring.visible = false;
+    const boostRing = meshes(new THREE.TorusGeometry(1.18,.025,8,40),shockMaterial,ship,0,0,1.56);
+    boostRing.visible = false;
     const planet = meshes(new THREE.SphereGeometry(10,36,24),mat("#473d91",.12,.86),scene,-26,13,-93);
     const atmosphere = new THREE.MeshBasicMaterial({color:"#8a9bff",transparent:true,opacity:.13,side:THREE.BackSide,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false});
     meshes(new THREE.SphereGeometry(10.55,36,24),atmosphere,scene,-26,13,-93);
@@ -209,11 +283,31 @@ export default function SpaceRush({ language, questions, onBack }: { language: A
         ship.rotation.z = THREE.MathUtils.lerp(maneuver.fromRoll, maneuver.toRoll, smooth(p));
         ship.rotation.y = reduceMotion ? 0 : -maneuver.direction * bank * .24;
         ship.rotation.x = reduceMotion ? 0 : bank * .08;
-        ship.position.y = .85 + Math.sin(r.elapsed * 4) * .045;
+        ship.position.y = .85 + (reduceMotion ? 0 : Math.sin(r.elapsed * 4) * .045);
         if (p === 1) ship.rotation.z = 0;
-        ring.visible=r.boost>0; ring.rotation.z+=dt*2;
         const boostVisual=r.boost>0;
-        for(const [i,trail] of exhausts.entries()){trail.scale.y=THREE.MathUtils.lerp(trail.scale.y,(boostVisual?1.85:1)+.12*Math.sin(r.elapsed*18+i),Math.min(1,dt*9));}
+        const visualLerp = Math.min(1,dt*8);
+        const pulse = reduceMotion ? 0 : Math.sin(r.elapsed*14);
+        engineLight.emissiveIntensity = THREE.MathUtils.lerp(engineLight.emissiveIntensity,boostVisual?5.2+pulse*.5:2.2,visualLerp);
+        canopy.emissiveIntensity = THREE.MathUtils.lerp(canopy.emissiveIntensity,boostVisual?.95:.36,visualLerp);
+        plasmaHalo.opacity = THREE.MathUtils.lerp(plasmaHalo.opacity,boostVisual?.60:.30,visualLerp);
+        ring.visible=boostVisual;
+        boostRing.visible=boostVisual;
+        if (boostVisual) {
+          const wave = reduceMotion ? 0 : Math.sin(r.elapsed*7)*.055;
+          ring.scale.setScalar(1+wave);
+          boostRing.scale.setScalar(1-wave);
+          shockMaterial.opacity=.42+wave*2;
+        }
+        for(const trail of exhausts){
+          const flicker = reduceMotion ? 0 : .10*Math.sin(r.elapsed*21+trail.phase);
+          const lengthScale = (boostVisual?2.05:1)+flicker;
+          trail.mesh.scale.y=THREE.MathUtils.lerp(trail.mesh.scale.y,lengthScale,visualLerp);
+          const width=THREE.MathUtils.lerp(trail.mesh.scale.x,boostVisual?1.24:1,visualLerp);
+          trail.mesh.scale.x=trail.mesh.scale.z=width;
+          // Keep the cone base attached to its nozzle while its length grows.
+          trail.mesh.position.z=trail.nozzleZ+trail.length*trail.mesh.scale.y/2;
+        }
         const desiredFov=boostVisual?72:60;camera.fov=THREE.MathUtils.lerp(camera.fov,desiredFov,Math.min(1,dt*3));camera.updateProjectionMatrix();
         streakMat.opacity=boostVisual?.62:.14;
         for(let i=0;i<streaks.length;i+=6){let z=streaks[i+2]+dt*speed*1.7;if(z>14)z-=104;streaks[i+2]=z;streaks[i+5]=z-(boostVisual?7:2);}
