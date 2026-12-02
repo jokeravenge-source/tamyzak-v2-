@@ -52,7 +52,8 @@ Deno.serve(async (req) => {
 
     // All scheduled session notices, including the scheduled Royale, use
     // the same sessions destination, independent of the student challenge group.
-    const sessionsChannel = Deno.env.get("SESSION_TELEGRAM_CHAT_ID")?.trim() || "@tamayzak";
+    // Owner-selected sessions channel; do not inherit stale environment destinations.
+    const sessionsChannel = "@DHSSession";
     const target = telegramGroupTarget(sessionsChannel, "");
     if (!target) return Response.json({ due: true, delivery: "destination_not_configured" });
 
