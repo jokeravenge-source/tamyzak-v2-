@@ -188,3 +188,13 @@
   --home-gradient-start: #B74D68;
   --home-gradient-end: #743B94;
 }
+
+/* Excellence League uses the same illustrated-card palette and artwork system. */
+[data-home-tone="league"] {
+  --home-card-light: #B4D5FF;
+  --home-card-swatch: #345DB7;
+  --home-card-base: #293D87;
+  --home-card-shadow: #293D8766;
+  --home-gradient-start: #254991;
+  --home-gradient-end: #3D4D9A;
+}
