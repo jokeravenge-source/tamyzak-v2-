@@ -44,7 +44,7 @@ var list_subjects_default = defineTool2({
 import { createClient } from "npm:@supabase/supabase-js@^2.106.1";
 import { defineTool as defineTool3 } from "npm:@lovable.dev/mcp-js@0.20.0";
 import { z as z2 } from "npm:zod@^4.4.3";
-function getEnv(key: string): string | undefined {
+function getEnv(key) {
   const g = globalThis;
   if (g.Deno) return g.Deno.env.get(key);
   return g.process?.env?.[key];
@@ -62,8 +62,8 @@ var list_chapters_default = defineTool3({
       return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
     }
     const supabase = createClient(
-      getEnv("SUPABASE_URL")!,
-      (getEnv("SUPABASE_PUBLISHABLE_KEY") ?? getEnv("SUPABASE_ANON_KEY"))!,
+      getEnv("SUPABASE_URL"),
+      getEnv("SUPABASE_PUBLISHABLE_KEY") ?? getEnv("SUPABASE_ANON_KEY"),
       {
         global: { headers: { Authorization: `Bearer ${ctx.getToken()}` } },
         auth: { persistSession: false, autoRefreshToken: false }
@@ -71,7 +71,7 @@ var list_chapters_default = defineTool3({
     );
     const { data, error } = await supabase.rpc("list_subject_chapters", { _subject: subject });
     if (error) return { content: [{ type: "text", text: error.message }], isError: true };
-    const chapters = ((data ?? []) as Array<{ chapter: string }>).map((r) => r.chapter);
+    const chapters = (data ?? []).map((r) => r.chapter);
     return {
       content: [{ type: "text", text: JSON.stringify(chapters, null, 2) }],
       structuredContent: { subject, chapters }
@@ -82,7 +82,7 @@ var list_chapters_default = defineTool3({
 // src/lib/mcp/tools/get-my-points.ts
 import { createClient as createClient2 } from "npm:@supabase/supabase-js@^2.106.1";
 import { defineTool as defineTool4 } from "npm:@lovable.dev/mcp-js@0.20.0";
-function getEnv2(key: string): string | undefined {
+function getEnv2(key) {
   const g = globalThis;
   if (g.Deno) return g.Deno.env.get(key);
   return g.process?.env?.[key];
@@ -98,8 +98,8 @@ var get_my_points_default = defineTool4({
       return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
     }
     const supabase = createClient2(
-      getEnv2("SUPABASE_URL")!,
-      (getEnv2("SUPABASE_PUBLISHABLE_KEY") ?? getEnv2("SUPABASE_ANON_KEY"))!,
+      getEnv2("SUPABASE_URL"),
+      getEnv2("SUPABASE_PUBLISHABLE_KEY") ?? getEnv2("SUPABASE_ANON_KEY"),
       {
         global: { headers: { Authorization: `Bearer ${ctx.getToken()}` } },
         auth: { persistSession: false, autoRefreshToken: false }
@@ -118,7 +118,7 @@ var get_my_points_default = defineTool4({
 // src/lib/mcp/tools/get-my-todos.ts
 import { createClient as createClient3 } from "npm:@supabase/supabase-js@^2.106.1";
 import { defineTool as defineTool5 } from "npm:@lovable.dev/mcp-js@0.20.0";
-function getEnv3(key: string): string | undefined {
+function getEnv3(key) {
   const g = globalThis;
   if (g.Deno) return g.Deno.env.get(key);
   return g.process?.env?.[key];
@@ -134,8 +134,8 @@ var get_my_todos_default = defineTool5({
       return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
     }
     const supabase = createClient3(
-      getEnv3("SUPABASE_URL")!,
-      (getEnv3("SUPABASE_PUBLISHABLE_KEY") ?? getEnv3("SUPABASE_ANON_KEY"))!,
+      getEnv3("SUPABASE_URL"),
+      getEnv3("SUPABASE_PUBLISHABLE_KEY") ?? getEnv3("SUPABASE_ANON_KEY"),
       {
         global: { headers: { Authorization: `Bearer ${ctx.getToken()}` } },
         auth: { persistSession: false, autoRefreshToken: false }
