@@ -112,7 +112,7 @@ const StreakTree = ({
   compact?: boolean;
 }) => {
   const { state, markCelebrated } = useStreak(daysOverride === undefined);
-  const days = Math.min(MAX_STREAK_DAYS, Math.max(0, daysOverride ?? state.days));
+  const days = Math.max(0, daysOverride ?? state.days);
   const earnedStars = Math.min(12, Math.floor(days / FULL_DAYS));
   const daysIntoNextStar = days >= MAX_STREAK_DAYS ? FULL_DAYS : days % FULL_DAYS;
   const daysToNextStar = days >= MAX_STREAK_DAYS ? 0 : FULL_DAYS - daysIntoNextStar;
@@ -303,7 +303,7 @@ const StreakTree = ({
               <input
                 type="range"
                 min={days}
-                max={MAX_STREAK_DAYS}
+                max={Math.max(MAX_STREAK_DAYS, days)}
                 step={1}
                 value={streakDraft}
                 onChange={(event) => setStreakDraft(Number(event.target.value))}
@@ -312,7 +312,7 @@ const StreakTree = ({
               />
               <div className="mt-2 flex items-center justify-between text-[10px] text-muted-foreground">
                 <span>{days}</span>
-                <span>{MAX_STREAK_DAYS}</span>
+                <span>{Math.max(MAX_STREAK_DAYS, days)}</span>
               </div>
               <button
                 type="button"

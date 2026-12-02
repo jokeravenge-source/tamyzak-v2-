@@ -144,7 +144,7 @@ Deno.serve(async (req) => {
             banned_until,
             is_premium: !!activeSub,
             premium_expires_at: activeSub?.current_period_end ?? null,
-            current_streak: Math.min(60, Math.max(0, Number(progressRows?.[0]?.current_streak ?? 0))),
+            current_streak: Math.max(0, Number(progressRows?.[0]?.current_streak ?? 0)),
           };
         }),
       );
@@ -172,8 +172,8 @@ Deno.serve(async (req) => {
         { headers: { apikey: SERVICE_ROLE, Authorization: `Bearer ${SERVICE_ROLE}` } },
       );
       const currentRows: { current_streak?: number; longest_streak?: number }[] = await currentRes.json().catch(() => []);
-      const current = Math.min(60, Math.max(0, Number(currentRows?.[0]?.current_streak ?? 0)));
-      const longest = Math.min(60, Math.max(0, Number(currentRows?.[0]?.longest_streak ?? 0)));
+      const current = Math.max(0, Number(currentRows?.[0]?.current_streak ?? 0));
+      const longest = Math.max(0, Number(currentRows?.[0]?.longest_streak ?? 0));
       if (requestedDays < current) {
         return new Response(JSON.stringify({ error: "streak_can_only_be_increased", current_streak: current }), {
           status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },

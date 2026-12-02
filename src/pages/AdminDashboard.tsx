@@ -435,8 +435,8 @@ const AdminDashboard = ({ onLogout }: { onLogout: () => void }) => {
     setUserBusy(false);
     if (error) return toast.error(error.message);
     const users = ((data as any)?.users ?? []) as UserRow[];
-    setStreakDrafts(Object.fromEntries(users.map((u) => [u.user_id, Math.min(60, Math.max(0, u.current_streak ?? 0))])));
-    setUserResults(users.map((u) => ({ ...u, current_streak: Math.min(60, Math.max(0, u.current_streak ?? 0)) })));
+    setStreakDrafts(Object.fromEntries(users.map((u) => [u.user_id, Math.max(0, u.current_streak ?? 0)])));
+    setUserResults(users.map((u) => ({ ...u, current_streak: Math.max(0, u.current_streak ?? 0) })));
   };
 
   const increaseStreak = async (u: UserRow) => {
@@ -1317,7 +1317,7 @@ const AdminDashboard = ({ onLogout }: { onLogout: () => void }) => {
                           </div>
                           <div>
                             <p className="text-sm font-semibold text-foreground">Increase streak days</p>
-                            <p className="text-xs text-muted-foreground">Current: {u.current_streak ?? 0} days · {Math.floor((streakDrafts[u.user_id] ?? u.current_streak ?? 0) / 5)} of 12 streak stars</p>
+                            <p className="text-xs text-muted-foreground">Current: {u.current_streak ?? 0} days · {Math.min(12, Math.floor((streakDrafts[u.user_id] ?? u.current_streak ?? 0) / 5))} of 12 streak stars</p>
                           </div>
                         </div>
                         <span className="min-w-20 rounded-xl border border-orange-400/25 bg-background/70 px-3 py-1.5 text-center font-mono text-lg font-black tabular-nums text-orange-400">
@@ -1328,7 +1328,7 @@ const AdminDashboard = ({ onLogout }: { onLogout: () => void }) => {
                         <input
                           type="range"
                           min={u.current_streak ?? 0}
-                          max={60}
+                          max={Math.max(60, u.current_streak ?? 0)}
                           step={1}
                           value={streakDrafts[u.user_id] ?? u.current_streak ?? 0}
                           onChange={(e) => setStreakDrafts((drafts) => ({ ...drafts, [u.user_id]: Number(e.target.value) }))}
