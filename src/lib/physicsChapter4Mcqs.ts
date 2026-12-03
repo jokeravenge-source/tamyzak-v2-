@@ -1,13 +1,20 @@
-import questions from "@/data/physicsChapter4EnglishMcqs.json";
+import arabicQuestions from "@/data/physicsChapter4ArabicMcqs.json";
+import englishQuestions from "@/data/physicsChapter4EnglishMcqs.json";
 
 // The published rows keep the same UUIDs so attempts also work after rollout.
 export function getBuiltInPhysicsCh4(language: "ar" | "en") {
-  if (language !== "en") return [];
-  return questions.map(({ id, section, question, choices, answer_index }) => ({
-    id, section, question, choices, answer_index,
+  const questions = language === "ar" ? arabicQuestions : englishQuestions;
+  const chapterTitle = language === "ar" ? "الموجات الكهرومغناطيسية" : "Electromagnetic Waves";
+  return questions.map((row) => ({
+    id: row.id,
+    section: row.section,
+    question: row.question,
+    choices: row.choices,
+    answer_index: row.answer_index,
     subject: "physics",
     chapter: 4,
-    chapter_title: "Electromagnetic Waves",
-    explanation: null,
+    chapter_title: chapterTitle,
+    explanation: "explanation" in row ? row.explanation : null,
+    ...("tags" in row ? { tags: row.tags } : {}),
   }));
 }

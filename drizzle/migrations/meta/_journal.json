@@ -736,6 +736,13 @@
       "when": 1796235600000,
       "tag": "0104_rename_salam_school",
       "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1796329920000,
+      "tag": "0105_physics_ch4_arabic_mcq_bank_seed",
+      "breakpoints": true
     }
   ]
 }
