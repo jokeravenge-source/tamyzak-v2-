@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import McqBank from "@/pages/McqBank";
 import { getFahrastTopicGroups } from "@/lib/mcqFahrastTopics";
 
-const mocks = vi.hoisted(() => ({ rows: [] as { id: string; subject: string; chapter: number; chapter_title: string | null; question: string; choices: string[]; answer_index: number; explanation: null; section?: string; tags?: string[] }[], rpc: vi.fn() }));
+const mocks = vi.hoisted(() => ({ rows: [] as { id: string; subject: string; chapter: number; chapter_title: string | null; question: string; choices: string[]; answer_index: number; explanation: null; section?: string; tags?: string[] }[], rpc: vi.fn(), showAward: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   from: () => {
     const chain = { select: () => chain, eq: () => chain, order: () => chain, limit: async () => ({ data: mocks.rows }) };
@@ -15,13 +15,14 @@ vi.mock("@/lib/englishLiteratureSection1Mcqs", () => ({ getBuiltInEnglishLiterat
 vi.mock("@/lib/englishLiteratureSection2Mcqs", () => ({ getBuiltInEnglishLiteratureSection2: () => [] }));
 vi.mock("@/lib/englishLiteratureSection3Mcqs", () => ({ getBuiltInEnglishLiteratureSection3: () => [] }));
 vi.mock("canvas-confetti", () => ({ default: vi.fn() }));
-vi.mock("@/lib/points", () => ({ awardPoints: vi.fn(), showAward: vi.fn() }));
+vi.mock("@/lib/points", () => ({ awardPoints: vi.fn(), showAward: mocks.showAward }));
 vi.mock("@/lib/mistakes", () => ({ recordMistake: vi.fn() }));
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 beforeEach(() => {
   sessionStorage.clear();
   mocks.rpc.mockReset().mockResolvedValue({ data: [], error: null });
   mocks.rows = [];
+  mocks.showAward.mockClear();
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
 });
 function row(subject: string, chapter: number, chapter_title: string | null) {
@@ -29,6 +30,23 @@ function row(subject: string, chapter: number, chapter_title: string | null) {
 }
 
 describe("MCQ bank flashcard divisions", () => {
+  it("surfaces five points on a correct retry, and no reward on another repeat", async () => {
+    mocks.rows = [row("physics", 1, "Capacitors")];
+    let attempts = 0;
+    mocks.rpc.mockImplementation(async (method: string) => method === "answer_mcq_bank"
+      ? { data: { correct: true, answer_index: 0, points: attempts++ === 0 ? 5 : 0, first_attempt: false }, error: null }
+      : { data: [], error: null });
+    render(<McqBank language="en" onBack={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Physics/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Capacitors/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^All chapter questions/ }));
+    fireEvent.click(screen.getByRole("button", { name: "A A" }));
+    await waitFor(() => expect(mocks.showAward).toHaveBeenCalledWith("mcq", 5));
+    fireEvent.click(screen.getByRole("button", { name: /Restart/ }));
+    fireEvent.click(screen.getByRole("button", { name: "A A" }));
+    await waitFor(() => expect(attempts).toBe(2));
+    expect(mocks.showAward).toHaveBeenCalledTimes(1);
+  });
   it("opens all supplied Biology Chapter 2 questions from the built-in bank", async () => {
     render(<McqBank language="en" onBack={vi.fn()} />);
     fireEvent.click(await screen.findByRole("button", { name: /Biology/ }));

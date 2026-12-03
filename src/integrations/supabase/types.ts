@@ -5334,6 +5334,22 @@ export type Database = {
         }
         Relationships: []
       }
+      user_streak_limit_exceptions: {
+        Row: {
+          max_days: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          max_days: number
+          user_id: string
+        }
+        Update: {
+          max_days?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
       username_requests: {
         Row: {
           created_at: string
