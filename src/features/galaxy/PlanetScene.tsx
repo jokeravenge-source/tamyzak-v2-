@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo } from "react";
-import { OrbitControls } from "@react-three/drei";
+import { Html, OrbitControls } from "@react-three/drei";
+import type { AppLanguage } from "@/components/LanguageGate";
 import { Canvas, useThree, type ThreeEvent } from "@react-three/fiber";
 import { AdditiveBlending, Color, DoubleSide, Float32BufferAttribute, MathUtils, Quaternion, SphereGeometry, Vector3 } from "three";
 import { ImprovedNoise } from "three/addons/math/ImprovedNoise.js";
@@ -36,7 +37,7 @@ function terrainGeometry({ biome, seed, placements }: GalaxyPlanet) {
   const landColor = new Color(land);
   const peakColor = new Color(peak);
   const current = new Color(), direction = new Vector3();
-  const geometry = new SphereGeometry(1, 96, 64);
+  const geometry = new SphereGeometry(1, 144, 96);
   const positions = geometry.attributes.position;
   const color = new Float32Array(positions.count * 3);
 
@@ -47,7 +48,8 @@ function terrainGeometry({ biome, seed, placements }: GalaxyPlanet) {
     const snow = MathUtils.smoothstep(height, .17, .55) * .76;
     const polar = MathUtils.smoothstep(Math.abs(direction.y), .82, .97) * (biome === "ember" ? .17 : .43);
     const detail = noise.noise(direction.x * 36 + seed % 79, direction.y * 36, direction.z * 36);
-    current.copy(seaColor).lerp(landColor, coast).lerp(peakColor, Math.max(snow, polar)).multiplyScalar(1 + detail * .3);
+    const grain = noise.noise(direction.x * 85 + seed % 41, direction.y * 85, direction.z * 85);
+    current.copy(seaColor).lerp(landColor, coast).lerp(peakColor, Math.max(snow, polar)).multiplyScalar(1 + detail * .36 + grain * .12);
     for (const district of districts) {
       const amount = MathUtils.smoothstep(direction.dot(district.center) + detail * .015, .94, .994);
       current.lerp(district.color, amount * .85);
@@ -64,9 +66,11 @@ function terrainGeometry({ biome, seed, placements }: GalaxyPlanet) {
 function starPositions(seed: number) {
   let state = seed + 1;
   const sample = () => ((state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296);
-  return new Float32Array(Array.from({ length: 210 }, () =>
-    [(sample() - .5) * 28, (sample() - .5) * 18, -4 - sample() * 13],
-  ).flat());
+  return new Float32Array(Array.from({ length: 850 }, () => {
+    const y = sample() * 2 - 1, angle = sample() * Math.PI * 2;
+    const radius = 19 + sample() * 16, horizontal = Math.sqrt(1 - y * y);
+    return [radius * horizontal * Math.cos(angle), radius * y, radius * horizontal * Math.sin(angle)];
+  }).flat());
 }
 
 const atmosphereVertex = `
@@ -89,7 +93,7 @@ const atmosphereFragment = `
   }
 `;
 
-function Planet({ world, selectedPlot, onPlot }: SceneProps) {
+function Planet({ world, selectedPlot, onPlot, language = "en" }: SceneProps) {
   const { biome, seed, placements } = world;
   const geometry = useMemo(() => terrainGeometry({ biome, seed, placements }), [biome, seed, placements]);
   const stars = useMemo(() => starPositions(world.seed), [world.seed]);
@@ -103,11 +107,11 @@ function Planet({ world, selectedPlot, onPlot }: SceneProps) {
     <directionalLight position={[5, -1, -3]} color={glow} intensity={.94} />
     <points>
       <bufferGeometry><bufferAttribute attach="attributes-position" args={[stars, 3]} /></bufferGeometry>
-      <pointsMaterial color="#c6d7ff" size={.052} transparent opacity={.63} depthWrite={false} />
+      <pointsMaterial color="#c6d7ff" size={.065} transparent opacity={.82} depthWrite={false} />
     </points>
 
     <mesh geometry={geometry} onClick={event => event.stopPropagation()}>
-      <meshStandardMaterial vertexColors roughness={.89} metalness={.05} />
+      <meshStandardMaterial vertexColors roughness={.77} metalness={.08} />
     </mesh>
     <mesh>
       <sphereGeometry args={[RADIUS + .065, 64, 42]} />
@@ -129,7 +133,7 @@ function Planet({ world, selectedPlot, onPlot }: SceneProps) {
       const orientation = new Quaternion().setFromUnitVectors(UP, normal);
       const item = itemAtPlot(world.placements, plot.id);
       const selected = plot.id === selectedPlot;
-      const color = selected ? "#eafffc" : item ? GALAXY_ITEMS[item].color : "#72b5d5";
+      const color = selected ? "#eafffc" : item ? "#65ffb2" : "#5cb9ff";
       const choose = (event: ThreeEvent<MouseEvent>) => {
         event.stopPropagation();
         if (event.delta <= 5) onPlot?.(plot.id);
@@ -137,13 +141,24 @@ function Planet({ world, selectedPlot, onPlot }: SceneProps) {
 
       return <group key={plot.id} position={position} quaternion={orientation} onClick={onPlot && choose}>
         <mesh position={[0, .002, 0]}>
-          <cylinderGeometry args={[.215, .24, .047, 18]} />
+          <cylinderGeometry args={[.215, .24, .047, 32]} />
           <meshStandardMaterial color={item ? "#253c62" : "#263957"} roughness={.69} metalness={.24} />
         </mesh>
         <mesh position={[0, .035, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[selected ? .162 : .185, .217, 24]} />
+          <ringGeometry args={[selected ? .162 : .185, .217, 48]} />
           <meshBasicMaterial color={color} transparent opacity={selected ? 1 : .78} />
         </mesh>
+        {Array.from({length: 8}, (_, i) => i * Math.PI / 4).map(angle => <mesh key={angle} position={[Math.sin(angle) * .226, .041, Math.cos(angle) * .226]}>
+          <boxGeometry args={[.025, .018, .025]}/><meshBasicMaterial color={color} toneMapped={false}/>
+        </mesh>)}
+        <mesh position={[0, .048, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <ringGeometry args={[.255, .265, 48]}/><meshBasicMaterial color={color} transparent opacity={.55} depthWrite={false} side={DoubleSide}/>
+        </mesh>
+        <Html center occlude position={[0, item ? .65 : .22, 0]} zIndexRange={[5, 1]} style={{ pointerEvents: "none" }}>
+          <span dir={language === "ar" ? "rtl" : "ltr"} style={{ whiteSpace: "nowrap", display: "block", color: item ? "#a6ffd0" : "#c9eaff", background: "#081326e8", border: "1px solid " + color, borderRadius: 8, padding: "4px 7px", fontSize: 10, fontWeight: 800, boxShadow: "0 0 10px " + color + "55" }}>
+            {item ? "✓ " + GALAXY_ITEMS[item][language] : (language === "ar" ? "＋ موقع " : "＋ Site ") + plot.id}
+          </span>
+        </Html>
         {item && hasDistrict(item) && <ColonyDistrict item={item} />}
         {item ? <GalaxyStructure item={item} /> : <mesh position={[0, .052, 0]}>
           <octahedronGeometry args={[selected ? .075 : .052]} />
@@ -157,6 +172,7 @@ function Planet({ world, selectedPlot, onPlot }: SceneProps) {
 type SceneProps = {
   world: GalaxyPlanet;
   selectedPlot: GalaxyPlot | null;
+  language?: AppLanguage;
   onPlot?: (plot: GalaxyPlot) => void;
 };
 
@@ -188,7 +204,7 @@ export default function PlanetScene(props: SceneProps & {
     camera={ORBIT_CAMERA}
     gl={{ alpha: true, antialias: true, powerPreference: "low-power" }}
   >
-    <Planet world={props.world} selectedPlot={props.selectedPlot} onPlot={props.onPlot} />
+    <Planet world={props.world} selectedPlot={props.selectedPlot} onPlot={props.onPlot} language={props.language} />
     {props.location ? <SurfaceExplorer location={props.location} avatar={props.avatar} reduceMotion={props.reduceMotion} heading={props.heading} pitch={props.pitch}
       surfaceRadius={point => radiusAt(heightAt(point, props.world.seed))} /> : <OrbitCamera />}
   </Canvas>;
