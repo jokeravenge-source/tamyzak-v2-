@@ -1,5 +1,5 @@
 import { Component, lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Footprints, Orbit, Maximize, X, Volume2, VolumeX, Info, Check, MapPin } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Footprints, Orbit, Maximize, X, Volume2, VolumeX, Info, Check, MapPin, ShoppingCart } from "lucide-react";
 import { useReducedMotion } from "framer-motion";
 import type { AppLanguage } from "@/components/LanguageGate";
 import { colonyStage, GALAXY_BIOMES, GALAXY_PLOTS, GALAXY_ITEMS, GALAXY_SURVIVAL, itemAtPlot, type GalaxyCoordinate, type GalaxyPlanet, type GalaxyPlot } from "./catalog";
@@ -45,7 +45,7 @@ function PlanetPlaceholder({ world, label }: { world: Pick<GalaxyPlanet, "biome"
   </div>;
 }
 
-export function PlanetExplorer({ world, language, caption, summary, selectedPlot = null, onPlot, className, resources, decor, selectedDecorSlot, onDecorSlot }: {
+export function PlanetExplorer({ world, language, caption, summary, selectedPlot = null, onPlot, className, resources, decor, selectedDecorSlot, onDecorSlot, shopPanel }: {
   world: GalaxyPlanet;
   account: string;
   language: AppLanguage;
@@ -58,6 +58,7 @@ export function PlanetExplorer({ world, language, caption, summary, selectedPlot
   decor?: DecorMap;
   selectedDecorSlot?: number | null;
   onDecorSlot?: (slot:number)=>void;
+  shopPanel?: ReactNode;
 }) {
   const t = labels[language];
   const biome = GALAXY_BIOMES[world.biome];
@@ -67,6 +68,7 @@ export function PlanetExplorer({ world, language, caption, summary, selectedPlot
   const [expanded, setExpanded] = useState(false);
   const [muted, setMuted] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
+  const [showShop, setShowShop] = useState(false);
   const wasExpanded = useRef(false);
   const audio = useRef<AudioContext | null>(null);
   const hold = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -179,6 +181,7 @@ export function PlanetExplorer({ world, language, caption, summary, selectedPlot
   const toggleSurface = () => {
     drag.current = null;
     setShowGuide(false);
+    setShowShop(false);
     stopWalking();
     if (walking) { setLocation(null); return; }
     setExpanded(true);
@@ -188,7 +191,7 @@ export function PlanetExplorer({ world, language, caption, summary, selectedPlot
     setLocation(landing ? { latitude: landing.latitude - 9, longitude: landing.longitude } : { latitude: 12, longitude: 0 });
   };
 
-  const closeExplorer = () => { stopWalking(); drag.current = null; setShowGuide(false); setLocation(null); setExpanded(false); };
+  const closeExplorer = () => { stopWalking(); drag.current = null; setShowGuide(false); setShowShop(false); setLocation(null); setExpanded(false); };
   const fallback = <PlanetPlaceholder world={world} label={t.fallback} />;
   const stage = <section dir={language === "ar" ? "rtl" : "ltr"} className={`galaxy-stage relative isolate min-w-0 overflow-hidden ${expanded ? "h-full w-full" : `rounded-[1.65rem] border ${className ?? ""}`}`}
     style={{ "--galaxy-atmosphere": biome.glow } as CSSProperties} aria-label={biome[language]}>
@@ -201,7 +204,8 @@ export function PlanetExplorer({ world, language, caption, summary, selectedPlot
       <div className="flex flex-wrap items-center justify-end gap-2">
         {summary}
         {expanded && <button type="button" aria-label={language === "ar" ? "دليل المستعمرة" : "Colony guide"} aria-expanded={showGuide}
-          onClick={() => { stopWalking(); setShowGuide(value => !value); }} className="galaxy-stage-button pointer-events-auto grid size-11 place-items-center rounded-xl"><Info aria-hidden="true" className="size-5"/></button>}
+          onClick={() => { stopWalking(); setShowShop(false); setShowGuide(value => !value); }} className="galaxy-stage-button pointer-events-auto grid size-11 place-items-center rounded-xl"><Info aria-hidden="true" className="size-5"/></button>}
+        {expanded && shopPanel && <button type="button" aria-label={language==="ar"?"متجر وتزيين":"Shop and decorate"} aria-expanded={showShop} onClick={()=>{stopWalking();setShowGuide(false);setShowShop(value=>!value);}} className="galaxy-stage-button pointer-events-auto grid size-11 place-items-center rounded-xl"><ShoppingCart aria-hidden="true" className="size-5"/></button>}
         {walking && <button type="button" aria-label={muted ? t.unmute : t.mute} aria-pressed={muted}
           onClick={() => { stopWalking(); setMuted(value => !value); }}
           className="galaxy-stage-button pointer-events-auto grid size-11 place-items-center rounded-xl">
@@ -236,12 +240,13 @@ export function PlanetExplorer({ world, language, caption, summary, selectedPlot
       className={`galaxy-viewport ${expanded ? "h-full w-full" : "h-[23rem] sm:h-[28rem] lg:h-[32rem]"} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-sky-300`}>
       <SceneBoundary fallback={fallback}>
         <Suspense fallback={<PlanetPlaceholder world={world} />}>
-          <PlanetScene world={world} language={language} buildingLevels={resources?.buildingLevels} decor={decor} selectedDecorSlot={selectedDecorSlot} onDecorSlot={walking ? undefined : onDecorSlot} location={location} avatar={null} reduceMotion={reduceMotion} heading={heading} pitch={pitch}
+          <PlanetScene world={world} language={language} buildingLevels={resources?.buildingLevels} gearLevels={resources?.gearLevels} decor={decor} selectedDecorSlot={selectedDecorSlot} onDecorSlot={walking ? undefined : onDecorSlot ? slot=>{onDecorSlot(slot);if(expanded){setShowGuide(false);setShowShop(true);}} : undefined} location={location} avatar={null} reduceMotion={reduceMotion} heading={heading} pitch={pitch}
             selectedPlot={selectedPlot} onPlot={walking ? undefined : onPlot} fallback={fallback} />
         </Suspense>
       </SceneBoundary>
     </div>
 
+    {expanded && showShop && shopPanel && <aside className="absolute inset-x-3 top-28 z-20 max-h-[52dvh] overflow-y-auto overscroll-contain rounded-2xl bg-[#09162a] p-2 shadow-xl sm:inset-x-auto sm:end-5 sm:w-96">{shopPanel}</aside>}
     {expanded && showGuide && <aside className="absolute inset-x-3 top-28 z-20 max-h-[45dvh] overflow-y-auto rounded-2xl border border-sky-300/30 bg-[#09162a]/95 p-3 text-white shadow-xl sm:inset-x-auto sm:end-5 sm:w-80">
       <h3 className="mb-2 font-black">{language === "ar" ? "دليل البقاء والمواقع" : "Survival & site guide"}</h3>
       <div className="mb-3 flex flex-wrap gap-3 text-xs"><span className="flex items-center gap-1 text-emerald-300"><Check className="size-4"/>{language === "ar" ? "مبني / مفتوح" : "Built / unlocked"}</span><span className="flex items-center gap-1 text-sky-300"><MapPin className="size-4"/>{language === "ar" ? "متاح للبناء" : "Available site"}</span></div>
