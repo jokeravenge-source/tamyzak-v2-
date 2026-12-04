@@ -1,8 +1,8 @@
 import { Component, lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Footprints, Orbit, Maximize, X, Volume2, VolumeX } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Footprints, Orbit, Maximize, X, Volume2, VolumeX, Info, Check, MapPin } from "lucide-react";
 import { useReducedMotion } from "framer-motion";
 import type { AppLanguage } from "@/components/LanguageGate";
-import { colonyStage, GALAXY_BIOMES, GALAXY_PLOTS, type GalaxyCoordinate, type GalaxyPlanet, type GalaxyPlot } from "./catalog";
+import { colonyStage, GALAXY_BIOMES, GALAXY_PLOTS, GALAXY_ITEMS, GALAXY_SURVIVAL, itemAtPlot, type GalaxyCoordinate, type GalaxyPlanet, type GalaxyPlot } from "./catalog";
 
 const PlanetScene = lazy(() => import("./PlanetScene"));
 const DIRECTIONS = [
@@ -58,6 +58,7 @@ export function PlanetExplorer({ world, language, caption, summary, selectedPlot
   const launch = useRef<HTMLButtonElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
   const wasExpanded = useRef(false);
   const audio = useRef<AudioContext | null>(null);
   const hold = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -169,6 +170,7 @@ export function PlanetExplorer({ world, language, caption, summary, selectedPlot
   };
   const toggleSurface = () => {
     drag.current = null;
+    setShowGuide(false);
     stopWalking();
     if (walking) { setLocation(null); return; }
     setExpanded(true);
@@ -178,7 +180,7 @@ export function PlanetExplorer({ world, language, caption, summary, selectedPlot
     setLocation(landing ? { latitude: landing.latitude - 9, longitude: landing.longitude } : { latitude: 12, longitude: 0 });
   };
 
-  const closeExplorer = () => { stopWalking(); drag.current = null; setLocation(null); setExpanded(false); };
+  const closeExplorer = () => { stopWalking(); drag.current = null; setShowGuide(false); setLocation(null); setExpanded(false); };
   const fallback = <PlanetPlaceholder world={world} label={t.fallback} />;
   const stage = <section dir={language === "ar" ? "rtl" : "ltr"} className={`galaxy-stage relative isolate min-w-0 overflow-hidden ${expanded ? "h-full w-full" : `rounded-[1.65rem] border ${className ?? ""}`}`}
     style={{ "--galaxy-atmosphere": biome.glow } as CSSProperties} aria-label={biome[language]}>
@@ -190,6 +192,8 @@ export function PlanetExplorer({ world, language, caption, summary, selectedPlot
       </div>
       <div className="flex flex-wrap items-center justify-end gap-2">
         {summary}
+        {expanded && <button type="button" aria-label={language === "ar" ? "دليل المستعمرة" : "Colony guide"} aria-expanded={showGuide}
+          onClick={() => { stopWalking(); setShowGuide(value => !value); }} className="galaxy-stage-button pointer-events-auto grid size-11 place-items-center rounded-xl"><Info aria-hidden="true" className="size-5"/></button>}
         {walking && <button type="button" aria-label={muted ? t.unmute : t.mute} aria-pressed={muted}
           onClick={() => { stopWalking(); setMuted(value => !value); }}
           className="galaxy-stage-button pointer-events-auto grid size-11 place-items-center rounded-xl">
@@ -224,12 +228,22 @@ export function PlanetExplorer({ world, language, caption, summary, selectedPlot
       className={`galaxy-viewport ${expanded ? "h-full w-full" : "h-[23rem] sm:h-[28rem] lg:h-[32rem]"} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-sky-300`}>
       <SceneBoundary fallback={fallback}>
         <Suspense fallback={<PlanetPlaceholder world={world} />}>
-          <PlanetScene world={world} location={location} avatar={null} reduceMotion={reduceMotion} heading={heading} pitch={pitch}
+          <PlanetScene world={world} language={language} location={location} avatar={null} reduceMotion={reduceMotion} heading={heading} pitch={pitch}
             selectedPlot={selectedPlot} onPlot={walking ? undefined : onPlot} fallback={fallback} />
         </Suspense>
       </SceneBoundary>
     </div>
 
+    {expanded && showGuide && <aside className="absolute inset-x-3 top-28 z-20 max-h-[45dvh] overflow-y-auto rounded-2xl border border-sky-300/30 bg-[#09162a]/95 p-3 text-white shadow-xl sm:inset-x-auto sm:end-5 sm:w-80">
+      <h3 className="mb-2 font-black">{language === "ar" ? "دليل البقاء والمواقع" : "Survival & site guide"}</h3>
+      <div className="mb-3 flex flex-wrap gap-3 text-xs"><span className="flex items-center gap-1 text-emerald-300"><Check className="size-4"/>{language === "ar" ? "مبني / مفتوح" : "Built / unlocked"}</span><span className="flex items-center gap-1 text-sky-300"><MapPin className="size-4"/>{language === "ar" ? "متاح للبناء" : "Available site"}</span></div>
+      <div className="space-y-2">{GALAXY_PLOTS.map(plot => {
+        const id = itemAtPlot(world.placements, plot.id);
+        if (!id) return <p key={plot.id} className="text-xs text-sky-200">＋ {language === "ar" ? "موقع متاح" : "Available site"} {plot.id}</p>;
+        const item = GALAXY_ITEMS[id], info = GALAXY_SURVIVAL[id][language], Icon = item.icon;
+        return <article key={plot.id} className="rounded-xl border border-emerald-400/30 bg-white/5 p-2.5"><h4 className="flex items-center gap-2 text-sm font-bold"><Icon className="size-5" style={{color: item.color}}/>{item[language]} · {plot.id}</h4><p className="mt-1 text-xs font-bold text-emerald-300">{info.role}</p><p className="mt-1 text-xs leading-relaxed text-slate-200">{info.importance}</p></article>;
+      })}</div>
+    </aside>}
     <div className="galaxy-world-controls absolute inset-x-3 bottom-3 z-10 flex items-end justify-between gap-2 sm:inset-x-5 sm:bottom-4" style={expanded ? { bottom: "max(1rem, env(safe-area-inset-bottom))" } : undefined}>
       <div className="flex flex-col items-start gap-1.5">
         <button type="button" onClick={toggleSurface} className="galaxy-stage-button inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-extrabold sm:px-4">
