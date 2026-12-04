@@ -176,6 +176,8 @@ export default function PlanetScene(props: SceneProps & {
   location: GalaxyCoordinate | null;
   avatar: ProfileCharacter | null;
   reduceMotion: boolean;
+  heading?: number;
+  pitch?: number;
 }) {
   return <Canvas
     aria-hidden="true"
@@ -187,7 +189,7 @@ export default function PlanetScene(props: SceneProps & {
     gl={{ alpha: true, antialias: true, powerPreference: "low-power" }}
   >
     <Planet world={props.world} selectedPlot={props.selectedPlot} onPlot={props.onPlot} />
-    {props.location ? <SurfaceExplorer location={props.location} avatar={props.avatar} reduceMotion={props.reduceMotion}
+    {props.location ? <SurfaceExplorer location={props.location} avatar={props.avatar} reduceMotion={props.reduceMotion} heading={props.heading} pitch={props.pitch}
       surfaceRadius={point => radiusAt(heightAt(point, props.world.seed))} /> : <OrbitCamera />}
   </Canvas>;
 }
