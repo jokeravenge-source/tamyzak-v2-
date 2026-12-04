@@ -2,7 +2,7 @@ import { useState, type CSSProperties } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, BookHeart, Box, Check, Clock3, Construction, Globe2, Loader2, LockKeyhole, MapPin, Orbit, PackageOpen, RotateCcw, Sparkles, Rocket } from "lucide-react";
 import type { AppLanguage } from "@/components/LanguageGate";
-import { colonyStage, GALAXY_ITEMS, GALAXY_PLOTS, itemAtPlot, type GalaxyItem, type GalaxyPlot } from "@/features/galaxy/catalog";
+import { colonyStage, GALAXY_ITEMS, GALAXY_SURVIVAL, GALAXY_PLOTS, itemAtPlot, type GalaxyItem, type GalaxyPlot } from "@/features/galaxy/catalog";
 import { getGalaxyWorld, type GalaxyPlacement, type GalaxyReward } from "@/features/galaxy/repository";
 import { PlanetExplorer } from "@/features/galaxy/PlanetExplorer";
 import { GalaxyDiscover, GalaxyGuestbookPanel, GalaxyVisitPanel } from "@/features/galaxy/GalaxySocial";
@@ -153,22 +153,28 @@ function WorldBuilder({ account, language, onStudy }: StateProps & { account: st
           const Icon = item.icon;
           const plot = world.placements[reward.id];
           const selected = reward.id === selectedItem;
-          return <li key={reward.id} className="min-w-0">
+          const survival = GALAXY_SURVIVAL[reward.id][language];
+          return <li key={reward.id} className={`min-w-0 overflow-hidden rounded-2xl border ${plot ? "border-emerald-500/60" : reward.unlocked ? "border-sky-500/60" : "border-border"}`} >
             <button type="button" disabled={!reward.unlocked || save.isPending} aria-pressed={selected}
               onClick={() => { save.reset(); setSelectedItem(reward.id); setSelectedPlot(plot ?? null); }}
-              className={`flex min-h-[4.25rem] w-full min-w-0 items-center gap-2 rounded-2xl border px-2.5 py-2 text-start transition-colors sm:px-3 ${selected ? "border-primary bg-primary/10 ring-1 ring-primary/50" : "border-border bg-background enabled:hover:border-primary/60"}`}>
+              className={`flex min-h-[4.25rem] w-full min-w-0 items-center gap-2 px-2.5 py-2 text-start transition-colors sm:px-3 ${selected ? "bg-primary/10 ring-inset ring-1 ring-primary/50" : "bg-background enabled:hover:bg-secondary"}`}>
               <span className="galaxy-item-symbol grid size-8 shrink-0 place-items-center rounded-lg sm:size-9" style={{ "--galaxy-item": item.color } as CSSProperties}>
                 <Icon aria-hidden="true" className="size-5" />
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-xs font-extrabold leading-snug sm:text-sm">{item[language]}</span>
                 <span className="mt-0.5 block text-[11px] leading-snug text-muted-foreground">
-                  {plot ? `${t.site} ${number.format(plot)}` : rewardRequirement(reward, t, number)}
+                  {plot ? `${t.site} ${number.format(plot)} · ${language === "ar" ? "مبني" : "Built"}` : reward.unlocked ? (language === "ar" ? "مفتوح للبناء" : "Unlocked to build") : rewardRequirement(reward, t, number)}
                 </span>
               </span>
               {!reward.unlocked && <LockKeyhole aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />}
               {plot && <Check aria-hidden="true" className="size-3.5 shrink-0 text-primary" />}
             </button>
+            <details className="border-t border-border bg-background px-2.5 py-2 text-xs">
+              <summary className="cursor-pointer font-bold text-primary">{survival.role}</summary>
+              <p className="mt-2 leading-relaxed text-muted-foreground">{survival.importance}</p>
+              <p className="mt-2 font-semibold text-muted-foreground">{rewardRequirement(reward, t, number)}</p>
+            </details>
           </li>;
         })}
       </ul>
