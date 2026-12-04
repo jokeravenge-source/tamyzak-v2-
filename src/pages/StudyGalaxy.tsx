@@ -25,7 +25,7 @@ const copy = {
     alreadyPlaced: "This item is already on this site.", place: "Build here", move: "Move here", store: "Return to collection",
     saved: "Planet saved.", saveError: "Could not save this change. Try again.",
     progress: "Items unlock from saved sessions. A study day counts after five minutes.",
-    nextReward: "Next unlocks", allRewards: "All buildings unlocked", allRewardsHint: "Place your collection and grow your space city.", minutesLeft: "study minutes left", daysLeft: "study days left", remaining: "Progress towards",
+    nextReward: "Next unlocks", allRewards: "All buildings unlocked", allRewardsHint: "Place your collection and grow your space city.", minutesLeft: "study minutes left", daysLeft: "study days left", remaining: "Progress towards", checkingRewards: "Your rewards are being checked. Refresh your planet.", refreshRewards: "Refresh progress",
     nextStage: "Next stage", buildings: "buildings placed", starter: "Starter item", totalMinutes: "total study minutes", totalDays: "study days",
   },
   ar: {
@@ -38,7 +38,7 @@ const copy = {
     alreadyPlaced: "هاي القطعة موجودة بنفس الموقع.", place: "ابنِ هنا", move: "انقل لهنا", store: "رجّع للمجموعة",
     saved: "انحفظ كوكبك.", saveError: "تعذّر حفظ التغيير. جرّب مرة ثانية.",
     progress: "القطع تنفتح من الجلسات المحفوظة. يوم الدراسة ينحسب بعد خمس دقايق.",
-    nextReward: "أهدافك القادمة", allRewards: "فتحت كل المباني", allRewardsHint: "رتّب مبانيك وطوّر مدينتك الفضائية.", minutesLeft: "دقيقة دراسة متبقية", daysLeft: "يوم دراسة متبقي", remaining: "التقدّم نحو",
+    nextReward: "أهدافك القادمة", allRewards: "فتحت كل المباني", allRewardsHint: "رتّب مبانيك وطوّر مدينتك الفضائية.", minutesLeft: "دقيقة دراسة متبقية", daysLeft: "يوم دراسة متبقي", remaining: "التقدّم نحو", checkingRewards: "دا نتحقق من المكافآت. حدّث تقدّم كوكبك.", refreshRewards: "حدّث التقدّم",
     nextStage: "المرحلة الجاية", buildings: "مباني على الكوكب", starter: "قطعة البداية", totalMinutes: "دقيقة دراسة بالمجموع", totalDays: "أيام دراسة",
   },
 } as const;
@@ -47,9 +47,10 @@ type Labels = (typeof copy)[AppLanguage];
 type StateProps = { language: AppLanguage; onStudy: () => void };
 
 function rewardRequirement(item: GalaxyReward, t: Labels, number: Intl.NumberFormat) {
-  if (item.days) return `${number.format(item.days)} ${t.totalDays}`;
-  if (item.minutes) return `${number.format(item.minutes)} ${t.totalMinutes}`;
-  return t.starter;
+  const requirements = [];
+  if (item.minutes) requirements.push(`${number.format(item.minutes)} ${t.totalMinutes}`);
+  if (item.days) requirements.push(`${number.format(item.days)} ${t.totalDays}`);
+  return requirements.join(" · ") || t.starter;
 }
 
 function WorldBuilder({ account, language, onStudy }: StateProps & { account: string }) {
@@ -90,7 +91,9 @@ function WorldBuilder({ account, language, onStudy }: StateProps & { account: st
     .sort((a, b) => a.minutes - b.minutes)[0];
   const nextDays = locked.filter(item => item.days > world.studyDays)
     .sort((a, b) => a.days - b.days)[0];
-  const nextRewards = Array.from(new Map([nextMinutes, nextDays].filter((item): item is GalaxyReward => !!item).map(item => [item.id, item])).values());
+  const nextRewards: { reward: GalaxyReward; byDays: boolean }[] = [];
+  if (nextMinutes) nextRewards.push({ reward: nextMinutes, byDays: false });
+  if (nextDays) nextRewards.push({ reward: nextDays, byDays: true });
   const itemPosition = selectedItem ? world.placements[selectedItem] : undefined;
   const occupying = selectedPlot ? itemAtPlot(world.placements, selectedPlot) : undefined;
   const occupied = occupying !== undefined && occupying !== selectedItem;
@@ -127,14 +130,13 @@ function WorldBuilder({ account, language, onStudy }: StateProps & { account: st
       <section className="mt-3 rounded-2xl border border-sky-400/25 bg-gradient-to-br from-[#162745] via-[#203C68] to-[#303B72] p-3 text-white shadow-sm" aria-labelledby="galaxy-next-rewards">
         <h3 id="galaxy-next-rewards" className="flex items-center gap-2 text-sm font-black"><Sparkles aria-hidden="true" className="size-4 text-sky-200"/>{t.nextReward}</h3>
         {nextRewards.length ? <div className="mt-3 space-y-3">
-          {nextRewards.map(reward => {
+          {nextRewards.map(({ reward, byDays }) => {
             const item = GALAXY_ITEMS[reward.id], Icon = item.icon;
-            const byDays = reward.days > world.studyDays;
             const target = byDays ? reward.days : reward.minutes * 60;
             const current = Math.min(target, byDays ? world.studyDays : world.studySeconds);
             const left = byDays ? target - current : Math.ceil((target - current) / 60);
-            const percent = target > 0 ? Math.round(current / target * 100) : 100;
-            return <div key={reward.id} className="rounded-xl border border-white/15 bg-black/15 p-2.5">
+            const percent = target > 0 ? Math.floor(current / target * 100) : 100;
+            return <div key={`${reward.id}-${byDays ? "days" : "minutes"}`} className="rounded-xl border border-white/15 bg-black/15 p-2.5">
               <div className="flex items-center gap-2.5">
                 <span className="galaxy-item-symbol grid size-10 shrink-0 place-items-center rounded-xl" style={{ "--galaxy-item": item.color } as CSSProperties}><Icon aria-hidden="true" className="size-5"/></span>
                 <div className="min-w-0 flex-1"><p className="text-sm font-black">{item[language]}</p><p className="mt-0.5 text-[11px] text-sky-100">{number.format(left)} {byDays ? t.daysLeft : t.minutesLeft}</p></div>
@@ -143,7 +145,7 @@ function WorldBuilder({ account, language, onStudy }: StateProps & { account: st
               <progress aria-label={`${t.remaining} ${item[language]}`} value={current} max={target} className="galaxy-colony-progress mt-2.5 block h-1.5 w-full overflow-hidden rounded-full" />
             </div>;
           })}
-        </div> : locked.length === 0 ? <div className="mt-3 flex items-center gap-2 rounded-xl bg-white/10 p-3"><Rocket aria-hidden="true" className="size-6 shrink-0 text-amber-200"/><div><p className="text-sm font-black">{t.allRewards}</p><p className="mt-0.5 text-xs text-sky-100">{t.allRewardsHint}</p></div></div> : null}
+        </div> : locked.length === 0 ? <div className="mt-3 flex items-center gap-2 rounded-xl bg-white/10 p-3"><Rocket aria-hidden="true" className="size-6 shrink-0 text-amber-200"/><div><p className="text-sm font-black">{t.allRewards}</p><p className="mt-0.5 text-xs text-sky-100">{t.allRewardsHint}</p></div></div> : <div className="mt-3 rounded-xl bg-white/10 p-3"><p className="text-xs text-sky-100">{t.checkingRewards}</p><button type="button" disabled={worldQuery.isFetching || save.isPending} onClick={() => void worldQuery.refetch()} className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/25 px-3 text-xs font-bold disabled:opacity-50"><RotateCcw aria-hidden="true" className={`size-4 ${worldQuery.isFetching ? "motion-safe:animate-spin" : ""}`}/>{t.refreshRewards}</button></div>}
       </section>
       <ul className="mt-4 grid grid-cols-[repeat(2,minmax(0,1fr))] gap-2 lg:grid-cols-1" aria-labelledby="galaxy-collection">
         {world.items.map(reward => {
