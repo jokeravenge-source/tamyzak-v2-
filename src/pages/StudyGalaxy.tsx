@@ -11,6 +11,9 @@ import { ColonyDashboard } from "@/features/galaxy/ColonyDashboard";
 import { baghdadDay, missionProgress } from "@/features/galaxy/missions";
 import { getGalaxyStudySessions } from "@/features/galaxy/missionRepository";
 import { GalaxyMissions } from "@/features/galaxy/GalaxyMissions";
+import { GalaxyShop } from "@/features/galaxy/GalaxyShop";
+import { galaxyShop } from "@/features/galaxy/shopRepository";
+import type { ShopAction } from "@/features/galaxy/shop";
 import "./StudyGalaxy.css";
 
 const GALAXY_TABS = [
@@ -87,6 +90,10 @@ function WorldBuilder({ account, language, onStudy, onTravel, onCommunicate }: S
       if (error.message === "galaxy_plot_occupied") void queryClient.invalidateQueries({ queryKey: key });
     },
   });
+  const shopKey = ["galaxy-shop", account] as const;
+  const shopQuery = useQuery({ queryKey: shopKey, queryFn: () => galaxyShop(account), enabled: !!worldQuery.data, retry: false });
+  const [decorSlot, setDecorSlot] = useState<number | null>(null);
+  const shopMutation = useMutation({ mutationFn: (action: ShopAction) => galaxyShop(account, action), onSuccess: state => { queryClient.setQueryData(shopKey, state); void queryClient.invalidateQueries({queryKey:key}); }, onError: () => { void queryClient.invalidateQueries({queryKey:shopKey}); } });
   const world = worldQuery.data;
   if (!world) return <div className="grid min-h-72 place-content-center gap-3 rounded-[1.6rem] border border-border bg-card p-5 text-center">
     {worldQuery.isPending
@@ -97,7 +104,7 @@ function WorldBuilder({ account, language, onStudy, onTravel, onCommunicate }: S
       </>}
   </div>;
 
-  const resources = colonyResources(world.studySeconds, world.placements, progress);
+  const resources = colonyResources(world.studySeconds, world.placements, progress, shopQuery.data?.upgrades);
   const collected = world.items.filter(item => item.unlocked).length;
   const buildings = Object.keys(world.placements).length;
   const nextStage = [1, 2, 5].find(threshold => buildings < threshold);
@@ -126,7 +133,7 @@ function WorldBuilder({ account, language, onStudy, onTravel, onCommunicate }: S
   return <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.65fr)_minmax(18rem,1fr)] lg:gap-5">
     <PlanetExplorer world={world} account={account} language={language} caption={t.world}
       selectedPlot={selectedPlot} onPlot={chooseSite} className="lg:col-start-1 lg:row-start-1"
-      resources={resources}
+      resources={resources} decor={shopQuery.data?.decor} selectedDecorSlot={decorSlot} onDecorSlot={shopQuery.data ? setDecorSlot : undefined}
       summary={<p className="flex items-center gap-1.5 rounded-full border border-white/25 bg-slate-950/70 px-2.5 py-1.5 text-xs font-bold text-white">
         <Clock3 aria-hidden="true" className="size-3.5" />{number.format(Math.floor(world.studySeconds / 60))} {t.minutes}
       </p>} />
@@ -136,6 +143,7 @@ function WorldBuilder({ account, language, onStudy, onTravel, onCommunicate }: S
         <h2 id="galaxy-collection" className="flex items-center gap-2 text-lg font-black"><PackageOpen aria-hidden="true" className="size-5 text-primary" />{t.collection}</h2>
         <span className="min-w-0 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary"><bdi>{number.format(collected)} / {number.format(world.items.length)}</bdi> {t.earned}</span>
       </div>
+      <div className="mt-3">{shopQuery.data ? <GalaxyShop state={shopQuery.data} world={world} language={language} busy={shopMutation.isPending} onAction={action=>shopMutation.mutate(action)} selectedSlot={decorSlot} onSelectSlot={setDecorSlot}/> : <p className="rounded-xl border border-border p-3 text-xs text-muted-foreground">{shopQuery.isError ? (language==="ar"?"متجر المجرة يحتاج تفعيل تحديث قاعدة البيانات أو إعادة المحاولة.":"Galaxy shop requires the database update or a retry.") : (language==="ar"?"تحميل المتجر…":"Loading shop…")}{shopQuery.isError&&<button type="button" className="mt-2 block font-bold text-primary" onClick={()=>void shopQuery.refetch()}>{t.retry}</button>}</p>}{shopMutation.isError&&<p role="alert" className="mt-2 text-xs font-bold text-destructive">{shopMutation.error.message.includes("insufficient")?(language==="ar"?"رصيد المجرة غير كافٍ.":"Not enough galaxy credits."):(language==="ar"?"تعذر تنفيذ العملية. حدّث المتجر وحاول مجدداً.":"Action failed. Refresh and retry.")}</p>}</div>
       <div className="mt-3"><ColonyDashboard state={resources} placements={world.placements} language={language} onTravel={onTravel} onCommunicate={onCommunicate} onSurvey={() => setShowSurvey(value => !value)} /></div>
       <div className="mt-3">{progress ? <GalaxyMissions progress={progress} language={language} placements={world.placements} onStudy={onStudy}/> : <div className="rounded-xl border border-border p-3 text-xs text-muted-foreground">{missionsQuery.isError ? (language === "ar" ? "تعذر تحميل مهمات الدراسة." : "Could not load study missions.") : (language === "ar" ? "جاري تحميل مهمات الدراسة…" : "Loading study missions…")}{missionsQuery.isError && <button type="button" className="mt-2 block font-bold text-primary" onClick={() => void missionsQuery.refetch()}>{t.retry}</button>}</div>}</div>
       {showSurvey && resources.active.telescope && <section className="mt-3 rounded-xl border border-sky-500/40 bg-background p-3"><h3 className="text-sm font-black">{language === "ar" ? "نتائج مسح المواقع" : "Site survey results"}</h3><p className="mt-1 text-xs text-muted-foreground">{language === "ar" ? "اختار موقعاً من نتائج المسح لتحديده على الكوكب." : "Select a surveyed site to highlight it on the planet."}</p><div className="mt-2 grid grid-cols-2 gap-2">{GALAXY_PLOTS.map(plot => {const id = itemAtPlot(world.placements, plot.id); return <button type="button" key={plot.id} onClick={() => chooseSite(plot.id)} className="rounded-lg border border-border p-2 text-start text-xs hover:bg-secondary"><bdi>{plot.id}</bdi> · {id ? GALAXY_ITEMS[id][language] : language === "ar" ? "متاح" : "Available"}<span className="mt-1 block text-[10px] text-muted-foreground" dir="ltr">{plot.latitude}°, {plot.longitude}°</span></button>;})}</div></section>}
