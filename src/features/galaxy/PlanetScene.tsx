@@ -93,7 +93,7 @@ const atmosphereFragment = `
   }
 `;
 
-function Planet({ world, selectedPlot, onPlot, language = "en" }: SceneProps) {
+function Planet({ world, selectedPlot, onPlot, language = "en", buildingLevels }: SceneProps) {
   const { biome, seed, placements } = world;
   const geometry = useMemo(() => terrainGeometry({ biome, seed, placements }), [biome, seed, placements]);
   const stars = useMemo(() => starPositions(world.seed), [world.seed]);
@@ -133,6 +133,7 @@ function Planet({ world, selectedPlot, onPlot, language = "en" }: SceneProps) {
       const orientation = new Quaternion().setFromUnitVectors(UP, normal);
       const item = itemAtPlot(world.placements, plot.id);
       const selected = plot.id === selectedPlot;
+      const level = item ? buildingLevels?.[item] ?? 1 : 1;
       const color = selected ? "#eafffc" : item ? "#65ffb2" : "#5cb9ff";
       const choose = (event: ThreeEvent<MouseEvent>) => {
         event.stopPropagation();
@@ -154,13 +155,13 @@ function Planet({ world, selectedPlot, onPlot, language = "en" }: SceneProps) {
         <mesh position={[0, .048, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <ringGeometry args={[.255, .265, 48]}/><meshBasicMaterial color={color} transparent opacity={.55} depthWrite={false} side={DoubleSide}/>
         </mesh>
-        <Html center occlude position={[0, item ? .65 : .22, 0]} zIndexRange={[5, 1]} style={{ pointerEvents: "none" }}>
+        <Html center occlude position={[0, item ? .65 + (level - 1) * .055 : .22, 0]} zIndexRange={[5, 1]} style={{ pointerEvents: "none" }}>
           <span dir={language === "ar" ? "rtl" : "ltr"} style={{ whiteSpace: "nowrap", display: "block", color: item ? "#a6ffd0" : "#c9eaff", background: "#081326e8", border: "1px solid " + color, borderRadius: 8, padding: "4px 7px", fontSize: 10, fontWeight: 800, boxShadow: "0 0 10px " + color + "55" }}>
-            {item ? "✓ " + GALAXY_ITEMS[item][language] : (language === "ar" ? "＋ موقع " : "＋ Site ") + plot.id}
+            {item ? "✓ " + GALAXY_ITEMS[item][language] + " · Lv. " + level : (language === "ar" ? "＋ موقع " : "＋ Site ") + plot.id}
           </span>
         </Html>
         {item && hasDistrict(item) && <ColonyDistrict item={item} />}
-        {item ? <GalaxyStructure item={item} /> : <mesh position={[0, .052, 0]}>
+        {item ? <group scale={1 + (level - 1) * .08}><GalaxyStructure item={item} /></group> : <mesh position={[0, .052, 0]}>
           <octahedronGeometry args={[selected ? .075 : .052]} />
           <meshBasicMaterial color={color} />
         </mesh>}
@@ -173,6 +174,7 @@ type SceneProps = {
   world: GalaxyPlanet;
   selectedPlot: GalaxyPlot | null;
   language?: AppLanguage;
+  buildingLevels?: Partial<Record<keyof typeof GALAXY_ITEMS, number>>;
   onPlot?: (plot: GalaxyPlot) => void;
 };
 
@@ -204,7 +206,7 @@ export default function PlanetScene(props: SceneProps & {
     camera={ORBIT_CAMERA}
     gl={{ alpha: true, antialias: true, powerPreference: "low-power" }}
   >
-    <Planet world={props.world} selectedPlot={props.selectedPlot} onPlot={props.onPlot} language={props.language} />
+    <Planet world={props.world} selectedPlot={props.selectedPlot} onPlot={props.onPlot} language={props.language} buildingLevels={props.buildingLevels} />
     {props.location ? <SurfaceExplorer location={props.location} avatar={props.avatar} reduceMotion={props.reduceMotion} heading={props.heading} pitch={props.pitch}
       surfaceRadius={point => radiusAt(heightAt(point, props.world.seed))} /> : <OrbitCamera />}
   </Canvas>;
