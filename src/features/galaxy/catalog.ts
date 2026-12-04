@@ -38,3 +38,17 @@ export type GalaxyPlacements = Partial<Record<GalaxyItem, GalaxyPlot>>;
 export function itemAtPlot(placements: GalaxyPlacements, plot: GalaxyPlot) {
   return (Object.keys(placements) as GalaxyItem[]).find(item => placements[item] === plot);
 }
+
+export type GalaxyPlanet = { biome: GalaxyBiome; seed: number; placements: GalaxyPlacements };
+export type GalaxyCoordinate = { latitude: number; longitude: number };
+
+export const COLONY_STAGES = [
+  { ar: "موقع استكشاف", en: "Exploration site" },
+  { ar: "قاعدة ناشئة", en: "Outpost" },
+  { ar: "مستعمرة", en: "Colony" },
+  { ar: "مدينة فضائية", en: "Space city" },
+] as const;
+
+export function colonyStage(buildings: number) {
+  return COLONY_STAGES[buildings >= 5 ? 3 : buildings >= 2 ? 2 : buildings === 1 ? 1 : 0];
+}

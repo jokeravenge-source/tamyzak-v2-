@@ -764,6 +764,13 @@
       "when": 1796400799178,
       "tag": "0108_apply_pending_updates",
       "breakpoints": true
+    },
+    {
+      "idx": 109,
+      "version": "7",
+      "when": 1796402700000,
+      "tag": "0109_galaxy_visits",
+      "breakpoints": true
     }
   ]
 }

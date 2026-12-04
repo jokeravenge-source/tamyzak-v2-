@@ -42,3 +42,35 @@ export async function getGalaxyWorld(account: string, change?: GalaxyPlacement):
   if (error) throw new Error(error.code === "PGRST202" ? "galaxy_not_deployed" : error.message);
   return asWorld(data);
 }
+
+export type GalaxyVisibility = "private" | "friends" | "public";
+export type GalaxyStamp = "star" | "orbit" | "leaf";
+export type GalaxyHost = Pick<GalaxyWorld, "biome" | "seed"> & { id: string; name: string | null; friend: boolean; buildings: number };
+export type GalaxyVisit = Pick<GalaxyWorld, "biome" | "seed" | "placements"> & { name: string | null; stamp: GalaxyStamp | null };
+export type GalaxyGuestbook = { visibility: GalaxyVisibility | null; entries: { name: string | null; stamp: GalaxyStamp; at: string }[] };
+
+type GalaxySocial = {
+  discover: { args: { _value: string }; result: GalaxyHost[] };
+  visit: { args: { _target: string }; result: GalaxyVisit };
+  stamp: { args: { _target: string; _value: GalaxyStamp }; result: GalaxyStamp };
+  guestbook: { args: Record<string, never>; result: GalaxyGuestbook };
+  visibility: { args: { _value: GalaxyVisibility }; result: GalaxyVisibility };
+};
+type GalaxySocialRpc = (name: "study_galaxy_social", args: {
+  _expected_account: string; _action: keyof GalaxySocial; _target?: string; _value?: string;
+}) => PromiseLike<{ data: unknown; error: { code?: string; message: string } | null }>;
+
+export async function galaxySocial<A extends keyof GalaxySocial>(
+  account: string,
+  action: A,
+  args: GalaxySocial[A]["args"],
+): Promise<GalaxySocial[A]["result"]> {
+  const rpc = supabase.rpc as unknown as GalaxySocialRpc;
+  const { data, error } = await rpc.call(supabase, "study_galaxy_social", {
+    _expected_account: account,
+    _action: action,
+    ...args,
+  });
+  if (error) throw new Error(error.code === "PGRST202" ? "galaxy_not_deployed" : error.message);
+  return data as GalaxySocial[A]["result"];
+}

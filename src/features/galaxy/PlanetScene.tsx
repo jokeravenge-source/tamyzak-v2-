@@ -1,15 +1,18 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useLayoutEffect, useMemo } from "react";
 import { OrbitControls } from "@react-three/drei";
-import { Canvas, type ThreeEvent } from "@react-three/fiber";
+import { Canvas, useThree, type ThreeEvent } from "@react-three/fiber";
 import { AdditiveBlending, Color, DoubleSide, Float32BufferAttribute, MathUtils, Quaternion, SphereGeometry, Vector3 } from "three";
 import { ImprovedNoise } from "three/addons/math/ImprovedNoise.js";
-import { GALAXY_BIOMES, GALAXY_ITEMS, GALAXY_PLOTS, itemAtPlot, type GalaxyPlot } from "./catalog";
+import { GALAXY_BIOMES, GALAXY_ITEMS, GALAXY_PLOTS, itemAtPlot, type GalaxyCoordinate, type GalaxyPlanet, type GalaxyPlot } from "./catalog";
 import { GalaxyStructure } from "./GalaxyStructure";
-import type { GalaxyWorld } from "./repository";
+import { ColonyDistrict, DISTRICT_COLORS, hasDistrict } from "./ColonyDistrict";
+import { atCoordinate, SurfaceExplorer } from "./SurfaceExplorer";
+import type { ProfileCharacter } from "@/lib/profileCharacter";
 
 const RADIUS = 2.05;
 const UP = new Vector3(0, 1, 0);
 const noise = new ImprovedNoise();
+const ORBIT_CAMERA = { position: [0, 1.3, 9.6] as [number, number, number], fov: 36, near: .2, far: 48 };
 
 function heightAt(point: Vector3, seed: number) {
   const offset = (seed % 10007) / 53;
@@ -23,7 +26,11 @@ function radiusAt(height: number) {
   return RADIUS + Math.max(0, height + .03) * .072;
 }
 
-function terrainGeometry(biome: GalaxyWorld["biome"], seed: number) {
+function terrainGeometry({ biome, seed, placements }: GalaxyPlanet) {
+  const districts = GALAXY_PLOTS.flatMap(plot => {
+    const item = itemAtPlot(placements, plot.id);
+    return item && hasDistrict(item) ? [{ center: atCoordinate(plot), color: new Color(DISTRICT_COLORS[item]) }] : [];
+  });
   const { water, land, peak } = GALAXY_BIOMES[biome];
   const seaColor = new Color(water);
   const landColor = new Color(land);
@@ -41,6 +48,10 @@ function terrainGeometry(biome: GalaxyWorld["biome"], seed: number) {
     const polar = MathUtils.smoothstep(Math.abs(direction.y), .82, .97) * (biome === "ember" ? .17 : .43);
     const detail = noise.noise(direction.x * 36 + seed % 79, direction.y * 36, direction.z * 36);
     current.copy(seaColor).lerp(landColor, coast).lerp(peakColor, Math.max(snow, polar)).multiplyScalar(1 + detail * .3);
+    for (const district of districts) {
+      const amount = MathUtils.smoothstep(direction.dot(district.center) + detail * .015, .94, .994);
+      current.lerp(district.color, amount * .85);
+    }
     current.toArray(color, index * 3);
     direction.multiplyScalar(radiusAt(height));
     positions.setXYZ(index, direction.x, direction.y, direction.z);
@@ -79,7 +90,8 @@ const atmosphereFragment = `
 `;
 
 function Planet({ world, selectedPlot, onPlot }: SceneProps) {
-  const geometry = useMemo(() => terrainGeometry(world.biome, world.seed), [world.biome, world.seed]);
+  const { biome, seed, placements } = world;
+  const geometry = useMemo(() => terrainGeometry({ biome, seed, placements }), [biome, seed, placements]);
   const stars = useMemo(() => starPositions(world.seed), [world.seed]);
   const glow = GALAXY_BIOMES[world.biome].glow;
   const atmosphere = useMemo(() => ({ glow: { value: new Color(glow) } }), [glow]);
@@ -112,9 +124,7 @@ function Planet({ world, selectedPlot, onPlot }: SceneProps) {
     </group>}
 
     {GALAXY_PLOTS.map(plot => {
-      const latitude = MathUtils.degToRad(plot.latitude);
-      const longitude = MathUtils.degToRad(plot.longitude);
-      const normal = new Vector3(Math.sin(longitude) * Math.cos(latitude), Math.sin(latitude), Math.cos(longitude) * Math.cos(latitude));
+      const normal = atCoordinate(plot);
       const position = normal.clone().multiplyScalar(radiusAt(heightAt(normal, world.seed)) - .012);
       const orientation = new Quaternion().setFromUnitVectors(UP, normal);
       const item = itemAtPlot(world.placements, plot.id);
@@ -122,10 +132,10 @@ function Planet({ world, selectedPlot, onPlot }: SceneProps) {
       const color = selected ? "#eafffc" : item ? GALAXY_ITEMS[item].color : "#72b5d5";
       const choose = (event: ThreeEvent<MouseEvent>) => {
         event.stopPropagation();
-        if (event.delta <= 5) onPlot(plot.id);
+        if (event.delta <= 5) onPlot?.(plot.id);
       };
 
-      return <group key={plot.id} position={position} quaternion={orientation} onClick={choose}>
+      return <group key={plot.id} position={position} quaternion={orientation} onClick={onPlot && choose}>
         <mesh position={[0, .002, 0]}>
           <cylinderGeometry args={[.215, .24, .047, 18]} />
           <meshStandardMaterial color={item ? "#253c62" : "#263957"} roughness={.69} metalness={.24} />
@@ -134,6 +144,7 @@ function Planet({ world, selectedPlot, onPlot }: SceneProps) {
           <ringGeometry args={[selected ? .162 : .185, .217, 24]} />
           <meshBasicMaterial color={color} transparent opacity={selected ? 1 : .78} />
         </mesh>
+        {item && hasDistrict(item) && <ColonyDistrict item={item} />}
         {item ? <GalaxyStructure item={item} /> : <mesh position={[0, .052, 0]}>
           <octahedronGeometry args={[selected ? .075 : .052]} />
           <meshBasicMaterial color={color} />
@@ -144,23 +155,39 @@ function Planet({ world, selectedPlot, onPlot }: SceneProps) {
 }
 
 type SceneProps = {
-  world: GalaxyWorld;
+  world: GalaxyPlanet;
   selectedPlot: GalaxyPlot | null;
-  onPlot: (plot: GalaxyPlot) => void;
+  onPlot?: (plot: GalaxyPlot) => void;
 };
 
-export default function PlanetScene(props: SceneProps & { label: string; fallback: React.ReactNode }) {
+function OrbitCamera() {
+  const { camera, invalidate } = useThree();
+  useLayoutEffect(() => {
+    camera.position.set(...ORBIT_CAMERA.position);
+    camera.up.copy(UP);
+    camera.lookAt(0, 0, 0);
+    invalidate();
+  }, [camera, invalidate]);
+  return <OrbitControls enablePan={false} enableDamping={false} minDistance={5.85} maxDistance={13} rotateSpeed={.63} />;
+}
+
+export default function PlanetScene(props: SceneProps & {
+  fallback: React.ReactNode;
+  location: GalaxyCoordinate | null;
+  avatar: ProfileCharacter | null;
+  reduceMotion: boolean;
+}) {
   return <Canvas
     aria-hidden="true"
-    aria-label={props.label}
     className="touch-none"
     fallback={props.fallback}
     frameloop="demand"
     dpr={[1, 1.6]}
-    camera={{ position: [0, 1.3, 9.6], fov: 36, near: .2, far: 48 }}
+    camera={ORBIT_CAMERA}
     gl={{ alpha: true, antialias: true, powerPreference: "low-power" }}
   >
     <Planet world={props.world} selectedPlot={props.selectedPlot} onPlot={props.onPlot} />
-    <OrbitControls enablePan={false} enableDamping={false} minDistance={5.85} maxDistance={13} rotateSpeed={.63} />
+    {props.location ? <SurfaceExplorer location={props.location} avatar={props.avatar} reduceMotion={props.reduceMotion}
+      surfaceRadius={point => radiusAt(heightAt(point, props.world.seed))} /> : <OrbitCamera />}
   </Canvas>;
 }

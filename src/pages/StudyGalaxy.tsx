@@ -1,12 +1,18 @@
-import { Component, lazy, Suspense, useState, type CSSProperties, type ReactNode } from "react";
+import { useState, type CSSProperties } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, Box, Check, Clock3, Construction, Loader2, LockKeyhole, MapPin, Orbit, PackageOpen, RotateCcw } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookHeart, Box, Check, Clock3, Construction, Globe2, Loader2, LockKeyhole, MapPin, Orbit, PackageOpen, RotateCcw } from "lucide-react";
 import type { AppLanguage } from "@/components/LanguageGate";
-import { GALAXY_BIOMES, GALAXY_ITEMS, GALAXY_PLOTS, itemAtPlot, type GalaxyItem, type GalaxyPlot } from "@/features/galaxy/catalog";
-import { getGalaxyWorld, type GalaxyPlacement, type GalaxyReward, type GalaxyWorld } from "@/features/galaxy/repository";
+import { colonyStage, GALAXY_ITEMS, GALAXY_PLOTS, itemAtPlot, type GalaxyItem, type GalaxyPlot } from "@/features/galaxy/catalog";
+import { getGalaxyWorld, type GalaxyPlacement, type GalaxyReward } from "@/features/galaxy/repository";
+import { PlanetExplorer } from "@/features/galaxy/PlanetExplorer";
+import { GalaxyDiscover, GalaxyGuestbookPanel, GalaxyVisitPanel } from "@/features/galaxy/GalaxySocial";
 import "./StudyGalaxy.css";
 
-const PlanetScene = lazy(() => import("@/features/galaxy/PlanetScene"));
+const GALAXY_TABS = [
+  { id: "world", Icon: Orbit, ar: "كوكبي", en: "My planet" },
+  { id: "discover", Icon: Globe2, ar: "استكشف", en: "Explore" },
+  { id: "guestbook", Icon: BookHeart, ar: "دفتر الزوّار", en: "Guestbook" },
+] as const;
 
 const copy = {
   en: {
@@ -14,47 +20,29 @@ const copy = {
     opening: "Opening your world…", retry: "Try again", unavailable: "Your planet could not load.",
     setup: "Galaxy is still being set up. Try again later.", signIn: "Sign in to open your planet.",
     study: "Start a study session", earned: "collected", minutes: "min studied", days: "study days",
-    orbit: "Drag to orbit · Pinch or scroll to zoom", fallback: "The 3D view is unavailable. Use the build sites below.",
     sites: "Build sites", empty: "Empty", site: "Site", placing: "Choose an item from your collection.",
     chooseSite: "Choose an empty site to build.", occupied: "This site is occupied. Choose another.",
     alreadyPlaced: "This item is already on this site.", place: "Build here", move: "Move here", store: "Return to collection",
     saved: "Planet saved.", saveError: "Could not save this change. Try again.",
     progress: "Items unlock from saved sessions. A study day counts after five minutes.",
-    starter: "Starter item", totalMinutes: "total study minutes", totalDays: "study days",
+    nextStage: "Next stage", buildings: "buildings placed", starter: "Starter item", totalMinutes: "total study minutes", totalDays: "study days",
   },
   ar: {
     title: "مجرة تميّزك", back: "رجوع", world: "كوكبك", collection: "المجموعة",
     opening: "دا نفتح كوكبك…", retry: "حاول مرة ثانية", unavailable: "تعذّر فتح كوكبك.",
     setup: "المجرة دا تتهيأ. جرّب بعدين.", signIn: "سجّل دخولك حتى تفتح كوكبك.",
     study: "ابدأ جلسة دراسة", earned: "من المجموعة", minutes: "دقيقة دراسة", days: "أيام دراسة",
-    orbit: "اسحب حتى تدوّر الكوكب · قرّب بإصبعين أو بعجلة الفأرة", fallback: "العرض الثلاثي الأبعاد غير متاح. تگدر تبني من المواقع أدناه.",
     sites: "مواقع البناء", empty: "فارغ", site: "موقع", placing: "اختار قطعة من مجموعتك.",
     chooseSite: "اختار موقع فارغ حتى تبني.", occupied: "هذا الموقع مشغول. اختار غيره.",
     alreadyPlaced: "هاي القطعة موجودة بنفس الموقع.", place: "ابنِ هنا", move: "انقل لهنا", store: "رجّع للمجموعة",
     saved: "انحفظ كوكبك.", saveError: "تعذّر حفظ التغيير. جرّب مرة ثانية.",
     progress: "القطع تنفتح من الجلسات المحفوظة. يوم الدراسة ينحسب بعد خمس دقايق.",
-    starter: "قطعة البداية", totalMinutes: "دقيقة دراسة بالمجموع", totalDays: "أيام دراسة",
+    nextStage: "المرحلة الجاية", buildings: "مباني على الكوكب", starter: "قطعة البداية", totalMinutes: "دقيقة دراسة بالمجموع", totalDays: "أيام دراسة",
   },
 } as const;
 
 type Labels = (typeof copy)[AppLanguage];
 type StateProps = { language: AppLanguage; onStudy: () => void };
-
-class SceneBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
-  static getDerivedStateFromError() { return { failed: true }; }
-  render() { return this.state.failed ? this.props.fallback : this.props.children; }
-}
-
-function PlanetPlaceholder({ world, label }: { world: GalaxyWorld; label?: string }) {
-  const biome = GALAXY_BIOMES[world.biome];
-  return <div className="galaxy-preview-fallback grid h-full place-content-center place-items-center gap-4 px-6 text-center">
-    <span className="galaxy-preview-orb" aria-hidden="true" style={{
-      "--galaxy-planet-surface": biome.water, "--galaxy-atmosphere": biome.glow,
-    } as CSSProperties} />
-    {label && <p className="max-w-64 text-xs text-slate-200">{label}</p>}
-  </div>;
-}
 
 function rewardRequirement(item: GalaxyReward, t: Labels, number: Intl.NumberFormat) {
   if (item.days) return `${number.format(item.days)} ${t.totalDays}`;
@@ -91,15 +79,15 @@ function WorldBuilder({ account, language, onStudy }: StateProps & { account: st
       </>}
   </div>;
 
-  const biome = GALAXY_BIOMES[world.biome];
   const collected = world.items.filter(item => item.unlocked).length;
+  const buildings = Object.keys(world.placements).length;
+  const nextStage = [1, 2, 5].find(threshold => buildings < threshold);
   const itemPosition = selectedItem ? world.placements[selectedItem] : undefined;
   const occupying = selectedPlot ? itemAtPlot(world.placements, selectedPlot) : undefined;
   const occupied = occupying !== undefined && occupying !== selectedItem;
   const sameSite = selectedPlot !== null && selectedPlot === itemPosition;
   const canPlace = selectedItem && selectedPlot && !occupied && !sameSite && !save.isPending;
   const hint = !selectedItem ? t.placing : !selectedPlot ? t.chooseSite : occupied ? t.occupied : sameSite ? t.alreadyPlaced : null;
-  const webglFallback = <PlanetPlaceholder world={world} label={t.fallback} />;
   const chooseSite = (plot: GalaxyPlot) => {
     if (!save.isPending) {
       save.reset();
@@ -108,32 +96,25 @@ function WorldBuilder({ account, language, onStudy }: StateProps & { account: st
   };
 
   return <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.65fr)_minmax(18rem,1fr)] lg:gap-5">
-    <section className="galaxy-stage relative isolate min-w-0 overflow-hidden rounded-[1.65rem] border lg:col-start-1 lg:row-start-1"
-      style={{ "--galaxy-atmosphere": biome.glow } as CSSProperties} aria-labelledby="galaxy-planet-name">
-      <header className="pointer-events-none absolute inset-x-0 top-0 z-10 flex flex-wrap items-start justify-between gap-2 p-4 sm:p-5">
-        <div>
-          <p className="text-xs font-semibold text-slate-200">{t.world}</p>
-          <h2 id="galaxy-planet-name" className="mt-1 text-xl font-black leading-snug text-white sm:text-2xl">{biome[language]}</h2>
-        </div>
-        <p className="flex items-center gap-1.5 rounded-full border border-white/25 bg-slate-950/70 px-2.5 py-1.5 text-xs font-bold text-white">
-          <Clock3 aria-hidden="true" className="size-3.5" />{number.format(Math.floor(world.studySeconds / 60))} {t.minutes}
-        </p>
-      </header>
-      <div className="galaxy-viewport h-[22rem] sm:h-[27rem] lg:h-[31rem]">
-        <SceneBoundary fallback={webglFallback}>
-          <Suspense fallback={<PlanetPlaceholder world={world} />}>
-            <PlanetScene world={world} selectedPlot={selectedPlot} onPlot={chooseSite} label={biome[language]} fallback={webglFallback} />
-          </Suspense>
-        </SceneBoundary>
-      </div>
-      <p className="galaxy-orbit-hint pointer-events-none absolute inset-x-0 bottom-2 mx-auto w-fit max-w-[90%] rounded-full bg-slate-950/80 px-3 py-1.5 text-center text-[11px] font-semibold text-slate-100 sm:bottom-3">{t.orbit}</p>
-    </section>
+    <PlanetExplorer world={world} account={account} language={language} caption={t.world}
+      selectedPlot={selectedPlot} onPlot={chooseSite} className="lg:col-start-1 lg:row-start-1"
+      summary={<p className="flex items-center gap-1.5 rounded-full border border-white/25 bg-slate-950/70 px-2.5 py-1.5 text-xs font-bold text-white">
+        <Clock3 aria-hidden="true" className="size-3.5" />{number.format(Math.floor(world.studySeconds / 60))} {t.minutes}
+      </p>} />
 
     <aside className="min-w-0 rounded-[1.6rem] border border-border bg-card p-4 shadow-sm sm:p-5 lg:col-start-2 lg:row-span-2 lg:row-start-1" aria-labelledby="galaxy-collection">
       <div className="flex items-center justify-between gap-3">
         <h2 id="galaxy-collection" className="flex items-center gap-2 text-lg font-black"><PackageOpen aria-hidden="true" className="size-5 text-primary" />{t.collection}</h2>
         <span className="min-w-0 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary"><bdi>{number.format(collected)} / {number.format(world.items.length)}</bdi> {t.earned}</span>
       </div>
+      {nextStage && <div className="mt-3 rounded-xl border border-border bg-background p-2.5">
+        <p className="flex flex-wrap items-center justify-between gap-1 text-xs font-bold">
+          <span>{t.nextStage} · {colonyStage(nextStage)[language]}</span>
+          <span className="text-muted-foreground"><bdi>{number.format(buildings)} / {number.format(nextStage)}</bdi> {t.buildings}</span>
+        </p>
+        <progress aria-label={t.nextStage} value={buildings} max={nextStage}
+          className="galaxy-colony-progress mt-2 block h-1.5 w-full overflow-hidden rounded-full" />
+      </div>}
       <ul className="mt-4 grid grid-cols-[repeat(2,minmax(0,1fr))] gap-2 lg:grid-cols-1" aria-labelledby="galaxy-collection">
         {world.items.map(reward => {
           const item = GALAXY_ITEMS[reward.id];
@@ -201,6 +182,24 @@ function WorldBuilder({ account, language, onStudy }: StateProps & { account: st
   </div>;
 }
 
+function GalaxyAccount({ account, language, onStudy }: StateProps & { account: string }) {
+  const [tab, setTab] = useState<(typeof GALAXY_TABS)[number]["id"]>("world");
+  const [visiting, setVisiting] = useState<string | null>(null);
+  return <>
+    <nav aria-label={copy[language].title} className="mb-4 grid grid-cols-3 gap-1 rounded-2xl border border-border bg-card p-1 sm:mb-5 sm:w-fit">
+      {GALAXY_TABS.map(({ id, Icon, ...label }) => <button key={id} type="button" aria-current={tab === id ? "page" : undefined}
+        onClick={() => { setTab(id); setVisiting(null); }}
+        className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-extrabold sm:px-4 sm:text-sm ${tab === id ? "bg-primary text-primary-foreground" : "hover:bg-secondary"}`}>
+        <Icon aria-hidden="true" className="size-4 shrink-0" />{label[language]}
+      </button>)}
+    </nav>
+    {tab === "world" ? <WorldBuilder account={account} language={language} onStudy={onStudy} /> :
+      tab === "guestbook" ? <GalaxyGuestbookPanel account={account} language={language} /> :
+        visiting ? <GalaxyVisitPanel key={visiting} account={account} language={language} target={visiting} onExit={() => setVisiting(null)} /> :
+          <GalaxyDiscover account={account} language={language} onVisit={setVisiting} />}
+  </>;
+}
+
 export default function StudyGalaxy({ language, userId, accountLoading, onStudy, onBack }: StateProps & {
   userId: string | null;
   accountLoading: boolean;
@@ -214,7 +213,7 @@ export default function StudyGalaxy({ language, userId, accountLoading, onStudy,
       <Orbit aria-hidden="true" className="size-6 shrink-0 text-primary" />
       <h1 className="text-2xl font-black tracking-tight sm:text-3xl">{t.title}</h1>
     </header>
-    {userId ? <WorldBuilder key={userId} account={userId} language={language} onStudy={onStudy} /> :
+    {userId ? <GalaxyAccount key={userId} account={userId} language={language} onStudy={onStudy} /> :
       <p role="status" className="rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">{accountLoading ? t.opening : t.signIn}</p>}
   </main>;
 }

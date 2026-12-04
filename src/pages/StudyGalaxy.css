@@ -17,10 +17,6 @@
   box-shadow: inset 0 1px 0 #ccdcff50, 0 2px 0 #111b33;
 }
 
-.galaxy-stage:has(.galaxy-preview-fallback) .galaxy-orbit-hint {
-  display: none;
-}
-
 .galaxy-preview-orb {
   width: clamp(8rem, 38vw, 13rem);
   aspect-ratio: 1;
@@ -30,4 +26,56 @@
     radial-gradient(ellipse at 71% 21%, #ffffff65 0%, transparent 30%),
     var(--galaxy-planet-surface);
   box-shadow: inset -1rem -1.25rem 3rem #090f2c, 0 0 1.8rem color-mix(in srgb, var(--galaxy-atmosphere) 33%, transparent);
+}
+
+.galaxy-stage:has(.galaxy-viewport > .galaxy-preview-fallback) .galaxy-world-controls {
+  display: none;
+}
+
+.galaxy-stage-button {
+  color: #f6fcff;
+  background: linear-gradient(135deg, #31618e, #3c3783);
+  border: 1px solid #a5d8ff85;
+  box-shadow: 0 5px 16px #071328b3, inset 0 1px 0 #c2e6ff45;
+}
+
+.galaxy-walk-button {
+  color: #f6fcff;
+  background: #162748;
+  border: 1px solid #9bccff80;
+}
+
+.galaxy-stage-button:hover, .galaxy-walk-button:hover {
+  filter: brightness(1.16);
+}
+
+.galaxy-surface-avatar {
+  display: block;
+  filter: drop-shadow(0 3px 5px #0a102bba);
+}
+
+.galaxy-destination {
+  color: #f7fbff;
+  border-color: #60749aa0;
+  background:
+    radial-gradient(ellipse at 18% 13%, color-mix(in srgb, var(--galaxy-atmosphere) 26%, transparent), transparent 69%),
+    linear-gradient(134deg, #243959, #242044 64%, #352755);
+  box-shadow: inset 0 1px 0 #e0edff28, 0 9px 22px -14px #0d1a3caa;
+}
+
+.galaxy-destination:hover {
+  border-color: var(--galaxy-atmosphere);
+}
+
+.galaxy-destination-orb {
+  display: block;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse at 32% 22%, #fff3 1%, transparent 32%),
+    radial-gradient(ellipse at 29% 27%, var(--galaxy-atmosphere), var(--galaxy-planet-surface) 59%, #101732 88%);
+  box-shadow: inset -3px -6px 10px #15123283, 0 0 1rem color-mix(in srgb, var(--galaxy-atmosphere) 28%, transparent);
+}
+
+.galaxy-colony-progress {
+  accent-color: hsl(var(--primary));
 }
