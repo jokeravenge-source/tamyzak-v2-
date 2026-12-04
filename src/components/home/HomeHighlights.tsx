@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, useState, type ReactElement } from "react";
 import { ChevronLeft, ChevronRight, Copy, Crown, Timer, Trophy, Zap } from "lucide-react";
 import { toast } from "sonner";
 import type { AppLanguage } from "@/components/LanguageGate";
+import { copyText } from "@/lib/copyText";
 import { STUDENT_PREMIUM_PLANS } from "../../../supabase/functions/_shared/student-premium-plans";
 import "./homeCards.css";
 
@@ -132,28 +133,10 @@ export default function HomeHighlights({ language, onOpenPremium, pointsGuideTit
   const copyUsernameLabel = isRTL ? "نسخ المعرّف" : "Copy handle";
 
   const copyTelegramUsername = async () => {
-    try {
-      await navigator.clipboard.writeText(FRENCH_COURSE_TELEGRAM_USERNAME);
-    } catch {
-      const username = telegramUsernameRef.current;
-      const selection = window.getSelection();
-      let copied = false;
-      if (username && selection) {
-        const range = document.createRange();
-        range.selectNodeContents(username);
-        selection.removeAllRanges();
-        selection.addRange(range);
-        try {
-          copied = document.execCommand("copy");
-        } catch {
-          // Keep the username selected for manual copying.
-        }
-      }
-      if (!copied) {
-        toast.error(isRTL ? "انسخ المعرّف الظاهر بالكارت يدويًا" : "Select and copy the username on the card manually.");
-        return;
-      }
-      selection?.removeAllRanges();
+    const copied = await copyText(FRENCH_COURSE_TELEGRAM_USERNAME, telegramUsernameRef.current);
+    if (!copied) {
+      toast.error(isRTL ? "انسخ المعرّف الظاهر بالكارت يدويًا" : "Select and copy the username on the card manually.");
+      return;
     }
     toast.success(isRTL ? "اننسخ المعرّف. ابحث عنه بتليغرام" : "Username copied. Search for it in Telegram.");
   };

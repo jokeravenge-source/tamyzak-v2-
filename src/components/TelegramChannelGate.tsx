@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { CheckCircle2, ExternalLink, Loader2, LogOut, Send } from "lucide-react";
+import { CheckCircle2, Copy, ExternalLink, Loader2, LogOut, Send } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { copyText } from "@/lib/copyText";
 import { invokeTelegramStart } from "@/lib/telegramStart";
-import { tamayzakConnectionCode } from "@/lib/tamayzakTelegram";
+import { TAMAYZAK_BOT_USERNAME, tamayzakConnectionCode } from "@/lib/tamayzakTelegram";
 import TelegramCodeConnect from "./TelegramCodeConnect";
 import type { AppLanguage } from "./LanguageGate";
 
@@ -17,6 +18,38 @@ function TelegramGateSupport({ ar }: { ar: boolean }) {
   </div>;
 }
 
+function TelegramBotUsername({ ar }: { ar: boolean }) {
+  const username = `@${TAMAYZAK_BOT_USERNAME}`;
+  const usernameRef = useRef<HTMLElement>(null);
+  const [copyResult, setCopyResult] = useState<"copied" | "manual" | null>(null);
+  const copyLabel = ar ? "نسخ معرّف البوت" : "Copy bot username";
+  const copyUsername = async () => {
+    setCopyResult(null);
+    const copied = await copyText(username, usernameRef.current);
+    setCopyResult(copied ? "copied" : "manual");
+  };
+  const message = copyResult === "copied"
+    ? (ar ? "اننسخ المعرّف. ابحث عنه بتليغرام." : "Bot username copied. Search for it in Telegram.")
+    : (ar ? "انسخ معرّف البوت الظاهر يدويًا." : "Select and copy the bot username manually.");
+
+  return (
+    <div className="rounded-xl border border-border bg-muted/30 p-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <bdi ref={usernameRef} dir="ltr" className="select-all break-all text-sm font-bold text-foreground">{username}</bdi>
+        <button
+          type="button"
+          aria-label={`${copyLabel} ${username}`}
+          onClick={() => void copyUsername()}
+          className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-border bg-background px-2.5 text-xs font-bold text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        >
+          <Copy aria-hidden="true" className="size-3.5 shrink-0" />
+          {copyLabel}
+        </button>
+      </div>
+      <p role="status" className={copyResult ? "mt-2 text-xs text-muted-foreground" : "sr-only"}>{copyResult && message}</p>
+    </div>
+  );
+}
 
 const CHANNELS = [
   { channel:"@Tamayuzak", name:"تميّزك", en:"Tamayzak" },
@@ -105,6 +138,7 @@ function VerifiedGate({userId,language,children}:{userId:string;language:AppLang
           <span className="text-xs">{joined?(ar?"مشترك":"Joined"):(ar?"انضمام":"Join")}</span><ExternalLink className="size-4"/>
         </a>;
       })}
+      <TelegramBotUsername ar={ar} />
       {result?.linked ? <div className="rounded-xl border border-border p-3 text-sm">
         <p className="flex items-center gap-2 font-bold"><CheckCircle2 className="size-4 text-emerald-600"/>{ar?"حساب التليگرام مربوط":"Telegram connected"} {result.telegramAccount?.username&&<span dir="ltr">@{result.telegramAccount.username}</span>}</p>
         <button type="button" className="mt-2 text-xs text-primary underline" disabled={linking||checking} onClick={()=>void prepare(true)}>{ar?"اربط حساباً آخر":"Link another account"}</button>
