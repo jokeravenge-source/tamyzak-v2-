@@ -6,6 +6,7 @@ import { colonyStage, GALAXY_BIOMES, GALAXY_PLOTS, GALAXY_ITEMS, GALAXY_SURVIVAL
 
 import { ColonyDashboard } from "./ColonyDashboard";
 import type { ColonyResources } from "./survival";
+import type { DecorMap } from "./shop";
 
 const PlanetScene = lazy(() => import("./PlanetScene"));
 const DIRECTIONS = [
@@ -44,7 +45,7 @@ function PlanetPlaceholder({ world, label }: { world: Pick<GalaxyPlanet, "biome"
   </div>;
 }
 
-export function PlanetExplorer({ world, language, caption, summary, selectedPlot = null, onPlot, className, resources }: {
+export function PlanetExplorer({ world, language, caption, summary, selectedPlot = null, onPlot, className, resources, decor, selectedDecorSlot, onDecorSlot }: {
   world: GalaxyPlanet;
   account: string;
   language: AppLanguage;
@@ -54,6 +55,9 @@ export function PlanetExplorer({ world, language, caption, summary, selectedPlot
   onPlot?: (plot: GalaxyPlot) => void;
   className?: string;
   resources?: ColonyResources;
+  decor?: DecorMap;
+  selectedDecorSlot?: number | null;
+  onDecorSlot?: (slot:number)=>void;
 }) {
   const t = labels[language];
   const biome = GALAXY_BIOMES[world.biome];
@@ -155,7 +159,7 @@ export function PlanetExplorer({ world, language, caption, summary, selectedPlot
     if (!current) return current;
     const radians = Math.PI / 180;
     const bearing = heading + Math.atan2(east, north);
-    const step = 4 * radians;
+    const step = 2.4 * radians;
     const lat = current.latitude * radians, lon = current.longitude * radians;
     const nextLat = Math.asin(Math.sin(lat) * Math.cos(step) + Math.cos(lat) * Math.sin(step) * Math.cos(bearing));
     const nextLon = lon + Math.atan2(Math.sin(bearing) * Math.sin(step) * Math.cos(lat), Math.cos(step) - Math.sin(lat) * Math.sin(nextLat));
@@ -232,7 +236,7 @@ export function PlanetExplorer({ world, language, caption, summary, selectedPlot
       className={`galaxy-viewport ${expanded ? "h-full w-full" : "h-[23rem] sm:h-[28rem] lg:h-[32rem]"} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-sky-300`}>
       <SceneBoundary fallback={fallback}>
         <Suspense fallback={<PlanetPlaceholder world={world} />}>
-          <PlanetScene world={world} language={language} buildingLevels={resources?.buildingLevels} location={location} avatar={null} reduceMotion={reduceMotion} heading={heading} pitch={pitch}
+          <PlanetScene world={world} language={language} buildingLevels={resources?.buildingLevels} decor={decor} selectedDecorSlot={selectedDecorSlot} onDecorSlot={walking ? undefined : onDecorSlot} location={location} avatar={null} reduceMotion={reduceMotion} heading={heading} pitch={pitch}
             selectedPlot={selectedPlot} onPlot={walking ? undefined : onPlot} fallback={fallback} />
         </Suspense>
       </SceneBoundary>
