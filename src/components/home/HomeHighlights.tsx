@@ -1,10 +1,8 @@
 import FeatureIcon3D from "@/components/ui/FeatureIcon3D";
 import HomeDailyReport from "./HomeDailyReport";
 import { useLayoutEffect, useRef, useState, type ReactElement } from "react";
-import { ChevronLeft, ChevronRight, Copy, Crown, Timer, Trophy, Zap } from "lucide-react";
-import { toast } from "sonner";
+import { ChevronLeft, ChevronRight, Crown, MessageCircle, Timer, Trophy, Zap } from "lucide-react";
 import type { AppLanguage } from "@/components/LanguageGate";
-import { copyText } from "@/lib/copyText";
 import { STUDENT_PREMIUM_PLANS } from "../../../supabase/functions/_shared/student-premium-plans";
 import "./homeCards.css";
 
@@ -23,7 +21,6 @@ function getTrackStart(track: HTMLElement) {
 }
 
 const promoClass = "home-illustrated-card group grid min-h-[8.5rem] grid-cols-[minmax(0,1fr)_37%] items-center gap-2 overflow-hidden rounded-[1.4rem] border px-3.5 py-3 text-start transition-colors focus-visible:!outline-offset-[-3px] sm:min-h-40 sm:gap-3 sm:px-5";
-const FRENCH_COURSE_TELEGRAM_USERNAME = "@xMoha19";
 
 function PromoContent({ art, title, description }: { art: ReactElement; title: string; description?: string }) {
   return (
@@ -51,7 +48,6 @@ export default function HomeHighlights({ language, onOpenPremium, pointsGuideTit
 }) {
   const isRTL = language === "ar";
   const trackRef = useRef<HTMLDivElement>(null);
-  const telegramUsernameRef = useRef<HTMLElement>(null);
   const [position, setPosition] = useState({ index: 0, count: onOpenExcellenceLeague ? 6 : 5 });
 
   useLayoutEffect(() => {
@@ -130,16 +126,6 @@ export default function HomeHighlights({ language, onOpenPremium, pointsGuideTit
   const currency = isRTL ? "د.ع" : "IQD";
   const frenchPrice = `${amount.format(100_000)} ${currency}`;
   const frenchOriginalPrice = amount.format(300_000);
-  const copyUsernameLabel = isRTL ? "نسخ المعرّف" : "Copy handle";
-
-  const copyTelegramUsername = async () => {
-    const copied = await copyText(FRENCH_COURSE_TELEGRAM_USERNAME, telegramUsernameRef.current);
-    if (!copied) {
-      toast.error(isRTL ? "انسخ المعرّف الظاهر بالكارت يدويًا" : "Select and copy the username on the card manually.");
-      return;
-    }
-    toast.success(isRTL ? "اننسخ المعرّف. ابحث عنه بتليغرام" : "Username copied. Search for it in Telegram.");
-  };
 
   return (
     <section className="mb-3 min-w-0" aria-labelledby="home-highlights-title">
@@ -155,37 +141,30 @@ export default function HomeHighlights({ language, onOpenPremium, pointsGuideTit
         role="group"
         aria-label={isRTL ? "عروض تميّزك" : "Tamayzak highlights"}
       >
-        <article
-          aria-labelledby="home-french-offer-title"
-          aria-describedby="home-french-offer-details"
+        <a
+          href="https://wa.me/9647748875111"
+          aria-labelledby="home-french-offer-title home-french-offer-action"
+          aria-describedby="home-french-offer-teacher home-french-offer-details home-french-offer-price"
           data-home-tone="french-offer"
           className={promoClass}
         >
           <span className="min-w-0">
             <span id="home-french-offer-title" className="block text-base font-black leading-tight">{frenchTitle}</span>
-            <span className="home-card-muted mt-1 block text-xs font-semibold leading-snug">{frenchTeacher}</span>
+            <span id="home-french-offer-teacher" className="home-card-muted mt-1 block text-xs font-semibold leading-snug">{frenchTeacher}</span>
             <span id="home-french-offer-details" className="home-card-muted mt-1 block text-[11px] leading-snug">
               {isRTL ? "منهج كامل · امتحان إلكتروني" : "Full syllabus · Online exam"}
             </span>
             <span className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 leading-tight">
-              <span className="whitespace-nowrap text-sm font-black">{frenchPrice}</span>
+              <span id="home-french-offer-price" className="whitespace-nowrap text-sm font-black">{frenchPrice}</span>
               <del className="text-[11px] font-semibold text-white/85">{frenchOriginalPrice}</del>
             </span>
-            <bdi ref={telegramUsernameRef} dir="ltr" className="mt-1.5 block w-fit select-all text-xs font-bold">{FRENCH_COURSE_TELEGRAM_USERNAME}</bdi>
+            <span id="home-french-offer-action" className="mt-1.5 flex items-center gap-1 text-xs font-bold">
+              <MessageCircle aria-hidden="true" className="size-3.5 shrink-0" />
+              {isRTL ? "تواصل على واتساب" : "Contact on WhatsApp"}
+            </span>
           </span>
-          <div className="mx-auto grid w-full max-w-32 justify-items-center gap-2">
-            <span className="w-12 sm:w-14"><FeatureIcon3D number={100} /></span>
-            <button
-              type="button"
-              onClick={() => void copyTelegramUsername()}
-              aria-label={`${copyUsernameLabel} ${FRENCH_COURSE_TELEGRAM_USERNAME}`}
-              className="inline-flex min-h-11 w-full items-center justify-center gap-1 rounded-xl border border-white/30 bg-white/10 px-1 py-2 text-[11px] font-bold leading-tight text-white hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:text-xs"
-            >
-              <Copy aria-hidden="true" className="size-3 shrink-0" />
-              {copyUsernameLabel}
-            </button>
-          </div>
-        </article>
+          <FeatureIcon3D number={100} />
+        </a>
         {onOpenExcellenceLeague && (
           <button type="button" data-home-tone="league" onClick={onOpenExcellenceLeague} className={promoClass} aria-label={isRTL ? "دوري المتميزين" : "Excellence League"}>
             <PromoContent art={<FeatureIcon3D icon={Trophy} />} title={isRTL ? "دوري المتميزين" : "Excellence League"} description={isRTL ? "كل ساعة دراسة ترفع ترتيب مدرستك" : "Every study hour lifts your school"} />
