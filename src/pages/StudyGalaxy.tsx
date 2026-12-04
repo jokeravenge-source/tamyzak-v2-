@@ -6,6 +6,8 @@ import { colonyStage, GALAXY_ITEMS, GALAXY_SURVIVAL, GALAXY_PLOTS, itemAtPlot, t
 import { getGalaxyWorld, type GalaxyPlacement, type GalaxyReward } from "@/features/galaxy/repository";
 import { PlanetExplorer } from "@/features/galaxy/PlanetExplorer";
 import { GalaxyDiscover, GalaxyGuestbookPanel, GalaxyVisitPanel } from "@/features/galaxy/GalaxySocial";
+import { colonyResources } from "@/features/galaxy/survival";
+import { ColonyDashboard } from "@/features/galaxy/ColonyDashboard";
 import "./StudyGalaxy.css";
 
 const GALAXY_TABS = [
@@ -53,7 +55,7 @@ function rewardRequirement(item: GalaxyReward, t: Labels, number: Intl.NumberFor
   return requirements.join(" · ") || t.starter;
 }
 
-function WorldBuilder({ account, language, onStudy }: StateProps & { account: string }) {
+function WorldBuilder({ account, language, onStudy, onTravel, onCommunicate }: StateProps & { account: string; onTravel: () => void; onCommunicate: () => void }) {
   const t = copy[language];
   const number = new Intl.NumberFormat(language === "ar" ? "ar-IQ" : "en");
   const queryClient = useQueryClient();
@@ -61,6 +63,7 @@ function WorldBuilder({ account, language, onStudy }: StateProps & { account: st
   const worldQuery = useQuery({ queryKey: key, queryFn: () => getGalaxyWorld(account), retry: false });
   const [selectedItem, setSelectedItem] = useState<GalaxyItem | null>(null);
   const [selectedPlot, setSelectedPlot] = useState<GalaxyPlot | null>(null);
+  const [showSurvey, setShowSurvey] = useState(false);
   const save = useMutation({
     mutationFn: (change: GalaxyPlacement) => getGalaxyWorld(account, change),
     onMutate: () => queryClient.cancelQueries({ queryKey: key }),
@@ -82,6 +85,7 @@ function WorldBuilder({ account, language, onStudy }: StateProps & { account: st
       </>}
   </div>;
 
+  const resources = colonyResources(world.studySeconds, world.placements);
   const collected = world.items.filter(item => item.unlocked).length;
   const buildings = Object.keys(world.placements).length;
   const nextStage = [1, 2, 5].find(threshold => buildings < threshold);
@@ -110,6 +114,7 @@ function WorldBuilder({ account, language, onStudy }: StateProps & { account: st
   return <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.65fr)_minmax(18rem,1fr)] lg:gap-5">
     <PlanetExplorer world={world} account={account} language={language} caption={t.world}
       selectedPlot={selectedPlot} onPlot={chooseSite} className="lg:col-start-1 lg:row-start-1"
+      resources={resources}
       summary={<p className="flex items-center gap-1.5 rounded-full border border-white/25 bg-slate-950/70 px-2.5 py-1.5 text-xs font-bold text-white">
         <Clock3 aria-hidden="true" className="size-3.5" />{number.format(Math.floor(world.studySeconds / 60))} {t.minutes}
       </p>} />
@@ -119,6 +124,8 @@ function WorldBuilder({ account, language, onStudy }: StateProps & { account: st
         <h2 id="galaxy-collection" className="flex items-center gap-2 text-lg font-black"><PackageOpen aria-hidden="true" className="size-5 text-primary" />{t.collection}</h2>
         <span className="min-w-0 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary"><bdi>{number.format(collected)} / {number.format(world.items.length)}</bdi> {t.earned}</span>
       </div>
+      <div className="mt-3"><ColonyDashboard state={resources} placements={world.placements} language={language} onTravel={onTravel} onCommunicate={onCommunicate} onSurvey={() => setShowSurvey(value => !value)} /></div>
+      {showSurvey && resources.active.telescope && <section className="mt-3 rounded-xl border border-sky-500/40 bg-background p-3"><h3 className="text-sm font-black">{language === "ar" ? "نتائج مسح المواقع" : "Site survey results"}</h3><p className="mt-1 text-xs text-muted-foreground">{language === "ar" ? "اختار موقعاً من نتائج المسح لتحديده على الكوكب." : "Select a surveyed site to highlight it on the planet."}</p><div className="mt-2 grid grid-cols-2 gap-2">{GALAXY_PLOTS.map(plot => {const id = itemAtPlot(world.placements, plot.id); return <button type="button" key={plot.id} onClick={() => chooseSite(plot.id)} className="rounded-lg border border-border p-2 text-start text-xs hover:bg-secondary"><bdi>{plot.id}</bdi> · {id ? GALAXY_ITEMS[id][language] : language === "ar" ? "متاح" : "Available"}<span className="mt-1 block text-[10px] text-muted-foreground" dir="ltr">{plot.latitude}°, {plot.longitude}°</span></button>;})}</div></section>}
       {nextStage && <div className="mt-3 rounded-xl border border-border bg-background p-2.5">
         <p className="flex flex-wrap items-center justify-between gap-1 text-xs font-bold">
           <span>{t.nextStage} · {colonyStage(nextStage)[language]}</span>
@@ -231,7 +238,7 @@ function GalaxyAccount({ account, language, onStudy }: StateProps & { account: s
         <Icon aria-hidden="true" className="size-4 shrink-0" />{label[language]}
       </button>)}
     </nav>
-    {tab === "world" ? <WorldBuilder account={account} language={language} onStudy={onStudy} /> :
+    {tab === "world" ? <WorldBuilder account={account} language={language} onStudy={onStudy} onTravel={() => { setVisiting(null); setTab("discover"); }} onCommunicate={() => setTab("guestbook")} /> :
       tab === "guestbook" ? <GalaxyGuestbookPanel account={account} language={language} /> :
         visiting ? <GalaxyVisitPanel key={visiting} account={account} language={language} target={visiting} onExit={() => setVisiting(null)} /> :
           <GalaxyDiscover account={account} language={language} onVisit={setVisiting} />}
