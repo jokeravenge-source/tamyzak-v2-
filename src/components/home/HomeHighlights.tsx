@@ -2,7 +2,6 @@ import FeatureIcon3D from "@/components/ui/FeatureIcon3D";
 import HomeDailyReport from "./HomeDailyReport";
 import { useLayoutEffect, useRef, useState, type ReactElement } from "react";
 import { ChevronLeft, ChevronRight, Crown, Timer, Trophy, Zap } from "lucide-react";
-import frenchCourseOffer from "@/assets/mirmaz-french-course-offer.webp";
 import type { AppLanguage } from "@/components/LanguageGate";
 import { STUDENT_PREMIUM_PLANS } from "../../../supabase/functions/_shared/student-premium-plans";
 import "./homeCards.css";
@@ -162,9 +161,7 @@ export default function HomeHighlights({ language, onOpenPremium, pointsGuideTit
               <del className="text-[11px] font-semibold text-white/85">{frenchOriginalPrice}</del>
             </span>
           </span>
-          <span className="home-french-offer-portrait relative mx-auto aspect-[3/4] w-full max-w-[5rem] overflow-hidden rounded-xl border border-white/25 shadow-sm">
-            <img src={frenchCourseOffer} alt="" width={1152} height={1536} />
-          </span>
+          <FeatureIcon3D number={100} />
         </a>
         {onOpenExcellenceLeague && (
           <button type="button" data-home-tone="league" onClick={onOpenExcellenceLeague} className={promoClass} aria-label={isRTL ? "دوري المتميزين" : "Excellence League"}>

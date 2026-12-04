@@ -152,6 +152,11 @@
   border: 0;
 }
 .home-card-art svg { filter: drop-shadow(1px 2px 1px var(--home-card-base, #1945A3)); }
+.home-card-art-number {
+  font-family: var(--font-display, inherit);
+  text-shadow: 0 1px var(--home-card-base, #1945A3), 0 2px var(--home-card-base, #1945A3),
+    0 4px 6px var(--home-card-shadow, #1945A366);
+}
 .home-plan-art { transform: perspective(240px) rotateX(13deg) rotateY(-12deg) rotateZ(-7deg); }
 .home-plan-track { background-color: var(--home-card-base, #05565B); }
 .home-plan-fill {
@@ -206,14 +211,4 @@
   --home-card-shadow: #30256866;
   --home-gradient-start: #31569A;
   --home-gradient-end: #302568;
-}
-
-/* Frame the portrait inside the supplied poster. The course and price stay live text. */
-.home-french-offer-portrait img {
-  position: absolute;
-  top: -106%;
-  left: -114%;
-  width: 379%;
-  max-width: none;
-  height: auto;
 }
