@@ -28,10 +28,11 @@ export function ColonyDashboard({ state, placements, language, onTravel, onCommu
       <div className="rounded-xl bg-black/20 p-2 text-xs"><p className="font-bold text-amber-200">{ar ? "طاقة متاحة" : "Spare power"}</p><p className="mt-1 font-black"><bdi>{n.format(state.remaining)} / {n.format(state.generation)}</bdi></p></div>
     </div>
     <p className="mt-2 text-xs text-sky-100">{ar ? "إمدادات الدراسة" : "Study supply credits"}: <bdi>{n.format(state.supply)}</bdi> · {ar ? "كل ١٥ دقيقة دراسة محفوظة = وحدة إمداد" : "1 credit per 15 saved study minutes"}</p>
+    {state.missionCredits > 0 && <p className="mt-1 text-xs text-amber-200">{ar ? "منها مكافآت المهمات: " : "Includes mission rewards: "}{n.format(state.missionCredits)}</p>}
     {!compact && <div className="mt-3 space-y-1.5">{(Object.keys(GALAXY_ITEMS) as (keyof typeof GALAXY_ITEMS)[]).map(id => {
       const item = GALAXY_ITEMS[id], Icon = item.icon;
       return <div key={id} className="flex items-center gap-2 rounded-lg bg-white/5 p-2 text-xs">
-        <Icon aria-hidden="true" className="size-4 shrink-0" style={{color: item.color}}/><span className="flex-1 font-semibold">{item[language]}</span>
+        <Icon aria-hidden="true" className="size-4 shrink-0" style={{color: item.color}}/><span className="flex-1 font-semibold">{item[language]} <span className="text-sky-200">Lv. {state.buildingLevels[id]}</span></span>
         <span className={state.active[id] ? "text-emerald-300" : placements[id] ? "text-amber-200" : "text-slate-300"}>{state.active[id] ? (ar ? "يعمل" : "Online") : placements[id] ? (ar ? "يحتاج طاقة" : "Needs power") : (ar ? "غير مبني" : "Not built")}</span>
         {POWER_COST[id] > 0 && <span className="text-amber-100"><bdi>{POWER_COST[id]}</bdi> W</span>}
       </div>;
