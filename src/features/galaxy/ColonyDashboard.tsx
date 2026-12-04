@@ -32,7 +32,7 @@ export function ColonyDashboard({ state, placements, language, onTravel, onCommu
     {!compact && <div className="mt-3 space-y-1.5">{(Object.keys(GALAXY_ITEMS) as (keyof typeof GALAXY_ITEMS)[]).map(id => {
       const item = GALAXY_ITEMS[id], Icon = item.icon;
       return <div key={id} className="flex items-center gap-2 rounded-lg bg-white/5 p-2 text-xs">
-        <Icon aria-hidden="true" className="size-4 shrink-0" style={{color: item.color}}/><span className="flex-1 font-semibold">{item[language]} <span className="text-sky-200">Lv. {state.buildingLevels[id]}</span></span>
+        <Icon aria-hidden="true" className="size-4 shrink-0" style={{color: item.color}}/><span className="flex-1 font-semibold">{item[language]} <span className="text-sky-200">Lv. {state.buildingLevels[id]}{(state.gearLevels[id]??1)>1 ? " · G"+state.gearLevels[id] : ""}</span></span>
         <span className={state.active[id] ? "text-emerald-300" : placements[id] ? "text-amber-200" : "text-slate-300"}>{state.active[id] ? (ar ? "يعمل" : "Online") : placements[id] ? (ar ? "يحتاج طاقة" : "Needs power") : (ar ? "غير مبني" : "Not built")}</span>
         {POWER_COST[id] > 0 && <span className="text-amber-100"><bdi>{POWER_COST[id]}</bdi> W</span>}
       </div>;
