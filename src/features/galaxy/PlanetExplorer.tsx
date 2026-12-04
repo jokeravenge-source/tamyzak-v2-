@@ -1,9 +1,7 @@
 import { Component, lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Footprints, Orbit } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
 import { useReducedMotion } from "framer-motion";
 import type { AppLanguage } from "@/components/LanguageGate";
-import { loadProfileCharacter } from "@/lib/profileCharacter";
 import { colonyStage, GALAXY_BIOMES, GALAXY_PLOTS, type GalaxyCoordinate, type GalaxyPlanet, type GalaxyPlot } from "./catalog";
 
 const PlanetScene = lazy(() => import("./PlanetScene"));
@@ -16,13 +14,13 @@ const DIRECTIONS = [
 const LETTERS: Record<string, string> = { w: "ArrowUp", a: "ArrowLeft", s: "ArrowDown", d: "ArrowRight" };
 const labels = {
   ar: {
-    land: "انزل على السطح", orbit: "ارجع للمدار", surface: "سطح الكوكب", explore: "استكشف سطح الكوكب",
-    aim: "اسحب حتى تدوّر · قرّب بإصبعين أو بعجلة الفأرة", walk: "امشِ بأسهم الشاشة أو لوحة المفاتيح",
+    land: "ادخل منظور POV", orbit: "ارجع للمدار", surface: "منظور الشخص الأول · POV", explore: "استكشف سطح الكوكب",
+    aim: "اسحب حتى تدوّر · قرّب بإصبعين أو بعجلة الفأرة", walk: "اسحب حتى تنظر حولك · الأسهم للمشي",
     fallback: "العرض الثلاثي الأبعاد يحتاج متصفح يدعمه.", direction: "أزرار المشي",
   },
   en: {
-    land: "Land on the surface", orbit: "Return to orbit", surface: "Planet surface", explore: "Explore the planet surface",
-    aim: "Drag to orbit · Pinch or scroll to zoom", walk: "Use the direction buttons or keyboard arrows",
+    land: "Enter POV", orbit: "Return to orbit", surface: "First-person view · POV", explore: "Explore the planet surface",
+    aim: "Drag to orbit · Pinch or scroll to zoom", walk: "Drag to look around · arrows to walk",
     fallback: "The 3D view requires a compatible browser.", direction: "Walking controls",
   },
 };
@@ -43,7 +41,7 @@ function PlanetPlaceholder({ world, label }: { world: Pick<GalaxyPlanet, "biome"
   </div>;
 }
 
-export function PlanetExplorer({ world, account, language, caption, summary, selectedPlot = null, onPlot, className }: {
+export function PlanetExplorer({ world, language, caption, summary, selectedPlot = null, onPlot, className }: {
   world: GalaxyPlanet;
   account: string;
   language: AppLanguage;
@@ -59,21 +57,26 @@ export function PlanetExplorer({ world, account, language, caption, summary, sel
   const [location, setLocation] = useState<GalaxyCoordinate | null>(null);
   const walking = location !== null;
   const reduceMotion = useReducedMotion() ?? false;
-  const { data: avatar = null } = useQuery({
-    queryKey: ["galaxy-explorer-avatar", account],
-    queryFn: () => loadProfileCharacter(account),
-    enabled: walking,
-    staleTime: 60_000,
-    retry: false,
-  });
+  const [heading, setHeading] = useState(0);
+  const [pitch, setPitch] = useState(-.09);
+  const drag = useRef<{ id: number; x: number; y: number } | null>(null);
   useEffect(() => {
     if (walking) scene.current?.focus({ preventScroll: true });
   }, [walking]);
 
-  const walk = (north: number, east: number) => setLocation(current => current && ({
-    latitude: Math.max(-65, Math.min(65, current.latitude + north * 7)),
-    longitude: ((current.longitude + east * 8 + 540) % 360) - 180,
-  }));
+  const walk = (north: number, east: number) => setLocation(current => {
+    if (!current) return current;
+    const radians = Math.PI / 180;
+    const bearing = heading + Math.atan2(east, north);
+    const step = 4 * radians;
+    const lat = current.latitude * radians, lon = current.longitude * radians;
+    const nextLat = Math.asin(Math.sin(lat) * Math.cos(step) + Math.cos(lat) * Math.sin(step) * Math.cos(bearing));
+    const nextLon = lon + Math.atan2(Math.sin(bearing) * Math.sin(step) * Math.cos(lat), Math.cos(step) - Math.sin(lat) * Math.sin(nextLat));
+    return {
+      latitude: Math.max(-65, Math.min(65, nextLat / radians)),
+      longitude: ((nextLon / radians + 540) % 360) - 180,
+    };
+  });
   const moveWithKeys = (event: KeyboardEvent) => {
     const key = LETTERS[event.key.toLowerCase()] ?? event.key;
     const direction = DIRECTIONS.find(item => item.key === key);
@@ -81,8 +84,14 @@ export function PlanetExplorer({ world, account, language, caption, summary, sel
     event.preventDefault();
     walk(direction.north, direction.east);
   };
-  const toggleSurface = () => setLocation(walking ? null
-    : GALAXY_PLOTS.find(plot => plot.id === world.placements.beacon) ?? { latitude: 12, longitude: 0 });
+  const toggleSurface = () => {
+    drag.current = null;
+    if (walking) { setLocation(null); return; }
+    setHeading(0);
+    setPitch(-.09);
+    const landing = GALAXY_PLOTS.find(plot => plot.id === world.placements.beacon);
+    setLocation(landing ? { latitude: landing.latitude - 9, longitude: landing.longitude } : { latitude: 12, longitude: 0 });
+  };
 
   const fallback = <PlanetPlaceholder world={world} label={t.fallback} />;
   return <section className={`galaxy-stage relative isolate min-w-0 overflow-hidden rounded-[1.65rem] border ${className ?? ""}`}
@@ -98,10 +107,26 @@ export function PlanetExplorer({ world, account, language, caption, summary, sel
 
     <div ref={scene} tabIndex={walking ? 0 : undefined} role={walking ? "group" : undefined}
       aria-label={walking ? t.explore : undefined} onKeyDown={moveWithKeys}
+      onPointerDown={event => {
+        if (!walking || !event.isPrimary || event.button !== 0) return;
+        drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }}
+      onPointerMove={event => {
+        const previous = drag.current;
+        if (!walking || !previous || previous.id !== event.pointerId) return;
+        const dx = event.clientX - previous.x, dy = event.clientY - previous.y;
+        drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+        setHeading(value => (value - dx * .006) % (Math.PI * 2));
+        setPitch(value => Math.max(-1.1, Math.min(1.1, value + dy * .005)));
+      }}
+      onPointerUp={() => { drag.current = null; }}
+      onPointerCancel={() => { drag.current = null; }}
+      onLostPointerCapture={() => { drag.current = null; }}
       className="galaxy-viewport h-[23rem] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-sky-300 sm:h-[28rem] lg:h-[32rem]">
       <SceneBoundary fallback={fallback}>
         <Suspense fallback={<PlanetPlaceholder world={world} />}>
-          <PlanetScene world={world} location={location} avatar={avatar} reduceMotion={reduceMotion}
+          <PlanetScene world={world} location={location} avatar={null} reduceMotion={reduceMotion} heading={heading} pitch={pitch}
             selectedPlot={selectedPlot} onPlot={walking ? undefined : onPlot} fallback={fallback} />
         </Suspense>
       </SceneBoundary>
@@ -113,11 +138,11 @@ export function PlanetExplorer({ world, account, language, caption, summary, sel
           {walking ? <Orbit aria-hidden="true" className="size-4" /> : <Footprints aria-hidden="true" className="size-4" />}
           {walking ? t.orbit : t.land}
         </button>
-        <p className="hidden rounded-md bg-[#080f26]/90 px-2 py-1 text-[11px] font-semibold text-slate-100 sm:block">{walking ? t.walk : t.aim}</p>
+        <p className={`${walking ? "block max-w-[10rem] sm:max-w-none" : "hidden sm:block"} rounded-md bg-[#080f26]/90 px-2 py-1 text-[11px] font-semibold text-slate-100`}>{walking ? t.walk : t.aim}</p>
       </div>
       {walking && <div role="group" aria-label={t.direction} dir="ltr" className="grid grid-cols-3 gap-1.5">
         {DIRECTIONS.map(({ icon: Icon, key, north, east, position, ...text }) =>
-          <button key={key} type="button" aria-label={text[language]} onClick={() => walk(north, east)}
+          <button key={key} type="button" aria-label={text[language]} onClick={() => { walk(north, east); scene.current?.focus({ preventScroll: true }); }}
             className={`galaxy-walk-button grid size-11 place-items-center rounded-xl ${position}`}><Icon aria-hidden="true" className="size-5" /></button>)}
       </div>}
     </div>
