@@ -1,0 +1,12 @@
+import type { DecorPiece } from "./shop";
+const green="#3bca83";
+export function DecorStructure({piece}:{piece:DecorPiece}){
+  return <group rotation={[0,piece.rotation*Math.PI/2,0]}>
+    {piece.item==="garden"&&<><mesh position={[0,.035,0]}><cylinderGeometry args={[.22,.23,.05,24]}/><meshStandardMaterial color="#376c4b"/></mesh>{[-.12,0,.12].map((x,i)=><group key={x} position={[x,.07,i===1?-.05:.04]}><mesh><cylinderGeometry args={[.012,.018,.09,8]}/><meshStandardMaterial color="#775a47"/></mesh><mesh position={[0,.08,0]}><sphereGeometry args={[.055,12,10]}/><meshStandardMaterial color={i===1?"#f0b9ff":green}/></mesh></group>)}</>}
+    {piece.item==="road"&&<><mesh position={[0,.028,0]}><boxGeometry args={[.20,.04,.46]}/><meshStandardMaterial color="#354359"/></mesh>{[-.14,0,.14].map(z=><mesh key={z} position={[0,.052,z]}><boxGeometry args={[.014,.005,.055]}/><meshBasicMaterial color="#f4da91"/></mesh>)}</>}
+    {piece.item==="lamp"&&<><mesh position={[0,.12,0]}><cylinderGeometry args={[.018,.029,.24,12]}/><meshStandardMaterial color="#899cbd" metalness={.4}/></mesh><mesh position={[0,.25,0]}><sphereGeometry args={[.055,16,12]}/><meshStandardMaterial color="#fff2a5" emissive="#ffc84d" emissiveIntensity={1.6}/></mesh></>}
+    {piece.item==="tree"&&<><mesh position={[0,.1,0]}><cylinderGeometry args={[.022,.035,.2,10]}/><meshStandardMaterial color="#87634b"/></mesh>{[.16,.23,.30].map((y,i)=><mesh key={y} position={[0,y,0]}><coneGeometry args={[.13-i*.03,.18,12]}/><meshStandardMaterial color={i%2?"#70dfa0":"#2aa96f"}/></mesh>)}</>}
+    {piece.item==="tower"&&<><mesh position={[0,.19,0]}><boxGeometry args={[.18,.36,.18]}/><meshStandardMaterial color="#778bb5" metalness={.3}/></mesh>{[.1,.18,.26,.34].map(y=><mesh key={y} position={[0,y,.092]}><boxGeometry args={[.13,.035,.006]}/><meshStandardMaterial color="#9bdcff" emissive="#67a7ef" emissiveIntensity={.7}/></mesh>)}<mesh position={[0,.39,0]}><coneGeometry args={[.09,.12,8]}/><meshStandardMaterial color="#d5b4ff"/></mesh></>}
+    {piece.item==="plaza"&&<><mesh position={[0,.03,0]}><cylinderGeometry args={[.24,.25,.05,8]}/><meshStandardMaterial color="#9baacc"/></mesh><mesh position={[0,.07,0]}><cylinderGeometry args={[.12,.13,.05,24]}/><meshStandardMaterial color="#3c93d4" emissive="#3b82f6" emissiveIntensity={.3}/></mesh><mesh position={[0,.15,0]}><octahedronGeometry args={[.06]}/><meshStandardMaterial color="#b9edff" emissive="#7ad8ff" emissiveIntensity={.5}/></mesh></>}
+  </group>;
+}
