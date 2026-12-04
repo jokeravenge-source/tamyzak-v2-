@@ -2,6 +2,7 @@ import type { TelegramGatewayResult } from "./telegram-gateway.ts";
 
 export type TelegramSourceMessage = { telegram_user_id: number; message_id: number };
 export type TelegramDelivery = { telegram_user_id: number; message_id: number | null };
+type TelegramRecipient = { user_id: string; telegram_user_id: number };
 
 type TelegramRequest = { method: string; body: Record<string, unknown> };
 
@@ -39,6 +40,25 @@ export function summarizeTelegramDelivery(eligible: ReadonlySet<number>, recorde
     else unconfirmed++;
   }
   return { total: eligible.size, delivered, unconfirmed, remaining: eligible.size - delivered - unconfirmed };
+}
+
+export function getTelegramResumePage(
+  rows: readonly TelegramRecipient[],
+  recorded: ReadonlySet<number>,
+  limit: number,
+  fullPage: boolean,
+) {
+  const pending = new Set<number>();
+  let lastScanned = null;
+  for (const row of rows) {
+    const id = Number(row.telegram_user_id);
+    if (id && !recorded.has(id) && !pending.has(id)) {
+      if (pending.size >= limit) return { pending: [...pending], nextCursor: lastScanned };
+      pending.add(id);
+    }
+    lastScanned = row.user_id;
+  }
+  return { pending: [...pending], nextCursor: fullPage ? lastScanned : null };
 }
 
 export function telegramErrorCode(result: TelegramGatewayResult) {
@@ -99,5 +119,9 @@ export function createTelegramBroadcastSender(
     throw new Error("Telegram retry limit exhausted");
   };
 
-  return { dispatch, isPaused: () => paused };
+  return {
+    dispatch,
+    isPaused: () => paused,
+    retryAfterMs: () => Math.max(0, nextSendAt - now()),
+  };
 }

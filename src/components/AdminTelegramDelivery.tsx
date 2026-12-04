@@ -1,15 +1,26 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Loader2, RefreshCw, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 
 type DeliveryCounts = { total: number; delivered: number; remaining: number; unconfirmed: number };
-type ResumeResult = { sent: number; failed: number; continuing: boolean; paused: boolean; source_unavailable: boolean };
+type ResumeResult = {
+  sent: number;
+  unavailable: number;
+  paused: boolean;
+  source_unavailable: boolean;
+  next_cursor: string | null;
+  retry_after_ms: number;
+};
 type DeliveryAction = "status" | "resume";
 
-async function telegramDelivery<T>(notificationId: string, action: DeliveryAction): Promise<T> {
+async function telegramDelivery<T>(
+  notificationId: string,
+  action: "status" | "resume_batch",
+  cursor: string | null = null,
+): Promise<T> {
   const { data, error } = await supabase.functions.invoke<T>("telegram-notify", {
-    body: { action, notification_id: notificationId },
+    body: { action, notification_id: notificationId, cursor },
   });
   if (error) {
     const response = error.context;
@@ -25,6 +36,13 @@ export default function AdminTelegramDelivery({ notificationId }: { notification
   const [working, setWorking] = useState<DeliveryAction | null>(null);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const resumeCursor = useRef<string | null>(null);
+  const active = useRef(false);
+
+  useEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
 
   const run = async (action: DeliveryAction) => {
     setWorking(action);
@@ -32,12 +50,36 @@ export default function AdminTelegramDelivery({ notificationId }: { notification
     setNotice("");
     try {
       if (action === "resume") {
-        const result = await telegramDelivery<ResumeResult>(notificationId, "resume");
-        if (result.source_unavailable) setNotice("Telegram could not copy the original message.");
-        else if (result.paused) setNotice("Sending paused. Refresh delivery before resuming.");
-        else if (result.continuing) setNotice("More batches scheduled. Refresh delivery for the latest count.");
-        else setNotice(`Telegram delivered ${result.sent} in this batch${result.failed ? ` · ${result.failed} failed` : ""}.`);
+        let accepted = 0;
+        let unavailable = 0;
+        let pauses = 0;
+        while (active.current) {
+          const result = await telegramDelivery<ResumeResult>(notificationId, "resume_batch", resumeCursor.current);
+          if (!active.current) return;
+          accepted += result.sent;
+          unavailable += result.unavailable;
+          const progress = `Telegram accepted ${accepted.toLocaleString()} in this run${unavailable ? ` · ${unavailable.toLocaleString()} chats unavailable` : ""}.`;
+          if (result.source_unavailable) {
+            setNotice(`${progress} Telegram could not copy the original message.`);
+            break;
+          }
+          if (result.paused) {
+            const waitMs = Math.max(1000, result.retry_after_ms);
+            if (++pauses > 3 || waitMs > 120_000) {
+              setNotice(`${progress} Telegram paused sending. Resume to continue.`);
+              break;
+            }
+            setNotice(`${progress} Waiting ${Math.ceil(waitMs / 1000)} seconds to continue.`);
+            await new Promise(resolve => setTimeout(resolve, waitMs));
+            continue;
+          }
+          pauses = 0;
+          resumeCursor.current = result.next_cursor;
+          setNotice(result.next_cursor ? `${progress} Sending…` : progress);
+          if (!result.next_cursor) break;
+        }
       }
+      if (!active.current) return;
       setCounts(await telegramDelivery<DeliveryCounts>(notificationId, "status"));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Telegram delivery is unavailable.");

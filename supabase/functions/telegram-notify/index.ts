@@ -3,11 +3,12 @@ import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supa
 import { corsHeaders } from "../_shared/cors.ts";
 import { callTelegramGateway } from "../_shared/telegram-gateway.ts";
 import {
-  createTelegramBroadcastSender, summarizeTelegramDelivery, telegramBroadcastRequest,
-  telegramCopySourceMissing, telegramDeliveryUnconfirmed, type TelegramDelivery, type TelegramSourceMessage,
+  createTelegramBroadcastSender, getTelegramResumePage, summarizeTelegramDelivery, telegramBroadcastRequest,
+  telegramCopySourceMissing, telegramDeliveryUnconfirmed, telegramErrorCode, type TelegramDelivery, type TelegramSourceMessage,
 } from "../_shared/telegram-broadcast.ts";
 
 const BATCH_SIZE = 100;
+const RESUME_SEND_LIMIT = 24;
 const CONCURRENCY = 8;
 const MAX_HOPS = 123;
 const STATUS_PAGE_SIZE = 500;
@@ -15,7 +16,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function recipientQuery(admin: SupabaseClient, count?: "exact") {
   return admin.from("telegram_verifications")
-    .select("telegram_user_id", { count })
+    .select("telegram_user_id,user_id", { count })
     .eq("verified", true)
     .not("telegram_user_id", "is", null)
     .order("user_id", { ascending: true });
@@ -77,7 +78,12 @@ Deno.serve(async (req) => {
     }
 
     const body = await req.json().catch(() => ({}));
-    const savedNotification = body.action === "status" || body.action === "resume";
+    const resumeBatch = body.action === "resume_batch";
+    const savedNotification = resumeBatch || body.action === "status" || body.action === "resume";
+    const resumeCursor = resumeBatch ? body.cursor ?? null : null;
+    if (resumeCursor !== null && (typeof resumeCursor !== "string" || !UUID.test(resumeCursor))) {
+      return json({ error: "Invalid Telegram delivery cursor." }, 400);
+    }
     let notificationKey = body.notification_key ? String(body.notification_key).slice(0, 200) : null;
     let link = body.link ? String(body.link).slice(0, 500) : null;
     let sources: TelegramSourceMessage[] = [];
@@ -115,7 +121,10 @@ Deno.serve(async (req) => {
     const hop = isInternal ? Math.max(0, Math.floor(Number(body.hop ?? 0)) || 0) : 0;
     if (!sources.length && !title && !text) return json({ error: "empty_message" }, 400);
 
-    let query = recipientQuery(admin, offset === 0 ? "exact" : undefined).range(offset, offset + BATCH_SIZE - 1);
+    let query = resumeBatch
+      ? recipientQuery(admin).limit(BATCH_SIZE)
+      : recipientQuery(admin, offset === 0 ? "exact" : undefined).range(offset, offset + BATCH_SIZE - 1);
+    if (resumeCursor !== null) query = query.gt("user_id", resumeCursor);
     if (audience === "user") {
       if (!targetUserId) return json({ error: "missing_target_user" }, 400);
       query = query.eq("user_id", targetUserId);
@@ -133,9 +142,10 @@ Deno.serve(async (req) => {
       if (error) throw error;
       recorded = new Set((data ?? []).map(row => Number(row.telegram_user_id)));
     }
-    const pending = ids.filter(id => !recorded.has(id));
+    const page = resumeBatch ? getTelegramResumePage(rows ?? [], recorded, RESUME_SEND_LIMIT, rows?.length === BATCH_SIZE) : null;
+    const pending = page?.pending ?? ids.filter(id => !recorded.has(id));
     const sender = createTelegramBroadcastSender(callTelegramGateway);
-    let sent = 0, failed = 0, skipped = recorded.size, unconfirmed = 0, cursor = 0, sourceIndex = 0;
+    let sent = 0, failed = 0, skipped = recorded.size, unconfirmed = 0, unavailable = 0, cursor = 0, sourceIndex = 0;
     const sourceUnavailable = () => sources.length > 0 && sourceIndex >= sources.length;
 
     const send = async (chatId: number) => {
@@ -179,6 +189,8 @@ Deno.serve(async (req) => {
           unconfirmed++;
         } else {
           failed++;
+          const code = telegramErrorCode(response);
+          if (code === 403 || (code === 400 && /chat not found/i.test(response.error ?? ""))) unavailable++;
           if (deliveryId) {
             const { error } = await admin.from("telegram_notifications_sent").delete().eq("id", deliveryId);
             if (error) unconfirmed++;
@@ -188,7 +200,7 @@ Deno.serve(async (req) => {
     };
     await Promise.all(Array.from({ length: CONCURRENCY }, worker));
 
-    const hasMore = audience === "all" && (rows?.length ?? 0) === BATCH_SIZE && hop < MAX_HOPS && !sender.isPaused() && !sourceUnavailable();
+    const hasMore = !resumeBatch && audience === "all" && (rows?.length ?? 0) === BATCH_SIZE && hop < MAX_HOPS && !sender.isPaused() && !sourceUnavailable();
     if (hasMore) {
       const next = fetch(`${SUPABASE_URL}/functions/v1/telegram-notify`, {
         method: "POST",
@@ -207,6 +219,11 @@ Deno.serve(async (req) => {
     return json({
       sent, failed, skipped, unconfirmed, total: count ?? rows?.length ?? 0,
       continuing: hasMore, paused: sender.isPaused(), source_unavailable: sourceUnavailable(),
+      ...(page && {
+        next_cursor: sender.isPaused() ? resumeCursor : page.nextCursor,
+        retry_after_ms: sender.retryAfterMs(),
+        unavailable,
+      }),
     });
   } catch (e) {
     return json({ error: e instanceof Error ? e.message : String(e) }, 500);

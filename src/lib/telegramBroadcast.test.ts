@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   createTelegramBroadcastSender,
+  getTelegramResumePage,
   summarizeTelegramDelivery,
   telegramBroadcastRequest,
   telegramCopySourceMissing,
@@ -23,6 +24,17 @@ describe("Telegram notification delivery", () => {
       { telegram_user_id: 2101, message_id: null },
       { telegram_user_id: 3000, message_id: 2 },
     ])).toEqual({ total: 2800, delivered: 2100, unconfirmed: 1, remaining: 699 });
+  });
+
+  it("continues scanning after prior receipts and repeated Telegram accounts without skipping new recipients", () => {
+    const rows = [1, 2, 3, 3, 4, 5].map((telegram_user_id, index) => ({
+      user_id: String(index + 1),
+      telegram_user_id,
+    }));
+    const recorded = new Set([1, 2]);
+    expect(getTelegramResumePage(rows, recorded, 1, true)).toEqual({ pending: [3], nextCursor: "4" });
+    expect(getTelegramResumePage(rows.slice(4), recorded, 2, false)).toEqual({ pending: [4, 5], nextCursor: null });
+    expect(getTelegramResumePage(rows.slice(0, 2), recorded, 2, true)).toEqual({ pending: [], nextCursor: "2" });
   });
 
   it("copies the original message with its attachment and the saved destination link", () => {
@@ -57,6 +69,7 @@ describe("Telegram notification delivery", () => {
     const batch = createTelegramBroadcastSender(send);
     await expect(batch.dispatch(message)).resolves.toEqual(limited);
     expect(batch.isPaused()).toBe(true);
+    expect(batch.retryAfterMs()).toBeGreaterThan(59_000);
     await expect(batch.dispatch(message)).resolves.toMatchObject({ error: "batch_paused" });
     expect(send).toHaveBeenCalledOnce();
   });
