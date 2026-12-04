@@ -4,6 +4,9 @@ import { useReducedMotion } from "framer-motion";
 import type { AppLanguage } from "@/components/LanguageGate";
 import { colonyStage, GALAXY_BIOMES, GALAXY_PLOTS, GALAXY_ITEMS, GALAXY_SURVIVAL, itemAtPlot, type GalaxyCoordinate, type GalaxyPlanet, type GalaxyPlot } from "./catalog";
 
+import { ColonyDashboard } from "./ColonyDashboard";
+import type { ColonyResources } from "./survival";
+
 const PlanetScene = lazy(() => import("./PlanetScene"));
 const DIRECTIONS = [
   { key: "ArrowUp", icon: ArrowUp, north: 1, east: 0, ar: "امشِ للأعلى", en: "Walk up", position: "col-start-2 row-start-1" },
@@ -41,7 +44,7 @@ function PlanetPlaceholder({ world, label }: { world: Pick<GalaxyPlanet, "biome"
   </div>;
 }
 
-export function PlanetExplorer({ world, language, caption, summary, selectedPlot = null, onPlot, className }: {
+export function PlanetExplorer({ world, language, caption, summary, selectedPlot = null, onPlot, className, resources }: {
   world: GalaxyPlanet;
   account: string;
   language: AppLanguage;
@@ -50,6 +53,7 @@ export function PlanetExplorer({ world, language, caption, summary, selectedPlot
   selectedPlot?: GalaxyPlot | null;
   onPlot?: (plot: GalaxyPlot) => void;
   className?: string;
+  resources?: ColonyResources;
 }) {
   const t = labels[language];
   const biome = GALAXY_BIOMES[world.biome];
@@ -237,11 +241,20 @@ export function PlanetExplorer({ world, language, caption, summary, selectedPlot
     {expanded && showGuide && <aside className="absolute inset-x-3 top-28 z-20 max-h-[45dvh] overflow-y-auto rounded-2xl border border-sky-300/30 bg-[#09162a]/95 p-3 text-white shadow-xl sm:inset-x-auto sm:end-5 sm:w-80">
       <h3 className="mb-2 font-black">{language === "ar" ? "دليل البقاء والمواقع" : "Survival & site guide"}</h3>
       <div className="mb-3 flex flex-wrap gap-3 text-xs"><span className="flex items-center gap-1 text-emerald-300"><Check className="size-4"/>{language === "ar" ? "مبني / مفتوح" : "Built / unlocked"}</span><span className="flex items-center gap-1 text-sky-300"><MapPin className="size-4"/>{language === "ar" ? "متاح للبناء" : "Available site"}</span></div>
+      {resources && <div className="mb-3"><ColonyDashboard state={resources} placements={world.placements} language={language} compact /></div>}
+      {resources?.active.beacon && <button type="button" onClick={() => {
+        const site = GALAXY_PLOTS.find(plot => plot.id === world.placements.beacon);
+        if (!site) return;
+        stopWalking(); setHeading(0); setPitch(-.09); setLocation({latitude: site.latitude - 9, longitude: site.longitude}); setShowGuide(false);
+      }} className="mb-3 flex min-h-10 w-full items-center gap-2 rounded-xl border border-emerald-300/30 bg-emerald-400/10 px-3 text-xs font-bold"><MapPin className="size-4"/>{language === "ar" ? "العودة إلى منارة الهبوط" : "Return to landing beacon"}</button>}
       <div className="space-y-2">{GALAXY_PLOTS.map(plot => {
         const id = itemAtPlot(world.placements, plot.id);
-        if (!id) return <p key={plot.id} className="text-xs text-sky-200">＋ {language === "ar" ? "موقع متاح" : "Available site"} {plot.id}</p>;
+        const travel = resources?.active.shuttle ? <button type="button" onClick={() => {
+          stopWalking(); setHeading(0); setPitch(-.09); setLocation({latitude: plot.latitude - 9, longitude: plot.longitude}); setShowGuide(false);
+        }} className="mt-2 rounded-lg border border-sky-300/40 bg-sky-400/10 px-2 py-1.5 text-xs font-bold">{language === "ar" ? "انتقل بالمكوك" : "Travel by shuttle"}</button> : null;
+        if (!id) return <div key={plot.id} className="rounded-lg bg-white/5 p-2 text-xs text-sky-200">＋ {language === "ar" ? "موقع متاح" : "Available site"} {plot.id}<div>{travel}</div></div>;
         const item = GALAXY_ITEMS[id], info = GALAXY_SURVIVAL[id][language], Icon = item.icon;
-        return <article key={plot.id} className="rounded-xl border border-emerald-400/30 bg-white/5 p-2.5"><h4 className="flex items-center gap-2 text-sm font-bold"><Icon className="size-5" style={{color: item.color}}/>{item[language]} · {plot.id}</h4><p className="mt-1 text-xs font-bold text-emerald-300">{info.role}</p><p className="mt-1 text-xs leading-relaxed text-slate-200">{info.importance}</p></article>;
+        return <article key={plot.id} className="rounded-xl border border-emerald-400/30 bg-white/5 p-2.5"><h4 className="flex items-center gap-2 text-sm font-bold"><Icon className="size-5" style={{color: item.color}}/>{item[language]} · {plot.id}</h4><p className="mt-1 text-xs font-bold text-emerald-300">{info.role}</p><p className="mt-1 text-xs leading-relaxed text-slate-200">{info.importance}</p>{resources && <p className={`mt-1 text-xs ${resources.active[id] ? "text-emerald-300" : "text-amber-200"}`}>{resources.active[id] ? (language === "ar" ? "يعمل" : "Online") : (language === "ar" ? "يحتاج طاقة" : "Needs power")}</p>}{travel}</article>;
       })}</div>
     </aside>}
     <div className="galaxy-world-controls absolute inset-x-3 bottom-3 z-10 flex items-end justify-between gap-2 sm:inset-x-5 sm:bottom-4" style={expanded ? { bottom: "max(1rem, env(safe-area-inset-bottom))" } : undefined}>
