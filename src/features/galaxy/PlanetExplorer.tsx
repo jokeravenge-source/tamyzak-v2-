@@ -232,7 +232,7 @@ export function PlanetExplorer({ world, language, caption, summary, selectedPlot
       className={`galaxy-viewport ${expanded ? "h-full w-full" : "h-[23rem] sm:h-[28rem] lg:h-[32rem]"} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-sky-300`}>
       <SceneBoundary fallback={fallback}>
         <Suspense fallback={<PlanetPlaceholder world={world} />}>
-          <PlanetScene world={world} language={language} location={location} avatar={null} reduceMotion={reduceMotion} heading={heading} pitch={pitch}
+          <PlanetScene world={world} language={language} buildingLevels={resources?.buildingLevels} location={location} avatar={null} reduceMotion={reduceMotion} heading={heading} pitch={pitch}
             selectedPlot={selectedPlot} onPlot={walking ? undefined : onPlot} fallback={fallback} />
         </Suspense>
       </SceneBoundary>
