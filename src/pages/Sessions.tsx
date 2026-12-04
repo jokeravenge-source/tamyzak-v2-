@@ -33,6 +33,7 @@ import { pushTodos, pullTodos } from "@/lib/todosSync";
 import { notifyStudyTimerChanged } from "@/hooks/useStudyTimerPresence";
 import { OPEN_FLOATING_STUDY_TIMER } from "@/components/FloatingStudyTimer";
 import { registerFloatingTimerControl } from "@/lib/floatingTimerControl";
+import { notifyCompanionSessionSaved } from "@/lib/studyCompanion";
 import { useSessionStudyStatus } from "@/hooks/useStudyStatus";
 import { TripApp } from "@/features/trip/TripApp";
 import type { CharacterTraits, Gender } from "@/components/CharacterAvatar";
@@ -1190,6 +1191,7 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
     setRestRemaining(0);
     lastPhaseSwitchRef.current = -1;
     loadBoard(subject);
+    if (insertedId) notifyCompanionSessionSaved(userId, durationSeconds);
     setTimeout(() => { savingRef.current = false; }, 500);
   };
 

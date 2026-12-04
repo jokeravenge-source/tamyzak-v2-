@@ -13,6 +13,7 @@ import NotFound from "./pages/NotFound.tsx";
 import { useState, useCallback, Suspense } from "react";
 
 import { AppLanguage, LanguageGate, LANGUAGE_STORAGE_KEY } from "./components/LanguageGate";
+import { OPEN_COMPANION_REVIEW } from "./lib/studyCompanion";
 import { markUsageIntroAnswered } from "./lib/usageIntro";
 import Subjects, {
   BIOLOGY_FLASHCARD_TEACHER_STORAGE_KEY,
@@ -247,7 +248,7 @@ const McqBankDeepLink = () => {
     return () => { active = false; listener.subscription.unsubscribe(); };
   }, []);
   const content = <QueryClientProvider client={queryClient}><StudyRoomActivityProvider user={!checking && authed ? userId : null} language={language}><TooltipProvider><Suspense fallback={null}>
-    {checking ? null : authed ? <McqBank language={language} onBack={() => { window.location.href = "/"; }} /> : <Auth onAuthed={() => setAuthed(true)} />}
+    {checking ? null : authed ? <McqBank language={language} userId={userId} onBack={() => { window.location.href = "/"; }} /> : <Auth onAuthed={() => setAuthed(true)} />}
     {!checking && authed && userId && <StudentCharacter key={userId} userId={userId} language={language} visible />}
   </Suspense></TooltipProvider></StudyRoomActivityProvider></QueryClientProvider>;
   return authed ? <TelegramChannelGate userId={userId} language={language}>{content}</TelegramChannelGate> : content;
@@ -508,6 +509,7 @@ const App = () => {
 };
 
 const StudentApp = () => {
+  const [companionHome, setCompanionHome] = useState(false);
   const nadiaMinisterialRouteMatch = getNadiaMinisterialRouteMatch();
   const isNadiaMinisterialRoute = nadiaMinisterialRouteMatch !== null;
   const nadiaMinisterialInitialChapter = nadiaMinisterialRouteMatch?.[1]
@@ -1167,7 +1169,10 @@ const StudentApp = () => {
         <Suspense fallback={null}>
           <StudentCharacter key={userId} userId={userId} language={language}
             visible={!mutamayizOpen && !["studyRace", "mutamayiz", "companion", "psych", "subjectTutor", "paperReview"].includes(menuChoice ?? "")}
-            onNeedHelp={() => setMutamayizOpen(true)} />
+            onNeedHelp={() => setMutamayizOpen(true)}
+            onReview={companionHome && (!menuChoice || menuChoice === "basics") ? mode => {
+              window.dispatchEvent(new CustomEvent(OPEN_COMPANION_REVIEW, { detail: { mode, recipient: userId } }));
+            } : undefined} />
         </Suspense>
       )}
       {authed && <a href="#tmz-current-screen" className="sr-only fixed start-4 top-4 z-[200] rounded-lg bg-primary px-4 py-3 text-primary-foreground focus:not-sr-only">{language === "ar" ? "انتقل للمحتوى" : "Skip to content"}</a>}
@@ -1220,6 +1225,7 @@ const StudentApp = () => {
           onChangeLanguage={resetLanguage}
           onSelect={handleBasicsSelect}
           onNav={chooseMenu}
+          onCompanionHomeChange={setCompanionHome}
           onPracticeTopic={(target) => {
             sessionStorage.setItem(TOPIC_PRACTICE_TARGET_KEY, JSON.stringify(target));
             setPracticeReturnTarget("basics");
@@ -1274,7 +1280,7 @@ const StudentApp = () => {
       ) : menuChoice === "news" ? (
         <News language={language} onBack={backToBasics} />
       ) : menuChoice === "mcqBank" ? (
-        <McqBank language={language} onBack={() => {
+        <McqBank language={language} userId={userId} onBack={() => {
           const returnTarget = practiceReturnTarget;
           setPracticeReturnTarget(null);
           if (returnTarget === "basics") sessionStorage.setItem(RETURN_TO_PROGRESS_KEY, "1");
@@ -1444,8 +1450,8 @@ const StudentApp = () => {
         <Routes>
           <Route path="/flashcards/ahmed-al-nadawi" element={<Chapters language={language} subject={subject} onChangeLanguage={resetSubject} />} />
           <Route path="/" element={<Chapters language={language} subject={subject} onChangeLanguage={resetSubject} />} />
-          <Route path="/flashcards" element={<Index language={language} subject={subject} />} />
-          <Route path="/flashcards/:chapter" element={<Index language={language} subject={subject} />} />
+          <Route path="/flashcards" element={<Index language={language} subject={subject} userId={userId} />} />
+          <Route path="/flashcards/:chapter" element={<Index language={language} subject={subject} userId={userId} />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>

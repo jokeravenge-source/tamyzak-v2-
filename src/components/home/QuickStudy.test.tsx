@@ -5,6 +5,7 @@ import QuickStudy from "./QuickStudy";
 import { loadQuickStudy, QUICK_STUDY_COUNTS, recommendQuickStudy } from "@/lib/quickStudy";
 import { getQuickStudyChapters, QUICK_STUDY_SUBJECTS } from "@/lib/quickStudySources";
 import { recordMistake, resolveMistake } from "@/lib/mistakes";
+import { rememberStudyChapter, type CompanionReviewMode } from "@/lib/studyCompanion";
 import { recordTopicPractice } from "@/lib/topicMastery";
 
 const { rows, filters } = vi.hoisted(() => ({
@@ -42,15 +43,16 @@ const parallel = { id: "parallel", subject: "physics", chapter: 1, chapter_title
   explanation: "Each capacitor is connected across the same battery terminals.", section: "Capacitor combinations", sort_order: 122 };
 const series = { ...parallel, id: "series", question: "Which quantity is constant in series?", answer_index: 1, explanation: null, sort_order: 125 };
 
-function openReview(plannedTexts: string[] = []) {
+function openReview(plannedTexts: string[] = [], companionMode?: CompanionReviewMode) {
   const onBack = vi.fn();
-  render(<QueryClientProvider client={new QueryClient()}>
-    <QuickStudy language="en" userId="student" plannedTexts={plannedTexts} profile={null} onBack={onBack} />
+  const view = render(<QueryClientProvider client={new QueryClient()}>
+    <QuickStudy language="en" userId="student" plannedTexts={plannedTexts} profile={null} onBack={onBack} companionMode={companionMode} />
   </QueryClientProvider>);
-  return onBack;
+  return { onBack, unmount: view.unmount };
 }
 
 beforeEach(() => {
+  localStorage.clear();
   vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
 });
 
@@ -65,7 +67,7 @@ it("waits for a chapter, retains the planned capacitor topic, and grades scoped 
   rows.mcq_banks = [parallel, series, { ...parallel, id: "unrelated", chapter: 2, question: "Another chapter's question" }];
   rows.my_mistakes = [{ id: "miss-1", user_id: "student", subject: "physics", chapter: "1", resolved: false,
     question: parallel.question, ref_id: parallel.id, correct_answer: "Voltage" }];
-  const onBack = openReview(["Capacitors – series and parallel"]);
+  const { onBack } = openReview(["Capacitors – series and parallel"]);
   const start = screen.getByRole("button", { name: "Start review" });
 
   expect(start).toBeDisabled();
@@ -182,3 +184,36 @@ it("provides distinct flashcards and automatically graded MCQs in both lengths f
   }
   expect(gaps.sort()).toEqual([]);
 }, 20_000);
+
+it("resumes the exact question and result without grading it again", async () => {
+  rows.mcq_banks = [parallel, series];
+  rememberStudyChapter("student", { subject: "physics", chapter: "1" });
+  const first = openReview([], "five");
+  expect(screen.getByLabelText("Subject")).toHaveValue("physics");
+  expect(screen.getByLabelText("Chapter or unit")).toHaveValue("1");
+  expect(screen.getByRole("button", { name: /^5 minutes/ })).toHaveAttribute("aria-pressed", "true");
+  const start = screen.getByRole("button", { name: "Start review" });
+  await waitFor(() => expect(start).toBeEnabled());
+  fireEvent.click(start);
+  fireEvent.click(screen.getByRole("button", { name: "Start questions" }));
+  expect(screen.queryByRole("button", { name: "Review the idea" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Charge" }));
+  fireEvent.click(screen.getByRole("button", { name: "Check answer" }));
+  fireEvent.click(screen.getByRole("button", { name: "Review the idea" }));
+  expect(screen.getByRole("button", { name: "Hide flashcard" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Next question" }));
+  const prompt = screen.getByRole("heading", { level: 2, name: /Which quantity/ }).textContent;
+  fireEvent.click(screen.getByRole("button", { name: "Charge" }));
+  fireEvent.click(screen.getByRole("button", { name: "Check answer" }));
+  expect(screen.queryByRole("button", { name: "Review the idea" })).toBeNull();
+  first.unmount();
+  filters.mockClear();
+
+  openReview([], "resume");
+  expect(screen.getByText("Question 2 of 8")).toBeVisible();
+  expect(screen.getByRole("heading", { level: 2, name: prompt ?? "" })).toBeVisible();
+  expect(screen.getByRole("status")).toHaveTextContent("Correct!");
+  expect(screen.queryByRole("button", { name: "Check answer" })).toBeNull();
+  expect(filters).not.toHaveBeenCalled();
+  expect(recordTopicPractice).toHaveBeenCalledTimes(2);
+});

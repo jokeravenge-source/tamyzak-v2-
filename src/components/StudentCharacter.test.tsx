@@ -10,6 +10,7 @@ import { notifyCharacterAnswer, useCharacterPractice } from "@/hooks/useCharacte
 import { notifyStudyTimerChanged } from "@/hooks/useStudyTimerPresence";
 import { STUDY_ROOM_CHEER_RECEIVED, useJoinedStudyRoomActivity, type RoomActivity } from "@/hooks/useStudyRoomActivity";
 import { setActiveStudyRoomId } from "@/lib/activeStudyRoom";
+import { notifyCompanionSessionSaved, rememberStudyChapter, saveReviewCheckpoint, type CompanionReviewMode, type ReviewCheckpoint } from "@/lib/studyCompanion";
 import { STUDY_SESSION_STORAGE_KEY } from "@/lib/studyTimerDisplay";
 
 type Row = { gender: string | null; character: { variant: number; accessory?: "crown" } | null };
@@ -67,11 +68,11 @@ function Practice({ active }: { active: boolean }) {
   return null;
 }
 
-function open(inRoom = false) {
+function open(inRoom = false, onReview?: (mode: CompanionReviewMode) => void) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   if (inRoom) setActiveStudyRoomId("room");
   return { client, ...render(<QueryClientProvider client={client}>
-    <StudentCharacter userId="student" language="en" visible onNeedHelp={vi.fn()} />
+    <StudentCharacter userId="student" language="en" visible onNeedHelp={vi.fn()} onReview={onReview} />
     {inRoom && <JoinedRoom />}
   </QueryClientProvider>) };
 }
@@ -331,7 +332,7 @@ it("speaks contextually above the pet and reopens a dismissed bubble when study 
   backend.row = { gender: "male", character: { variant: 1 } };
   open();
   const bubble = await screen.findByRole("status");
-  expect(bubble).toHaveClass("student-character__speech-bubble");
+  expect(bubble.closest(".student-character__speech-bubble")).toBeVisible();
   expect(bubble).toHaveTextContent("What shall we start with?");
   const button = screen.getByRole("button", { name: "Your study status" });
   fireEvent.click(button);
@@ -340,7 +341,7 @@ it("speaks contextually above the pet and reopens a dismissed bubble when study 
     localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify({ userId: "student", subject: "physics", started: true, running: true }));
     notifyStudyTimerChanged();
   });
-  expect(screen.getByRole("status")).toHaveTextContent("Every minute counts!");
+  expect(screen.getByRole("status")).toHaveTextContent(/^Studying now$/);
   expect(button).toHaveAttribute("aria-expanded", "true");
   act(() => {
     localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify({ userId: "student", subject: "physics", started: true, running: false }));
@@ -385,4 +386,42 @@ it("hides and restores the floating character immediately without changing the s
   expect(await screen.findByRole("button", { name: "Your study status" })).toBeVisible();
   expect(backend.update).not.toHaveBeenCalled();
   expect(backend.row?.character?.variant).toBe(16);
+});
+
+it("offers the student's chapter and resumes only this account's unfinished review", async () => {
+  backend.row = { gender: "male", character: { variant: 1 } };
+  const selection = { subject: "physics", chapter: "4" } as const;
+  const onReview = vi.fn();
+  rememberStudyChapter("student", selection);
+  const checkpoint: ReviewCheckpoint = {
+    language: "en", minutes: 5, phase: "review", index: 0, choice: null, answers: [], revealed: false,
+    round: { selection, reason: "chapter", title: undefined, mistakes: [],
+      cards: [{ q: "What is a wavelength?", a: "The distance between successive peaks.", source: "flashcard" }],
+      questions: [{ id: "wave", question: "Are electromagnetic waves transverse?", choices: ["Yes", "No"],
+        answer_index: 0, section: null, explanation: null, sort_order: 0, source: "practice" }],
+    },
+  };
+  saveReviewCheckpoint("someone-else", checkpoint);
+  open(false, onReview);
+  expect(await screen.findByRole("status")).toHaveTextContent("Electromagnetic Waves");
+  fireEvent.click(screen.getByRole("button", { name: "5-minute review" }));
+  expect(onReview).toHaveBeenLastCalledWith("five");
+  act(() => saveReviewCheckpoint("student", checkpoint));
+  fireEvent.click(screen.getByRole("button", { name: "Resume review" }));
+  expect(onReview).toHaveBeenLastCalledWith("resume");
+});
+
+it("briefly celebrates the saved duration for the current account", async () => {
+  backend.row = { gender: "male", character: { variant: 1 } };
+  open();
+  const widget = await screen.findByRole("complementary");
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  act(() => notifyCompanionSessionSaved("someone-else", 2700));
+  expect(widget).not.toHaveAttribute("data-session-saved");
+  act(() => notifyCompanionSessionSaved("student", 2735));
+  expect(screen.getByRole("status")).toHaveTextContent("You studied for 45 minutes and 35 seconds.");
+  expect(widget).toHaveAttribute("data-session-saved");
+  act(() => vi.advanceTimersByTime(4800));
+  expect(widget).not.toHaveAttribute("data-session-saved");
+  expect(screen.getByRole("status")).toHaveTextContent("Ready to study");
 });

@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFeatureUsed } from "@/hooks/useFeatureUsed";
+import { rememberStudyChapter } from "@/lib/studyCompanion";
+import { getQuickStudySelectionForChapter } from "@/lib/quickStudySources";
 import { useCharacterPractice } from "@/hooks/useCharacterPractice";
 import { useAhmedFlashcardOverrides } from "@/hooks/useAhmedFlashcardOverrides";
 import { applyAhmedFlashcardOverrides } from "@/lib/ahmedFlashcardOverrides";
@@ -159,7 +161,7 @@ const copy = {
   ar: { chapters: "الفصول", of: "من", shuffle: "خلط", reset: "إعادة" },
 };
 
-const Index = ({ language, subject }: { language: AppLanguage; subject: AppSubject }) => {
+const Index = ({ language, subject, userId }: { language: AppLanguage; subject: AppSubject; userId?: string | null }) => {
   useFeatureUsed("flashcards");
   const { chapter = "3" } = useParams();
   const baseDeck = decks[chapter] ?? decks["3"];
@@ -971,7 +973,16 @@ const Index = ({ language, subject }: { language: AppLanguage; subject: AppSubje
   });
 
   const card = cards[index];
-  useCharacterPractice(Boolean(card) && !(useRemote && loading));
+  const isViewingCard = Boolean(card) && !(useRemote && loading);
+  useCharacterPractice(isViewingCard);
+  useEffect(() => {
+    if (!userId || !isViewingCard || savedView) return;
+    const category = subject === "english" ? localStorage.getItem("app_english_category_v1") : null;
+    const book = category === "literature" ? "english_literature" : subject;
+    const unit = category === "paragraphs" ? "reading" : chapter;
+    const selection = getQuickStudySelectionForChapter(book, unit);
+    if (selection) rememberStudyChapter(userId, selection);
+  }, [userId, isViewingCard, savedView, subject, chapter]);
   useEffect(() => {
     if (card && !showRating && !showDifficultPicker) seenCards.current.set(keyOf(card), card);
     // eslint-disable-next-line react-hooks/exhaustive-deps

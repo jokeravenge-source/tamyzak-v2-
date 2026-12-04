@@ -695,7 +695,8 @@
 
 
 /* Answer feedback is transient and leaves the student's underlying pose intact. */
-.student-character[data-answer-reaction="correct"] { --pet-speech-accent: #16a47a; }
+.student-character[data-answer-reaction="correct"],
+.student-character[data-session-saved] { --pet-speech-accent: #16a47a; }
 .student-character[data-answer-reaction="incorrect"] { --pet-speech-accent: #c38132; }
 .student-character__answer-fx { position:absolute; inset:0; pointer-events:none; z-index:10; }
 .student-character__answer-badge { position:absolute; right:1px;top:2px; display:grid;place-items:center; width:29px;height:29px;border-radius:50%;border:2px solid #fff;background:#16a47a;color:#fff;box-shadow:0 3px 10px #15382840; }
@@ -710,8 +711,10 @@
 .student-character__answer-motion i:nth-child(6){--dx:49px;--dy:9px;--spin:-85deg;background:#f8c05b}
 .student-character__answer-fx[data-kind="incorrect"] .student-character__answer-motion i { display:none; }
 @media(prefers-reduced-motion:no-preference) {
-  .student-character[data-answer-reaction="correct"] .student-character__button .student-character__reaction { animation:tmz-answer-win 1.15s cubic-bezier(.28,.8,.35,1) both; }
-  .student-character[data-answer-reaction="correct"][data-answer-cycle="0"] .student-character__button .student-character__reaction { animation-name:tmz-answer-win-repeat; }
+  .student-character[data-answer-reaction="correct"] .student-character__button .student-character__reaction,
+  .student-character[data-session-saved] .student-character__button .student-character__reaction { animation:tmz-answer-win 1.15s cubic-bezier(.28,.8,.35,1) both; }
+  .student-character[data-answer-reaction="correct"][data-answer-cycle="0"] .student-character__button .student-character__reaction,
+  .student-character[data-session-saved="0"] .student-character__button .student-character__reaction { animation-name:tmz-answer-win-repeat; }
   .student-character[data-answer-reaction="incorrect"] .student-character__button .student-character__reaction { animation:tmz-answer-recover 1.3s ease-in-out both; }
   .student-character[data-answer-reaction="incorrect"][data-answer-cycle="0"] .student-character__button .student-character__reaction { animation-name:tmz-answer-recover-repeat; }
   .student-character__answer-fx[data-kind="correct"] .student-character__answer-motion i { animation:tmz-answer-confetti 1.05s ease-out both; }

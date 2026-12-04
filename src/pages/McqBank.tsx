@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import CompanionReviewCard from "@/components/CompanionReviewCard";
+import { getQuickStudySelectionForChapter } from "@/lib/quickStudySources";
+import { rememberStudyChapter } from "@/lib/studyCompanion";
 import { notifyCharacterAnswer, useCharacterPractice } from "@/hooks/useCharacterPractice";
 import confetti from "canvas-confetti";
 import { motion, AnimatePresence } from "framer-motion";
@@ -111,7 +114,7 @@ function celebrate() {
   setTimeout(() => confetti({ particleCount: 60, spread: 110, origin: { y: 0.5 } }), 220);
 }
 
-export default function McqBank({ language, onBack }: { language: AppLanguage; onBack: () => void }) {
+export default function McqBank({ language, onBack, userId }: { language: AppLanguage; onBack: () => void; userId?: string | null }) {
   const isAr = language === "ar";
   const lang = isAr ? "ar" : "en";
   const Back = isAr ? ArrowRight : ArrowLeft;
@@ -279,7 +282,21 @@ export default function McqBank({ language, onBack }: { language: AppLanguage; o
   const current = quiz[index];
   const showTopicPicker = topicGroups.length > 0 && topic === null && selectedChapter && subject;
   const finished = index >= quiz.length - 1 && picked !== null;
-  useCharacterPractice(!loading && !showTopicPicker && Boolean(current) && (Boolean(starter) || reviewing || chapter !== null) && (!finished || submitting));
+  const isViewingQuestion = !loading && !showTopicPicker && Boolean(current) && (Boolean(starter) || reviewing || chapter !== null);
+  useCharacterPractice(isViewingQuestion && (!finished || submitting));
+  const reviewSubject = current?.subject;
+  const reviewChapter = current?.chapter;
+  const reviewTitle = current?.chapter_title;
+  const reviewSelection = useMemo(() => {
+    if (!reviewSubject || reviewChapter === undefined) return null;
+    const chapterNumber = resolveMcqChapter({ id: "", subject: reviewSubject, chapter: reviewChapter, chapter_title: reviewTitle ?? null })?.n;
+    // Some banks use an older number for a different chapter. Prefer a known title.
+    const fallback = reviewSubject === "arabic" || reviewSubject === "islamic" ? "" : reviewChapter;
+    return getQuickStudySelectionForChapter(reviewSubject, chapterNumber ?? fallback, reviewTitle);
+  }, [reviewSubject, reviewChapter, reviewTitle]);
+  useEffect(() => {
+    if (userId && isViewingQuestion && reviewSelection) rememberStudyChapter(userId, reviewSelection);
+  }, [userId, isViewingQuestion, reviewSelection]);
   const choices = useMemo(
     () => (Array.isArray(current?.choices) ? (current!.choices as unknown[]).map(String) : []),
     [current],
@@ -756,6 +773,9 @@ export default function McqBank({ language, onBack }: { language: AppLanguage; o
                     </motion.p>
                   )}
                   {explanation && <p className="mt-2 text-sm text-muted-foreground">{explanation}</p>}
+                  {answerIndex !== null && answerIndex !== picked && choices[answerIndex] && <CompanionReviewCard
+                    key={current.id} language={language} selection={reviewSelection} question={current.question}
+                    context={[current.section, ...(current.tags ?? [])].filter(Boolean).join(" ")} answer={choices[answerIndex]} explanation={explanation} />}
 
                   <div className="mt-5 flex flex-wrap justify-center gap-2">
                     {!finished ? (

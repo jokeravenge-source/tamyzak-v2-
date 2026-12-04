@@ -88,7 +88,25 @@ export function getQuickStudyProgressScope(selection: QuickStudySelection) {
   return selection;
 }
 
-async function loadFlashcards({ subject, chapter }: QuickStudySelection, language: AppLanguage, signal: AbortSignal) {
+export function getQuickStudySelectionForChapter(subject: string, chapter: string | number, chapterTitle?: string | null): QuickStudySelection | null {
+  const quickSubject = PAPER_REVIEW_SUBJECTS.find(item => item.id === (subject === "english_literature" ? "english" : subject));
+  if (!quickSubject) return null;
+  const chapters = getQuickStudyChapters(quickSubject.id);
+  if (chapter === "reading" && chapters.some(item => item.key === chapter)) return { subject: quickSubject.id, chapter };
+  if (chapterTitle) {
+    const title = normalizeChapterTitle(chapterTitle);
+    const named = chapters.find(item => [item.ar, item.en].some(name => normalizeChapterTitle(name) === title));
+    if (named) return { subject: quickSubject.id, chapter: named.key };
+  }
+  for (const item of chapters) {
+    const selection = { subject: quickSubject.id, chapter: item.key };
+    const scope = getQuickStudyProgressScope(selection);
+    if (scope.subject === subject && scope.chapter === String(chapter)) return selection;
+  }
+  return null;
+}
+
+export async function loadQuickStudyFlashcards({ subject, chapter }: QuickStudySelection, language: AppLanguage, signal: AbortSignal) {
   switch (subject) {
     case "physics": return loadSource(`physics:haydar-diwan:${language}:${chapter}`);
     case "chemistry": {
@@ -135,7 +153,7 @@ function loadMinisterial({ subject, chapter }: QuickStudySelection, language: Ap
 
 export async function loadQuickStudyCards(selection: QuickStudySelection, language: AppLanguage, signal: AbortSignal) {
   const [flashcards, ministerial, supplemental, practice] = await Promise.allSettled([
-    loadFlashcards(selection, language, signal),
+    loadQuickStudyFlashcards(selection, language, signal),
     loadMinisterial(selection, language),
     import("@/data/quickStudySupplement").then(({ getQuickStudySupplement }) =>
       getQuickStudySupplement(selection.subject, selection.chapter, language)),

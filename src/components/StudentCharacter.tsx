@@ -1,12 +1,15 @@
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Coffee, Heart, Loader2, Pause, Sparkles } from "lucide-react";
+import { BookOpen, Check, Coffee, Heart, Loader2, Pause, Sparkles } from "lucide-react";
 import { CharacterAvatar, FEMALE_VARIANTS, MALE_VARIANTS, SKIN_COLORS, getAvatarStyle, type Gender, type CharacterVariant } from "./CharacterAvatar";
 import type { AppLanguage } from "./LanguageGate";
 import UsageIntroGate from "./UsageIntroGate";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "./ui/dialog";
 import { STUDY_ROOM_CHEER_RECEIVED, type StudyRoomCheerEvent } from "@/hooks/useStudyRoomActivity";
 import { CHARACTER_ANSWER_EVENT, useIsCharacterPracticing } from "@/hooks/useCharacterPractice";
+import { COMPANION_SESSION_SAVED, useCompanionStudy, type CompanionReviewMode } from "@/lib/studyCompanion";
+import { getQuickStudyChapters } from "@/lib/quickStudySources";
+import { Button } from "./ui/button";
 import { useStudyStatus } from "@/hooks/useStudyStatus";
 import { getCharacterPenGrip, getCharacterSighPosition } from "@/lib/characterAccessoryFit";
 import { PROFILE_CHARACTER_CHANGED, loadProfileCharacter, saveInitialProfileCharacter, type ProfileCharacter } from "@/lib/profileCharacter";
@@ -21,9 +24,10 @@ const copy = {
     save: "اختار هاي الشخصية", saving: "جاري الحفظ…", later: "لاحقاً", error: "تعذّر حفظ الشخصية. جرّب مرة ثانية.",
     toggle: "حالة دراستك", ready: "جاهز للدراسة", studying: "دا أدرس هسه", paused: "موقّف الدراسة مؤقتاً", rest: "دا آخذ استراحة",
     bored: "ملّيت شوي…", solving: "دا أحل أسئلة",
+    continueReview: "نكمّل من هناك", fiveMinuteReview: "مراجعة ٥ دقايق", fiveMinutePrompt: "عندك ٥ دقايق؟ يلا نراجع سوا.", saved: "انحفظت الجلسة",
     speech: {
       ready: "يلا ندرس سوا! شنو نبدأ اليوم؟",
-      studying: "كمل، كل دقيقة تقرّبك لهدفك!",
+      studying: "",
       solving: "فكّر بهدوء، سؤال سؤال!",
       rest: "استراحة صغيرة ونرجع بنشاط.",
       paused: "من تصير جاهز، نكمّل سوا.",
@@ -39,9 +43,10 @@ const copy = {
     save: "Use this character", saving: "Saving…", later: "Later", error: "Could not save your character. Please try again.",
     toggle: "Your study status", ready: "Ready to study", studying: "Studying now", paused: "Study paused", rest: "On a break",
     bored: "Getting a little bored…", solving: "Solving questions",
+    continueReview: "Resume review", fiveMinuteReview: "5-minute review", fiveMinutePrompt: "Got five minutes? Let’s review together.", saved: "Session saved",
     speech: {
       ready: "Let’s study! What shall we start with?",
-      studying: "Keep going. Every minute counts!",
+      studying: "",
       solving: "Take it one question at a time!",
       rest: "A little break, then back to it.",
       paused: "Ready when you are. Let’s keep going.",
@@ -105,10 +110,40 @@ function useBoredCharacter(enabled: boolean) {
   return enabled && bored;
 }
 
-function CharacterStatus({ userId, character, language }: { userId: string; character: ProfileCharacter; language: AppLanguage }) {
+function savedSessionMessage(seconds: number, language: AppLanguage) {
+  const format = (duration: number, unit: "minute" | "second") =>
+    new Intl.NumberFormat(language === "ar" ? "ar-IQ" : "en", { style: "unit", unit, unitDisplay: "long" }).format(duration);
+  const minutes = Math.floor(seconds / 60);
+  const remainder = Math.floor(seconds % 60);
+  const time = [minutes && format(minutes, "minute"), remainder && format(remainder, "second")]
+    .filter(Boolean).join(language === "ar" ? " و" : " and ");
+  return language === "ar" ? `درست ${time} بهالجلسة. خوش شغل!` : `You studied for ${time}. Great work!`;
+}
+
+function CharacterStatus({ userId, character, language, onReview }: {
+  userId: string; character: ProfileCharacter; language: AppLanguage; onReview?: (mode: CompanionReviewMode) => void;
+}) {
   const [open, setOpen] = useState(true);
   const [cheer, setCheer] = useState(0);
   const [tap, setTap] = useState(0);
+  const [saved, setSaved] = useState<{ seconds: number; id: number } | null>(null);
+  const savedSequence = useRef(0);
+  useEffect(() => {
+    let timeout: number | undefined;
+    const onSaved = (event: Event) => {
+      const detail = (event as CustomEvent<{ userId: string; durationSeconds: number }>).detail;
+      if (detail?.userId !== userId || !Number.isFinite(detail.durationSeconds) || detail.durationSeconds < 1) return;
+      setSaved({ seconds: detail.durationSeconds, id: ++savedSequence.current });
+      setOpen(true);
+      window.clearTimeout(timeout);
+      timeout = window.setTimeout(() => setSaved(null), 4800);
+    };
+    window.addEventListener(COMPANION_SESSION_SAVED, onSaved);
+    return () => {
+      window.removeEventListener(COMPANION_SESSION_SAVED, onSaved);
+      window.clearTimeout(timeout);
+    };
+  }, [userId]);
   const [answer, setAnswer] = useState<{ kind: "correct" | "incorrect"; id: number } | null>(null);
   const answerSequence = useRef(0);
   useEffect(() => {
@@ -145,6 +180,15 @@ function CharacterStatus({ userId, character, language }: { userId: string; char
   const avatarSize = 112;
   const handStyle = { "--student-character-hand": character.traits?.skin ?? SKIN_COLORS[0] } as CSSProperties;
   const t = copy[language];
+  const { selection, canResume } = useCompanionStudy(onReview ? userId : null, language);
+  const chapterTitle = selection ? getQuickStudyChapters(selection.subject).find(chapter => chapter.key === selection.chapter)?.[language] : null;
+  const resumeReview = Boolean(canResume && chapterTitle);
+  const offerReview = onReview && studyStatus === "ready" && !practicing && !saved && !answer && cheer === 0;
+  const reviewPrompt = !chapterTitle ? t.fiveMinutePrompt : language === "ar"
+    ? (resumeReview ? `هلا رجعت! آخر مرة كنت تراجع «${chapterTitle}». نكمّل؟` : `عندك ٥ دقايق نراجع «${chapterTitle}»؟`)
+    : (resumeReview ? `Welcome back! Ready to pick up your review of ${chapterTitle}?` : `Got five minutes to review ${chapterTitle}?`);
+  const speech = saved ? savedSessionMessage(saved.seconds, language) :
+    answer ? t.speech[answer.kind] : cheer > 0 ? t.speech.cheer : offerReview ? reviewPrompt : t.speech[status];
 
   useEffect(() => {
     let reset: number | undefined;
@@ -163,7 +207,7 @@ function CharacterStatus({ userId, character, language }: { userId: string; char
   }, [userId]);
 
   return (
-    <aside data-study-status={status} data-answer-reaction={answer?.kind} data-answer-cycle={answer ? answer.id % 2 : undefined} className="student-character pointer-events-none fixed bottom-[calc(var(--nav-safe)+.5rem)] left-[max(.625rem,env(safe-area-inset-left))] z-[34] flex max-w-[75vw] items-end gap-2" dir="ltr">
+    <aside data-study-status={status} data-answer-reaction={answer?.kind} data-answer-cycle={answer ? answer.id % 2 : undefined} data-session-saved={saved ? saved.id % 2 : undefined} className="student-character pointer-events-none fixed bottom-[calc(var(--nav-safe)+.5rem)] left-[max(.625rem,env(safe-area-inset-left))] z-[34] flex max-w-[75vw] items-end gap-2" dir="ltr">
       <button type="button" onClick={onTap} data-tapped={tap > 0 || undefined} aria-label={t.toggle} aria-expanded={open} aria-controls={open ? messageId : undefined}
         className="student-character__button pointer-events-auto relative grid shrink-0 place-items-center rounded-3xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
         <span className="student-character__pet-scale">
@@ -190,21 +234,32 @@ function CharacterStatus({ userId, character, language }: { userId: string; char
           <span className="student-character__answer-motion"><i/><i/><i/><i/><i/><i/></span>
           <span className="student-character__answer-badge">{answer.kind === "correct" ? <Check size={20} strokeWidth={3}/> : <Heart size={18} strokeWidth={2.5}/>}</span>
         </span>}
+        {saved && <span key={`saved-${saved.id}`} className="student-character__answer-fx" data-kind="correct" aria-hidden="true">
+          <span className="student-character__answer-motion"><i/><i/><i/><i/><i/><i/></span>
+          <span className="student-character__answer-badge"><Sparkles size={18} strokeWidth={2.5} /></span>
+        </span>}
         {tap > 0 && <span key={`tap-${tap}`} aria-hidden="true" className="student-character__tap-fx"><i/><i/><i/><Sparkles size={13} /></span>}
         {cheer > 0 && <span key={cheer} aria-hidden="true" className="student-character__cheer"><Heart fill="currentColor" className="size-2.5" /></span>}
         </span>
       </button>
-      {open && <div key={`${status}:${answer ? answer.id : cheer > 0 ? "cheer" : "normal"}`} id={messageId} role="status" aria-live="polite" aria-atomic="true" dir={language === "ar" ? "rtl" : "ltr"}
-        className="student-character__message student-character__speech-bubble">
-        <span className="student-character__speech-status">{t[status]}</span>
-        <span className="student-character__speech-text">{answer ? t.speech[answer.kind] : cheer > 0 ? t.speech.cheer : t.speech[status]}</span>
+      {open && <div key={saved ? `saved:${saved.id}` : answer ? `answer:${answer.id}` : offerReview ? "review" : cheer > 0 ? "cheer" : status}
+        id={messageId} dir={language === "ar" ? "rtl" : "ltr"} className="student-character__message student-character__speech-bubble">
+        <div role="status" aria-live="polite" aria-atomic="true">
+          <span className="student-character__speech-status">{saved ? t.saved : t[status]}</span>
+          {speech && <span className="student-character__speech-text">{speech}</span>}
+        </div>
+        {offerReview && <Button type="button" size="sm" variant="outline" className="pointer-events-auto mt-2 min-h-11 w-full rounded-lg px-2 text-xs font-bold"
+          onClick={() => onReview(resumeReview ? "resume" : "five")}>
+          <BookOpen aria-hidden="true" className="size-4" />
+          {resumeReview ? t.continueReview : t.fiveMinuteReview}
+        </Button>}
       </div>}
     </aside>
   );
 }
 
-export default function StudentCharacter({ userId, language, visible, onNeedHelp }: {
-  userId: string; language: AppLanguage; visible: boolean; onNeedHelp?: () => void;
+export default function StudentCharacter({ userId, language, visible, onNeedHelp, onReview }: {
+  userId: string; language: AppLanguage; visible: boolean; onNeedHelp?: () => void; onReview?: (mode: CompanionReviewMode) => void;
 }) {
   const t = copy[language];
   const shown = useStudentCharacterShown(userId);
@@ -231,7 +286,7 @@ export default function StudentCharacter({ userId, language, visible, onNeedHelp
 
   if (!visible) return null;
   if (profile.data) return <>
-    {shown && <CharacterStatus userId={userId} character={profile.data} language={language} />}
+    {shown && <CharacterStatus userId={userId} character={profile.data} language={language} onReview={onReview} />}
     {onNeedHelp && <UsageIntroGate language={language} onNeedHelp={onNeedHelp} />}
   </>;
   if (!shown || !profile.isSuccess) return null;

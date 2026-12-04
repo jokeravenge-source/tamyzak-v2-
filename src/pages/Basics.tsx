@@ -1,5 +1,5 @@
 import FeatureIcon3D from "@/components/ui/FeatureIcon3D";
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { trackStreakUpdated } from "@/lib/analytics";
 import { ensureDailyLogin, fetchProgress } from "@/lib/unlocks";
 import { readOnboarding, weakTopicsFor, topicLabel } from "@/lib/onboarding";
@@ -37,6 +37,7 @@ import HomeHighlights from "@/components/home/HomeHighlights";
 import HomeSocialCard from "@/components/home/HomeSocialCard";
 import PointsGuideCards from "@/components/home/PointsGuideCards";
 import QuickStudy from "@/components/home/QuickStudy";
+import { OPEN_COMPANION_REVIEW, type CompanionReviewMode } from "@/lib/studyCompanion";
 import { getRecentTools, recordToolUse } from "@/lib/recentTools";
 import { useHiddenStudyTools } from "@/lib/studyToolVisibility";
 import { normalizeStudySearch } from "@/lib/studySearch";
@@ -460,6 +461,7 @@ const Basics = ({
   onSelect,
   onNav,
   onPracticeTopic,
+  onCompanionHomeChange,
   initialShowAllTools = false,
 }: {
   language: AppLanguage;
@@ -467,6 +469,7 @@ const Basics = ({
   onSelect: (c: BasicsChoice) => void;
   onNav: (c: MainMenuChoice) => void;
   onPracticeTopic?: (target: TopicPracticeTarget) => void;
+  onCompanionHomeChange?: (available: boolean) => void;
   initialShowAllTools?: boolean;
 }) => {
   const phrases = MOTIVATIONAL_PHRASES[language];
@@ -497,10 +500,26 @@ const Basics = ({
     return "progress";
   });
   const detailOrigin = useRef<{ scroll: number; trigger: string } | null>(null);
-  const openDetail = (screen: HomeDetailScreen) => {
+  const [companionMode, setCompanionMode] = useState<CompanionReviewMode | null>(null);
+  const openDetail = useCallback((screen: HomeDetailScreen, mode: CompanionReviewMode | null = null) => {
     detailOrigin.current = { scroll: window.scrollY, trigger: screen + "-details-trigger" };
+    setCompanionMode(mode);
     setDetailScreen(screen);
-  };
+  }, []);
+  const onCompanionHome = !detailScreen && !showRecommendedStudy && !showAllTools;
+  useEffect(() => {
+    if (!onCompanionHome || !onCompanionHomeChange) return;
+    const openReview = (event: Event) => {
+      const detail = (event as CustomEvent<{ mode: CompanionReviewMode; recipient: string }>).detail;
+      if (detail?.recipient === userId) openDetail("quickStudy", detail.mode);
+    };
+    window.addEventListener(OPEN_COMPANION_REVIEW, openReview);
+    onCompanionHomeChange(true);
+    return () => {
+      window.removeEventListener(OPEN_COMPANION_REVIEW, openReview);
+      onCompanionHomeChange(false);
+    };
+  }, [onCompanionHome, onCompanionHomeChange, openDetail, userId]);
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
       if (detailScreen) {
@@ -916,7 +935,7 @@ const Basics = ({
             </h1>
           </header>
           {detailScreen === "quickStudy" ? (
-            <QuickStudy language={language} userId={userId} profile={dailyRecommendedProfile}
+            <QuickStudy key={`${userId ?? "anonymous"}:${language}`} language={language} userId={userId} profile={dailyRecommendedProfile} companionMode={companionMode}
               plannedTexts={planTasks.filter(task => !task.done).map(task => task.text)} onBack={() => setDetailScreen(null)} />
           ) : detailScreen === "progress" ? (
             <>

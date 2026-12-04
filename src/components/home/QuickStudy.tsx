@@ -1,13 +1,15 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown, Clock3, Eye, RotateCcw, X } from "lucide-react";
+import CompanionReviewCard from "@/components/CompanionReviewCard";
 import type { AppLanguage } from "@/components/LanguageGate";
 import { TextStudyContent } from "@/components/TextStudyContent";
 import { Button } from "@/components/ui/button";
-import { useCharacterPractice } from "@/hooks/useCharacterPractice";
+import { notifyCharacterAnswer, useCharacterPractice } from "@/hooks/useCharacterPractice";
 import { recordMistake, resolveMistake } from "@/lib/mistakes";
 import { loadQuickStudy, quickStudyAnswer, QUICK_STUDY_COUNTS, recommendQuickStudy, type ReviewCard } from "@/lib/quickStudy";
 import { getQuickStudyChapters, getQuickStudyProgressScope, QUICK_STUDY_SUBJECTS, type QuickStudySelection } from "@/lib/quickStudySources";
+import { lastStudyChapter, readReviewCheckpoint, rememberStudyChapter, saveReviewCheckpoint, type CompanionReviewMode, type QuickStudyRound } from "@/lib/studyCompanion";
 import { recordTopicPractice } from "@/lib/topicMastery";
 import { cn } from "@/lib/utils";
 import type { WeeklyLearningProfile } from "@/lib/weeklyLearning";
@@ -51,7 +53,6 @@ const primary = "min-h-12 w-full gap-2 rounded-xl text-base font-bold";
 const progressBar = "block h-1.5 w-full appearance-none overflow-hidden rounded-full bg-muted [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:bg-primary [&::-moz-progress-bar]:bg-primary";
 const selectControl = "w-full appearance-none rounded-xl border border-border bg-background py-3 ps-3 pe-9 text-sm font-bold shadow-sm focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-55";
 type Phase = "setup" | "review" | "quiz" | "summary";
-type Recommendation = NonNullable<ReturnType<typeof recommendQuickStudy>>;
 
 function CardAnswer({ card }: { card: ReviewCard }) {
   return card.answerBlocks?.length
@@ -59,26 +60,33 @@ function CardAnswer({ card }: { card: ReviewCard }) {
     : <p className="whitespace-pre-line break-words text-sm leading-7" dir="auto">{card.a}</p>;
 }
 
-export default function QuickStudy({ language, userId, plannedTexts, profile, onBack }: {
+export default function QuickStudy({ language, userId, plannedTexts, profile, onBack, companionMode }: {
   language: AppLanguage;
   userId: string | null;
   plannedTexts: string[];
   profile: WeeklyLearningProfile | null;
   onBack: () => void;
+  companionMode?: CompanionReviewMode | null;
 }) {
   const t = copy[language];
   const ar = language === "ar";
   const n = (value: number) => new Intl.NumberFormat(ar ? "ar-IQ" : "en").format(value);
   const Arrow = ar ? ArrowLeft : ArrowRight;
-  const [subject, setSubject] = useState<QuickStudySelection["subject"] | "">("");
-  const [chapter, setChapter] = useState("");
-  const [minutes, setMinutes] = useState<5 | 15>(15);
-  const [phase, setPhase] = useState<Phase>("setup");
-  const [round, setRound] = useState<Recommendation | null>(null);
-  const [index, setIndex] = useState(0);
-  const [choice, setChoice] = useState<number | null>(null);
-  const [revealed, setRevealed] = useState(false);
-  const [answers, setAnswers] = useState<boolean[]>([]);
+  const [{ checkpoint, initialSelection }] = useState(() => {
+    const checkpoint = companionMode === "resume" ? readReviewCheckpoint(userId, language) : null;
+    const recent = checkpoint?.round.selection ?? (companionMode ? lastStudyChapter(userId) : null);
+    const initialSelection = recent && getQuickStudyChapters(recent.subject).some(chapter => chapter.key === recent.chapter) ? recent : null;
+    return { checkpoint: initialSelection ? checkpoint : null, initialSelection };
+  });
+  const [subject, setSubject] = useState<QuickStudySelection["subject"] | "">(initialSelection?.subject ?? "");
+  const [chapter, setChapter] = useState(initialSelection?.chapter ?? "");
+  const [minutes, setMinutes] = useState<5 | 15>(checkpoint?.minutes ?? (companionMode === "five" ? 5 : 15));
+  const [phase, setPhase] = useState<Phase>(checkpoint?.phase ?? "setup");
+  const [round, setRound] = useState<QuickStudyRound | null>(checkpoint?.round ?? null);
+  const [index, setIndex] = useState(checkpoint?.index ?? 0);
+  const [choice, setChoice] = useState<number | null>(checkpoint?.choice ?? null);
+  const [revealed, setRevealed] = useState(checkpoint?.revealed ?? false);
+  const [answers, setAnswers] = useState<boolean[]>(checkpoint?.answers ?? []);
   const heading = useRef<HTMLHeadingElement>(null);
   const subjectSelect = useRef<HTMLSelectElement>(null);
   const subjectId = useId();
@@ -91,6 +99,7 @@ export default function QuickStudy({ language, userId, plannedTexts, profile, on
   const query = useQuery({
     queryKey: ["quick-study", subject, chapter, language, userId],
     queryFn: selection ? ({ signal }) => loadQuickStudy(selection, language, userId, signal) : skipToken,
+    enabled: phase === "setup",
     staleTime: 3 * 60 * 1000,
     retry: false,
   });
@@ -102,7 +111,13 @@ export default function QuickStudy({ language, userId, plannedTexts, profile, on
   const question = round?.questions[index];
   const checked = answers[index] !== undefined;
   const correct = answers[index];
-  useCharacterPractice(phase === "quiz" && Boolean(question));
+  useCharacterPractice((phase === "quiz" && Boolean(question)) || (phase === "review" && Boolean(card)));
+
+  useEffect(() => {
+    if (!userId || !round || phase === "setup") return;
+    rememberStudyChapter(userId, round.selection);
+    saveReviewCheckpoint(userId, phase === "summary" ? null : { language, round, minutes, phase, index, choice, revealed, answers });
+  }, [userId, language, round, minutes, phase, index, choice, revealed, answers]);
 
   useEffect(() => {
     if (phase === "setup") return;
@@ -113,6 +128,8 @@ export default function QuickStudy({ language, userId, plannedTexts, profile, on
   const start = () => {
     if (!recommendation) return;
     setRound(recommendation);
+    setAnswers([]);
+    setChoice(null);
     setRevealed(false);
     setIndex(0);
     setPhase("review");
@@ -129,6 +146,7 @@ export default function QuickStudy({ language, userId, plannedTexts, profile, on
   const grade = (isCorrect: boolean) => {
     if (!question || !round || checked) return;
     setAnswers(previous => [...previous, isCorrect]);
+    notifyCharacterAnswer(isCorrect);
     if (!userId) return;
     const scope = getQuickStudyProgressScope(round.selection);
     const answer = quickStudyAnswer(question);
@@ -286,6 +304,9 @@ export default function QuickStudy({ language, userId, plannedTexts, profile, on
           {!correct && <p>{t.answer} <bdi className="font-bold">{quickStudyAnswer(question)}</bdi></p>}
           {question.explanation && <p dir="auto" className="whitespace-pre-line break-words text-muted-foreground">{question.explanation}</p>}
         </div>}
+        {checked && !correct && <CompanionReviewCard key={question.id} language={language}
+          selection={round.selection} cards={round.cards} question={question.question} context={question.section ?? ""}
+          answer={quickStudyAnswer(question)} explanation={question.explanation} />}
         {!checked && <Button className={cn(primary, "mt-4")} onClick={() => grade(choice === question.answer_index)} disabled={choice === null}>{t.check}</Button>}
         {checked && <Button className={cn(primary, "mt-4")} onClick={advance}>
           {index + 1 === round.questions.length ? t.result : t.next}<Arrow aria-hidden="true" className="size-4" />

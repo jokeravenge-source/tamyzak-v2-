@@ -2,12 +2,16 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { STUDY_SESSION_STORAGE_KEY } from "@/lib/studyTimerDisplay";
+import { COMPANION_SESSION_SAVED } from "@/lib/studyCompanion";
 import { useStudyStatus } from "@/hooks/useStudyStatus";
 
-const backend = vi.hoisted(() => ({ upsert: vi.fn(async () => ({ data: null, error: null })) }));
+const backend = vi.hoisted(() => ({
+  upsert: vi.fn(async () => ({ data: null, error: null })),
+  save: vi.fn(),
+}));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   auth: { getUser: async () => ({ data: { user: { id: "self" } } }) },
-  rpc: async () => ({ data: [], error: null }),
+  rpc: async (name: string, args: unknown) => name === "save_study_timer_session" ? backend.save(args) : { data: [], error: null },
   from: () => {
     const query = {
       select: () => query, eq: () => query, in: () => query, order: () => query, limit: () => query,
@@ -41,6 +45,7 @@ function StudyStatus() {
 beforeEach(() => {
   localStorage.clear();
   backend.upsert.mockClear();
+  backend.save.mockReset();
   vi.useFakeTimers();
   vi.setSystemTime(1_000_000);
   localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify({
@@ -179,4 +184,28 @@ describe("the hourly study check-in", () => {
     expect(screen.getByRole("timer").textContent).toBe("00:15:00");
     expect(storedSession()).toMatchObject({ running: false, accumulated: 3600, phase: "rest", lastCheckInSeconds: 3600 });
   });
+});
+
+it.each([true, false])("announces the adjusted focus duration only after a successful save (%s)", async saved => {
+  localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify({
+    userId: "self", subject: "chemistry", started: true, running: false, accumulated: 200,
+  }));
+  backend.save.mockResolvedValue(saved ? { data: "saved-session", error: null } : { data: null, error: { message: "Save rejected" } });
+  const notify = vi.fn();
+  window.addEventListener(COMPANION_SESSION_SAVED, notify);
+  try {
+    render(<Sessions language="en" onBack={vi.fn()} currentUserId="self" />);
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("button", { name: /Join study rooms/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Stop & save" }));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, edit time" }));
+    fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save adjusted session" }));
+    await act(async () => {});
+    expect(backend.save).toHaveBeenCalledWith(expect.objectContaining({ _duration_seconds: 140 }));
+    if (saved) expect(notify).toHaveBeenCalledWith(expect.objectContaining({ detail: { userId: "self", durationSeconds: 140 } }));
+    else expect(notify).not.toHaveBeenCalled();
+  } finally {
+    window.removeEventListener(COMPANION_SESSION_SAVED, notify);
+  }
 });

@@ -1,4 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { lastStudyChapter } from "@/lib/studyCompanion";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import McqBank from "@/pages/McqBank";
 import { getFahrastTopicGroups } from "@/lib/mcqFahrastTopics";
@@ -20,6 +22,7 @@ vi.mock("@/lib/mistakes", () => ({ recordMistake: vi.fn() }));
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 beforeEach(() => {
   sessionStorage.clear();
+  localStorage.clear();
   mocks.rpc.mockReset().mockResolvedValue({ data: [], error: null });
   mocks.rows = [];
   mocks.showAward.mockClear();
@@ -47,6 +50,26 @@ describe("MCQ bank flashcard divisions", () => {
     await waitFor(() => expect(attempts).toBe(2));
     expect(mocks.showAward).toHaveBeenCalledTimes(1);
   });
+  it("offers a chapter flashcard after a wrong answer without leaving the question", async () => {
+    const question = { ...row("physics", 1, "Capacitors"), question: "What is the Dielectric Constant (k)?", section: "phys-1-4" };
+    mocks.rows = [question];
+    mocks.rpc.mockImplementation(async (method: string) => method === "answer_mcq_bank"
+      ? { data: { correct: false, answer_index: 0, points: 0 }, error: null }
+      : { data: [], error: null });
+    render(<QueryClientProvider client={new QueryClient()}>
+      <McqBank language="en" userId="student" onBack={vi.fn()} />
+    </QueryClientProvider>);
+    fireEvent.click(await screen.findByRole("button", { name: /Physics/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Capacitors/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^All chapter questions/ }));
+    expect(lastStudyChapter("student")).toEqual({ subject: "physics", chapter: "1" });
+    expect(screen.queryByRole("button", { name: "Review the idea" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "B B" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Review the idea" }));
+    expect(await screen.findByText(/The ratio of capacitance with a dielectric/)).toBeVisible();
+    expect(screen.getByText("Question 1 of 1")).toBeVisible();
+  });
+
   it("opens all supplied Biology Chapter 2 questions from the built-in bank", async () => {
     render(<McqBank language="en" onBack={vi.fn()} />);
     fireEvent.click(await screen.findByRole("button", { name: /Biology/ }));
