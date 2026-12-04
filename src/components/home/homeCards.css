@@ -212,3 +212,12 @@
   --home-gradient-start: #31569A;
   --home-gradient-end: #302568;
 }
+
+[data-home-tone="galaxy"] {
+  --home-card-light: #b3b3ff;
+  --home-card-swatch: #443a91;
+  --home-card-base: #272857;
+  --home-card-shadow: #252a6e9e;
+  --home-gradient-start: #233f79;
+  --home-gradient-end: #503579;
+}

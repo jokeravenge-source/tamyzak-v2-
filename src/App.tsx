@@ -141,6 +141,7 @@ const Teachers = lazy(() => import("./pages/Teachers"));
 const TeacherDirectory = lazy(() => import("./pages/TeacherDirectory"));
 const AdminNotes = lazy(() => import("./pages/AdminNotes"));
 const DailyGame = lazy(() => import("./pages/DailyGame"));
+const StudyGalaxy = lazy(() => import("./pages/StudyGalaxy"));
 const WhoIsBest = lazy(() => import("./pages/WhoIsBest"));
 const ChallengePage = lazy(() => import("./pages/Challenge"));
 const JoinTamayzak = lazy(() => import("./pages/JoinTamayzak"));
@@ -1396,6 +1397,8 @@ const StudentApp = () => {
           }
           resetMenu();
         }} />
+      ) : menuChoice === "galaxy" ? (
+        <StudyGalaxy language={language} userId={userId} accountLoading={subscriptionLoading} onStudy={() => chooseMenu("sessions")} onBack={backToBasics} />
       ) : menuChoice === "dailyGame" ? (
         <DailyGame language={language} onBack={backToBasics} />
       ) : menuChoice === "whoIsBest" ? (

@@ -1,0 +1,33 @@
+.galaxy-stage {
+  border-color: #24395a;
+  background:
+    radial-gradient(ellipse at 73% 22%, #373064 0, transparent 49%),
+    radial-gradient(ellipse at 25% 65%, #183656 0, transparent 61%),
+    linear-gradient(145deg, #101c34, #080d20 64%, #120d28);
+  box-shadow: inset 0 1px 0 #c4d9ff27, 0 14px 34px -23px #172544;
+}
+
+.galaxy-viewport {
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--galaxy-atmosphere) 14%, transparent), transparent 68%);
+}
+
+.galaxy-item-symbol {
+  color: var(--galaxy-item);
+  background: linear-gradient(145deg, #364464, #182240);
+  box-shadow: inset 0 1px 0 #ccdcff50, 0 2px 0 #111b33;
+}
+
+.galaxy-stage:has(.galaxy-preview-fallback) .galaxy-orbit-hint {
+  display: none;
+}
+
+.galaxy-preview-orb {
+  width: clamp(8rem, 38vw, 13rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse at 67% 58%, transparent 56%, var(--galaxy-atmosphere) 98%),
+    radial-gradient(ellipse at 71% 21%, #ffffff65 0%, transparent 30%),
+    var(--galaxy-planet-surface);
+  box-shadow: inset -1rem -1.25rem 3rem #090f2c, 0 0 1.8rem color-mix(in srgb, var(--galaxy-atmosphere) 33%, transparent);
+}

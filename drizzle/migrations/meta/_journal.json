@@ -750,6 +750,13 @@
       "when": 1796329920001,
       "tag": "0106_mcq_bank_first_correct_reward",
       "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1796392800000,
+      "tag": "0107_study_galaxy",
+      "breakpoints": true
     }
   ]
 }

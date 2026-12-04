@@ -8,7 +8,7 @@ import {
   X, ListChecks, Newspaper, Timer, ScrollText, Network, Search,
   Globe, Trophy, Target, HelpCircle, Headphones, Podcast, Lightbulb, Sparkles,
   Crown, UserCog, BookOpen, Heart, Users, Settings, Moon, PenLine, MousePointerClick, NotebookPen, Youtube, FlaskConical, Swords, Video, Palette, Lock,
-  CalendarCheck, CalendarDays, ChevronLeft, ChevronRight, Grid2X2, RefreshCw,
+  CalendarCheck, CalendarDays, ChevronLeft, ChevronRight, Grid2X2, Orbit, RefreshCw,
 } from "lucide-react";
 import { dueMistakesCount } from "@/lib/mistakes";
 import { unseenAdminNotesCount } from "@/lib/unseenAdminNotes";
@@ -260,6 +260,7 @@ const NAV_GROUPS: { titleEn: string; titleAr: string; items: NavItem[] }[] = [
     titleEn: "Play",
     titleAr: "العب",
     items: [
+      { key: "galaxy", labelEn: "Study Galaxy", labelAr: "مجرة تميّزك", Icon: Orbit },
       { key: "dailyGame", labelEn: "Daily Game", labelAr: "لعبة اليوم", Icon: Sparkles },
       { key: "studyRace", labelEn: "Tamayzak Race", labelAr: "سباق تميّزك", Icon: Trophy },
       { key: "liveBattle", labelEn: "Live Battle", labelAr: "المعركة المباشرة", Icon: Swords },
@@ -1557,6 +1558,20 @@ const Basics = ({
               ))}
             </div>
           </section>
+
+          <button type="button" data-home-tone="galaxy" onClick={() => navigate("galaxy")}
+            className="home-illustrated-card group mt-4 grid min-h-[6.5rem] w-full grid-cols-[minmax(0,1fr)_4.5rem] items-center gap-3 overflow-hidden rounded-[1.4rem] border p-3 text-start sm:grid-cols-[minmax(0,1fr)_5.25rem] sm:gap-4 sm:p-5">
+            <span className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+              <span className="home-card-tile hidden size-8 shrink-0 place-items-center rounded-full border min-[380px]:grid"><HomeChevron aria-hidden="true" className="size-5" /></span>
+              <span className="min-w-0">
+                <span className="block text-lg font-black leading-snug sm:text-2xl">{isRTL ? "مجرة تميّزك" : "Study Galaxy"}</span>
+                <span className="home-card-muted mt-1 block text-xs leading-relaxed sm:text-sm">
+                  {isRTL ? "ادرس واجمع قطع حتى تبني كوكبك" : "Study, collect structures, and build your planet"}
+                </span>
+              </span>
+            </span>
+            <FeatureIcon3D icon={Orbit} />
+          </button>
 
           <ChapterProgressCircles language={language} onPracticeTopic={onPracticeTopic} />
           <section className="mt-6 grid grid-cols-3 divide-x divide-x-reverse divide-[var(--tmz-line)] rounded-2xl border border-[var(--tmz-line)] bg-[var(--tmz-surface)] p-3 sm:p-4" aria-label={isRTL ? "ملخص التقدم" : "Progress summary"}>
