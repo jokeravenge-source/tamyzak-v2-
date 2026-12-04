@@ -6,6 +6,7 @@ import { SUMMARY_SUBJECTS } from "./Summaries";
 import * as pdfjsLib from "pdfjs-dist";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import AdminNotesTab from "@/components/AdminNotesTab";
+import AdminTelegramDelivery from "@/components/AdminTelegramDelivery";
 import AdminBankTab from "@/components/AdminBankTab";
 import AdminAnalyticsTab from "@/components/AdminAnalyticsTab";
 import ChapterProgressCircles from "@/components/ChapterProgressCircles";
@@ -276,9 +277,10 @@ const AdminDashboard = ({ onLogout }: { onLogout: () => void }) => {
       const notificationId = inserted.id;
       toast.success("Notification sent to all users");
       try {
-        const { data: tg } = await supabase.functions.invoke("telegram-notify", {
+        const { data: tg, error: tgError } = await supabase.functions.invoke("telegram-notify", {
           body: { title: notifForm.title, body: notifForm.body, link: link || null, photo_url, video_url, audience: "all", notification_key: `notif:${notificationId}` },
         });
+        if (tgError) throw tgError;
         if (tg && typeof tg === "object" && "sent" in (tg as Record<string, unknown>)) {
           const t = tg as { sent: number; failed: number; total: number; continuing?: boolean };
           if (t.sent > 0) await supabase.from("notifications").update({ telegram_sent: true }).eq("id", notificationId);
@@ -1132,6 +1134,7 @@ const AdminDashboard = ({ onLogout }: { onLogout: () => void }) => {
                         {n.link && <a href={n.link} target="_blank" rel="noreferrer" className="inline-flex max-w-full items-center gap-1 truncate text-primary hover:underline"><Link2 className="h-3 w-3 shrink-0" />{n.link}</a>}
                         {!n.link && <span className="text-muted-foreground">No destination link</span>}
                       </div>
+                      {n.telegram_sent && <AdminTelegramDelivery notificationId={n.id} />}
                       {editingNotifId === n.id && (
                         <div className="mt-3 rounded-xl border border-primary/25 bg-background/70 p-3">
                           <label className="mb-1.5 block text-xs font-semibold">Edit destination link</label>
