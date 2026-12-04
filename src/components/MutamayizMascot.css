@@ -1,76 +1,185 @@
-/* The original blue orb remains the artwork in all states. Only the inner
-   image moves, preserving the parent layout and navigation hover transforms. */
+/* Move the artwork and light layers independently of the mascot's layout. */
 .mutamayiz-mascot {
+  --mutamayiz-light: #bdeeff;
+  --mutamayiz-ring: #65befd;
   isolation: isolate;
 }
-.mutamayiz-mascot > img {
+
+.mutamayiz-mascot-art {
   position: relative;
   z-index: 1;
-  transform-origin: center;
+  transform-origin: 50% 64%;
 }
+
 .mutamayiz-mascot::before,
-.mutamayiz-mascot::after {
+.mutamayiz-mascot::after,
+.mutamayiz-mascot-reply,
+.mutamayiz-mascot-reply::before,
+.mutamayiz-mascot-reply::after {
   content: "";
   position: absolute;
-  inset: 7%;
-  border-radius: 50%;
   pointer-events: none;
 }
-.mutamayiz-mascot[data-mascot-state="idle"] > img {
-  animation: tmz-mascot-breathe 4.8s ease-in-out infinite;
+
+.mutamayiz-mascot::before,
+.mutamayiz-mascot::after {
+  inset: 7%;
+  border-radius: 50%;
+  opacity: 0;
 }
-.mutamayiz-mascot[data-mascot-state="thinking"] > img {
-  animation: tmz-mascot-think 2.1s ease-in-out infinite;
+
+.mutamayiz-mascot[data-mascot-state="idle"] .mutamayiz-mascot-art {
+  animation: tmz-mascot-idle 8.4s ease-in-out 2;
 }
-.mutamayiz-mascot[data-mascot-state="thinking"]::after {
-  inset: 1%;
-  border: 1.5px solid transparent;
-  border-top-color: #b4e7ff;
-  border-inline-end-color: #3e9bff;
-  animation: tmz-mascot-orbit 1.65s linear infinite;
+
+.mutamayiz-mascot[data-mascot-state="idle"]::after {
+  inset: 9%;
   z-index: 2;
+  background: radial-gradient(ellipse at 25% 24%, var(--mutamayiz-light), transparent 44%);
+  animation: tmz-mascot-glint 8.4s ease-in-out 2;
 }
-.mutamayiz-mascot[data-mascot-state="listening"] > img {
-  animation: tmz-mascot-attend 1.9s ease-in-out infinite;
+
+.mutamayiz-mascot-trigger:is(:focus-visible, :active) > .mutamayiz-mascot[data-mascot-state="idle"] .mutamayiz-mascot-art {
+  animation: tmz-mascot-greet .72s ease-in-out;
 }
+
+@media (hover: hover) {
+  .mutamayiz-mascot-trigger:hover > .mutamayiz-mascot[data-mascot-state="idle"] .mutamayiz-mascot-art {
+    animation: tmz-mascot-greet .72s ease-in-out;
+  }
+}
+
+.mutamayiz-mascot[data-mascot-state="thinking"] .mutamayiz-mascot-art {
+  animation: tmz-mascot-think 2.4s ease-in-out infinite;
+}
+
+.mutamayiz-mascot[data-mascot-state="thinking"]::after {
+  inset: 0;
+  z-index: 2;
+  border: 1.5px solid transparent;
+  border-top-color: var(--mutamayiz-light);
+  border-right-color: var(--mutamayiz-ring);
+  opacity: .9;
+  animation: tmz-mascot-orbit 1.65s linear infinite;
+}
+
+.mutamayiz-mascot[data-mascot-state="listening"] .mutamayiz-mascot-art {
+  animation: tmz-mascot-attend .48s ease-out both;
+}
+
 .mutamayiz-mascot[data-mascot-state="listening"]::before,
 .mutamayiz-mascot[data-mascot-state="listening"]::after {
-  border: 1.5px solid #74caff;
-  animation: tmz-mascot-ripple 2.2s ease-out infinite;
+  border: 1.5px solid var(--mutamayiz-ring);
+  animation: tmz-mascot-ripple 2.5s ease-out infinite;
 }
+
 .mutamayiz-mascot[data-mascot-state="listening"]::after {
-  animation-delay: -1.1s;
+  animation-delay: -1.25s;
 }
-@keyframes tmz-mascot-breathe {
-  0%, 100% { transform: translateY(0) scale(.98); }
-  50% { transform: translateY(-2%) scale(1.025); }
+
+.mutamayiz-mascot[data-mascot-state="speaking"] .mutamayiz-mascot-art {
+  animation: tmz-mascot-voice .92s ease-in-out infinite;
 }
+
+.mutamayiz-mascot[data-mascot-state="speaking"]::before {
+  inset: 1%;
+  background: #2998f3;
+  box-shadow: 0 0 .68rem #2998f3;
+  animation: tmz-mascot-voice-glow 1.84s ease-in-out infinite;
+}
+
+.mutamayiz-mascot-reply {
+  inset: -13%;
+  z-index: 3;
+}
+
+.mutamayiz-mascot-reply::before {
+  inset: 13%;
+  border: 1.5px solid var(--mutamayiz-light);
+  border-radius: 50%;
+  animation: tmz-mascot-ripple .8s ease-out both;
+}
+
+.mutamayiz-mascot-reply::after {
+  inset: 0;
+  background:
+    radial-gradient(circle, var(--mutamayiz-light) 55%, transparent 72%) 12% 20% / 8% 8% no-repeat,
+    radial-gradient(circle, var(--mutamayiz-ring) 52%, transparent 73%) 86% 14% / 5% 5% no-repeat,
+    radial-gradient(circle, var(--mutamayiz-light) 52%, transparent 73%) 94% 70% / 7% 7% no-repeat,
+    radial-gradient(circle, var(--mutamayiz-ring) 52%, transparent 73%) 18% 88% / 5% 5% no-repeat;
+  animation: tmz-mascot-sparkle .9s ease-out both;
+}
+
+@keyframes tmz-mascot-idle {
+  0%, 14%, 53%, 80%, 100% { transform: none; }
+  32% { transform: translate(-2%, -5%) rotate(-6deg) scale(1.02); }
+  66% { transform: translate(2%, -2%) rotate(5deg); }
+}
+
+@keyframes tmz-mascot-glint {
+  0%, 18%, 48%, 100% { opacity: 0; transform: translateX(-8%); }
+  32% { opacity: .38; transform: translateX(6%); }
+}
+
+@keyframes tmz-mascot-greet {
+  0%, 100% { transform: none; }
+  25% { transform: translateY(-11%) rotate(-9deg) scale(1.04); }
+  57% { transform: translateY(2%) rotate(5deg) scale(.97, 1.03); }
+}
+
 @keyframes tmz-mascot-think {
-  0%, 100% { transform: rotate(-5deg) scale(.96); }
-  50% { transform: rotate(5deg) scale(1.025); }
+  0%, 100% { transform: translateY(1%) rotate(-9deg) scale(.97); }
+  43%, 61% { transform: translateY(-4%) rotate(8deg) scale(1.025); }
 }
+
 @keyframes tmz-mascot-orbit {
   to { transform: rotate(360deg); }
 }
+
 @keyframes tmz-mascot-attend {
-  0%, 100% { transform: scale(.94); }
-  50% { transform: scale(1.035); }
+  from { transform: none; }
+  58% { transform: translateY(-5%) rotate(-4deg) scale(1.045); }
+  to { transform: translateY(-2%) rotate(-3deg) scale(.99); }
 }
+
 @keyframes tmz-mascot-ripple {
-  0% { transform: scale(.85); opacity: .7; }
+  0% { transform: scale(.86); opacity: .72; }
   85%, 100% { transform: scale(1.23); opacity: 0; }
 }
+
+@keyframes tmz-mascot-voice {
+  0%, 100% { transform: scale(.985); }
+  35% { transform: translateY(-3%) scale(1.025); }
+  67% { transform: translateY(-1%) scale(1.01); }
+}
+
+@keyframes tmz-mascot-voice-glow {
+  0%, 100% { transform: scale(.98); opacity: .18; }
+  50% { transform: scale(1.13); opacity: .43; }
+}
+
+@keyframes tmz-mascot-sparkle {
+  0% { transform: scale(.55); opacity: 0; }
+  30% { opacity: 1; }
+  100% { transform: scale(1.1); opacity: 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .mutamayiz-mascot > img,
+  .mutamayiz-mascot .mutamayiz-mascot-art,
   .mutamayiz-mascot::before,
   .mutamayiz-mascot::after {
     animation: none !important;
     transform: none !important;
   }
+
   .mutamayiz-mascot[data-mascot-state="thinking"]::after,
-  .mutamayiz-mascot[data-mascot-state="listening"]::before {
-    border: 1.5px solid #74caff;
-    opacity: .65;
+  .mutamayiz-mascot[data-mascot-state="listening"]::before,
+  .mutamayiz-mascot[data-mascot-state="speaking"]::before {
+    border: 1.5px solid var(--mutamayiz-ring);
+    background: transparent;
+    box-shadow: none;
+    opacity: .55;
   }
-  .mutamayiz-mascot[data-mascot-state="listening"]::after { opacity: 0; }
+
+  .mutamayiz-mascot-reply { display: none; }
 }

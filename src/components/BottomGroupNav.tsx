@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { createPortal } from "react-dom";
 import { Ellipsis, Gamepad2, GraduationCap, Home, UserRound, UsersRound, Zap } from "lucide-react";
-import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
+import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "framer-motion";
 import type { AppLanguage } from "@/components/LanguageGate";
 import MutamayizMascot from "@/components/MutamayizMascot";
 import { useNavVisibility } from "@/hooks/useNavVisibility";
@@ -60,6 +60,7 @@ const BottomGroupNav = ({
   const shellRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLDivElement>(null);
   const navVisible = useNavVisibility();
+  const reduceMotion = useReducedMotion();
   const isRtl = language === "ar";
   const overflowIsActive = active === "account" || active === "studyRace";
   const communityIsActive = active === "community" || active === "friends" || active === "sessions" || active === "communityChat" || active === "communityCodeMarket";
@@ -232,11 +233,11 @@ const BottomGroupNav = ({
                   setMoreOpen(false);
                   onGuide();
                 }}
-                whileTap={{ scale: 0.93 }}
+                whileTap={reduceMotion ? undefined : { scale: 0.93 }}
                 aria-label={isRtl ? "افتح متميز" : "Open متميز"}
-                className="group relative -mt-7 flex min-h-[4.25rem] flex-col items-center justify-end gap-1 rounded-2xl pb-1 text-[10px] font-extrabold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                className="mutamayiz-mascot-trigger relative -mt-7 flex min-h-[4.25rem] flex-col items-center justify-end gap-1 rounded-2xl pb-1 text-[10px] font-extrabold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
               >
-                <MutamayizMascot className="absolute top-0 size-12 rounded-full border-2 border-card bg-card shadow-[0_12px_30px_-12px_hsl(var(--primary)/0.9)] transition-transform duration-200 group-hover:-translate-y-0.5" />
+                <MutamayizMascot className="absolute top-0 size-12 rounded-full border-2 border-card bg-card shadow-[0_12px_30px_-12px_hsl(var(--primary)/0.9)]" />
                 <span>{"متميز"}</span>
               </motion.button>
 

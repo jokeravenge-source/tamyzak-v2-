@@ -201,7 +201,7 @@ describe('single Mutamayiz conversation',()=>{
 });
 
 
-it("animates the mascot as idle, listening to text input, and thinking during an actual request", async () => {
+it("reacts to the composer, a pending answer, and a successful reply", async () => {
   let finish!: (result: unknown) => void;
   backend.invoke.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
   const view = render(<MutamayizChat language="en" />);
@@ -221,4 +221,11 @@ it("animates the mascot as idle, listening to text input, and thinking during an
   await act(async () => finish({ data: { reply: "Resonance explanation." }, error: null }));
   expect(mascot()).toHaveAttribute("data-mascot-state", "idle");
   expect(await screen.findByText("Resonance explanation.")).toBeVisible();
+  expect(mascot()?.querySelector(".mutamayiz-mascot-reply")).toBeInTheDocument();
+
+  backend.invoke.mockResolvedValueOnce({ data: { reply: "Please try later.", temporary: true }, error: null });
+  fireEvent.change(input, { target: { value: "Another question" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  expect(await screen.findByText("Please try later.")).toBeVisible();
+  expect(mascot()?.querySelector(".mutamayiz-mascot-reply")).not.toBeInTheDocument();
 });

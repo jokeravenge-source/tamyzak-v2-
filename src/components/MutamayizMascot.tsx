@@ -10,20 +10,25 @@ export default function MutamayizMascot({
   className,
   speaking = false,
   state,
+  replyCue,
 }: {
   alt?: string;
   className?: string;
   /** Backward-compatible with existing whiteboard narration. */
   speaking?: boolean;
   state?: MutamayizMascotState;
+  replyCue?: string;
 }) {
   const activity = state ?? (speaking ? "speaking" : "idle");
   return (
-    <picture data-mascot-state={activity} className={cn("mutamayiz-mascot relative block shrink-0", className)}>
-      {activity === "speaking" && (
-        <source media="(prefers-reduced-motion: no-preference)" type="image/webp" srcSet={speakingImage} />
-      )}
-      <img src={idleImage} alt={alt} width={192} height={192} className="block size-full object-contain" draggable={false} />
-    </picture>
+    <span data-mascot-state={activity} className={cn("mutamayiz-mascot relative block shrink-0", className)}>
+      <picture className="mutamayiz-mascot-art block size-full">
+        {activity === "speaking" && (
+          <source media="(prefers-reduced-motion: no-preference)" type="image/webp" srcSet={speakingImage} />
+        )}
+        <img src={idleImage} alt={alt} width={192} height={192} className="block size-full object-contain" draggable={false} />
+      </picture>
+      {replyCue && <span key={replyCue} aria-hidden="true" className="mutamayiz-mascot-reply" />}
+    </span>
   );
 }

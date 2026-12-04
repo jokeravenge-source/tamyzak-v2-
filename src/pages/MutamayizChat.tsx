@@ -62,6 +62,7 @@ export default function MutamayizChat({ language, onBack, onOpenTool, embedded =
   const [owner, setOwner] = useState<string | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [input, setInput] = useState("");
+  const [replyCue, setReplyCue] = useState<string>();
   const [composerFocused, setComposerFocused] = useState(false);
   const [studyGuide, setStudyGuide] = useState(false);
   const [fileBusy, setFileBusy] = useState(false);
@@ -145,6 +146,8 @@ export default function MutamayizChat({ language, onBack, onOpenTool, embedded =
       if (error) { const message = await edgeErrorMessage(error, t.error); throw new Error(aiErrorNotice({ message, status: error.context?.status }, language).message); }
       const hasReply = typeof data?.reply === "string" && Boolean(data.reply.trim());
       const reply = hasReply ? data.reply : t.error;
+      const replyId = crypto.randomUUID();
+      const answered = hasReply && !data?.error && !data?.temporary;
       const verifiedSources = data?.scienceEvidence?.sources;
       const topic = typeof data?.studyTopic === "string" && data.studyTopic.trim()
         ? data.studyTopic.trim().slice(0, 180)
@@ -153,17 +156,19 @@ export default function MutamayizChat({ language, onBack, onOpenTool, embedded =
           : undefined;
       const sourceIds = Array.isArray(verifiedSources) ? verifiedSources.slice(0, 8).flatMap(source =>
         typeof source?.id === "string" ? [source.id] : []) : [];
-      const whiteboard = hasReply && !data?.error && !data?.temporary && (topic || state.file || data?.scienceEvidence || isParallelPlateQuestion(text) || isCapacitorApplicationsQuestion(text))
+      const whiteboard = answered && (topic || state.file || data?.scienceEvidence || isParallelPlateQuestion(text) || isCapacitorApplicationsQuestion(text))
         ? { question: text, topic, attachmentId: state.file?.id, sourceIds }
         : undefined;
       updateAssistant(owner, current => current.epoch !== epoch ? current : ({
         ...current,
         messages: [...current.messages, {
-          id: crypto.randomUUID(), role: "assistant" as const, content: reply,
+          id: replyId, role: "assistant" as const, content: reply,
           ...(data?.scienceEvidence ? { scienceEvidence: data.scienceEvidence } : {}),
           ...(whiteboard ? { whiteboard } : {}),
         }].slice(-60),
       }));
+      const replyConversation = assistantSnapshot();
+      if (answered && replyConversation.owner === owner && replyConversation.epoch === epoch) setReplyCue(replyId);
     } catch (error) {
       updateAssistant(owner, current => current.epoch !== epoch ? current : ({ ...current, messages: [...current.messages, { id: crypto.randomUUID(), role: "assistant" as const, content: error instanceof Error ? error.message : t.error }].slice(-60) }));
     } finally { updateAssistant(owner, current => current.epoch !== epoch ? current : ({ ...current, busy: false })); }
@@ -236,7 +241,11 @@ export default function MutamayizChat({ language, onBack, onOpenTool, embedded =
   return <main dir={ar ? "rtl" : "ltr"} className={`mx-auto flex w-full min-w-0 max-w-3xl flex-col bg-background text-foreground ${embedded ? "h-full min-h-0" : "h-[100dvh] min-h-0"}`}>
     <header className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-4 sm:px-6">
       {onBack && <button onClick={onBack} aria-label={t.back} className="grid size-11 shrink-0 place-items-center rounded-xl border border-border hover:bg-secondary"><ArrowLeft className={`size-5 ${ar ? "rotate-180" : ""}`} /></button>}
-      <MutamayizMascot state={mascotState} className="size-12 drop-shadow-[0_3px_8px_rgba(34,147,250,.28)]" />
+      <MutamayizMascot
+        state={mascotState}
+        replyCue={!busy && messages[messages.length - 1]?.id === replyCue ? replyCue : undefined}
+        className="size-12 drop-shadow-[0_3px_8px_rgba(34,147,250,.28)]"
+      />
       <div className="min-w-0 flex-1"><h1 className="text-xl font-black">{MUTAMAYIZ_NAME}</h1><p className="mt-1 text-xs leading-5 text-muted-foreground">{mascotState === "listening" ? (ar ? "آني وياك، اكتب سؤالك…" : "I’m here, write your question…") : mascotState === "thinking" ? (fileBusy ? t.reading : t.loading) : t.subtitle}</p></div>
       <button disabled={!active || busy || fileBusy || approving} onClick={() => { if (owner) { newAssistantConversation(owner); setInput(""); setNotice(""); } }} aria-label={t.fresh} className="grid size-11 shrink-0 place-items-center rounded-xl border border-border hover:bg-secondary disabled:opacity-40"><Plus className="size-5" /></button>
     </header>
