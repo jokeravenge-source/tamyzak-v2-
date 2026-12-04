@@ -4494,6 +4494,31 @@ export type Database = {
           },
         ]
       }
+      study_galaxy_worlds: {
+        Row: {
+          biome: string
+          earned: string[]
+          placements: NonNullable<Json>
+          seed: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          biome: string
+          earned?: string[]
+          placements?: NonNullable<Json>
+          seed: number
+          user_id: string
+        }
+        Update: {
+          biome?: string
+          earned?: string[]
+          placements?: NonNullable<Json>
+          seed?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
       study_room_bans: {
         Row: {
           banned_by: string
@@ -6275,6 +6300,10 @@ export type Database = {
           _flight_id?: string
           _invitee_id?: string
         }
+        Returns: Json
+      }
+      study_galaxy: {
+        Args: { _expected_account: string; _item?: string; _plot?: number }
         Returns: Json
       }
       study_room_activity: { Args: { _room: string }; Returns: Json }
