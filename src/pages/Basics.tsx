@@ -18,6 +18,7 @@ import type { AppLanguage } from "@/components/LanguageGate";
 import { supabase } from "@/integrations/supabase/client";
 import type { MainMenuChoice } from "@/pages/MainMenu";
 import { useSubscription } from "@/hooks/useSubscription";
+import { useGalaxyAdmin } from "@/features/galaxy/useGalaxyAdmin";
 import { isPremiumTool } from "@/lib/premium";
 import { missionsData, missionsOrder } from "@/data/missions";
 import VisitCounter from "@/components/VisitCounter";
@@ -476,6 +477,7 @@ const Basics = ({
   const phrases = MOTIVATIONAL_PHRASES[language];
   const [motivationalPhrase] = useState(() => phrases[Math.floor(Math.random() * phrases.length)]);
   const { isPremium, loading: subscriptionLoading, userId } = useSubscription();
+  const { allowed: galaxyAdmin } = useGalaxyAdmin(userId);
   const fc = FEATURED_COPY[language];
   const [activeKey, setActiveKey] = useState<MainMenuChoice>("flashcards");
   const [activeGroup, setActiveGroup] = useState<string>(NAV_GROUPS[0].titleEn);
@@ -545,11 +547,11 @@ const Basics = ({
   const availableStudyTools = useMemo(() => {
     const seen = new Set<string>();
     return NAV_GROUPS.flatMap((group) => group.items).filter((item) => {
-      if (seen.has(item.key) || hiddenStudyTools.has(item.key)) return false;
+      if ((item.key === "galaxy" && !galaxyAdmin) || seen.has(item.key) || hiddenStudyTools.has(item.key)) return false;
       seen.add(item.key);
       return true;
     });
-  }, [hiddenStudyTools]);
+  }, [hiddenStudyTools, galaxyAdmin]);
   const filteredStudyTools = useMemo(() => {
     const query = normalizeStudySearch(toolQuery);
     return availableStudyTools.filter((item) =>
@@ -721,7 +723,7 @@ const Basics = ({
     ? (isRTL ? dailyRecommendedProfile.topicAr : dailyRecommendedProfile.topicEn)
     : weakTopicLabel;
   const navigate = (k: MainMenuChoice) => {
-    if (TEMP_LOCKED_TOOLS.has(k)) return;
+    if (TEMP_LOCKED_TOOLS.has(k) || (k === "galaxy" && !galaxyAdmin)) return;
     if (k === "premium" || (isPremiumTool(k) && !isPremium && !subscriptionLoading)) {
       recordToolUse(k);
       onNav(k);
@@ -823,7 +825,7 @@ const Basics = ({
   const activeCopy = todoCopy;
   const toolsHeader = { en: "Study tools", ar: "أدوات الدراسة" }[language];
   const recentTools = recentKeys
-    .filter((k) => k !== "liveBattle" && !hiddenStudyTools.has(k) && TOOL_ICONS[k as MainMenuChoice] && (fc as any)[k])
+    .filter((k) => k !== "liveBattle" && (k !== "galaxy" || galaxyAdmin) && !hiddenStudyTools.has(k) && TOOL_ICONS[k as MainMenuChoice] && (fc as any)[k])
     .slice(0, 4)
     .map((k) => ({ key: k as MainMenuChoice, Icon: TOOL_ICONS[k as MainMenuChoice]! }));
   const displayedTools = recentTools
@@ -855,7 +857,7 @@ const Basics = ({
           .filter((g) => g.titleEn !== "Subjects")
           .map((g) => ({
             ...g,
-            items: g.titleEn === "Study" ? g.items.filter((it) => !hiddenStudyTools.has(it.key)) : g.items,
+            items: g.items.filter((it) => (it.key !== "galaxy" || galaxyAdmin) && (g.titleEn !== "Study" || !hiddenStudyTools.has(it.key))),
           }))
           .map((g) => (
           <div key={g.titleEn}>
@@ -1559,7 +1561,7 @@ const Basics = ({
             </div>
           </section>
 
-          <button type="button" data-home-tone="galaxy" onClick={() => navigate("galaxy")}
+          {galaxyAdmin && <button type="button" data-home-tone="galaxy" onClick={() => navigate("galaxy")}
             className="home-illustrated-card group mt-4 grid min-h-[6.5rem] w-full grid-cols-[minmax(0,1fr)_4.5rem] items-center gap-3 overflow-hidden rounded-[1.4rem] border p-3 text-start sm:grid-cols-[minmax(0,1fr)_5.25rem] sm:gap-4 sm:p-5">
             <span className="flex min-w-0 items-center gap-2.5 sm:gap-3">
               <span className="home-card-tile hidden size-8 shrink-0 place-items-center rounded-full border min-[380px]:grid"><HomeChevron aria-hidden="true" className="size-5" /></span>
@@ -1571,7 +1573,7 @@ const Basics = ({
               </span>
             </span>
             <FeatureIcon3D icon={Orbit} />
-          </button>
+          </button>}
 
           <ChapterProgressCircles language={language} onPracticeTopic={onPracticeTopic} />
           <section className="mt-6 grid grid-cols-3 divide-x divide-x-reverse divide-[var(--tmz-line)] rounded-2xl border border-[var(--tmz-line)] bg-[var(--tmz-surface)] p-3 sm:p-4" aria-label={isRTL ? "ملخص التقدم" : "Progress summary"}>
