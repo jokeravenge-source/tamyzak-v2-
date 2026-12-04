@@ -2,6 +2,7 @@ import FeatureIcon3D from "@/components/ui/FeatureIcon3D";
 import HomeDailyReport from "./HomeDailyReport";
 import { useLayoutEffect, useRef, useState, type ReactElement } from "react";
 import { ChevronLeft, ChevronRight, Crown, Timer, Trophy, Zap } from "lucide-react";
+import frenchCourseOffer from "@/assets/mirmaz-french-course-offer.webp";
 import type { AppLanguage } from "@/components/LanguageGate";
 import { STUDENT_PREMIUM_PLANS } from "../../../supabase/functions/_shared/student-premium-plans";
 import "./homeCards.css";
@@ -48,7 +49,7 @@ export default function HomeHighlights({ language, onOpenPremium, pointsGuideTit
 }) {
   const isRTL = language === "ar";
   const trackRef = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState({ index: 0, count: onOpenExcellenceLeague ? 5 : 4 });
+  const [position, setPosition] = useState({ index: 0, count: onOpenExcellenceLeague ? 6 : 5 });
 
   useLayoutEffect(() => {
     const track = trackRef.current;
@@ -136,6 +137,15 @@ export default function HomeHighlights({ language, onOpenPremium, pointsGuideTit
         role="group"
         aria-label={isRTL ? "عروض تميّزك" : "Tamayzak highlights"}
       >
+        <a
+          href="https://t.me/xMoha19"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={isRTL ? "عرض دورة الفرنسي للأستاذ محمد علي الكناني بـ١٠٠ ألف دينار · تواصل على تليغرام" : "Mohammed Ali Al-Kinani’s French course offer for 100,000 IQD · Contact on Telegram"}
+          className="block h-[min(108vw,23rem)] overflow-hidden rounded-[1.4rem] border border-border bg-card shadow-sm focus-visible:!outline-offset-[-3px] md:h-56"
+        >
+          <img src={frenchCourseOffer} alt="" width={1152} height={1536} className="h-full w-full object-contain" />
+        </a>
         {onOpenExcellenceLeague && (
           <button type="button" data-home-tone="league" onClick={onOpenExcellenceLeague} className={promoClass} aria-label={isRTL ? "دوري المتميزين" : "Excellence League"}>
             <PromoContent art={<FeatureIcon3D icon={Trophy} />} title={isRTL ? "دوري المتميزين" : "Excellence League"} description={isRTL ? "كل ساعة دراسة ترفع ترتيب مدرستك" : "Every study hour lifts your school"} />
