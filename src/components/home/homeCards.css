@@ -198,3 +198,22 @@
   --home-gradient-start: #254991;
   --home-gradient-end: #3D4D9A;
 }
+
+[data-home-tone="french-offer"] {
+  --home-card-light: #B5CAFF;
+  --home-card-swatch: #404992;
+  --home-card-base: #302568;
+  --home-card-shadow: #30256866;
+  --home-gradient-start: #31569A;
+  --home-gradient-end: #302568;
+}
+
+/* Frame the portrait inside the supplied poster. The course and price stay live text. */
+.home-french-offer-portrait img {
+  position: absolute;
+  top: -106%;
+  left: -114%;
+  width: 379%;
+  max-width: none;
+  height: auto;
+}

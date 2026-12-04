@@ -122,6 +122,11 @@ export default function HomeHighlights({ language, onOpenPremium, pointsGuideTit
   const premiumPrices = isRTL
     ? `أسبوعي ${weeklyPrice} د.ع · شهري ${monthlyPrice} د.ع`
     : `Weekly ${weeklyPrice} IQD · Monthly ${monthlyPrice} IQD`;
+  const frenchTitle = isRTL ? "دورة اللغة الفرنسية" : "French language course";
+  const frenchTeacher = isRTL ? "أ. محمد علي الكناني" : "Mohammed Ali Al-Kinani";
+  const currency = isRTL ? "د.ع" : "IQD";
+  const frenchPrice = `${amount.format(100_000)} ${currency}`;
+  const frenchOriginalPrice = amount.format(300_000);
 
   return (
     <section className="mb-3 min-w-0" aria-labelledby="home-highlights-title">
@@ -133,7 +138,7 @@ export default function HomeHighlights({ language, onOpenPremium, pointsGuideTit
       </div>
       <div
         ref={trackRef}
-        className="-mx-3 flex h-[var(--highlight-height,auto)] min-w-0 snap-x snap-mandatory items-start gap-2.5 overflow-x-auto overflow-y-hidden overscroll-x-contain scroll-px-3 px-3 pb-2 pt-0.5 [scrollbar-width:none] md:mx-0 md:grid md:h-auto md:grid-cols-2 xl:grid-cols-5 md:items-stretch md:overflow-visible md:px-0 md:pb-0 [&::-webkit-scrollbar]:hidden [&>*]:min-w-0 [&>*]:shrink-0 [&>*]:basis-[88%] [&>*]:snap-start [&>*]:snap-always [&>*:last-child]:snap-end"
+        className="-mx-3 flex h-[var(--highlight-height,auto)] min-w-0 snap-x snap-mandatory items-start gap-2.5 overflow-x-auto overflow-y-hidden overscroll-x-contain scroll-px-3 px-3 pb-2 pt-0.5 [scrollbar-width:none] md:mx-0 md:grid md:h-auto md:grid-cols-2 xl:grid-cols-3 md:items-stretch md:overflow-visible md:px-0 md:pb-0 [&::-webkit-scrollbar]:hidden [&>*]:min-w-0 [&>*]:shrink-0 [&>*]:basis-[88%] [&>*]:snap-start [&>*]:snap-always [&>*:last-child]:snap-end"
         role="group"
         aria-label={isRTL ? "عروض تميّزك" : "Tamayzak highlights"}
       >
@@ -141,10 +146,25 @@ export default function HomeHighlights({ language, onOpenPremium, pointsGuideTit
           href="https://t.me/xMoha19"
           target="_blank"
           rel="noopener noreferrer"
-          aria-label={isRTL ? "عرض دورة الفرنسي للأستاذ محمد علي الكناني بـ١٠٠ ألف دينار · تواصل على تليغرام" : "Mohammed Ali Al-Kinani’s French course offer for 100,000 IQD · Contact on Telegram"}
-          className="block h-[min(108vw,23rem)] overflow-hidden rounded-[1.4rem] border border-border bg-card shadow-sm focus-visible:!outline-offset-[-3px] md:h-56"
+          aria-label={`${frenchTitle} · ${frenchTeacher} · ${frenchPrice} · ${isRTL ? "تواصل على تليغرام" : "Contact on Telegram"}`}
+          aria-describedby="home-french-offer-details"
+          data-home-tone="french-offer"
+          className={promoClass}
         >
-          <img src={frenchCourseOffer} alt="" width={1152} height={1536} className="h-full w-full object-contain" />
+          <span className="min-w-0">
+            <span className="block text-base font-black leading-tight">{frenchTitle}</span>
+            <span className="home-card-muted mt-1 block text-xs font-semibold leading-snug">{frenchTeacher}</span>
+            <span id="home-french-offer-details" className="home-card-muted mt-1 block text-[11px] leading-snug">
+              {isRTL ? "منهج كامل · امتحان إلكتروني" : "Full syllabus · Online exam"}
+            </span>
+            <span className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 leading-tight">
+              <span className="whitespace-nowrap text-sm font-black">{frenchPrice}</span>
+              <del className="text-[11px] font-semibold text-white/85">{frenchOriginalPrice}</del>
+            </span>
+          </span>
+          <span className="home-french-offer-portrait relative mx-auto aspect-[3/4] w-full max-w-[5rem] overflow-hidden rounded-xl border border-white/25 shadow-sm">
+            <img src={frenchCourseOffer} alt="" width={1152} height={1536} />
+          </span>
         </a>
         {onOpenExcellenceLeague && (
           <button type="button" data-home-tone="league" onClick={onOpenExcellenceLeague} className={promoClass} aria-label={isRTL ? "دوري المتميزين" : "Excellence League"}>
