@@ -8,12 +8,14 @@ import { GALAXY_BIOMES, GALAXY_ITEMS, GALAXY_PLOTS, itemAtPlot, type GalaxyCoord
 import { GalaxyStructure } from "./GalaxyStructure";
 import { ColonyDistrict, DISTRICT_COLORS, hasDistrict } from "./ColonyDistrict";
 import { atCoordinate, SurfaceExplorer } from "./SurfaceExplorer";
+import { DECOR_SLOTS, type DecorMap } from "./shop";
+import { DecorStructure } from "./DecorStructure";
 import type { ProfileCharacter } from "@/lib/profileCharacter";
 
-const RADIUS = 2.05;
+const RADIUS = 3.6;
 const UP = new Vector3(0, 1, 0);
 const noise = new ImprovedNoise();
-const ORBIT_CAMERA = { position: [0, 1.3, 9.6] as [number, number, number], fov: 36, near: .2, far: 48 };
+const ORBIT_CAMERA = { position: [0, 1.9, 14.0] as [number, number, number], fov: 36, near: .2, far: 48 };
 
 function heightAt(point: Vector3, seed: number) {
   const offset = (seed % 10007) / 53;
@@ -37,7 +39,7 @@ function terrainGeometry({ biome, seed, placements }: GalaxyPlanet) {
   const landColor = new Color(land);
   const peakColor = new Color(peak);
   const current = new Color(), direction = new Vector3();
-  const geometry = new SphereGeometry(1, 144, 96);
+  const geometry = new SphereGeometry(1, 192, 128);
   const positions = geometry.attributes.position;
   const color = new Float32Array(positions.count * 3);
 
@@ -93,7 +95,7 @@ const atmosphereFragment = `
   }
 `;
 
-function Planet({ world, selectedPlot, onPlot, language = "en", buildingLevels }: SceneProps) {
+function Planet({ world, selectedPlot, onPlot, language = "en", buildingLevels, decor, selectedDecorSlot, onDecorSlot }: SceneProps) {
   const { biome, seed, placements } = world;
   const geometry = useMemo(() => terrainGeometry({ biome, seed, placements }), [biome, seed, placements]);
   const stars = useMemo(() => starPositions(world.seed), [world.seed]);
@@ -127,6 +129,20 @@ function Planet({ world, selectedPlot, onPlot, language = "en", buildingLevels }
       ))}
     </group>}
 
+    {DECOR_SLOTS.map(slot => {
+      const piece = decor?.[slot.id];
+      if (!piece && !onDecorSlot) return null;
+      const normal = atCoordinate(slot);
+      const position = normal.clone().multiplyScalar(radiusAt(heightAt(normal, world.seed)));
+      const orientation = new Quaternion().setFromUnitVectors(UP, normal);
+      const selected = slot.id === selectedDecorSlot;
+      const color = selected ? "#fff4be" : piece ? "#78efbb" : "#ab9bff";
+      return <group key={slot.id} position={position} quaternion={orientation} onClick={onDecorSlot ? event=>{event.stopPropagation();if(event.delta<=5)onDecorSlot(slot.id);} : undefined}>
+        {(onDecorSlot || selected) && <mesh position={[0,.024,0]} rotation={[-Math.PI/2,0,0]}><ringGeometry args={[.235,.255,32]}/><meshBasicMaterial color={color} side={DoubleSide} transparent opacity={selected?1:.75}/></mesh>}
+        {piece ? <DecorStructure piece={piece}/> : <mesh position={[0,.055,0]}><octahedronGeometry args={[.045]}/><meshBasicMaterial color={color}/></mesh>}
+        {onDecorSlot && <Html center occlude position={[0,piece?.item==="tower"?.5:.34,0]} style={{pointerEvents:"none"}} zIndexRange={[5,1]}><span style={{fontSize:10,fontWeight:800,color,background:"#11172be8",padding:"2px 5px",borderRadius:6,whiteSpace:"nowrap"}}>D{slot.id}</span></Html>}
+      </group>;
+    })}
     {GALAXY_PLOTS.map(plot => {
       const normal = atCoordinate(plot);
       const position = normal.clone().multiplyScalar(radiusAt(heightAt(normal, world.seed)) - .012);
@@ -175,6 +191,9 @@ type SceneProps = {
   selectedPlot: GalaxyPlot | null;
   language?: AppLanguage;
   buildingLevels?: Partial<Record<keyof typeof GALAXY_ITEMS, number>>;
+  decor?: DecorMap;
+  selectedDecorSlot?: number|null;
+  onDecorSlot?: (slot:number)=>void;
   onPlot?: (plot: GalaxyPlot) => void;
 };
 
@@ -186,7 +205,7 @@ function OrbitCamera() {
     camera.lookAt(0, 0, 0);
     invalidate();
   }, [camera, invalidate]);
-  return <OrbitControls enablePan={false} enableDamping={false} minDistance={5.85} maxDistance={13} rotateSpeed={.63} />;
+  return <OrbitControls enablePan={false} enableDamping={false} minDistance={7.2} maxDistance={21} rotateSpeed={.63} />;
 }
 
 export default function PlanetScene(props: SceneProps & {
@@ -206,7 +225,7 @@ export default function PlanetScene(props: SceneProps & {
     camera={ORBIT_CAMERA}
     gl={{ alpha: true, antialias: true, powerPreference: "low-power" }}
   >
-    <Planet world={props.world} selectedPlot={props.selectedPlot} onPlot={props.onPlot} language={props.language} buildingLevels={props.buildingLevels} />
+    <Planet world={props.world} selectedPlot={props.selectedPlot} onPlot={props.onPlot} language={props.language} buildingLevels={props.buildingLevels} decor={props.decor} selectedDecorSlot={props.selectedDecorSlot} onDecorSlot={props.onDecorSlot} />
     {props.location ? <SurfaceExplorer location={props.location} avatar={props.avatar} reduceMotion={props.reduceMotion} heading={props.heading} pitch={props.pitch}
       surfaceRadius={point => radiusAt(heightAt(point, props.world.seed))} /> : <OrbitCamera />}
   </Canvas>;
