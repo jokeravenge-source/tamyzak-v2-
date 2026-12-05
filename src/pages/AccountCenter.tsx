@@ -18,6 +18,7 @@ import ProfileDetailsCard from "@/components/ProfileDetailsCard";
 import AccountOverview, { type AccountProgress } from "@/components/AccountOverview";
 import AccessoryFitEditor from "@/components/AccessoryFitEditor";
 import KokiCharacterCard, { KOKI_VARIANT } from "@/components/KokiCharacterCard";
+import SamarCharacterCard, { SAMAR_VARIANT } from "@/components/SamarCharacterCard";
 import strawHat from "@/assets/straw-hat.png.asset.json";
 import redCap from "@/assets/red-cap-front.png.asset.json";
 import pixelSunglasses from "@/assets/pixel-sunglasses.png.asset.json";
@@ -222,7 +223,7 @@ const AccountCenter = ({
 
   const pickGender = async (g: Gender) => {
     const base = getAvatarStyle(userId || "anon", g);
-    const next = { ...(traits ?? base), ...(g === "male" && traits?.variant === KOKI_VARIANT ? { variant: 1 as const } : {}) };
+    const next = { ...(traits ?? base), ...(((g === "male" && traits?.variant === KOKI_VARIANT) || (g === "female" && traits?.variant === SAMAR_VARIANT)) ? { variant: 1 as const } : {}) };
     try {
       const { data: u } = await supabase.auth.getUser();
       if (!u.user) return;
@@ -267,6 +268,17 @@ const AccountCenter = ({
     if (error) throw error;
     if (data?.user_id !== userId) throw new Error("Profile was not saved");
     setGender("female");
+    setTraits(next);
+    notifyProfileCharacterChanged(userId);
+  };
+
+  const selectSamar = async () => {
+    if (!userId) throw new Error("Not signed in");
+    const next = { ...(traits ?? getAvatarStyle(userId, "male")), variant: SAMAR_VARIANT };
+    const { data, error } = await supabase.from("profiles").update({ gender: "male", character: next as any }).eq("user_id", userId).select("user_id").single();
+    if (error) throw error;
+    if (data?.user_id !== userId) throw new Error("Profile was not saved");
+    setGender("male");
     setTraits(next);
     notifyProfileCharacterChanged(userId);
   };
@@ -523,6 +535,8 @@ const AccountCenter = ({
                   </div>
                   <KokiCharacterCard key={userId} userId={userId} language={language}
                     selected={gender === "female" && effective?.variant === KOKI_VARIANT} onSelect={selectKoki} />
+                  <SamarCharacterCard key={`samar:${userId}`} userId={userId} language={language}
+                    selected={gender === "male" && effective?.variant === SAMAR_VARIANT} onSelect={selectSamar} />
                 </div>
 
                 {/* Crown accessory — Premium only */}
