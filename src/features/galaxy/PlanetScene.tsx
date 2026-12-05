@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo } from "react";
 import { Html, OrbitControls } from "@react-three/drei";
 import type { AppLanguage } from "@/components/LanguageGate";
 import { Canvas, useThree, type ThreeEvent } from "@react-three/fiber";
@@ -10,23 +10,32 @@ import { ColonyDistrict, DISTRICT_COLORS, hasDistrict } from "./ColonyDistrict";
 import { atCoordinate, SurfaceExplorer } from "./SurfaceExplorer";
 import { DECOR_SLOTS, type DecorMap } from "./shop";
 import { DecorStructure } from "./DecorStructure";
+import { PlanetLandscape } from "./PlanetLandscape";
 import type { ProfileCharacter } from "@/lib/profileCharacter";
 
 const RADIUS = 3.6;
 const UP = new Vector3(0, 1, 0);
 const noise = new ImprovedNoise();
-const ORBIT_CAMERA = { position: [0, 1.9, 14.0] as [number, number, number], fov: 36, near: .2, far: 48 };
+const ORBIT_CAMERA = { position: [0, 1.9, 14.0] as [number, number, number], fov: 36, near: .2, far: 75 };
+
+const siteCenters = [...GALAXY_PLOTS, ...DECOR_SLOTS].map(atCoordinate);
 
 function heightAt(point: Vector3, seed: number) {
   const offset = (seed % 10007) / 53;
   const x = point.x + offset, y = point.y - offset, z = point.z + offset * .74;
-  return noise.noise(x * 1.7, y * 1.7, z * 1.7) * .75
-    + noise.noise(x * 4.4, y * 4.4, z * 4.4) * .25
-    + noise.noise(x * 10, y * 10, z * 10) * .105;
+  const continent = noise.noise(x * 1.65, y * 1.65, z * 1.65) * .82;
+  const hills = noise.noise(x * 4.4, y * 4.4, z * 4.4) * .26;
+  const ridge = 1 - Math.abs(noise.noise(x * 7.2, y * 7.2, z * 7.2));
+  const detail = noise.noise(x * 19, y * 19, z * 19) * .055;
+  const raw = continent + hills + detail + Math.pow(ridge, 4) * Math.max(0, continent) * .42 + .075;
+  // Keep build sites and decoration lots stable and level enough for walking.
+  let pad = 0;
+  for (const center of siteCenters) pad = Math.max(pad, MathUtils.smoothstep(point.dot(center), .976, .9965));
+  return MathUtils.lerp(raw, .13, pad);
 }
 
 function radiusAt(height: number) {
-  return RADIUS + Math.max(0, height + .03) * .072;
+  return RADIUS + Math.min(.31, Math.max(0, height + .015) * .43);
 }
 
 function terrainGeometry({ biome, seed, placements }: GalaxyPlanet) {
@@ -36,7 +45,9 @@ function terrainGeometry({ biome, seed, placements }: GalaxyPlanet) {
   });
   const { water, land, peak } = GALAXY_BIOMES[biome];
   const seaColor = new Color(water);
-  const landColor = new Color(land);
+  const landColor = new Color(biome === "azure" ? "#4a9c52" : land);
+  const shoreColor = new Color(biome === "azure" ? "#63c4bc" : water).lerp(landColor,.20);
+  const cliffColor = new Color(biome === "azure" ? "#627088" : land).lerp(new Color("#69768f"),.38);
   const peakColor = new Color(peak);
   const current = new Color(), direction = new Vector3();
   const geometry = new SphereGeometry(1, 192, 128);
@@ -46,15 +57,16 @@ function terrainGeometry({ biome, seed, placements }: GalaxyPlanet) {
   for (let index = 0; index < positions.count; index++) {
     direction.fromBufferAttribute(positions, index).normalize();
     const height = heightAt(direction, seed);
-    const coast = MathUtils.smoothstep(height, -.105, .045);
-    const snow = MathUtils.smoothstep(height, .17, .55) * .76;
+    const coast = MathUtils.smoothstep(height, -.06, .085);
+    const rock = MathUtils.smoothstep(height,.26,.46);
+    const snow = MathUtils.smoothstep(height, .44, .67) * .95;
     const polar = MathUtils.smoothstep(Math.abs(direction.y), .82, .97) * (biome === "ember" ? .17 : .43);
     const detail = noise.noise(direction.x * 36 + seed % 79, direction.y * 36, direction.z * 36);
     const grain = noise.noise(direction.x * 85 + seed % 41, direction.y * 85, direction.z * 85);
-    current.copy(seaColor).lerp(landColor, coast).lerp(peakColor, Math.max(snow, polar)).multiplyScalar(1 + detail * .36 + grain * .12);
+    current.copy(seaColor).lerp(shoreColor, MathUtils.smoothstep(height,-.12,.01)).lerp(landColor, coast).lerp(cliffColor, rock).lerp(peakColor, Math.max(snow, polar * .5)).multiplyScalar(1 + detail * .29 + grain * .10);
     for (const district of districts) {
-      const amount = MathUtils.smoothstep(direction.dot(district.center) + detail * .015, .94, .994);
-      current.lerp(district.color, amount * .85);
+      const amount = MathUtils.smoothstep(direction.dot(district.center) + detail * .007, .984, .999);
+      current.lerp(district.color, amount * .42);
     }
     current.toArray(color, index * 3);
     direction.multiplyScalar(radiusAt(height));
@@ -91,7 +103,7 @@ const atmosphereFragment = `
   uniform vec3 glow;
   void main() {
     float edge = pow(1.0 - max(0.0, dot(normalize(viewNormal), normalize(viewPosition))), 3.7);
-    gl_FragColor = vec4(glow, edge * .62);
+    gl_FragColor = vec4(glow, edge * .48);
   }
 `;
 
@@ -99,29 +111,35 @@ function Planet({ world, selectedPlot, onPlot, language = "en", buildingLevels, 
   const { biome, seed, placements } = world;
   const geometry = useMemo(() => terrainGeometry({ biome, seed, placements }), [biome, seed, placements]);
   const stars = useMemo(() => starPositions(world.seed), [world.seed]);
+  const surfaceRadius = useCallback((point:Vector3)=>radiusAt(heightAt(point,seed)),[seed]);
   const glow = GALAXY_BIOMES[world.biome].glow;
   const atmosphere = useMemo(() => ({ glow: { value: new Color(glow) } }), [glow]);
   useEffect(() => () => geometry.dispose(), [geometry]);
 
   return <>
-    <hemisphereLight args={["#b9d8ff", "#2c183e", 1.14]} />
-    <directionalLight position={[-4, 6, 5]} color="#fff3e1" intensity={2.55} />
-    <directionalLight position={[5, -1, -3]} color={glow} intensity={.94} />
+    <hemisphereLight args={["#c9e4ff", "#4c365a", 1.45]} />
+    <directionalLight position={[-5, 7, 6]} color="#fff0d4" intensity={2.8} />
+    <directionalLight position={[5, -1, -3]} color={glow} intensity={1.35} />
     <points>
       <bufferGeometry><bufferAttribute attach="attributes-position" args={[stars, 3]} /></bufferGeometry>
       <pointsMaterial color="#c6d7ff" size={.065} transparent opacity={.82} depthWrite={false} />
     </points>
 
     <mesh geometry={geometry} onClick={event => event.stopPropagation()}>
-      <meshStandardMaterial vertexColors roughness={.77} metalness={.08} />
+      <meshStandardMaterial vertexColors roughness={.89} metalness={.02} />
     </mesh>
     <mesh>
-      <sphereGeometry args={[RADIUS + .065, 64, 42]} />
+      <sphereGeometry args={[RADIUS + .004, 128, 80]} />
+      <meshStandardMaterial color={GALAXY_BIOMES[biome].water} roughness={.24} metalness={.26} />
+    </mesh>
+    <PlanetLandscape seed={seed} biome={biome} radius={surfaceRadius}/>
+    <mesh>
+      <sphereGeometry args={[RADIUS + .33, 80, 56]} />
       <shaderMaterial transparent depthWrite={false} blending={AdditiveBlending} uniforms={atmosphere}
         vertexShader={atmosphereVertex} fragmentShader={atmosphereFragment} />
     </mesh>
-    {world.biome === "violet" && <group rotation={[-1.15, -.21, -.24]}>
-      {[[2.54, 2.65, .52], [2.70, 2.85, .2]].map(([inner, outer, opacity]) => (
+    {<group rotation={[-1.15, -.21, -.24]}>
+      {[[4.18, 4.21, .60], [4.27, 4.40, .13], [4.48, 4.50, .36]].map(([inner, outer, opacity]) => (
         <mesh key={inner}>
           <ringGeometry args={[inner, outer, 100]} />
           <meshBasicMaterial color={glow} transparent opacity={opacity} side={DoubleSide} depthWrite={false} />
@@ -160,7 +178,7 @@ function Planet({ world, selectedPlot, onPlot, language = "en", buildingLevels, 
       return <group key={plot.id} position={position} quaternion={orientation} onClick={onPlot && choose}>
         <mesh position={[0, .002, 0]}>
           <cylinderGeometry args={[.215, .24, .047, 32]} />
-          <meshStandardMaterial color={item ? "#253c62" : "#263957"} roughness={.69} metalness={.24} />
+          <meshStandardMaterial color={item ? "#8b95a6" : "#486d53"} roughness={.82} metalness={.12} />
         </mesh>
         <mesh position={[0, .035, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <ringGeometry args={[selected ? .162 : .185, .217, 48]} />
@@ -200,14 +218,16 @@ type SceneProps = {
 };
 
 function OrbitCamera() {
-  const { camera, invalidate } = useThree();
+  const { camera, invalidate, size } = useThree();
+  const aspect = size.width / Math.max(1,size.height);
+  const distance = 14 / Math.min(1, Math.max(.40, aspect));
   useLayoutEffect(() => {
-    camera.position.set(...ORBIT_CAMERA.position);
+    camera.position.set(0, distance*.16, distance);
     camera.up.copy(UP);
     camera.lookAt(0, 0, 0);
     invalidate();
-  }, [camera, invalidate]);
-  return <OrbitControls enablePan={false} enableDamping={false} minDistance={7.2} maxDistance={21} rotateSpeed={.63} />;
+  }, [camera, invalidate, distance]);
+  return <OrbitControls enablePan={false} enableDamping={false} minDistance={7.2} maxDistance={Math.max(21,distance*1.35)} rotateSpeed={.63} />;
 }
 
 export default function PlanetScene(props: SceneProps & {
