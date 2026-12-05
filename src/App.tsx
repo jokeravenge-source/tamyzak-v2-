@@ -1171,6 +1171,16 @@ const StudentApp = () => {
           <StudentCharacter key={userId} userId={userId} language={language}
             visible={!mutamayizOpen && !["studyRace", "mutamayiz", "companion", "psych", "subjectTutor", "paperReview"].includes(menuChoice ?? "")}
             onNeedHelp={() => setMutamayizOpen(true)}
+            onAction={action => {
+              switch (action) {
+                case "study": chooseMenu("sessions"); break;
+                case "quiz": chooseMenu("mcqBank"); break;
+                case "chat": setMutamayizOpen(true); break;
+                case "plan": chooseMenu("todo"); break;
+                case "progress": chooseMenu("report"); break;
+                case "customize": chooseMenu("account"); break;
+              }
+            }}
             onReview={companionHome && (!menuChoice || menuChoice === "basics") ? mode => {
               window.dispatchEvent(new CustomEvent(OPEN_COMPANION_REVIEW, { detail: { mode, recipient: userId } }));
             } : undefined} />
