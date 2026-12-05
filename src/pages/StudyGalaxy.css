@@ -95,3 +95,13 @@
   backdrop-filter:blur(8px);
 }
 .galaxy-stage:has(dialog[open]) { isolation:isolate; }
+
+/* Compact game HUD; no bottom navbar. Keep all walking controls reachable. */
+.galaxy-player-hud{position:absolute;z-index:11;inset-inline-start:12px;top:clamp(110px,20dvh,155px);width:clamp(132px,35vw,184px);max-height:calc(100dvh - 280px);overflow-y:auto;overscroll-behavior:contain;color:#fff;display:grid;gap:5px;scrollbar-width:thin;}
+.galaxy-player-card,.galaxy-player-map{padding:7px;border:1px solid #8eb8e16b;border-radius:7px;background:#101e30ed;box-shadow:3px 3px 0 #050b1780;}
+.galaxy-player-portrait{display:grid;place-items:center;width:48px;height:48px;flex-shrink:0;border-radius:3px;background:#243d56;border:2px solid #6b8aa1;overflow:hidden;}
+.galaxy-player-meter{display:grid;grid-template-columns:37px minmax(0,1fr) 26px;align-items:center;gap:3px;font-size:9px;font-weight:700;margin-top:4px;}
+.galaxy-player-meter>div{height:7px;overflow:hidden;background:#080e1b;border:1px solid #567084;border-radius:1px;}
+.galaxy-player-meter i{height:100%;display:block;transition:width .2s;}
+@media (max-height:600px){.galaxy-player-hud{top:102px;max-height:calc(100dvh - 200px);width:132px;}.galaxy-player-portrait{height:32px;width:32px;}.galaxy-player-portrait>div{transform:scale(.67);transform-origin:center;}}
+@media (min-width:768px){.galaxy-player-hud{inset-inline-start:20px;top:130px;max-height:calc(100dvh - 270px);}}
