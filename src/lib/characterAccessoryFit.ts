@@ -32,6 +32,7 @@ const landmarks = {
     [[49, 14, 30], [49, 25, 22], [49, 36, 18]],
     [[49, 13, 27], [49, 22, 20], [49, 31, 18]],
     [[50, 23, 34], [50, 34, 26], [50, 48, 19]],
+    [[50, 19, 31], [53, 25, 21], [50, 34, 17]], // Samar (variant 17)
   ],
   female: [
     [[50, 26, 44], [50, 45, 35], [50, 55, 20]],
@@ -65,8 +66,8 @@ const fit = {
 export function getCharacterVariant(gender: Gender, requested: CharacterTraits["variant"]): number {
   const variant = Math.trunc(Number(requested ?? 1));
   if (!Number.isFinite(variant)) return 1;
-  if (gender === "female" && variant === 16) return variant;
-  const regularVariants = gender === "female" ? landmarks.female.length - 1 : landmarks.male.length;
+  if ((gender === "female" && variant === 16) || (gender === "male" && variant === 17)) return variant;
+  const regularVariants = gender === "female" ? landmarks.female.length - 1 : landmarks.male.length - 1;
   return Math.max(1, Math.min(regularVariants, variant));
 }
 
@@ -95,7 +96,7 @@ export function getAccessoryAdjustment(adjustment?: AccessoryAdjustment | null):
 export function getAccessoryPlacement(gender: Gender, traits: Partial<CharacterTraits>, accessory: AvatarAccessory) {
   const variant = getCharacterVariant(gender, traits.variant);
   const item = fit[accessory];
-  const [x, y, width] = landmarks[gender][variant - 1][item.landmark];
+  const [x, y, width] = landmarks[gender][gender === "male" && variant === 17 ? 11 : variant - 1][item.landmark];
   const adjustment = getAccessoryAdjustment(traits.accessoryFits?.[`${gender}:${variant}`]?.[accessory]);
   return {
     left: `${x + adjustment.x}%`,
@@ -108,7 +109,7 @@ export function getAccessoryPlacement(gender: Gender, traits: Partial<CharacterT
 
 export function getCharacterPenGrip(gender: Gender, requested: CharacterTraits["variant"]) {
   const variant = getCharacterVariant(gender, requested);
-  const [, , [x, y, width]] = landmarks[gender][variant - 1];
+  const [, , [x, y, width]] = landmarks[gender][gender === "male" && variant === 17 ? 11 : variant - 1];
   // Keep the raised hand closer to the body on taller, narrower sprites.
   const reach = gender === "female" && variant === 16 ? .5 : .65;
   return {
@@ -119,7 +120,7 @@ export function getCharacterPenGrip(gender: Gender, requested: CharacterTraits["
 }
 
 export function getCharacterBookPlacement(gender: Gender, variant: number) {
-  const [, , [x, y, width]] = landmarks[gender][variant - 1];
+  const [, , [x, y, width]] = landmarks[gender][gender === "male" && variant === 17 ? 11 : variant - 1];
   const koki = gender === "female" && variant === 16;
   return {
     left: `${koki ? x - 4 : x}%`,
@@ -129,7 +130,7 @@ export function getCharacterBookPlacement(gender: Gender, variant: number) {
 }
 
 export function getCharacterSighPosition(gender: Gender, requested: CharacterTraits["variant"]) {
-  const [, [x, y, width]] = landmarks[gender][getCharacterVariant(gender, requested) - 1];
+  const [, [x, y, width]] = landmarks[gender][gender === "male" && getCharacterVariant(gender, requested) === 17 ? 11 : getCharacterVariant(gender, requested) - 1];
   return { left: `${x + width * .6}%`, top: `${y + 9}%` };
 }
 
