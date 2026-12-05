@@ -79,3 +79,19 @@
 .galaxy-colony-progress {
   accent-color: hsl(var(--primary));
 }
+
+/* A deep-space backdrop behind the actual interactive canvas. */
+.galaxy-stage {
+  background:
+    radial-gradient(ellipse at 10% 16%, #4e2d9255 0, transparent 33%),
+    radial-gradient(ellipse at 88% 75%, #2d398666 0, transparent 42%),
+    radial-gradient(ellipse at 55% 42%, #16416b80 0, transparent 60%),
+    linear-gradient(152deg,#0e143b,#070d22 55%,#1c1037);
+}
+.galaxy-stage-button {
+  background:linear-gradient(145deg,#1f426bde,#292759ed);
+  border-color:#9ac8ff70;
+  box-shadow:0 5px 19px #050b25bb,inset 0 1px 0 #c9e8ff50;
+  backdrop-filter:blur(8px);
+}
+.galaxy-stage:has(dialog[open]) { isolation:isolate; }
