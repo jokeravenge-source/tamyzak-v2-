@@ -4494,28 +4494,76 @@ export type Database = {
           },
         ]
       }
+      study_galaxy_guestbook: {
+        Row: {
+          created_at: string
+          host_id: string
+          stamp: string
+          visit_day: string
+          visitor_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          host_id: string
+          stamp: string
+          visit_day: string
+          visitor_id: string
+        }
+        Update: {
+          created_at?: string
+          host_id?: string
+          stamp?: string
+          visit_day?: string
+          visitor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "study_galaxy_guestbook_host_id_fkey"
+            columns: ["host_id"]
+            isOneToOne: false
+            referencedRelation: "study_galaxy_worlds"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       study_galaxy_worlds: {
         Row: {
           biome: string
           earned: string[]
+          galaxy_decor: NonNullable<Json>
+          galaxy_revision: number
+          galaxy_spent: number
+          galaxy_upgrades: NonNullable<Json>
           placements: NonNullable<Json>
           seed: number
           user_id: string
+          visibility: string
         }
         ComputedFields: never
         Insert: {
           biome: string
           earned?: string[]
+          galaxy_decor?: NonNullable<Json>
+          galaxy_revision?: number
+          galaxy_spent?: number
+          galaxy_upgrades?: NonNullable<Json>
           placements?: NonNullable<Json>
           seed: number
           user_id: string
+          visibility?: string
         }
         Update: {
           biome?: string
           earned?: string[]
+          galaxy_decor?: NonNullable<Json>
+          galaxy_revision?: number
+          galaxy_spent?: number
+          galaxy_upgrades?: NonNullable<Json>
           placements?: NonNullable<Json>
           seed?: number
           user_id?: string
+          visibility?: string
         }
         Relationships: []
       }
@@ -6304,6 +6352,26 @@ export type Database = {
       }
       study_galaxy: {
         Args: { _expected_account: string; _item?: string; _plot?: number }
+        Returns: Json
+      }
+      study_galaxy_shop: {
+        Args: {
+          _action?: string
+          _expected_account: string
+          _item?: string
+          _revision?: number
+          _slot?: number
+          _target?: number
+        }
+        Returns: Json
+      }
+      study_galaxy_social: {
+        Args: {
+          _action: string
+          _expected_account: string
+          _target?: string
+          _value?: string
+        }
         Returns: Json
       }
       study_room_activity: { Args: { _room: string }; Returns: Json }
