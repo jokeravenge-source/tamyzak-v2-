@@ -5,6 +5,7 @@ import type { AppLanguage } from "@/components/LanguageGate";
 import { colonyStage, GALAXY_BIOMES, GALAXY_PLOTS, GALAXY_ITEMS, GALAXY_SURVIVAL, itemAtPlot, type GalaxyCoordinate, type GalaxyPlanet, type GalaxyPlot } from "./catalog";
 
 import { ColonyDashboard } from "./ColonyDashboard";
+import { GalaxyPlayerHud } from "./GalaxyPlayerHud";
 import type { ColonyResources } from "./survival";
 import type { DecorMap } from "./shop";
 
@@ -45,7 +46,7 @@ function PlanetPlaceholder({ world, label }: { world: Pick<GalaxyPlanet, "biome"
   </div>;
 }
 
-export function PlanetExplorer({ world, language, caption, summary, selectedPlot = null, onPlot, className, resources, decor, selectedDecorSlot, onDecorSlot, shopPanel }: {
+export function PlanetExplorer({ world, account, language, caption, summary, selectedPlot = null, onPlot, className, resources, decor, selectedDecorSlot, onDecorSlot, shopPanel }: {
   world: GalaxyPlanet;
   account: string;
   language: AppLanguage;
@@ -240,12 +241,13 @@ export function PlanetExplorer({ world, language, caption, summary, selectedPlot
       className={`galaxy-viewport ${expanded ? "h-full w-full" : "h-[23rem] sm:h-[28rem] lg:h-[32rem]"} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-sky-300`}>
       <SceneBoundary fallback={fallback}>
         <Suspense fallback={<PlanetPlaceholder world={world} />}>
-          <PlanetScene world={world} language={language} buildingLevels={resources?.buildingLevels} gearLevels={resources?.gearLevels} decor={decor} selectedDecorSlot={selectedDecorSlot} onDecorSlot={walking ? undefined : onDecorSlot ? slot=>{onDecorSlot(slot);if(expanded){setShowGuide(false);setShowShop(true);}} : undefined} location={location} avatar={null} reduceMotion={reduceMotion} heading={heading} pitch={pitch}
+          <PlanetScene world={world} language={language} buildingLevels={resources?.buildingLevels} gearLevels={resources?.gearLevels} active={resources?.active} decor={decor} selectedDecorSlot={selectedDecorSlot} onDecorSlot={walking ? undefined : onDecorSlot ? slot=>{onDecorSlot(slot);if(expanded){setShowGuide(false);setShowShop(true);}} : undefined} location={location} avatar={null} reduceMotion={reduceMotion} heading={heading} pitch={pitch}
             selectedPlot={selectedPlot} onPlot={walking ? undefined : onPlot} fallback={fallback} />
         </Suspense>
       </SceneBoundary>
     </div>
 
+    {expanded && !showShop && !showGuide && <GalaxyPlayerHud account={account} world={world} language={language} resources={resources} decor={decor} location={location} heading={heading}/>}
     {expanded && showShop && shopPanel && <aside className="absolute inset-x-3 top-28 z-20 max-h-[52dvh] overflow-y-auto overscroll-contain rounded-2xl bg-[#09162a] p-2 shadow-xl sm:inset-x-auto sm:end-5 sm:w-96">{shopPanel}</aside>}
     {expanded && showGuide && <aside className="absolute inset-x-3 top-28 z-20 max-h-[45dvh] overflow-y-auto rounded-2xl border border-sky-300/30 bg-[#09162a]/95 p-3 text-white shadow-xl sm:inset-x-auto sm:end-5 sm:w-80">
       <h3 className="mb-2 font-black">{language === "ar" ? "دليل البقاء والمواقع" : "Survival & site guide"}</h3>
