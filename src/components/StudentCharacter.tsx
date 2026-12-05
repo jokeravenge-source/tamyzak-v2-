@@ -18,7 +18,16 @@ import { useStudentCharacterShown } from "@/lib/studentCharacterVisibility";
 import { STUDY_SESSION_STORAGE_KEY, timerDisplayFromPersistedSession, formatStudyTimer } from "@/lib/studyTimerDisplay";
 import { useTodos } from "@/lib/todoTopicProgress";
 import { getStudyWeek, getTodoDay } from "@/lib/todoSchedule";
+import { usePartnerUsage, usePartnerMood, type PartnerMood } from "@/lib/partnerMood";
 import "./StudentCharacter.css";
+
+const moods: Record<Exclude<PartnerMood,"normal">, Record<AppLanguage,{title:string;message:string}>> = {
+  longBreak: {ar:{title:"استراحة طويلة",message:"ها بطل، طولنا بالاستراحة! إذا جاهز يلا نكمل."},en:{title:"Long break",message:"That was quite a break! Ready to get back to it?"}},
+  veryLongBreak: {ar:{title:"متململ",message:"هاا، بعدنا بالاستراحة؟ خل نبدأ بخمس دقايق إذا عندك مجال."},en:{title:"Getting restless",message:"Still on a break? How about five minutes when you’re ready?"}},
+  quietDay: {ar:{title:"اليوم هادئ",message:"اليوم هادئين كلش! شرايك نراجع شوية إذا عندك وقت؟"},en:{title:"Quiet day",message:"It’s been a quiet day. Fancy a quick review if you have time?"}},
+  missedYou: {ar:{title:"مشتاق",message:"هلا بالرجعة! صارلنا فترة ما درسنا سوا. شنو نبدأ؟"},en:{title:"Welcome back",message:"Good to see you again! What shall we study?"}},
+  longAbsence: {ar:{title:"زعلان شوي",message:"هاا وين هالغيبة؟ اشتقت للدراسة وياك! نرجع على راحتنا."},en:{title:"A little blue",message:"Long time no see! Let’s get back into studying at your pace."}},
+};
 
 export type PartnerAction = "study" | "quiz" | "chat" | "plan" | "progress" | "customize";
 
@@ -125,8 +134,8 @@ function savedSessionMessage(seconds: number, language: AppLanguage) {
   return language === "ar" ? `درست ${time} بهالجلسة. خوش شغل!` : `You studied for ${time}. Great work!`;
 }
 
-function CharacterStatus({ userId, character, language, onReview, onAction }: {
-  userId: string; character: ProfileCharacter; language: AppLanguage; onReview?: (mode: CompanionReviewMode) => void; onAction?: (action: PartnerAction) => void;
+function CharacterStatus({ userId, character, language, onReview, onAction, usage }: {
+  userId: string; character: ProfileCharacter; language: AppLanguage; onReview?: (mode: CompanionReviewMode) => void; onAction?: (action: PartnerAction) => void; usage: ReturnType<typeof usePartnerUsage>;
 }) {
   const key = "tmz-partner-position:" + userId;
   const quietKey = "tmz-partner-quiet:" + userId;
@@ -226,6 +235,10 @@ function CharacterStatus({ userId, character, language, onReview, onAction }: {
   const practicing = useIsCharacterPracticing();
   const bored = useBoredCharacter(studyStatus === "ready" && !practicing);
   const status = practicing ? "solving" : bored ? "bored" : studyStatus;
+  const detectedMood=usePartnerMood(userId,studyStatus,practicing,usage,tasks.length>0&&doneCount===tasks.length);
+  const mood=quiet?"normal":detectedMood;
+  const moodCopy=mood==="normal"?null:moods[mood][language];
+  useEffect(()=>{if(mood!=="normal"&&!quiet)setOpen(true)},[mood,quiet]);
   // A newly entered state speaks automatically, even if the previous bubble
   // was dismissed. Tapping the pet still toggles the current bubble.
   // Keep the chat bubble visible until dismissed, muted, or an action is opened.
@@ -253,7 +266,7 @@ function CharacterStatus({ userId, character, language, onReview, onAction }: {
     ? (resumeReview ? `هلا رجعت! آخر مرة كنت تراجع «${chapterTitle}». نكمّل؟` : `عندك ٥ دقايق نراجع «${chapterTitle}»؟`)
     : (resumeReview ? `Welcome back! Ready to pick up your review of ${chapterTitle}?` : `Got five minutes to review ${chapterTitle}?`);
   const speech = saved ? savedSessionMessage(saved.seconds, language) :
-    answer ? (answer.kind==="incorrect" && wrongStreak>=2 ? (ar?"خل نراجع الأخطاء سوا، سؤال سؤال.":"Let’s review the mistakes together, one at a time.") : t.speech[answer.kind]) : cheer > 0 ? t.speech.cheer : (status==="ready" || status==="bored") && nextTask ? (ar?"نكمّل مهمتنا الجاية؟ "+nextTask.text:"Ready for our next task? "+nextTask.text) : offerReview ? reviewPrompt : t.speech[status];
+    answer ? (answer.kind==="incorrect" && wrongStreak>=2 ? (ar?"خل نراجع الأخطاء سوا، سؤال سؤال.":"Let’s review the mistakes together, one at a time.") : t.speech[answer.kind]) : cheer > 0 ? t.speech.cheer : moodCopy ? moodCopy.message : (status==="ready" || status==="bored") && nextTask ? (ar?"نكمّل مهمتنا الجاية؟ "+nextTask.text:"Ready for our next task? "+nextTask.text) : offerReview ? reviewPrompt : t.speech[status];
   useEffect(()=>{
     if(quiet||status!=="ready"||!onAction||!nextTask||!today)return;
     const promptKey="tmz-partner-plan-prompt:"+userId+":"+today;
@@ -279,7 +292,7 @@ function CharacterStatus({ userId, character, language, onReview, onAction }: {
   }, [userId, quiet]);
 
   return (
-    <aside data-study-status={status} data-answer-reaction={answer?.kind} data-answer-cycle={answer ? answer.id % 2 : undefined} data-session-saved={saved ? saved.id % 2 : undefined} className="student-character student-character--partner pointer-events-none fixed bottom-[calc(var(--nav-safe)+.5rem)] left-[max(.625rem,env(safe-area-inset-left))] z-[34] flex max-w-[75vw] items-end gap-2" dir="ltr" data-right={!!position&&position.x>.5} data-top={!!position&&position.y<.48}
+    <aside data-partner-mood={mood} data-study-status={status} data-answer-reaction={answer?.kind} data-answer-cycle={answer ? answer.id % 2 : undefined} data-session-saved={saved ? saved.id % 2 : undefined} className="student-character student-character--partner pointer-events-none fixed bottom-[calc(var(--nav-safe)+.5rem)] left-[max(.625rem,env(safe-area-inset-left))] z-[34] flex max-w-[75vw] items-end gap-2" dir="ltr" data-right={!!position&&position.x>.5} data-top={!!position&&position.y<.48}
       style={position?({"--partner-left":"calc(8px + "+position.x+" * (100vw - var(--pet-size) - 16px))",left:"var(--partner-left)",top:"calc(8px + "+position.y+" * (100dvh - var(--pet-size) - 100px))",bottom:"auto"} as CSSProperties):undefined}>
       <button ref={pet} type="button" onClick={onTap} onPointerDown={handleDown} onPointerMove={handleMove} onPointerUp={handleEnd} onPointerCancel={handleEnd} onLostPointerCapture={handleEnd} data-tapped={tap > 0 || undefined} aria-label={ar?"رفيق الدراسة؛ اضغط للقائمة أو اسحب لتغيير المكان":"Study partner; tap for menu or drag to move"} aria-expanded={menu} aria-controls={menu ? messageId+"-menu" : undefined}
         className="student-character__button pointer-events-auto relative grid shrink-0 place-items-center rounded-3xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
@@ -301,6 +314,7 @@ function CharacterStatus({ userId, character, language, onReview, onAction }: {
           {status === "rest" && <span className="student-character__extra student-character__extra--rest"><Coffee size={13} strokeWidth={2.4} /><i /><i /></span>}
           {status === "paused" && <span className="student-character__extra student-character__extra--paused"><Pause size={11} fill="currentColor" /></span>}
           {status === "studying" && <span className="student-character__focus-glint" />}
+          {mood!=="normal"&&!answer&&!saved&&<span aria-hidden="true" className="student-character__mood-mark">{mood==="longAbsence"?"…":mood==="veryLongBreak"||mood==="longBreak"?"!":"…"}</span>}
           {status === "ready" && <span className="student-character__ready-glint" />}
         </span>
         {answer && <span key={`answer-${answer.id}`} className="student-character__answer-fx" data-kind={answer.kind} aria-hidden="true">
@@ -320,12 +334,13 @@ function CharacterStatus({ userId, character, language, onReview, onAction }: {
         id={messageId} dir={language === "ar" ? "rtl" : "ltr"} className="student-character__message student-character__speech-bubble">
         <button type="button" aria-label={ar?"إخفاء فقاعة الكلام":"Dismiss chat bubble"} className="student-character__bubble-close pointer-events-auto" onClick={()=>setOpen(false)}><X className="size-3.5" aria-hidden="true"/></button>
         <div role="status" aria-live="polite" aria-atomic="true">
-          <span className="student-character__speech-status">{saved ? t.saved : t[status]}</span>
+          <span className="student-character__speech-status">{saved ? t.saved : !answer&&!cheer&&moodCopy ? moodCopy.title : t[status]}</span>
           {speech && <span className="student-character__speech-text">{speech}</span>}
         </div>
         {answer?.kind==="incorrect" && wrongStreak>=2 && onAction && <Button type="button" size="sm" variant="outline" className="pointer-events-auto mt-1 w-full text-xs" onClick={()=>go("chat")}>{ar?"اشرحلي":"Get help"}</Button>}
-        {nextTask && onAction && !saved && !answer && !cheer && (status==="ready"||status==="bored") && <Button type="button" size="sm" variant="outline" className="pointer-events-auto mt-1 w-full text-xs" onClick={()=>go("plan")}>{ar?"افتح خطة اليوم":"Open today’s plan"}</Button>}
-        {offerReview && !nextTask && <Button type="button" size="sm" variant="outline" className="pointer-events-auto mt-2 min-h-11 w-full rounded-lg px-2 text-xs font-bold"
+        {moodCopy && onAction && !saved && !answer && !cheer && <Button type="button" size="sm" variant="outline" className="pointer-events-auto mt-1 w-full text-xs" onClick={()=>go("study")}>{ar?"يلا ندرس":"Let’s study"}</Button>}
+        {!moodCopy && nextTask && onAction && !saved && !answer && !cheer && (status==="ready"||status==="bored") && <Button type="button" size="sm" variant="outline" className="pointer-events-auto mt-1 w-full text-xs" onClick={()=>go("plan")}>{ar?"افتح خطة اليوم":"Open today’s plan"}</Button>}
+        {offerReview && !nextTask && !moodCopy && <Button type="button" size="sm" variant="outline" className="pointer-events-auto mt-2 min-h-11 w-full rounded-lg px-2 text-xs font-bold"
           onClick={() => onReview(resumeReview ? "resume" : "five")}>
           <BookOpen aria-hidden="true" className="size-4" />
           {resumeReview ? t.continueReview : t.fiveMinuteReview}
@@ -350,6 +365,7 @@ export default function StudentCharacter({ userId, language, visible, onNeedHelp
 }) {
   const t = copy[language];
   const shown = useStudentCharacterShown(userId);
+  const usage=usePartnerUsage(userId);
   const queryClient = useQueryClient();
   const queryKey = ["profile-character", userId];
   const profile = useQuery({ queryKey, queryFn: () => loadProfileCharacter(userId) });
@@ -373,7 +389,7 @@ export default function StudentCharacter({ userId, language, visible, onNeedHelp
 
   if (!visible) return null;
   if (profile.data) return <>
-    {shown && <CharacterStatus userId={userId} character={profile.data} language={language} onReview={onReview} onAction={onAction} />}
+    {shown && <CharacterStatus userId={userId} character={profile.data} language={language} onReview={onReview} onAction={onAction} usage={usage} />}
     {onNeedHelp && <UsageIntroGate language={language} onNeedHelp={onNeedHelp} />}
   </>;
   if (!shown || !profile.isSuccess) return null;
