@@ -726,3 +726,22 @@
 @keyframes tmz-answer-recover-repeat {0%,100%{transform:none}22%{transform:translateY(3px) rotate(-8deg) scale(1.04,.94)}43%{transform:translateY(4px) rotate(4deg) scale(1.04,.93)}63%{transform:translateY(-3px) rotate(-3deg)}80%{transform:translateY(-1px) rotate(2deg)}}
 @keyframes tmz-answer-confetti {0%{opacity:0;transform:scale(.4)}20%{opacity:1}72%{opacity:1;transform:translate(var(--dx),var(--dy)) rotate(var(--spin))}100%{opacity:0;transform:translate(var(--dx),calc(var(--dy) + 22px)) rotate(var(--spin))}}
 @keyframes tmz-answer-badge {0%{opacity:0;transform:scale(.25)}65%{opacity:1;transform:scale(1.12)}100%{opacity:1;transform:scale(1)}}
+
+/* Study partner: a compact opt-in panel, independent of the blue AI button. */
+.student-character--partner .student-character__button { touch-action:none; cursor:grab; user-select:none; -webkit-user-select:none; }
+.student-character--partner .student-character__button:active { cursor:grabbing; }
+.student-character--partner { --pet-size:88px; --pet-scale:.785714; }
+.student-character--partner .student-character__speech-bubble { max-width:min(172px,calc(100vw - 24px)); min-width:0; padding:7px 9px; }
+.student-character__partner-menu { position:absolute; bottom:calc(100% + 12px); left:0; width:min(270px,calc(100vw - 24px)); max-height:min(330px,45dvh); overflow:auto; overscroll-behavior:contain; border:1px solid hsl(var(--border)); border-radius:18px; background:hsl(var(--card)); color:hsl(var(--card-foreground)); padding:10px; box-shadow:0 10px 32px rgb(0 0 0 / .24); }
+.student-character__partner-action { display:flex; align-items:center; gap:6px; min-height:38px; padding:7px; border-radius:10px; background:hsl(var(--muted)/.65); text-align:start; font-size:11px; font-weight:750; }
+.student-character__partner-action:hover { background:hsl(var(--primary)/.12); }
+.student-character__partner-action:focus-visible { outline:2px solid hsl(var(--primary)); outline-offset:1px; }
+.student-character__timer { position:absolute; bottom:-4px; left:50%; transform:translateX(-50%); white-space:nowrap; padding:2px 6px; border:1px solid hsl(var(--border)); border-radius:99px; background:hsl(var(--card)); color:hsl(var(--foreground)); font-size:10px; font-weight:800; font-variant-numeric:tabular-nums; }
+.student-character--partner[data-right="true"] :is(.student-character__partner-menu,.student-character__speech-bubble){ left:auto; right:0; }
+.student-character--partner[data-right="true"] .student-character__speech-bubble::after { left:auto; right:calc(var(--pet-size)/2 - 6px); }
+.student-character--partner[data-top="true"] :is(.student-character__partner-menu,.student-character__speech-bubble){ bottom:auto; top:calc(100% + 9px); }
+.student-character--partner[data-top="true"] .student-character__speech-bubble::after { top:-6px; bottom:auto; transform:rotate(225deg); }
+@media(min-width:768px){.student-character--partner{--pet-size:112px;--pet-scale:1;}}
+@media(max-height:480px){.student-character--partner{--pet-size:72px;--pet-scale:.642857;}.student-character__partner-menu{max-height:42dvh;}}
+@media(prefers-reduced-motion:no-preference){.student-character--partner[data-study-status="ready"] .student-character__sprite{animation:partner-idle-step 9s ease-in-out infinite;}}
+@keyframes partner-idle-step {0%,78%,100%{transform:none}8%{transform:translateX(-5px) translateY(-2px) rotate(-4deg)}16%{transform:translateX(-9px) rotate(3deg)}24%{transform:translateX(-5px) translateY(-2px) rotate(-3deg)}32%{transform:none}40%{transform:translateX(5px) translateY(-2px) rotate(4deg)}48%{transform:translateX(9px) rotate(-3deg)}56%{transform:translateX(5px) translateY(-2px) rotate(3deg)}64%{transform:none}}
