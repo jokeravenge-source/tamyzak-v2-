@@ -730,8 +730,8 @@
 /* Study partner: a compact opt-in panel, independent of the blue AI button. */
 .student-character--partner .student-character__button { touch-action:none; cursor:grab; user-select:none; -webkit-user-select:none; }
 .student-character--partner .student-character__button:active { cursor:grabbing; }
-.student-character--partner { --pet-size:88px; --pet-scale:.785714; }
-.student-character--partner .student-character__speech-bubble { max-width:min(172px,calc(100vw - 24px)); min-width:0; padding:7px 9px; }
+.student-character--partner { --pet-size:112px; --pet-scale:1; }
+.student-character--partner .student-character__speech-bubble { max-width:min(196px,calc(100vw - 24px)); min-width:min(136px,calc(100vw - 24px)); padding:9px 11px; }
 .student-character__partner-menu { position:absolute; bottom:calc(100% + 12px); left:0; width:min(270px,calc(100vw - 24px)); max-height:min(330px,45dvh); overflow:auto; overscroll-behavior:contain; border:1px solid hsl(var(--border)); border-radius:18px; background:hsl(var(--card)); color:hsl(var(--card-foreground)); padding:10px; box-shadow:0 10px 32px rgb(0 0 0 / .24); }
 .student-character__partner-action { display:flex; align-items:center; gap:6px; min-height:38px; padding:7px; border-radius:10px; background:hsl(var(--muted)/.65); text-align:start; font-size:11px; font-weight:750; }
 .student-character__partner-action:hover { background:hsl(var(--primary)/.12); }
@@ -741,8 +741,9 @@
 .student-character--partner[data-right="true"] .student-character__speech-bubble::after { left:auto; right:calc(var(--pet-size)/2 - 6px); }
 .student-character--partner[data-top="true"] :is(.student-character__partner-menu,.student-character__speech-bubble){ bottom:auto; top:calc(100% + 9px); }
 .student-character--partner[data-top="true"] .student-character__speech-bubble::after { top:-6px; bottom:auto; transform:rotate(225deg); }
-@media(min-width:768px){.student-character--partner{--pet-size:112px;--pet-scale:1;}}
-@media(max-height:480px){.student-character--partner{--pet-size:72px;--pet-scale:.642857;}.student-character__partner-menu{max-height:42dvh;}}
+@media(max-width:380px){.student-character--partner{--pet-size:96px;--pet-scale:.857143;}}
+@media(min-width:768px){.student-character--partner{--pet-size:148px;--pet-scale:1.321429;}}
+@media(max-height:480px){.student-character--partner{--pet-size:88px;--pet-scale:.785714;}.student-character__partner-menu{max-height:42dvh;}}
 @media(prefers-reduced-motion:no-preference){.student-character--partner[data-study-status="ready"] .student-character__sprite{animation:partner-idle-step 9s ease-in-out infinite;}}
 @keyframes partner-idle-step {0%,78%,100%{transform:none}8%{transform:translateX(-5px) translateY(-2px) rotate(-4deg)}16%{transform:translateX(-9px) rotate(3deg)}24%{transform:translateX(-5px) translateY(-2px) rotate(-3deg)}32%{transform:none}40%{transform:translateX(5px) translateY(-2px) rotate(4deg)}48%{transform:translateX(9px) rotate(-3deg)}56%{transform:translateX(5px) translateY(-2px) rotate(3deg)}64%{transform:none}}
 
@@ -753,3 +754,10 @@
   left:clamp(calc(8px - var(--partner-left)), 0px, calc(100vw - var(--partner-left) - min(270px,calc(100vw - 24px)) - 8px));
 }
 .student-character--partner .student-character__speech-text { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+
+/* Restore original pet proportions and keep a readable, dismissible chat bubble. */
+.student-character--partner .student-character__speech-bubble > [role="status"] { padding-inline-end:18px; }
+.student-character__bubble-close { position:absolute; inset-inline-end:4px; top:4px; display:grid; place-items:center; width:24px; height:24px; border-radius:7px; color:hsl(var(--muted-foreground)); }
+.student-character__bubble-close:hover { background:hsl(var(--muted)); color:hsl(var(--foreground)); }
+.student-character--partner .student-character__speech-bubble { right:auto; left:clamp(calc(8px - var(--partner-left)), 0px, calc(100vw - var(--partner-left) - min(196px,calc(100vw - 24px)) - 8px)); }
+.student-character--partner[data-right="true"] .student-character__speech-bubble { right:auto; left:clamp(calc(8px - var(--partner-left)), 0px, calc(100vw - var(--partner-left) - min(196px,calc(100vw - 24px)) - 8px)); }
