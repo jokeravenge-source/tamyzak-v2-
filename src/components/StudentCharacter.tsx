@@ -16,6 +16,8 @@ import { PROFILE_CHARACTER_CHANGED, loadProfileCharacter, saveInitialProfileChar
 import { cn } from "@/lib/utils";
 import { useStudentCharacterShown } from "@/lib/studentCharacterVisibility";
 import { STUDY_SESSION_STORAGE_KEY, timerDisplayFromPersistedSession, formatStudyTimer } from "@/lib/studyTimerDisplay";
+import { useTodos } from "@/lib/todoTopicProgress";
+import { getStudyWeek, getTodoDay } from "@/lib/todoSchedule";
 import "./StudentCharacter.css";
 
 export type PartnerAction = "study" | "quiz" | "chat" | "plan" | "progress" | "customize";
@@ -140,6 +142,11 @@ function CharacterStatus({ userId, character, language, onReview, onAction }: {
   const [wrongStreak,setWrongStreak]=useState(0);
   const [clock,setClock]=useState<string|null>(null);
   const ar=language==="ar";
+  const todos=useTodos();
+  const today=getStudyWeek().find(d=>d.isToday)?.key;
+  const tasks=Array.isArray(todos)?todos.filter(t=>t&&typeof t.text==="string"&&getTodoDay(t.day)===today):[];
+  const nextTask=tasks.find(t=>!t.done);
+  const doneCount=tasks.filter(t=>t.done).length;
   const notify=()=>{if(!quiet)setOpen(true)};
   const toggleQuiet=()=>{setQuiet(v=>{const next=!v;try{localStorage.setItem(quietKey,next?"1":"0")}catch{}return next});setOpen(false);};
   const resetPosition=()=>{setPosition(null);try{localStorage.removeItem(key)}catch{}};
@@ -250,7 +257,14 @@ function CharacterStatus({ userId, character, language, onReview, onAction }: {
     ? (resumeReview ? `هلا رجعت! آخر مرة كنت تراجع «${chapterTitle}». نكمّل؟` : `عندك ٥ دقايق نراجع «${chapterTitle}»؟`)
     : (resumeReview ? `Welcome back! Ready to pick up your review of ${chapterTitle}?` : `Got five minutes to review ${chapterTitle}?`);
   const speech = saved ? savedSessionMessage(saved.seconds, language) :
-    answer ? (answer.kind==="incorrect" && wrongStreak>=2 ? (ar?"خل نراجع الأخطاء سوا، سؤال سؤال.":"Let’s review the mistakes together, one at a time.") : t.speech[answer.kind]) : cheer > 0 ? t.speech.cheer : offerReview ? reviewPrompt : t.speech[status];
+    answer ? (answer.kind==="incorrect" && wrongStreak>=2 ? (ar?"خل نراجع الأخطاء سوا، سؤال سؤال.":"Let’s review the mistakes together, one at a time.") : t.speech[answer.kind]) : cheer > 0 ? t.speech.cheer : (status==="ready" || status==="bored") && nextTask ? (ar?"نكمّل مهمتنا الجاية؟ "+nextTask.text:"Ready for our next task? "+nextTask.text) : offerReview ? reviewPrompt : t.speech[status];
+  useEffect(()=>{
+    if(quiet||status!=="ready"||!onAction||!nextTask||!today)return;
+    const promptKey="tmz-partner-plan-prompt:"+userId+":"+today;
+    try{if(localStorage.getItem(promptKey))return;}catch{return;}
+    const timer=window.setTimeout(()=>{try{if(localStorage.getItem(promptKey))return;localStorage.setItem(promptKey,"1")}catch{return}setOpen(true)},2500);
+    return()=>window.clearTimeout(timer);
+  },[quiet,status,onAction,nextTask?.id,today,userId]);
 
   useEffect(() => {
     let reset: number | undefined;
@@ -270,7 +284,7 @@ function CharacterStatus({ userId, character, language, onReview, onAction }: {
 
   return (
     <aside data-study-status={status} data-answer-reaction={answer?.kind} data-answer-cycle={answer ? answer.id % 2 : undefined} data-session-saved={saved ? saved.id % 2 : undefined} className="student-character student-character--partner pointer-events-none fixed bottom-[calc(var(--nav-safe)+.5rem)] left-[max(.625rem,env(safe-area-inset-left))] z-[34] flex max-w-[75vw] items-end gap-2" dir="ltr" data-right={!!position&&position.x>.5} data-top={!!position&&position.y<.48}
-      style={position?{left:"calc(8px + "+position.x+" * (100vw - var(--pet-size) - 16px))",top:"calc(8px + "+position.y+" * (100dvh - var(--pet-size) - 100px))",bottom:"auto"}:undefined}>
+      style={position?({"--partner-left":"calc(8px + "+position.x+" * (100vw - var(--pet-size) - 16px))",left:"var(--partner-left)",top:"calc(8px + "+position.y+" * (100dvh - var(--pet-size) - 100px))",bottom:"auto"} as CSSProperties):undefined}>
       <button ref={pet} type="button" onClick={onTap} onPointerDown={handleDown} onPointerMove={handleMove} onPointerUp={handleEnd} onPointerCancel={handleEnd} onLostPointerCapture={handleEnd} data-tapped={tap > 0 || undefined} aria-label={ar?"رفيق الدراسة؛ اضغط للقائمة أو اسحب لتغيير المكان":"Study partner; tap for menu or drag to move"} aria-expanded={menu} aria-controls={menu ? messageId+"-menu" : undefined}
         className="student-character__button pointer-events-auto relative grid shrink-0 place-items-center rounded-3xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
         <span className="student-character__pet-scale">
@@ -313,7 +327,8 @@ function CharacterStatus({ userId, character, language, onReview, onAction }: {
           {speech && <span className="student-character__speech-text">{speech}</span>}
         </div>
         {answer?.kind==="incorrect" && wrongStreak>=2 && onAction && <Button type="button" size="sm" variant="outline" className="pointer-events-auto mt-1 w-full text-xs" onClick={()=>go("chat")}>{ar?"اشرحلي":"Get help"}</Button>}
-        {offerReview && <Button type="button" size="sm" variant="outline" className="pointer-events-auto mt-2 min-h-11 w-full rounded-lg px-2 text-xs font-bold"
+        {nextTask && onAction && !saved && !answer && !cheer && (status==="ready"||status==="bored") && <Button type="button" size="sm" variant="outline" className="pointer-events-auto mt-1 w-full text-xs" onClick={()=>go("plan")}>{ar?"افتح خطة اليوم":"Open today’s plan"}</Button>}
+        {offerReview && !nextTask && <Button type="button" size="sm" variant="outline" className="pointer-events-auto mt-2 min-h-11 w-full rounded-lg px-2 text-xs font-bold"
           onClick={() => onReview(resumeReview ? "resume" : "five")}>
           <BookOpen aria-hidden="true" className="size-4" />
           {resumeReview ? t.continueReview : t.fiveMinuteReview}
@@ -321,6 +336,7 @@ function CharacterStatus({ userId, character, language, onReview, onAction }: {
       </div>}
       {menu && <section id={messageId+"-menu"} dir={ar?"rtl":"ltr"} aria-label={ar?"رفيق الدراسة":"Study partner"} className="student-character__partner-menu pointer-events-auto">
         <header className="flex items-center gap-2"><span className="grid size-9 place-items-center rounded-xl bg-primary/10 text-primary"><Heart className="size-5"/></span><div className="min-w-0 flex-1"><h3 className="text-sm font-black">{ar?"رفيق الدراسة":"Study partner"}</h3><p className="text-[10px] text-muted-foreground">{t[status]}{clock?" · "+clock:""}</p></div><button type="button" aria-label={ar?"إغلاق":"Close"} onClick={()=>setMenu(false)} className="grid size-8 place-items-center rounded-lg hover:bg-muted"><X className="size-4"/></button></header>
+        {tasks.length>0&&<div className="mt-2 rounded-lg bg-muted/70 p-2 text-[11px]"><p className="font-bold">{ar?"خطة اليوم":"Today’s plan"} · {doneCount}/{tasks.length}</p><progress className="mt-1 h-1.5 w-full accent-primary" value={doneCount} max={tasks.length} aria-label={ar?"تقدم خطة اليوم":"Daily plan progress"}/>{nextTask&&<p className="mt-1 line-clamp-2 text-muted-foreground">{nextTask.text}</p>}</div>}
         {chapterTitle&&<p className="mt-2 rounded-lg bg-muted/70 p-2 text-[11px]">{ar?"آخر مراجعة: ":"Last review: "}{chapterTitle}</p>}
         <div className="mt-2 grid grid-cols-2 gap-1.5">
         {onAction&&([{id:"study",Icon:Clock3,ar:"ادرس وياي",en:"Study with me"},{id:"quiz",Icon:Brain,ar:"اختبرني",en:"Quiz me"},{id:"chat",Icon:MessageCircle,ar:"احچي وياي",en:"Chat with me"},{id:"plan",Icon:CalendarCheck,ar:"رتّب يومي",en:"Plan my day"},{id:"progress",Icon:ChartNoAxesColumnIncreasing,ar:"قيّم مستواي",en:"My progress"},{id:"customize",Icon:Shirt,ar:"غيّر ملابسي",en:"Customize"}] as const).map(({id,Icon,...label})=><button key={id} type="button" onClick={()=>go(id)} className="student-character__partner-action"><Icon className="size-4 text-primary"/>{label[language]}</button>)}
