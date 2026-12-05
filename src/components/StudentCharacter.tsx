@@ -1,6 +1,6 @@
-import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BookOpen, Check, Coffee, Heart, Loader2, Pause, Sparkles } from "lucide-react";
+import { BookOpen, Check, Coffee, Heart, Loader2, Pause, Sparkles, Clock3, Brain, MessageCircle, CalendarCheck, ChartNoAxesColumnIncreasing, Shirt, X, Bell, BellOff, RotateCcw } from "lucide-react";
 import { CharacterAvatar, FEMALE_VARIANTS, MALE_VARIANTS, SKIN_COLORS, getAvatarStyle, type Gender, type CharacterVariant } from "./CharacterAvatar";
 import type { AppLanguage } from "./LanguageGate";
 import UsageIntroGate from "./UsageIntroGate";
@@ -15,7 +15,10 @@ import { getCharacterPenGrip, getCharacterSighPosition } from "@/lib/characterAc
 import { PROFILE_CHARACTER_CHANGED, loadProfileCharacter, saveInitialProfileCharacter, type ProfileCharacter } from "@/lib/profileCharacter";
 import { cn } from "@/lib/utils";
 import { useStudentCharacterShown } from "@/lib/studentCharacterVisibility";
+import { STUDY_SESSION_STORAGE_KEY, timerDisplayFromPersistedSession, formatStudyTimer } from "@/lib/studyTimerDisplay";
 import "./StudentCharacter.css";
+
+export type PartnerAction = "study" | "quiz" | "chat" | "plan" | "progress" | "customize";
 
 const copy = {
   ar: {
@@ -120,10 +123,50 @@ function savedSessionMessage(seconds: number, language: AppLanguage) {
   return language === "ar" ? `درست ${time} بهالجلسة. خوش شغل!` : `You studied for ${time}. Great work!`;
 }
 
-function CharacterStatus({ userId, character, language, onReview }: {
-  userId: string; character: ProfileCharacter; language: AppLanguage; onReview?: (mode: CompanionReviewMode) => void;
+function CharacterStatus({ userId, character, language, onReview, onAction }: {
+  userId: string; character: ProfileCharacter; language: AppLanguage; onReview?: (mode: CompanionReviewMode) => void; onAction?: (action: PartnerAction) => void;
 }) {
-  const [open, setOpen] = useState(true);
+  const key = "tmz-partner-position:" + userId;
+  const quietKey = "tmz-partner-quiet:" + userId;
+  const [position, setPosition] = useState<{x:number;y:number}|null>(() => {
+    try { const p=JSON.parse(localStorage.getItem(key)??"null"); return p && Number.isFinite(p.x)&&Number.isFinite(p.y) ? {x:Math.max(0,Math.min(1,p.x)),y:Math.max(0,Math.min(1,p.y))} : null; } catch {return null;}
+  });
+  const [quiet,setQuiet]=useState(()=>{try{return localStorage.getItem(quietKey)==="1"}catch{return false}});
+  const [menu,setMenu]=useState(false);
+  const [open, setOpen] = useState(false);
+  const pet = useRef<HTMLButtonElement>(null);
+  const drag = useRef<{id:number;x:number;y:number;left:number;top:number;moved:boolean;last:{x:number;y:number}|null}|null>(null);
+  const skipClick=useRef(false);
+  const [wrongStreak,setWrongStreak]=useState(0);
+  const [clock,setClock]=useState<string|null>(null);
+  const ar=language==="ar";
+  const notify=()=>{if(!quiet)setOpen(true)};
+  const toggleQuiet=()=>{setQuiet(v=>{const next=!v;try{localStorage.setItem(quietKey,next?"1":"0")}catch{}return next});setOpen(false);};
+  const resetPosition=()=>{setPosition(null);try{localStorage.removeItem(key)}catch{}};
+  const handleDown=(event:ReactPointerEvent<HTMLButtonElement>)=>{
+    if(!event.isPrimary||event.button!==0)return;
+    const rect=event.currentTarget.getBoundingClientRect();
+    skipClick.current=false;
+    drag.current={id:event.pointerId,x:event.clientX,y:event.clientY,left:rect.left,top:rect.top,moved:false,last:null};
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+  const handleMove=(event:ReactPointerEvent<HTMLButtonElement>)=>{
+    const d=drag.current;if(!d||d.id!==event.pointerId)return;
+    const dx=event.clientX-d.x,dy=event.clientY-d.y;
+    if(!d.moved&&Math.hypot(dx,dy)<7)return;
+    d.moved=true;skipClick.current=true;setMenu(false);setOpen(false);
+    const rect=event.currentTarget.getBoundingClientRect();
+    const xMax=Math.max(1,window.innerWidth-rect.width-16),yMax=Math.max(1,window.innerHeight-rect.height-100);
+    const next={x:Math.max(0,Math.min(1,(d.left+dx-8)/xMax)),y:Math.max(0,Math.min(1,(d.top+dy-8)/yMax))};
+    d.last=next;setPosition(next);
+  };
+  const handleEnd=(event:ReactPointerEvent<HTMLButtonElement>)=>{
+    const d=drag.current;if(!d||d.id!==event.pointerId)return;
+    if(d.moved&&d.last){try{localStorage.setItem(key,JSON.stringify(d.last))}catch{}}
+    drag.current=null;
+  };
+  const go=(action:PartnerAction)=>{setMenu(false);setOpen(false);onAction?.(action)};
+
   const [cheer, setCheer] = useState(0);
   const [tap, setTap] = useState(0);
   const [saved, setSaved] = useState<{ seconds: number; id: number } | null>(null);
@@ -134,7 +177,7 @@ function CharacterStatus({ userId, character, language, onReview }: {
       const detail = (event as CustomEvent<{ userId: string; durationSeconds: number }>).detail;
       if (detail?.userId !== userId || !Number.isFinite(detail.durationSeconds) || detail.durationSeconds < 1) return;
       setSaved({ seconds: detail.durationSeconds, id: ++savedSequence.current });
-      setOpen(true);
+      notify();
       window.clearTimeout(timeout);
       timeout = window.setTimeout(() => setSaved(null), 4800);
     };
@@ -143,7 +186,7 @@ function CharacterStatus({ userId, character, language, onReview }: {
       window.removeEventListener(COMPANION_SESSION_SAVED, onSaved);
       window.clearTimeout(timeout);
     };
-  }, [userId]);
+  }, [userId, quiet]);
   const [answer, setAnswer] = useState<{ kind: "correct" | "incorrect"; id: number } | null>(null);
   const answerSequence = useRef(0);
   useEffect(() => {
@@ -153,17 +196,20 @@ function CharacterStatus({ userId, character, language, onReview }: {
       if (typeof correct !== "boolean") return;
       window.clearTimeout(timeout);
       setAnswer({ kind: correct ? "correct" : "incorrect", id: ++answerSequence.current });
-      setOpen(true);
+      setWrongStreak(value => correct ? 0 : value + 1);
+      notify();
       timeout = window.setTimeout(() => setAnswer(null), 2400);
     };
     window.addEventListener(CHARACTER_ANSWER_EVENT, onAnswer);
     return () => { window.clearTimeout(timeout); window.removeEventListener(CHARACTER_ANSWER_EVENT, onAnswer); };
-  }, []);
+  }, [quiet]);
   const tapSequence = useRef(0);
   const tapTimeout = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(tapTimeout.current), []);
   const onTap = () => {
-    setOpen(value => !value);
+    if (skipClick.current) { skipClick.current=false; return; }
+    setMenu(value => !value);
+    setOpen(false);
     setTap(++tapSequence.current);
     window.clearTimeout(tapTimeout.current);
     tapTimeout.current = window.setTimeout(() => setTap(0), 850);
@@ -175,12 +221,28 @@ function CharacterStatus({ userId, character, language, onReview }: {
   const status = practicing ? "solving" : bored ? "bored" : studyStatus;
   // A newly entered state speaks automatically, even if the previous bubble
   // was dismissed. Tapping the pet still toggles the current bubble.
-  useEffect(() => { setOpen(true); }, [status]);
+  useEffect(() => { if (!quiet && status !== "ready" && status !== "studying") setOpen(true); }, [status,quiet]);
+  useEffect(() => {
+    if (!open || menu) return;
+    const timeout=window.setTimeout(()=>setOpen(false),4500);
+    return ()=>window.clearTimeout(timeout);
+  },[open,menu,status,answer,saved,cheer]);
+  useEffect(()=>{
+    if(studyStatus==="ready"){setClock(null);return;}
+    const tick=()=>{try{const raw=JSON.parse(localStorage.getItem(STUDY_SESSION_STORAGE_KEY)??"null");const timer=raw?.userId===userId?timerDisplayFromPersistedSession(raw):null;setClock(timer?formatStudyTimer(timer.seconds):null)}catch{setClock(null)}};
+    tick();const interval=window.setInterval(tick,1000);return()=>window.clearInterval(interval);
+  },[studyStatus,userId]);
+  useEffect(()=>{
+    if(!menu)return;
+    const close=(e:KeyboardEvent)=>{if(e.key==="Escape")setMenu(false)};
+    window.addEventListener("keydown",close);
+    return()=>window.removeEventListener("keydown",close);
+  },[menu]);
   // A full-size screen companion, rather than a small circular avatar badge.
   const avatarSize = 112;
   const handStyle = { "--student-character-hand": character.traits?.skin ?? SKIN_COLORS[0] } as CSSProperties;
   const t = copy[language];
-  const { selection, canResume } = useCompanionStudy(onReview ? userId : null, language);
+  const { selection, canResume } = useCompanionStudy(userId, language);
   const chapterTitle = selection ? getQuickStudyChapters(selection.subject).find(chapter => chapter.key === selection.chapter)?.[language] : null;
   const resumeReview = Boolean(canResume && chapterTitle);
   const offerReview = onReview && studyStatus === "ready" && !practicing && !saved && !answer && cheer === 0;
@@ -188,14 +250,14 @@ function CharacterStatus({ userId, character, language, onReview }: {
     ? (resumeReview ? `هلا رجعت! آخر مرة كنت تراجع «${chapterTitle}». نكمّل؟` : `عندك ٥ دقايق نراجع «${chapterTitle}»؟`)
     : (resumeReview ? `Welcome back! Ready to pick up your review of ${chapterTitle}?` : `Got five minutes to review ${chapterTitle}?`);
   const speech = saved ? savedSessionMessage(saved.seconds, language) :
-    answer ? t.speech[answer.kind] : cheer > 0 ? t.speech.cheer : offerReview ? reviewPrompt : t.speech[status];
+    answer ? (answer.kind==="incorrect" && wrongStreak>=2 ? (ar?"خل نراجع الأخطاء سوا، سؤال سؤال.":"Let’s review the mistakes together, one at a time.") : t.speech[answer.kind]) : cheer > 0 ? t.speech.cheer : offerReview ? reviewPrompt : t.speech[status];
 
   useEffect(() => {
     let reset: number | undefined;
     const onCheer = (event: Event) => {
       if ((event as StudyRoomCheerEvent).detail?.recipient !== userId) return;
       setCheer(previous => previous + 1);
-      setOpen(true);
+      notify();
       window.clearTimeout(reset);
       reset = window.setTimeout(() => setCheer(0), CHEER_REACTION_MS);
     };
@@ -204,11 +266,12 @@ function CharacterStatus({ userId, character, language, onReview }: {
       window.removeEventListener(STUDY_ROOM_CHEER_RECEIVED, onCheer);
       window.clearTimeout(reset);
     };
-  }, [userId]);
+  }, [userId, quiet]);
 
   return (
-    <aside data-study-status={status} data-answer-reaction={answer?.kind} data-answer-cycle={answer ? answer.id % 2 : undefined} data-session-saved={saved ? saved.id % 2 : undefined} className="student-character pointer-events-none fixed bottom-[calc(var(--nav-safe)+.5rem)] left-[max(.625rem,env(safe-area-inset-left))] z-[34] flex max-w-[75vw] items-end gap-2" dir="ltr">
-      <button type="button" onClick={onTap} data-tapped={tap > 0 || undefined} aria-label={t.toggle} aria-expanded={open} aria-controls={open ? messageId : undefined}
+    <aside data-study-status={status} data-answer-reaction={answer?.kind} data-answer-cycle={answer ? answer.id % 2 : undefined} data-session-saved={saved ? saved.id % 2 : undefined} className="student-character student-character--partner pointer-events-none fixed bottom-[calc(var(--nav-safe)+.5rem)] left-[max(.625rem,env(safe-area-inset-left))] z-[34] flex max-w-[75vw] items-end gap-2" dir="ltr" data-right={!!position&&position.x>.5} data-top={!!position&&position.y<.48}
+      style={position?{left:"calc(8px + "+position.x+" * (100vw - var(--pet-size) - 16px))",top:"calc(8px + "+position.y+" * (100dvh - var(--pet-size) - 100px))",bottom:"auto"}:undefined}>
+      <button ref={pet} type="button" onClick={onTap} onPointerDown={handleDown} onPointerMove={handleMove} onPointerUp={handleEnd} onPointerCancel={handleEnd} onLostPointerCapture={handleEnd} data-tapped={tap > 0 || undefined} aria-label={ar?"رفيق الدراسة؛ اضغط للقائمة أو اسحب لتغيير المكان":"Study partner; tap for menu or drag to move"} aria-expanded={menu} aria-controls={menu ? messageId+"-menu" : undefined}
         className="student-character__button pointer-events-auto relative grid shrink-0 place-items-center rounded-3xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
         <span className="student-character__pet-scale">
         <span aria-hidden="true" className="student-character__reaction" data-cheering={cheer > 0 || undefined}>
@@ -242,24 +305,35 @@ function CharacterStatus({ userId, character, language, onReview }: {
         {cheer > 0 && <span key={cheer} aria-hidden="true" className="student-character__cheer"><Heart fill="currentColor" className="size-2.5" /></span>}
         </span>
       </button>
-      {open && <div key={saved ? `saved:${saved.id}` : answer ? `answer:${answer.id}` : offerReview ? "review" : cheer > 0 ? "cheer" : status}
+      {clock && <span className="student-character__timer" aria-label={ar?"مؤقت الدراسة":"Study timer"}>{clock}</span>}
+      {open && !menu && !quiet && <div key={saved ? `saved:${saved.id}` : answer ? `answer:${answer.id}` : offerReview ? "review" : cheer > 0 ? "cheer" : status}
         id={messageId} dir={language === "ar" ? "rtl" : "ltr"} className="student-character__message student-character__speech-bubble">
         <div role="status" aria-live="polite" aria-atomic="true">
           <span className="student-character__speech-status">{saved ? t.saved : t[status]}</span>
           {speech && <span className="student-character__speech-text">{speech}</span>}
         </div>
+        {answer?.kind==="incorrect" && wrongStreak>=2 && onAction && <Button type="button" size="sm" variant="outline" className="pointer-events-auto mt-1 w-full text-xs" onClick={()=>go("chat")}>{ar?"اشرحلي":"Get help"}</Button>}
         {offerReview && <Button type="button" size="sm" variant="outline" className="pointer-events-auto mt-2 min-h-11 w-full rounded-lg px-2 text-xs font-bold"
           onClick={() => onReview(resumeReview ? "resume" : "five")}>
           <BookOpen aria-hidden="true" className="size-4" />
           {resumeReview ? t.continueReview : t.fiveMinuteReview}
         </Button>}
       </div>}
+      {menu && <section id={messageId+"-menu"} dir={ar?"rtl":"ltr"} aria-label={ar?"رفيق الدراسة":"Study partner"} className="student-character__partner-menu pointer-events-auto">
+        <header className="flex items-center gap-2"><span className="grid size-9 place-items-center rounded-xl bg-primary/10 text-primary"><Heart className="size-5"/></span><div className="min-w-0 flex-1"><h3 className="text-sm font-black">{ar?"رفيق الدراسة":"Study partner"}</h3><p className="text-[10px] text-muted-foreground">{t[status]}{clock?" · "+clock:""}</p></div><button type="button" aria-label={ar?"إغلاق":"Close"} onClick={()=>setMenu(false)} className="grid size-8 place-items-center rounded-lg hover:bg-muted"><X className="size-4"/></button></header>
+        {chapterTitle&&<p className="mt-2 rounded-lg bg-muted/70 p-2 text-[11px]">{ar?"آخر مراجعة: ":"Last review: "}{chapterTitle}</p>}
+        <div className="mt-2 grid grid-cols-2 gap-1.5">
+        {onAction&&([{id:"study",Icon:Clock3,ar:"ادرس وياي",en:"Study with me"},{id:"quiz",Icon:Brain,ar:"اختبرني",en:"Quiz me"},{id:"chat",Icon:MessageCircle,ar:"احچي وياي",en:"Chat with me"},{id:"plan",Icon:CalendarCheck,ar:"رتّب يومي",en:"Plan my day"},{id:"progress",Icon:ChartNoAxesColumnIncreasing,ar:"قيّم مستواي",en:"My progress"},{id:"customize",Icon:Shirt,ar:"غيّر ملابسي",en:"Customize"}] as const).map(({id,Icon,...label})=><button key={id} type="button" onClick={()=>go(id)} className="student-character__partner-action"><Icon className="size-4 text-primary"/>{label[language]}</button>)}
+        </div>
+        {onReview&&<button type="button" onClick={()=>{setMenu(false);onReview(resumeReview?"resume":"five")}} className="student-character__partner-action mt-2 w-full"><BookOpen className="size-4 text-primary"/>{resumeReview?t.continueReview:t.fiveMinuteReview}</button>}
+        <div className="mt-2 flex flex-wrap gap-1 border-t border-border pt-2"><button type="button" aria-pressed={quiet} onClick={toggleQuiet} className="student-character__partner-action flex-1">{quiet?<BellOff className="size-4"/>:<Bell className="size-4"/>}{quiet?(ar?"صامت":"Quiet"):(ar?"التنبيهات":"Prompts")}</button><button type="button" onClick={resetPosition} className="student-character__partner-action flex-1"><RotateCcw className="size-4"/>{ar?"إعادة المكان":"Reset position"}</button></div>
+      </section>}
     </aside>
   );
 }
 
-export default function StudentCharacter({ userId, language, visible, onNeedHelp, onReview }: {
-  userId: string; language: AppLanguage; visible: boolean; onNeedHelp?: () => void; onReview?: (mode: CompanionReviewMode) => void;
+export default function StudentCharacter({ userId, language, visible, onNeedHelp, onReview, onAction }: {
+  userId: string; language: AppLanguage; visible: boolean; onNeedHelp?: () => void; onReview?: (mode: CompanionReviewMode) => void; onAction?: (action: PartnerAction) => void;
 }) {
   const t = copy[language];
   const shown = useStudentCharacterShown(userId);
@@ -286,7 +360,7 @@ export default function StudentCharacter({ userId, language, visible, onNeedHelp
 
   if (!visible) return null;
   if (profile.data) return <>
-    {shown && <CharacterStatus userId={userId} character={profile.data} language={language} onReview={onReview} />}
+    {shown && <CharacterStatus userId={userId} character={profile.data} language={language} onReview={onReview} onAction={onAction} />}
     {onNeedHelp && <UsageIntroGate language={language} onNeedHelp={onNeedHelp} />}
   </>;
   if (!shown || !profile.isSuccess) return null;
