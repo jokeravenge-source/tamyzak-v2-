@@ -761,3 +761,16 @@
 .student-character__bubble-close:hover { background:hsl(var(--muted)); color:hsl(var(--foreground)); }
 .student-character--partner .student-character__speech-bubble { right:auto; left:clamp(calc(8px - var(--partner-left)), 0px, calc(100vw - var(--partner-left) - min(196px,calc(100vw - 24px)) - 8px)); }
 .student-character--partner[data-right="true"] .student-character__speech-bubble { right:auto; left:clamp(calc(8px - var(--partner-left)), 0px, calc(100vw - var(--partner-left) - min(196px,calc(100vw - 24px)) - 8px)); }
+
+/* Playful moods keep the original avatar and accessories intact. */
+.student-character[data-partner-mood="longBreak"],.student-character[data-partner-mood="veryLongBreak"]{--pet-speech-accent:#e4a54d}
+.student-character[data-partner-mood="quietDay"],.student-character[data-partner-mood="missedYou"],.student-character[data-partner-mood="longAbsence"]{--pet-speech-accent:#8e9edc}
+.student-character__mood-mark{position:absolute;top:0;right:1px;display:grid;place-items:center;width:24px;height:24px;border-radius:9px;background:hsl(var(--card));border:1px solid var(--pet-speech-accent);color:var(--pet-speech-accent);font-size:16px;font-weight:900;box-shadow:0 3px 8px #0002;pointer-events:none}
+.student-character[data-partner-mood="quietDay"] .student-character__sprite,.student-character[data-partner-mood="missedYou"] .student-character__sprite{transform:translateY(2px) rotate(-5deg)}
+.student-character[data-partner-mood="longAbsence"] .student-character__sprite{transform:translateY(5px) rotate(-10deg) scale(1.02,.94)}
+@media(prefers-reduced-motion:no-preference){
+.student-character:is([data-partner-mood="longBreak"],[data-partner-mood="veryLongBreak"]) .student-character__sprite{animation:partner-restless 4s ease-in-out infinite}
+.student-character:is([data-partner-mood="quietDay"],[data-partner-mood="missedYou"],[data-partner-mood="longAbsence"]) .student-character__sprite{animation:partner-sulk 6s ease-in-out infinite}
+}
+@keyframes partner-restless{0%,100%{transform:none}20%{transform:translateX(-3px) rotate(-6deg)}40%{transform:translateX(3px) rotate(5deg)}65%{transform:translateY(2px) rotate(-3deg)}}
+@keyframes partner-sulk{0%,100%{transform:translateY(4px) rotate(-8deg) scale(1.02,.96)}50%{transform:translateY(2px) rotate(-3deg) scale(1,1)}}
