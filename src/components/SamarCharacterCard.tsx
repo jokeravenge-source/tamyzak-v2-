@@ -5,7 +5,7 @@ import asset from "@/assets/character-samar.webp.asset.json";
 const samar = asset.url;
 import type { AppLanguage } from "@/components/LanguageGate";
 
-export const SAMAR_VARIANT = 12 as const;
+export const SAMAR_VARIANT = 17 as const;
 
 // These RPCs are introduced by the character-unlock migration.
 type UnlockResponse = { user_id?: string; unlocked?: string[]; ok?: boolean; character_key?: string };
@@ -74,7 +74,7 @@ export default function SamarCharacterCard({ userId, language, selected, onSelec
       }
       setUnlocked(true);
       setCode("");
-      setNotice(tr("انفتحت سمر بحسابك! تگدر تختارها بأي وقت.", "Samar is unlocked on your account! You can select him anytime."));
+      setNotice(tr("انفتحت شخصية سمر بحسابك! تگدر تختارها بأي وقت.", "Samar is unlocked on your account! You can select him anytime."));
     } catch {
       if (liveOwner.current === userId) setError(tr("تعذّر تفعيل الكود. جرّب مرة ثانية.", "Could not redeem the code. Please try again."));
     } finally {
