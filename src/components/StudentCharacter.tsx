@@ -32,7 +32,7 @@ const copy = {
     continueReview: "نكمّل من هناك", fiveMinuteReview: "مراجعة ٥ دقايق", fiveMinutePrompt: "عندك ٥ دقايق؟ يلا نراجع سوا.", saved: "انحفظت الجلسة",
     speech: {
       ready: "يلا ندرس سوا! شنو نبدأ اليوم؟",
-      studying: "",
+      studying: "دا أدرس وياك، خل نكمّل سوا.",
       solving: "فكّر بهدوء، سؤال سؤال!",
       rest: "استراحة صغيرة ونرجع بنشاط.",
       paused: "من تصير جاهز، نكمّل سوا.",
@@ -51,7 +51,7 @@ const copy = {
     continueReview: "Resume review", fiveMinuteReview: "5-minute review", fiveMinutePrompt: "Got five minutes? Let’s review together.", saved: "Session saved",
     speech: {
       ready: "Let’s study! What shall we start with?",
-      studying: "",
+      studying: "I’m studying with you. Let’s keep going.",
       solving: "Take it one question at a time!",
       rest: "A little break, then back to it.",
       paused: "Ready when you are. Let’s keep going.",
@@ -135,7 +135,7 @@ function CharacterStatus({ userId, character, language, onReview, onAction }: {
   });
   const [quiet,setQuiet]=useState(()=>{try{return localStorage.getItem(quietKey)==="1"}catch{return false}});
   const [menu,setMenu]=useState(false);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
   const pet = useRef<HTMLButtonElement>(null);
   const drag = useRef<{id:number;x:number;y:number;left:number;top:number;moved:boolean;last:{x:number;y:number}|null}|null>(null);
   const skipClick=useRef(false);
@@ -216,7 +216,7 @@ function CharacterStatus({ userId, character, language, onReview, onAction }: {
   const onTap = () => {
     if (skipClick.current) { skipClick.current=false; return; }
     setMenu(value => !value);
-    setOpen(false);
+    setOpen(true);
     setTap(++tapSequence.current);
     window.clearTimeout(tapTimeout.current);
     tapTimeout.current = window.setTimeout(() => setTap(0), 850);
@@ -228,12 +228,8 @@ function CharacterStatus({ userId, character, language, onReview, onAction }: {
   const status = practicing ? "solving" : bored ? "bored" : studyStatus;
   // A newly entered state speaks automatically, even if the previous bubble
   // was dismissed. Tapping the pet still toggles the current bubble.
-  useEffect(() => { if (!quiet && status !== "ready" && status !== "studying") setOpen(true); }, [status,quiet]);
-  useEffect(() => {
-    if (!open || menu) return;
-    const timeout=window.setTimeout(()=>setOpen(false),4500);
-    return ()=>window.clearTimeout(timeout);
-  },[open,menu,status,answer,saved,cheer]);
+  // Keep the chat bubble visible until dismissed, muted, or an action is opened.
+  useEffect(() => { if (!quiet) setOpen(true); }, [status,quiet]);
   useEffect(()=>{
     if(studyStatus==="ready"){setClock(null);return;}
     const tick=()=>{try{const raw=JSON.parse(localStorage.getItem(STUDY_SESSION_STORAGE_KEY)??"null");const timer=raw?.userId===userId?timerDisplayFromPersistedSession(raw):null;setClock(timer?formatStudyTimer(timer.seconds):null)}catch{setClock(null)}};
@@ -322,6 +318,7 @@ function CharacterStatus({ userId, character, language, onReview, onAction }: {
       {clock && <span className="student-character__timer" aria-label={ar?"مؤقت الدراسة":"Study timer"}>{clock}</span>}
       {open && !menu && !quiet && <div key={saved ? `saved:${saved.id}` : answer ? `answer:${answer.id}` : offerReview ? "review" : cheer > 0 ? "cheer" : status}
         id={messageId} dir={language === "ar" ? "rtl" : "ltr"} className="student-character__message student-character__speech-bubble">
+        <button type="button" aria-label={ar?"إخفاء فقاعة الكلام":"Dismiss chat bubble"} className="student-character__bubble-close pointer-events-auto" onClick={()=>setOpen(false)}><X className="size-3.5" aria-hidden="true"/></button>
         <div role="status" aria-live="polite" aria-atomic="true">
           <span className="student-character__speech-status">{saved ? t.saved : t[status]}</span>
           {speech && <span className="student-character__speech-text">{speech}</span>}
