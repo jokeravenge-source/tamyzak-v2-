@@ -1,7 +1,7 @@
 import FeatureIcon3D from "@/components/ui/FeatureIcon3D";
 import HomeDailyReport from "./HomeDailyReport";
 import { useLayoutEffect, useRef, useState, type ReactElement } from "react";
-import { ChevronLeft, ChevronRight, Crown, MessageCircle, Timer, Trophy, Zap } from "lucide-react";
+import { ChevronLeft, ChevronRight, Crown, Timer, Trophy, Zap } from "lucide-react";
 import type { AppLanguage } from "@/components/LanguageGate";
 import { STUDENT_PREMIUM_PLANS } from "../../../supabase/functions/_shared/student-premium-plans";
 import "./homeCards.css";
@@ -48,7 +48,7 @@ export default function HomeHighlights({ language, onOpenPremium, pointsGuideTit
 }) {
   const isRTL = language === "ar";
   const trackRef = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState({ index: 0, count: onOpenExcellenceLeague ? 6 : 5 });
+  const [position, setPosition] = useState({ index: 0, count: onOpenExcellenceLeague ? 5 : 4 });
 
   useLayoutEffect(() => {
     const track = trackRef.current;
@@ -121,11 +121,7 @@ export default function HomeHighlights({ language, onOpenPremium, pointsGuideTit
   const premiumPrices = isRTL
     ? `أسبوعي ${weeklyPrice} د.ع · شهري ${monthlyPrice} د.ع`
     : `Weekly ${weeklyPrice} IQD · Monthly ${monthlyPrice} IQD`;
-  const frenchTitle = isRTL ? "دورة اللغة الفرنسية" : "French course";
-  const frenchTeacher = isRTL ? "أ. محمد علي الكناني" : "Mohammed Ali Al-Kinani";
-  const currency = isRTL ? "د.ع" : "IQD";
-  const frenchPrice = `${amount.format(100_000)} ${currency}`;
-  const frenchOriginalPrice = amount.format(300_000);
+
 
   return (
     <section className="mb-3 min-w-0" aria-labelledby="home-highlights-title">
@@ -141,30 +137,6 @@ export default function HomeHighlights({ language, onOpenPremium, pointsGuideTit
         role="group"
         aria-label={isRTL ? "عروض تميّزك" : "Tamayzak highlights"}
       >
-        <a
-          href="https://wa.me/9647748875111"
-          aria-labelledby="home-french-offer-title home-french-offer-action"
-          aria-describedby="home-french-offer-teacher home-french-offer-details home-french-offer-price"
-          data-home-tone="french-offer"
-          className={promoClass}
-        >
-          <span className="min-w-0">
-            <span id="home-french-offer-title" className="block text-base font-black leading-tight">{frenchTitle}</span>
-            <span id="home-french-offer-teacher" className="home-card-muted mt-1 block text-xs font-semibold leading-snug">{frenchTeacher}</span>
-            <span id="home-french-offer-details" className="home-card-muted mt-1 block text-[11px] leading-snug">
-              {isRTL ? "منهج كامل · امتحان إلكتروني" : "Full syllabus · Online exam"}
-            </span>
-            <span className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 leading-tight">
-              <span id="home-french-offer-price" className="whitespace-nowrap text-sm font-black">{frenchPrice}</span>
-              <del className="text-[11px] font-semibold text-white/85">{frenchOriginalPrice}</del>
-            </span>
-            <span id="home-french-offer-action" className="mt-1.5 flex items-center gap-1 text-xs font-bold">
-              <MessageCircle aria-hidden="true" className="size-3.5 shrink-0" />
-              {isRTL ? "تواصل على واتساب" : "Contact on WhatsApp"}
-            </span>
-          </span>
-          <FeatureIcon3D number={100} />
-        </a>
         {onOpenExcellenceLeague && (
           <button type="button" data-home-tone="league" onClick={onOpenExcellenceLeague} className={promoClass} aria-label={isRTL ? "دوري المتميزين" : "Excellence League"}>
             <PromoContent art={<FeatureIcon3D icon={Trophy} />} title={isRTL ? "دوري المتميزين" : "Excellence League"} description={isRTL ? "كل ساعة دراسة ترفع ترتيب مدرستك" : "Every study hour lifts your school"} />
