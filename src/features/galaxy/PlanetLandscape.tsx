@@ -38,14 +38,14 @@ function makeLandscape(seed:number,biome:GalaxyBiome,radius:Radius){
     if(sites.some(q=>p.dot(q)>.984)||routes.some(q=>p.dot(q)>.9992))continue;
     const altitude=radius(p);
     if(altitude<3.64)continue;
-    const size=.65+random()*.8,angle=random()*Math.PI*2;
+    const size=.65+random()*.8,angle=Math.floor(random()*4)*Math.PI/2;
     if(random()<.76){
       const color=colors.trees[Math.floor(random()*colors.trees.length)];
       put("trunk",p,.047*size,[.024*size,.10*size,.024*size],"#765644",angle);
-      if(random()<.18){put("crown",p,.14*size,[.095*size,.085*size,.09*size],color,angle);}
+      if(random()<.18){put("crown",p,.14*size,[.19*size,.17*size,.18*size],color,angle);}
       else{
-        put("pine",p,.12*size,[.075*size,.15*size,.075*size],color,angle);
-        put("pine",p,.20*size,[.057*size,.13*size,.057*size],color,angle);
+        put("pine",p,.12*size,[.15*size,.12*size,.15*size],color,angle);
+        put("pine",p,.20*size,[.105*size,.10*size,.105*size],color,angle);
       }
     }else if(random()<.83){put("rock",p,.015*size,[.085*size,.048*size,.065*size],colors.rock,angle);}
     else{put("crystal",p,.055*size,[.035*size,.12*size,.035*size],colors.crystal,angle);}
@@ -69,8 +69,8 @@ function Batch({kind,instances}:{kind:Kind;instances:Instance[]}){
   },[instances]);
   if(!instances.length)return null;
   return <instancedMesh key={instances.length} ref={ref} args={[undefined,undefined,instances.length]}>
-    {kind==="trunk"?<cylinderGeometry args={[.5,.7,1,6]}/>:kind==="pine"?<coneGeometry args={[1,1,7]}/>:kind==="crown"?<icosahedronGeometry args={[1,1]}/>:kind==="rock"?<dodecahedronGeometry args={[1,0]}/>:kind==="crystal"?<octahedronGeometry args={[1]}/>:<sphereGeometry args={[1,8,6]}/>}
-    <meshStandardMaterial color="#ffffff" roughness={kind==="crystal"?.28:.84} metalness={kind==="crystal"?.2:0} emissive={kind==="lamp"?"#ffc36c":kind==="crystal"?"#244d77":"#000000"} emissiveIntensity={kind==="lamp"?1.8:.35}/>
+    <boxGeometry args={[1,1,1]}/>
+    <meshStandardMaterial color="#ffffff" flatShading roughness={kind==="crystal"?.28:.84} metalness={kind==="crystal"?.2:0} emissive={kind==="lamp"?"#ffc36c":kind==="crystal"?"#244d77":"#000000"} emissiveIntensity={kind==="lamp"?1.8:.35}/>
   </instancedMesh>;
 }
 function ribbon(paths:Vector3[][],radius:Radius,width:number,lift:number){
