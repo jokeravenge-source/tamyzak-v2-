@@ -12,10 +12,10 @@ export type DecorItem = keyof typeof DECOR;
 export type DecorPiece = {item: DecorItem; rotation:number};
 export type DecorMap = Partial<Record<number, DecorPiece>>;
 export const DECOR_SLOTS = [
-  ...Array.from({length:8},(_,i)=>({id:i+1,latitude:65,longitude:-157.5+i*45})),
-  ...Array.from({length:8},(_,i)=>({id:i+9,latitude:-48,longitude:-157.5+i*45})),
-  ...Array.from({length:8},(_,i)=>({id:i+17,latitude:8,longitude:85+i*27>180?85+i*27-360:85+i*27})),
-];
+  [-13, -13], [-7, -14], [3, -13], [18, -8], [18, -4], [18, 2], [17, 6], [14, 12],
+  [10, 14], [5, 15], [-4, 15], [-9, 14], [-15, 12], [-18, 8], [-19, 3], [-19, -4],
+  [-10, -4], [-10, 2], [-8, 8], [-3, -5], [1, -4], [1, 0], [8, -2], [11, -4],
+].map(([x, z], index) => ({ id: index + 1, x, z }));
 export const BUILD_PRICES: Partial<Record<GalaxyItem, number>> = {solar:350,greenhouse:500,telescope:650,relay:750,habitat:1000,shuttle:1500};
 export const UPGRADE_PRICES = [0,300,600,1000,1500] as const;
 export type ShopState = {lifetime:number;balance:number;spent:number;revision:number;upgrades:Partial<Record<GalaxyItem,number>>;decor:DecorMap};

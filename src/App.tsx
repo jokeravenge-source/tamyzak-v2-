@@ -1156,7 +1156,7 @@ const StudentApp = () => {
       {authed && language && authRole !== "admin" && (
         <WeaknessCheckInAgent language={language} />
       )}
-      {authed && language && authRole !== "admin" && (
+      {authed && language && authRole !== "admin" && menuChoice !== "galaxy" && (
         <BottomGroupNav
           language={language}
           active={menuChoice}
@@ -1169,7 +1169,7 @@ const StudentApp = () => {
       {authed && language && authRole === "student" && userId && (
         <Suspense fallback={null}>
           <StudentCharacter key={userId} userId={userId} language={language}
-            visible={!mutamayizOpen && !["studyRace", "mutamayiz", "companion", "psych", "subjectTutor", "paperReview"].includes(menuChoice ?? "")}
+            visible={!mutamayizOpen && !["studyRace", "galaxy", "mutamayiz", "companion", "psych", "subjectTutor", "paperReview"].includes(menuChoice ?? "")}
             onNeedHelp={() => setMutamayizOpen(true)}
             onAction={action => {
               switch (action) {

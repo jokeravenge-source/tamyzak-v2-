@@ -32,14 +32,14 @@ export const GALAXY_BIOMES = {
 export type GalaxyBiome = keyof typeof GALAXY_BIOMES;
 
 export const GALAXY_PLOTS = [
-  { id: 1, latitude: 39, longitude: -46 },
-  { id: 2, latitude: 47, longitude: 0 },
-  { id: 3, latitude: 39, longitude: 46 },
-  { id: 4, latitude: 9, longitude: -58 },
-  { id: 5, latitude: 9, longitude: 58 },
-  { id: 6, latitude: -21, longitude: -42 },
-  { id: 7, latitude: -24, longitude: 0 },
-  { id: 8, latitude: -21, longitude: 42 },
+  { id: 1, x: -13, z: -9 },
+  { id: 2, x: -2, z: -11 },
+  { id: 3, x: 14, z: -8 },
+  { id: 4, x: -14, z: 0 },
+  { id: 5, x: 14, z: 0 },
+  { id: 6, x: -12, z: 10 },
+  { id: 7, x: -3, z: 1 },
+  { id: 8, x: 11, z: 10 },
 ] as const;
 
 export type GalaxyPlot = (typeof GALAXY_PLOTS)[number]["id"];
@@ -50,7 +50,7 @@ export function itemAtPlot(placements: GalaxyPlacements, plot: GalaxyPlot) {
 }
 
 export type GalaxyPlanet = { biome: GalaxyBiome; seed: number; placements: GalaxyPlacements };
-export type GalaxyCoordinate = { latitude: number; longitude: number };
+export type GalaxyPosition = { x: number; z: number };
 
 export const COLONY_STAGES = [
   { ar: "موقع استكشاف", en: "Exploration site" },

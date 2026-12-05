@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, BookHeart, Box, Check, Clock3, Construction, Globe2, Loader2, LockKeyhole, MapPin, Orbit, PackageOpen, RotateCcw, Sparkles, Rocket } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookHeart, Box, Check, Construction, Globe2, Loader2, LockKeyhole, MapPin, Orbit, PackageOpen, RotateCcw, Sparkles, Rocket } from "lucide-react";
 import type { AppLanguage } from "@/components/LanguageGate";
 import { colonyStage, GALAXY_ITEMS, GALAXY_SURVIVAL, GALAXY_PLOTS, itemAtPlot, type GalaxyItem, type GalaxyPlot } from "@/features/galaxy/catalog";
 import { getGalaxyWorld, type GalaxyPlacement, type GalaxyReward } from "@/features/galaxy/repository";
@@ -130,17 +130,68 @@ function WorldBuilder({ account, language, onStudy, onTravel, onCommunicate }: S
       setSelectedPlot(plot);
     }
   };
+  const chooseItem = (item: GalaxyItem) => {
+    save.reset();
+    setSelectedItem(item);
+    const placed = world.placements[item];
+    setSelectedPlot(current => placed ?? (current && !itemAtPlot(world.placements, current) ? current
+      : item === "beacon" && !itemAtPlot(world.placements, 7) ? 7 : null));
+  };
+
+  const sitePicker = <>
+    <div className="mt-3 grid grid-cols-4 gap-2" role="group" aria-label={t.sites}>
+      {GALAXY_PLOTS.map(({ id }) => {
+        const item = itemAtPlot(world.placements, id);
+        const active = id === selectedPlot;
+        return <button type="button" key={id} disabled={save.isPending} aria-pressed={active}
+          aria-label={t.site + " " + number.format(id) + " · " + (item ? GALAXY_ITEMS[item][language] : t.empty)}
+          onClick={() => chooseSite(id)} className="galaxy-build-site">
+          {item ? <Box aria-hidden="true" className="size-3.5" /> : <span aria-hidden="true" className="size-2 rounded-full border border-current opacity-60" />}
+          <bdi>{number.format(id)}</bdi>
+        </button>;
+      })}
+    </div>
+    <div className="mt-3 flex flex-wrap items-center gap-2">
+      {selectedItem && <>
+        <button type="button" disabled={!canPlace} onClick={() => selectedPlot && save.mutate({ item: selectedItem, plot: selectedPlot })}
+          className="galaxy-confirm-build inline-flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm font-extrabold disabled:opacity-50">
+          {save.isPending ? <Loader2 aria-hidden="true" className="size-4 motion-safe:animate-spin" /> : <Construction aria-hidden="true" className="size-4" />}
+          {itemPosition ? t.move : t.place}
+        </button>
+        {itemPosition && <button type="button" disabled={save.isPending} onClick={() => save.mutate({ item: selectedItem, plot: 0 })}
+          className="galaxy-build-site px-3 text-xs">
+          <PackageOpen aria-hidden="true" className="size-4" />{t.store}
+        </button>}
+      </>}
+      {hint && <p className="text-xs opacity-85">{hint}</p>}
+    </div>
+    {save.isSuccess && <p role="status" className="mt-2 text-xs font-bold">{t.saved}</p>}
+    {save.isError && <p role="alert" className="mt-2 text-xs font-bold">{save.error.message === "galaxy_plot_occupied" ? t.occupied : t.saveError}</p>}
+  </>;
+
+  const buildPanel = <>
+    <h3 className="text-sm font-black">{t.collection}</h3>
+    <div className="mt-2 grid grid-cols-2 gap-2">
+      {world.items.filter(reward => reward.unlocked).map(({ id }) => {
+        const item = GALAXY_ITEMS[id], Icon = item.icon;
+        return <button type="button" key={id} disabled={save.isPending} aria-pressed={id === selectedItem}
+          onClick={() => chooseItem(id)} className="galaxy-build-site justify-start px-2 text-start text-xs">
+          <Icon aria-hidden="true" className="size-4 shrink-0" style={{ color: item.color }} />
+          {item[language]}
+        </button>;
+      })}
+    </div>
+    {sitePicker}
+  </>;
 
   const shopPanel = <>{shopQuery.data ? <GalaxyShop state={shopQuery.data} world={world} language={language} busy={shopMutation.isPending} onAction={action=>shopMutation.mutate(action)} selectedSlot={decorSlot} onSelectSlot={setDecorSlot}/> : <p className="rounded-xl border border-border p-3 text-xs text-muted-foreground">{shopQuery.isError ? (language==="ar"?"متجر المجرة يحتاج تفعيل تحديث قاعدة البيانات أو إعادة المحاولة.":"Galaxy shop requires the database update or a retry.") : (language==="ar"?"تحميل المتجر…":"Loading shop…")}{shopQuery.isError&&<button type="button" className="mt-2 block font-bold text-primary" onClick={()=>void shopQuery.refetch()}>{t.retry}</button>}</p>}{shopMutation.isError&&<p role="alert" className="mt-2 text-xs font-bold text-destructive">{shopMutation.error.message.includes("insufficient")?(language==="ar"?"رصيد المجرة غير كافٍ.":"Not enough galaxy credits."):(language==="ar"?"تعذر تنفيذ العملية. حدّث المتجر وحاول مجدداً.":"Action failed. Refresh and retry.")}</p>}</>;
-  return <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.65fr)_minmax(18rem,1fr)] lg:gap-5">
+  return <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(18rem,1fr)] lg:gap-5">
     <PlanetExplorer world={world} account={account} language={language} caption={t.world}
-      selectedPlot={selectedPlot} onPlot={chooseSite} className="lg:col-start-1 lg:row-start-1"
+      selectedPlot={selectedPlot} onPlot={chooseSite} className="lg:col-span-2"
       resources={resources} decor={shopQuery.data?.decor} selectedDecorSlot={decorSlot} onDecorSlot={shopQuery.data ? setDecorSlot : undefined} shopPanel={shopPanel}
-      summary={<p className="flex items-center gap-1.5 rounded-full border border-white/25 bg-slate-950/70 px-2.5 py-1.5 text-xs font-bold text-white">
-        <Clock3 aria-hidden="true" className="size-3.5" />{number.format(Math.floor(world.studySeconds / 60))} {t.minutes}
-      </p>} />
+      previewItem={selectedItem && selectedPlot && !occupying ? selectedItem : undefined} buildPanel={buildPanel} onStudy={onStudy} />
 
-    <aside className="min-w-0 rounded-[1.6rem] border border-border bg-card p-4 shadow-sm sm:p-5 lg:col-start-2 lg:row-span-2 lg:row-start-1" aria-labelledby="galaxy-collection">
+    <aside className="min-w-0 rounded-[1.6rem] border border-border bg-card p-4 shadow-sm sm:p-5 lg:col-start-2 lg:row-span-2 lg:row-start-2" aria-labelledby="galaxy-collection">
       <div className="flex items-center justify-between gap-3">
         <h2 id="galaxy-collection" className="flex items-center gap-2 text-lg font-black"><PackageOpen aria-hidden="true" className="size-5 text-primary" />{t.collection}</h2>
         <span className="min-w-0 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary"><bdi>{number.format(collected)} / {number.format(world.items.length)}</bdi> {t.earned}</span>
@@ -148,7 +199,7 @@ function WorldBuilder({ account, language, onStudy, onTravel, onCommunicate }: S
       <div className="mt-3">{shopPanel}</div>
       <div className="mt-3"><ColonyDashboard state={resources} placements={world.placements} language={language} onTravel={onTravel} onCommunicate={onCommunicate} onSurvey={() => setShowSurvey(value => !value)} /></div>
       <div className="mt-3">{progress ? <GalaxyMissions progress={progress} language={language} placements={world.placements} onStudy={onStudy}/> : <div className="rounded-xl border border-border p-3 text-xs text-muted-foreground">{missionsQuery.isError ? (language === "ar" ? "تعذر تحميل مهمات الدراسة." : "Could not load study missions.") : (language === "ar" ? "جاري تحميل مهمات الدراسة…" : "Loading study missions…")}{missionsQuery.isError && <button type="button" className="mt-2 block font-bold text-primary" onClick={() => void missionsQuery.refetch()}>{t.retry}</button>}</div>}</div>
-      {showSurvey && resources.active.telescope && <section className="mt-3 rounded-xl border border-sky-500/40 bg-background p-3"><h3 className="text-sm font-black">{language === "ar" ? "نتائج مسح المواقع" : "Site survey results"}</h3><p className="mt-1 text-xs text-muted-foreground">{language === "ar" ? "اختار موقعاً من نتائج المسح لتحديده على الكوكب." : "Select a surveyed site to highlight it on the planet."}</p><div className="mt-2 grid grid-cols-2 gap-2">{GALAXY_PLOTS.map(plot => {const id = itemAtPlot(world.placements, plot.id); return <button type="button" key={plot.id} onClick={() => chooseSite(plot.id)} className="rounded-lg border border-border p-2 text-start text-xs hover:bg-secondary"><bdi>{plot.id}</bdi> · {id ? GALAXY_ITEMS[id][language] : language === "ar" ? "متاح" : "Available"}<span className="mt-1 block text-[10px] text-muted-foreground" dir="ltr">{plot.latitude}°, {plot.longitude}°</span></button>;})}</div></section>}
+      {showSurvey && resources.active.telescope && <section className="mt-3 rounded-xl border border-sky-500/40 bg-background p-3"><h3 className="text-sm font-black">{language === "ar" ? "نتائج مسح المواقع" : "Site survey results"}</h3><p className="mt-1 text-xs text-muted-foreground">{language === "ar" ? "اختار موقعاً من نتائج المسح لتحديده على الكوكب." : "Select a surveyed site to highlight it on the planet."}</p><div className="mt-2 grid grid-cols-2 gap-2">{GALAXY_PLOTS.map(plot => {const id = itemAtPlot(world.placements, plot.id); return <button type="button" key={plot.id} onClick={() => chooseSite(plot.id)} className="min-h-11 rounded-lg border border-border p-2 text-start text-xs hover:bg-secondary"><bdi>{plot.id}</bdi> · {id ? GALAXY_ITEMS[id][language] : language === "ar" ? "متاح" : "Available"}<span className="mt-1 block text-[10px] text-muted-foreground" dir="ltr">X {plot.x} · Z {plot.z}</span></button>;})}</div></section>}
       {nextStage && <div className="mt-3 rounded-xl border border-border bg-background p-2.5">
         <p className="flex flex-wrap items-center justify-between gap-1 text-xs font-bold">
           <span>{t.nextStage} · {colonyStage(nextStage)[language]}</span>
@@ -186,7 +237,7 @@ function WorldBuilder({ account, language, onStudy, onTravel, onCommunicate }: S
           const survival = GALAXY_SURVIVAL[reward.id][language];
           return <li key={reward.id} className={`min-w-0 overflow-hidden rounded-2xl border ${plot ? "border-emerald-500/60" : reward.unlocked ? "border-sky-500/60" : "border-border"}`} >
             <button type="button" disabled={!reward.unlocked || save.isPending} aria-pressed={selected}
-              onClick={() => { save.reset(); setSelectedItem(reward.id); setSelectedPlot(plot ?? null); }}
+              onClick={() => chooseItem(reward.id)}
               className={`flex min-h-[4.25rem] w-full min-w-0 items-center gap-2 px-2.5 py-2 text-start transition-colors sm:px-3 ${selected ? "bg-primary/10 ring-inset ring-1 ring-primary/50" : "bg-background enabled:hover:bg-secondary"}`}>
               <span className="galaxy-item-symbol grid size-8 shrink-0 place-items-center rounded-lg sm:size-9" style={{ "--galaxy-item": item.color } as CSSProperties}>
                 <Icon aria-hidden="true" className="size-5" />
@@ -210,42 +261,11 @@ function WorldBuilder({ account, language, onStudy, onTravel, onCommunicate }: S
       </ul>
       <p className="mt-4 border-t border-border pt-3 text-xs leading-relaxed text-muted-foreground">{t.progress}</p>
       <p className="mt-1.5 text-xs font-bold text-foreground">{number.format(world.studyDays)} {t.days}</p>
-      <button type="button" onClick={onStudy} className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-primary/30 bg-primary/5 px-3 text-sm font-bold text-primary hover:bg-primary/10">
-        <Clock3 aria-hidden="true" className="size-4" />{t.study}
-      </button>
     </aside>
 
     <section className="min-w-0 rounded-[1.6rem] border border-border bg-card p-4 shadow-sm sm:p-5 lg:col-start-1 lg:row-start-2" aria-labelledby="galaxy-sites">
       <h2 id="galaxy-sites" className="flex items-center gap-2 text-lg font-black"><MapPin aria-hidden="true" className="size-5 text-primary" />{t.sites}</h2>
-      <div className="mt-3 grid grid-cols-4 gap-2 xl:grid-cols-8">
-        {GALAXY_PLOTS.map(({ id }) => {
-          const item = itemAtPlot(world.placements, id);
-          const active = id === selectedPlot;
-          return <button type="button" key={id} disabled={save.isPending} aria-pressed={active}
-            aria-label={`${t.site} ${number.format(id)} · ${item ? GALAXY_ITEMS[item][language] : t.empty}`}
-            onClick={() => chooseSite(id)}
-            className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl border text-sm font-black transition-colors ${active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-foreground hover:border-primary/60"}`}>
-            {item ? <Box aria-hidden="true" className="size-3.5" /> : <span aria-hidden="true" className="size-2 rounded-full border border-current opacity-60" />}
-            <bdi>{number.format(id)}</bdi>
-          </button>;
-        })}
-      </div>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        {selectedItem && <>
-          <button type="button" disabled={!canPlace} onClick={() => selectedPlot && save.mutate({ item: selectedItem, plot: selectedPlot })}
-            className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-extrabold text-primary-foreground hover:brightness-110 disabled:opacity-50">
-            {save.isPending ? <Loader2 aria-hidden="true" className="size-4 motion-safe:animate-spin" /> : <Construction aria-hidden="true" className="size-4" />}
-            {itemPosition ? t.move : t.place}
-          </button>
-          {itemPosition && <button type="button" disabled={save.isPending} onClick={() => save.mutate({ item: selectedItem, plot: 0 })}
-            className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-3 text-sm font-bold hover:bg-secondary disabled:opacity-50">
-            <PackageOpen aria-hidden="true" className="size-4" />{t.store}
-          </button>}
-        </>}
-        {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
-      </div>
-      {save.isSuccess && <p role="status" className="mt-2 text-xs font-bold text-primary">{t.saved}</p>}
-      {save.isError && <p role="alert" className="mt-2 text-xs font-semibold text-destructive">{save.error.message === "galaxy_plot_occupied" ? t.occupied : t.saveError}</p>}
+      {sitePicker}
     </section>
   </div>;
 }
@@ -276,7 +296,7 @@ export default function StudyGalaxy({ language, userId, accountLoading, onStudy,
   const t = copy[language];
   const Back = language === "ar" ? ArrowRight : ArrowLeft;
   const access = useGalaxyAdmin(userId);
-  return <main dir={language === "ar" ? "rtl" : "ltr"} className="mx-auto min-h-dvh w-full max-w-6xl px-3 pb-28 pt-5 text-foreground sm:px-6 sm:pt-8">
+  return <main dir={language === "ar" ? "rtl" : "ltr"} className="mx-auto min-h-dvh w-full max-w-7xl px-3 pb-10 pt-5 text-foreground sm:px-6 sm:pt-8">
     <header className="mb-4 flex items-center gap-3 sm:mb-5">
       <button type="button" onClick={onBack} aria-label={t.back} className="grid size-11 shrink-0 place-items-center rounded-xl border border-border bg-card hover:bg-secondary"><Back aria-hidden="true" className="size-5" /></button>
       <Orbit aria-hidden="true" className="size-6 shrink-0 text-primary" />
