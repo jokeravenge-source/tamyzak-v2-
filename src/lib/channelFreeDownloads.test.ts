@@ -87,7 +87,7 @@ describe("downloads without Telegram membership", () => {
 });
 
 describe("installed-client membership compatibility", () => {
-  it.each(["default", "dhs", "nadia", "malazam"])("reports that %s channel membership is no longer required", async scope => {
+  it.each(["default", "dhs", "nadia", "malazam", "site"])("reports that %s channel membership is no longer required", async scope => {
     const response = await loadHandler("telegram-channel-check")(request({ scope }));
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ ok: true, joined: true, required: false, scope, channels: [], missingChannels: [] });

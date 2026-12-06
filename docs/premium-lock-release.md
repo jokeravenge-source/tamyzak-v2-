@@ -23,8 +23,8 @@ dependencies. No new database migration is required for these changes.
 The download function still authenticates users, checks that the requested PDF
 is published, rate-limits requests and creates a short-lived signed URL. It no
 longer reads Telegram verification records or checks channel membership. The
-legacy membership endpoint reports `required: false` to signed-in installed
-clients so they do not remain stuck behind an old channel gate.
+legacy membership endpoint reports `required: false` to signed-in clients.
+The frontend release removes the site-wide gate, including on direct MCQ Bank links.
 
 Verify a signed-in student can read/download/save a published booklet without a
 linked Telegram account, and that Premium contact buttons open `@s_o_v_e0` on

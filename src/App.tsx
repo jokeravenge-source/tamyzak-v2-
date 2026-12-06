@@ -74,7 +74,6 @@ import { captureAttribution, syncAttribution, logSignupCompleted, logFirstFeatur
 import { recordToolUse } from "@/lib/recentTools";
 import { useSubscription } from "@/hooks/useSubscription";
 import PremiumActivationCelebration from "@/components/PremiumActivationCelebration";
-import TelegramChannelGate from "./components/TelegramChannelGate";
 import { isPremiumTool } from "@/lib/premium";
 import PremiumToolLock from "@/components/PremiumToolLock";
 import StudyRoomActivityProvider from "@/components/StudyRoomActivityProvider";
@@ -248,11 +247,10 @@ const McqBankDeepLink = () => {
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => updateUser(session?.user.id ?? null));
     return () => { active = false; listener.subscription.unsubscribe(); };
   }, []);
-  const content = <QueryClientProvider client={queryClient}><StudyRoomActivityProvider user={!checking && authed ? userId : null} language={language}><TooltipProvider><Suspense fallback={null}>
+  return <QueryClientProvider client={queryClient}><StudyRoomActivityProvider user={!checking && authed ? userId : null} language={language}><TooltipProvider><Suspense fallback={null}>
     {checking ? null : authed ? <McqBank language={language} userId={userId} onBack={() => { window.location.href = "/"; }} /> : <Auth onAuthed={() => setAuthed(true)} />}
     {!checking && authed && userId && <StudentCharacter key={userId} userId={userId} language={language} visible />}
   </Suspense></TooltipProvider></StudyRoomActivityProvider></QueryClientProvider>;
-  return authed ? <TelegramChannelGate userId={userId} language={language}>{content}</TelegramChannelGate> : content;
 };
 
 const App = () => {
@@ -730,8 +728,6 @@ const StudentApp = () => {
     if (/^\/malazam(?:\/|$)/.test(returnPath)) window.location.assign(returnPath);
   }, [authed]);
 
-  // Periodic "did the user leave the Tamayzak channel?" re-check is disabled
-  // while the join gate is removed.
   const [language, setLanguage] = useState<AppLanguage | null>(() => {
     if (typeof window === "undefined") return null;
     // Deep links such as /teachers?lang=en or /enrichments?lang=ar.
@@ -1108,7 +1104,7 @@ const StudentApp = () => {
   const paperReviewParams = menuChoice === "paperReview" && window.location.pathname.replace(/\/+$/, "") === PAPER_REVIEW_PATH
     ? new URLSearchParams(window.location.search) : null;
 
-  const content = (
+  return (
   <QueryClientProvider client={queryClient}>
     <StudyRoomActivityProvider user={authed && language ? userId : null} language={language ?? "ar"} inSessions={menuChoice === "sessions"}>
     <TooltipProvider>
@@ -1475,9 +1471,6 @@ const StudentApp = () => {
     </StudyRoomActivityProvider>
   </QueryClientProvider>
   );
-  return authed && !(authRole === "admin" && isAdmin)
-    ? <TelegramChannelGate userId={userId} language={language ?? "ar"}>{content}</TelegramChannelGate>
-    : content;
 };
 
 export default App;
