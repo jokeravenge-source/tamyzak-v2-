@@ -1,15 +1,7 @@
-import { Droplets, Leaf, Shield, Wind, Zap, Rocket, SatelliteDish, Telescope, FlaskConical } from "lucide-react";
+import { Shield, Rocket, SatelliteDish, Telescope, FlaskConical } from "lucide-react";
 import type { AppLanguage } from "@/components/LanguageGate";
 import { GALAXY_ITEMS, type GalaxyPlacements } from "./catalog";
-import { POWER_COST, type ColonyResources } from "./survival";
-
-const bars = [
-  { id: "energy", ar: "الطاقة", en: "Energy", Icon: Zap, color: "#facc15" },
-  { id: "oxygen", ar: "الأوكسجين", en: "Oxygen", Icon: Wind, color: "#7dd3fc" },
-  { id: "food", ar: "الغذاء", en: "Food", Icon: Leaf, color: "#6ee7b7" },
-  { id: "water", ar: "المياه", en: "Water", Icon: Droplets, color: "#93c5fd" },
-  { id: "safety", ar: "الأمان", en: "Safety", Icon: Shield, color: "#c4b5fd" },
-] as const;
+import { COLONY_METERS, POWER_COST, type ColonyResources } from "./survival";
 
 export function ColonyDashboard({ state, placements, language, onTravel, onCommunicate, onSurvey, compact = false }: {
   state: ColonyResources; placements: GalaxyPlacements; language: AppLanguage;
@@ -21,7 +13,7 @@ export function ColonyDashboard({ state, placements, language, onTravel, onCommu
     <h2 className="flex items-center gap-2 text-sm font-black"><Shield aria-hidden="true" className="size-4 text-emerald-300"/>{ar ? "مركز قيادة المستعمرة" : "Colony command center"}</h2>
     <p className="mt-1 text-[11px] leading-relaxed text-sky-100">{ar ? "مؤشرات قدرة البقاء حسب دراستك المحفوظة والمباني العاملة. لا تنخفض بغيابك." : "Readiness based on saved study and operational buildings. No offline decay."}</p>
     <div className="mt-3 grid grid-cols-2 gap-2">
-      {bars.map(({id, Icon, color, ...label}) => <div key={id} className="rounded-xl bg-black/20 p-2">
+      {COLONY_METERS.map(({id, Icon, color, ...label}) => <div key={id} className="rounded-xl bg-black/20 p-2">
         <div className="flex items-center gap-1.5 text-xs font-bold"><Icon aria-hidden="true" className="size-4" style={{color}}/><span className="flex-1">{label[language]}</span><bdi>{n.format(state.levels[id])}%</bdi></div>
         <div role="progressbar" aria-label={label[language]} aria-valuemin={0} aria-valuemax={100} aria-valuenow={state.levels[id]} className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full transition-[width] motion-reduce:transition-none" style={{width: state.levels[id] + "%", background: color}}/></div>
       </div>)}

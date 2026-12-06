@@ -1,12 +1,12 @@
-import { UserRound } from "lucide-react";
+import { AlertTriangle, ArrowRight, ShieldCheck, UserRound } from "lucide-react";
 import { CharacterAvatar } from "@/components/CharacterAvatar";
 import type { AppLanguage } from "@/components/LanguageGate";
 import { useStudyStatus } from "@/hooks/useStudyStatus";
 import type { ProfileCharacter } from "@/lib/profileCharacter";
-import { GALAXY_BIOMES, GALAXY_ITEMS, GALAXY_PLOTS, itemAtPlot, type GalaxyPlanet, type GalaxyPlot, type GalaxyPosition } from "./catalog";
-import { ISLAND_MAP } from "./islandLayout";
-import { DECOR, DECOR_SLOTS, type DecorMap } from "./shop";
-import type { ColonyResources } from "./survival";
+import type { GalaxyPlanet, GalaxyPlot, GalaxyPosition } from "./catalog";
+import { GalaxyMap } from "./GalaxyMap";
+import type { DecorItem, DecorMap } from "./shop";
+import { COLONY_METERS, type ColonyNeed, type ColonyResources } from "./survival";
 
 const states = {
   en: { studying: "Studying", rest: "Resting", paused: "Paused", exploring: "Exploring", orbit: "In orbit" },
@@ -35,7 +35,38 @@ export function GalaxyPlayerHud({ account, profile, title, language, walking }: 
   </div>;
 }
 
-export function GalaxyMiniMap({ world, language, resources, decor, location, heading, selectedPlot, selectedDecorSlot }: {
+export function GalaxySurvivalHud({ resources, language, priority, onGuide }: {
+  resources: ColonyResources;
+  language: AppLanguage;
+  priority: { need: ColonyNeed; label: string } | null;
+  onGuide: () => void;
+}) {
+  const ar = language === "ar";
+  const percent = new Intl.NumberFormat(ar ? "ar-IQ" : "en", { style: "percent" });
+  const need = COLONY_METERS.find(meter => meter.id === priority?.need);
+  return <section className="galaxy-life-support" aria-label={ar ? "دعم حياة الشخصية" : "Player life support"}>
+    <div className="galaxy-life-meters">
+      {COLONY_METERS.map(({ id, Icon, color, ...label }) => {
+        const value = resources.levels[id];
+        return <div key={id} className="galaxy-life-meter" data-priority={id === priority?.need}>
+          <span className="galaxy-life-value"><Icon aria-hidden="true" size={13} style={{ color }} /><bdi>{percent.format(value / 100)}</bdi></span>
+          <span className="galaxy-life-label">{label[language]}</span>
+          <div className="galaxy-life-track" role="progressbar" aria-label={label[language]} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value}>
+            <div style={{ width: value + "%", backgroundColor: color }} />
+          </div>
+        </div>;
+      })}
+    </div>
+    <button type="button" className="galaxy-life-next" data-priority={!!priority} onClick={onGuide}
+      aria-label={priority ? priority.label + (ar ? "، افتح دليل البقاء" : ", open survival guide") : ar ? "افتح دليل البقاء" : "Open survival guide"}>
+      {priority ? <AlertTriangle aria-hidden="true" size={16} /> : <ShieldCheck aria-hidden="true" size={16} />}
+      <span>{priority && need ? <><strong>{need[language]}</strong> · {priority.label}</> : (ar ? "أنظمة البقاء مستقرة" : "Life support stable")}</span>
+      <ArrowRight aria-hidden="true" size={15} className="galaxy-life-arrow" />
+    </button>
+  </section>;
+}
+
+export function GalaxyMiniMap({ world, language, resources, decor, location, heading, selectedPlot, selectedDecorSlot, previewDecor }: {
   world: GalaxyPlanet;
   language: AppLanguage;
   resources?: ColonyResources;
@@ -44,39 +75,11 @@ export function GalaxyMiniMap({ world, language, resources, decor, location, hea
   heading: number;
   selectedPlot: GalaxyPlot | null;
   selectedDecorSlot: number | null;
+  previewDecor?: DecorItem | null;
 }) {
-  const ar = language === "ar";
-  const biome = GALAXY_BIOMES[world.biome];
   return <figure className="galaxy-player-map">
-    <svg viewBox="-25 -20 50 40" role="img" aria-label={ar ? "خريطة مواقع البناء والشخصية" : "Map of buildings and player"}>
-      <path d={ISLAND_MAP.land} fill={biome.land} opacity=".59" />
-      <path d={ISLAND_MAP.terraces} fill={biome.peak} opacity=".25" />
-      <path d={ISLAND_MAP.river} fill={biome.glow} opacity=".78" />
-      <path d={ISLAND_MAP.roads} fill="#b9aa92" opacity=".74" />
-      {DECOR_SLOTS.map(({ id, x, z }) => {
-        const piece = decor?.[id];
-        const selected = id === selectedDecorSlot;
-        if (!piece && !selected) return null;
-        return <circle key={id} cx={x} cy={z} r={selected ? "1.24" : ".83"}
-          fill={piece ? DECOR[piece.item].color : "none"} stroke={selected ? "#ffcb78" : "#102138"} strokeWidth={selected ? ".45" : ".27"}>
-          <title>{piece ? DECOR[piece.item][language] : ar ? "موقع الزينة المحدد" : "Selected decoration site"}</title>
-        </circle>;
-      })}
-      {GALAXY_PLOTS.map(({ id, x, z }) => {
-        const item = itemAtPlot(world.placements, id);
-        if (!item && id !== selectedPlot) return null;
-        const color = id === selectedPlot ? "#ffcb78" : item && resources && !resources.active[item] ? "#e7a56f" : "#a2f2b8";
-        const Icon = item ? GALAXY_ITEMS[item].icon : null;
-        return <g key={id}>
-          <title>{item ? GALAXY_ITEMS[item][language] : ar ? "موقع البناء المحدد" : "Selected build site"}</title>
-          <rect x={x - 2.1} y={z - 2.1} width="4.2" height="4.2" rx="1.05" fill="#102138" stroke={color} strokeWidth=".43" />
-          {Icon && <Icon x={x - 1.55} y={z - 1.55} width="3.1" height="3.1" color={color} strokeWidth={2.6} aria-hidden="true" />}
-        </g>;
-      })}
-      <g transform={"translate(" + location.x + " " + location.z + ") rotate(" + heading * 180 / Math.PI + ")"}>
-        <title>{ar ? "موقعك" : "You"}</title>
-        <path d="M0 -2.8 1.85 1.7 0 1 -1.85 1.7Z" fill="white" stroke="#081426" strokeWidth=".35" />
-      </g>
-    </svg>
+    <GalaxyMap world={world} language={language} resources={resources} decor={decor} selectedPlot={selectedPlot}
+      selectedSlot={selectedDecorSlot} player={{ ...location, heading }}
+      preview={previewDecor && selectedDecorSlot !== null && !decor?.[selectedDecorSlot] ? { slot: selectedDecorSlot, item: previewDecor } : undefined} />
   </figure>;
 }

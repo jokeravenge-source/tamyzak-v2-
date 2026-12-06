@@ -11,7 +11,7 @@ import { ColonyDashboard } from "@/features/galaxy/ColonyDashboard";
 import { baghdadDay, missionProgress } from "@/features/galaxy/missions";
 import { getGalaxyStudySessions } from "@/features/galaxy/missionRepository";
 import { GalaxyMissions } from "@/features/galaxy/GalaxyMissions";
-import { GalaxyShop } from "@/features/galaxy/GalaxyShop";
+import { GalaxyShop, type ShopTab } from "@/features/galaxy/GalaxyShop";
 import { galaxyShop } from "@/features/galaxy/shopRepository";
 import type { DecorItem, ShopAction } from "@/features/galaxy/shop";
 import "./StudyGalaxy.css";
@@ -116,7 +116,8 @@ function WorldBuilder({ account, language, onStudy, onTravel, onCommunicate }: S
   </div>;
 
   const resources = colonyResources(world.studySeconds, world.placements, progress, shopQuery.data?.upgrades);
-  const collected = world.items.filter(item => item.unlocked).length;
+  const unlocked = world.items.filter(item => item.unlocked);
+  const collected = unlocked.length;
   const buildings = Object.keys(world.placements).length;
   const nextStage = [1, 2, 5].find(threshold => buildings < threshold);
   const locked = world.items.filter(item => !item.unlocked);
@@ -142,6 +143,7 @@ function WorldBuilder({ account, language, onStudy, onTravel, onCommunicate }: S
     }
   };
   const chooseItem = (item: GalaxyItem) => {
+    if (save.isPending) return;
     save.reset();
     setPreviewDecor(null);
     setSelectedItem(item);
@@ -196,7 +198,7 @@ function WorldBuilder({ account, language, onStudy, onTravel, onCommunicate }: S
   const buildPanel = <>
     <h3 className="text-sm font-black">{t.collection}</h3>
     <div className="mt-2 grid grid-cols-2 gap-2">
-      {world.items.filter(reward => reward.unlocked).map(({ id }) => {
+      {unlocked.map(({ id }) => {
         const item = GALAXY_ITEMS[id], Icon = item.icon;
         return <button type="button" key={id} disabled={save.isPending} aria-pressed={id === selectedItem}
           onClick={() => chooseItem(id)} className="galaxy-build-site justify-start px-2 text-start text-xs">
@@ -205,13 +207,14 @@ function WorldBuilder({ account, language, onStudy, onTravel, onCommunicate }: S
         </button>;
       })}
     </div>
+    {selectedItem && <p className="mt-3 text-xs leading-relaxed text-slate-200">{GALAXY_SURVIVAL[selectedItem][language].importance}</p>}
     {sitePicker}
   </>;
 
-  const shopPanel = (onViewPreview?: () => void) => <>
+  const shopPanel = (onViewPreview?: () => void, initialTab?: ShopTab) => <>
     {shopQuery.data ? <GalaxyShop state={shopQuery.data} world={world} language={language} busy={shopMutation.isPending}
       onAction={action => shopMutation.mutate(action)} selectedSlot={decorSlot} onSelectSlot={chooseDecorSite}
-      previewDecor={previewDecor} onPreviewDecor={chooseDecoration} onViewPreview={onViewPreview} />
+      previewDecor={previewDecor} onPreviewDecor={chooseDecoration} onViewPreview={onViewPreview} initialTab={initialTab} />
     : <p className="rounded-xl border border-border p-3 text-xs text-muted-foreground">
       {shopQuery.isError ? language === "ar" ? "متجر المجرة يحتاج تفعيل تحديث قاعدة البيانات أو إعادة المحاولة." : "Galaxy shop requires the database update or a retry."
         : language === "ar" ? "تحميل المتجر…" : "Loading shop…"}
@@ -227,7 +230,8 @@ function WorldBuilder({ account, language, onStudy, onTravel, onCommunicate }: S
       selectedPlot={selectedPlot} onPlot={chooseSite} className="lg:col-span-2"
       resources={resources} decor={shopQuery.data?.decor} selectedDecorSlot={decorSlot} previewDecor={previewDecor}
       onDecorSlot={shopQuery.data ? chooseDecorSite : undefined} shopPanel={shopPanel}
-      previewItem={selectedItem && selectedPlot && !occupying ? selectedItem : undefined} buildPanel={buildPanel} onStudy={onStudy} />
+      previewItem={selectedItem && selectedPlot && !occupying ? selectedItem : undefined} buildPanel={buildPanel}
+      unlockedBuildings={unlocked.map(({ id }) => id)} onBuildItem={chooseItem} onStudy={onStudy} />
 
     <aside className="min-w-0 rounded-[1.6rem] border border-border bg-card p-4 shadow-sm sm:p-5 lg:col-start-2 lg:row-span-2 lg:row-start-2" aria-labelledby="galaxy-collection">
       <div className="flex items-center justify-between gap-3">

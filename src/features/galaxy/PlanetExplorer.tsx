@@ -5,9 +5,10 @@ import type { AppLanguage } from "@/components/LanguageGate";
 import { useProfileCharacter } from "@/hooks/useProfileCharacter";
 import { GALAXY_BIOMES, GALAXY_PLOTS, GALAXY_ITEMS, GALAXY_SURVIVAL, itemAtPlot, type GalaxyItem, type GalaxyPlanet, type GalaxyPlot, type GalaxyPosition } from "./catalog";
 import { ColonyDashboard } from "./ColonyDashboard";
-import { GalaxyMiniMap, GalaxyPlayerHud } from "./GalaxyPlayerHud";
+import { GalaxyMiniMap, GalaxyPlayerHud, GalaxySurvivalHud } from "./GalaxyPlayerHud";
+import type { ShopTab } from "./GalaxyShop";
 import { landingAt, riverCenter, walkOnIsland } from "./islandLayout";
-import type { ColonyResources } from "./survival";
+import { COLONY_METERS, colonyPriority, type ColonyResources } from "./survival";
 import { DECOR, DECOR_SLOTS, type DecorItem, type DecorMap } from "./shop";
 
 const PlanetScene = lazy(() => import("./PlanetScene"));
@@ -77,7 +78,7 @@ function riverAudio(context: AudioContext) {
 }
 
 type Panel = "build" | "guide" | "shop";
-export function PlanetExplorer({ world, account, language, caption, selectedPlot = null, previewItem, onPlot, className, resources, decor, selectedDecorSlot, previewDecor, onDecorSlot, shopPanel, buildPanel, onStudy }: {
+export function PlanetExplorer({ world, account, language, caption, selectedPlot = null, previewItem, onPlot, className, resources, decor, selectedDecorSlot, previewDecor, onDecorSlot, shopPanel, buildPanel, unlockedBuildings = [], onBuildItem, onStudy }: {
   world: GalaxyPlanet;
   account: string;
   language: AppLanguage;
@@ -91,8 +92,10 @@ export function PlanetExplorer({ world, account, language, caption, selectedPlot
   selectedDecorSlot?: number | null;
   previewDecor?: DecorItem | null;
   onDecorSlot?: (slot: number) => void;
-  shopPanel?: (onViewPreview: () => void) => ReactNode;
+  shopPanel?: (onViewPreview: () => void, tab: ShopTab) => ReactNode;
   buildPanel?: ReactNode;
+  unlockedBuildings?: readonly GalaxyItem[];
+  onBuildItem?: (item: GalaxyItem) => void;
   onStudy?: () => void;
 }) {
   const ar = language === "ar";
@@ -100,9 +103,13 @@ export function PlanetExplorer({ world, account, language, caption, selectedPlot
   const scene = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const launch = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  const returnToDecor = useRef<HTMLButtonElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [muted, setMuted] = useState(false);
   const [panel, setPanel] = useState<Panel | null>(null);
+  const [shopTab, setShopTab] = useState<ShopTab>("decor");
+  const [inspecting, setInspecting] = useState(false);
   const [location, setLocation] = useState<GalaxyPosition | null>(null);
   const [heading, setHeading] = useState(0);
   const [pitch, setPitch] = useState(0);
@@ -118,6 +125,11 @@ export function PlanetExplorer({ world, account, language, caption, selectedPlot
   const lastSound = useRef(-Infinity);
   const previousLocation = useRef<GalaxyPosition | null>(null);
   const profile = useProfileCharacter(account);
+  const priority = resources && colonyPriority(resources, world.placements, unlockedBuildings);
+  const canBuildPriority = priority?.action === "build" && unlockedBuildings.includes(priority.item);
+  const priorityVerb = priority?.action === "upgrade" ? ar ? "طوّر" : "Upgrade"
+    : canBuildPriority ? ar ? "ابنِ" : "Build" : ar ? "افتح" : "Unlock";
+  const priorityLabel = priority ? priorityVerb + " " + GALAXY_ITEMS[priority.item][language] : "";
   const obstacles = useMemo(() => [
     ...GALAXY_PLOTS.filter(site => itemAtPlot(world.placements, site.id)),
     ...DECOR_SLOTS.flatMap(site => {
@@ -218,6 +230,11 @@ export function PlanetExplorer({ world, account, language, caption, selectedPlot
     if (walking && !panel) scene.current?.focus({ preventScroll: true });
   }, [walking, panel, expanded]);
 
+  useEffect(() => {
+    if (panel) panelRef.current?.focus({ preventScroll: true });
+    else if (inspecting) returnToDecor.current?.focus({ preventScroll: true });
+  }, [panel, inspecting]);
+
   const walk = (north: number, east: number) => {
     const now = performance.now();
     if (!walking || panel || now - lastStep.current < 115) return;
@@ -245,6 +262,7 @@ export function PlanetExplorer({ world, account, language, caption, selectedPlot
     setHeading(0);
     setPitch(0);
     setPanel(null);
+    setInspecting(false);
     setExpanded(true);
     setLocation(landingAt(plot));
   };
@@ -260,11 +278,38 @@ export function PlanetExplorer({ world, account, language, caption, selectedPlot
     drag.current = null;
     setPanel(null);
     setLocation(null);
+    setInspecting(false);
     setExpanded(false);
+  };
+  const openShop = (tab: ShopTab) => {
+    stopWalking();
+    drag.current = null;
+    setLocation(null);
+    setExpanded(true);
+    setInspecting(false);
+    setShopTab(tab);
+    setPanel("shop");
   };
   const togglePanel = (name: Panel) => {
     stopWalking();
+    setInspecting(false);
+    if (name === "shop" && panel !== "shop") {
+      openShop("decor");
+      return;
+    }
     setPanel(current => current === name ? null : name);
+  };
+  const actOnPriority = () => {
+    if (!priority) return;
+    if (canBuildPriority && onBuildItem) {
+      stopWalking();
+      drag.current = null;
+      setLocation(null);
+      onBuildItem(priority.item);
+      setPanel("build");
+    } else if (shopPanel) {
+      openShop("build");
+    }
   };
   const choosePlot = onPlot && !walking && panel !== "shop" ? (id: GalaxyPlot) => {
     onPlot(id);
@@ -272,6 +317,7 @@ export function PlanetExplorer({ world, account, language, caption, selectedPlot
   } : undefined;
   const chooseDecor = onDecorSlot && !walking && panel === "shop" ? onDecorSlot : undefined;
   const highlightedDecor = !walking && (panel === "shop" || (!panel && previewDecor)) ? selectedDecorSlot ?? null : null;
+  const closeUp = inspecting && highlightedDecor !== null && !!previewDecor && !decor?.[highlightedDecor];
 
   const fallback = <PlanetPlaceholder world={world} label={t.fallback} />;
   const mapLocation = location ?? landingAt(world.placements.beacon);
@@ -298,7 +344,7 @@ export function PlanetExplorer({ world, account, language, caption, selectedPlot
       <SceneBoundary fallback={fallback}>
         <Suspense fallback={<PlanetPlaceholder world={world} />}>
           <PlanetScene world={world} language={language} resources={resources} decor={decor} selectedDecorSlot={highlightedDecor} previewDecor={previewDecor}
-            onDecorSlot={chooseDecor} location={location} avatar={profile.data ?? null} heading={heading} pitch={pitch}
+            decorCloseUp={closeUp} onDecorSlot={chooseDecor} location={location} avatar={profile.data ?? null} heading={heading} pitch={pitch}
             reduceMotion={reduceMotion} animate={expanded && !reduceMotion} previewItem={previewItem}
             selectedPlot={highlightedDecor === null ? selectedPlot : null} onPlot={choosePlot} fallback={fallback} />
         </Suspense>
@@ -327,13 +373,30 @@ export function PlanetExplorer({ world, account, language, caption, selectedPlot
       </div>
     </header>
 
+    {walking && resources && !panel && <GalaxySurvivalHud resources={resources} language={language}
+      priority={priority ? { need: priority.need, label: priorityLabel } : null} onGuide={() => togglePanel("guide")} />}
+    {closeUp && <button ref={returnToDecor} type="button" className="galaxy-decor-return galaxy-stage-button" onClick={() => openShop("decor")}>
+      <ShoppingCart aria-hidden="true" className="size-4" />{ar ? "ارجع للتزيين" : "Back to decorating"}
+    </button>}
     <GalaxyMiniMap world={world} language={language} resources={resources} decor={decor} location={mapLocation} heading={walking ? heading : -.5}
-      selectedPlot={highlightedDecor === null ? selectedPlot : null} selectedDecorSlot={highlightedDecor} />
-    {panel && <aside className="galaxy-game-panel" aria-label={t[panel]}>
+      selectedPlot={highlightedDecor === null ? selectedPlot : null} selectedDecorSlot={highlightedDecor} previewDecor={previewDecor} />
+    {panel && <aside ref={panelRef} tabIndex={-1} className="galaxy-game-panel" data-panel={panel} aria-label={t[panel]}>
       {panel === "build" && buildPanel}
-      {panel === "shop" && shopPanel?.(() => setPanel(null))}
+      {panel === "shop" && shopPanel?.(() => {
+        setPanel(null);
+        setInspecting(true);
+      }, shopTab)}
       {panel === "guide" && <>
         <h3 className="mb-2 text-sm font-black">{t.guide}</h3>
+        {priority && <div className="galaxy-guide-priority">
+          <p className="text-xs font-bold text-amber-200">{ar ? "الأولوية" : "Priority"} · {COLONY_METERS.find(meter => meter.id === priority.need)?.[language]}</p>
+          <p className="mt-1 text-sm font-black">{GALAXY_ITEMS[priority.item][language]}</p>
+          <p className="mt-1 text-xs leading-relaxed text-slate-200">{GALAXY_SURVIVAL[priority.item][language].importance}</p>
+          {(shopPanel || (canBuildPriority && onBuildItem)) && <button type="button" onClick={actOnPriority}
+            className="mt-2 min-h-11 rounded-lg bg-amber-200 px-3 text-xs font-black text-slate-950 hover:bg-amber-100">
+            {priorityLabel}
+          </button>}
+        </div>}
         {resources && <div className="mb-3"><ColonyDashboard state={resources} placements={world.placements} language={language} compact /></div>}
         {resources?.active.beacon && <button type="button" onClick={() => land(world.placements.beacon)}
           className="mb-3 flex min-h-11 w-full items-center gap-2 rounded-xl border border-emerald-300/30 bg-emerald-400/10 px-3 text-xs font-bold">

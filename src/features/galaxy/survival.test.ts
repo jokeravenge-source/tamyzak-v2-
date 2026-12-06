@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { colonyResources } from "./survival";
+import { colonyPriority, colonyResources } from "./survival";
 
 describe("study galaxy survival", () => {
   it("credits only completed 15-minute blocks", () => {
@@ -24,5 +24,17 @@ describe("study galaxy survival", () => {
     expect(s.research).toBe(5);
     expect(Object.values(s.levels).every(x => x >= 0 && x <= 100)).toBe(true);
     expect(colonyResources(10000000, placements)).toEqual(s);
+  });
+
+  it("points players to power first, then to a building that helps their lowest system", () => {
+    const placements = { beacon: 7, habitat: 4 } as const;
+    const unlocked = ["solar", "greenhouse"] as const;
+    expect(colonyPriority(colonyResources(0, placements), placements, unlocked))
+      .toEqual({ need: "energy", item: "solar", action: "build" });
+    const powered = { ...placements, solar: 6 } as const;
+    expect(colonyPriority(colonyResources(0, powered), powered, unlocked))
+      .toEqual({ need: "food", item: "greenhouse", action: "build" });
+    const supported = { ...powered, greenhouse: 5 } as const;
+    expect(colonyPriority(colonyResources(27000, supported), supported, unlocked)).toBeNull();
   });
 });

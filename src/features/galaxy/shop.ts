@@ -4,12 +4,30 @@ import type { GalaxyItem } from "./catalog";
 export const DECOR_SCALE = 4;
 
 export const DECOR = {
-  garden: { ar: "حديقة مدرّجة", en: "Terraced garden", price: 150, icon: Flower2, color: "#b6e68a", height: .22, radius: .60 },
-  road: { ar: "ممرّ حجري", en: "Stone path", price: 60, icon: Route, color: "#d4c7ac", height: .07, radius: 0 },
-  lamp: { ar: "فانوس نحاسي", en: "Copper lantern", price: 90, icon: Lamp, color: "#ffd38b", height: .43, radius: .32 },
-  tree: { ar: "شجرة مكعّبة", en: "Voxel tree", price: 75, icon: TreePine, color: "#82d7a9", height: .54, radius: .36 },
-  tower: { ar: "برج الإشارة", en: "Signal tower", price: 250, icon: Building2, color: "#cbb5f0", height: .62, radius: .56 },
-  plaza: { ar: "ساحة النافورة", en: "Fountain plaza", price: 200, icon: Droplets, color: "#83d8f4", height: .32, radius: .46 },
+  garden: {
+    ar: "حديقة مدرّجة", en: "Terraced garden", price: 150, icon: Flower2, color: "#b6e68a", tone: "quick-study", height: .24, radius: .60,
+    use: { ar: "خلّيها يم المأوى حتى تسوي مكان أخضر للاستراحة بين الجلسات.", en: "Place it by the habitat to make a green spot for breaks between sessions." },
+  },
+  road: {
+    ar: "ممرّ حجري", en: "Stone path", price: 60, icon: Route, color: "#d4c7ac", tone: "points", height: .08, radius: 0,
+    use: { ar: "وجّه الممر صوب جسر أو مدخل حتى يصير طريق المبنى أوضح.", en: "Point the path toward a bridge or entrance to make the way to a building easier to follow." },
+  },
+  lamp: {
+    ar: "فانوس نحاسي", en: "Copper lantern", price: 90, icon: Lamp, color: "#ffd38b", tone: "malazam", height: .48, radius: .32,
+    use: { ar: "خلّيه يم منعطف أو مدخل حتى تميّز الطريق من ضوّه الدافي.", en: "Put it at a turn or entrance so its warm glow marks the way." },
+  },
+  tree: {
+    ar: "شجرة مكعّبة", en: "Voxel tree", price: 75, icon: TreePine, color: "#82d7a9", tone: "report", height: .57, radius: .36,
+    use: { ar: "ازرعها يم الممر حتى تسوي علامة تعرف بيها المنطقة من بعيد.", en: "Plant it beside a path to give the area a recognizable landmark." },
+  },
+  tower: {
+    ar: "برج الإشارة", en: "Signal tower", price: 250, icon: Building2, color: "#cbb5f0", tone: "challenge", height: .64, radius: .56,
+    use: { ar: "حطّه بموقع مرتفع حتى تميّز اتجاه القاعدة من ضوء البرج.", en: "Put it on higher ground so its light helps you spot the base from a distance." },
+  },
+  plaza: {
+    ar: "ساحة النافورة", en: "Fountain plaza", price: 200, icon: Droplets, color: "#83d8f4", tone: "continue", height: .34, radius: .46,
+    use: { ar: "خلّيها بنهاية ممر حتى تسوي ساحة تجمع واضحة وسط القاعدة.", en: "Place it at the end of a path to create a recognizable meeting spot." },
+  },
 } as const;
 export type DecorItem = keyof typeof DECOR;
 export type DecorPiece = {item: DecorItem; rotation:number};

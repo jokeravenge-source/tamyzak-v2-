@@ -1,3 +1,4 @@
+import { Droplets, Leaf, Shield, Wind, Zap } from "lucide-react";
 import type { GalaxyItem, GalaxyPlacements } from "./catalog";
 import { buildingLevel, type MissionProgress } from "./missions";
 
@@ -31,3 +32,34 @@ export function colonyResources(studySeconds: number, placements: GalaxyPlacemen
 }
 
 export type ColonyResources = ReturnType<typeof colonyResources>;
+export type ColonyNeed = keyof ColonyResources["levels"];
+export type ColonyPriority = { need: ColonyNeed; item: GalaxyItem; action: "build" | "upgrade" };
+
+export const COLONY_METERS = [
+  { id: "energy", ar: "الطاقة", en: "Energy", Icon: Zap, color: "#facc15" },
+  { id: "oxygen", ar: "الأوكسجين", en: "Oxygen", Icon: Wind, color: "#7dd3fc" },
+  { id: "food", ar: "الغذاء", en: "Food", Icon: Leaf, color: "#6ee7b7" },
+  { id: "water", ar: "المياه", en: "Water", Icon: Droplets, color: "#93c5fd" },
+  { id: "safety", ar: "الأمان", en: "Safety", Icon: Shield, color: "#c4b5fd" },
+] as const;
+
+const supportBuildings = {
+  oxygen: ["greenhouse", "habitat"],
+  food: ["greenhouse"],
+  water: ["habitat", "greenhouse"],
+  safety: ["habitat", "beacon", "relay", "telescope"],
+} as const satisfies Record<Exclude<ColonyNeed, "energy">, readonly GalaxyItem[]>;
+const lifeSupport = Object.keys(supportBuildings) as (keyof typeof supportBuildings)[];
+
+export function colonyPriority(state: ColonyResources, placements: GalaxyPlacements, unlocked: readonly GalaxyItem[]): ColonyPriority | null {
+  if (!state.active.solar || PRIORITY.some(id => placements[id] && !state.active[id])) {
+    return { need: "energy", item: "solar", action: placements.solar ? "upgrade" : "build" };
+  }
+  const need = lifeSupport.reduce((lowest, id) => state.levels[id] < state.levels[lowest] ? id : lowest);
+  if (state.levels[need] >= 75) return null;
+  const candidates: readonly GalaxyItem[] = supportBuildings[need];
+  const missing = candidates.find(id => !placements[id] && unlocked.includes(id)) ?? candidates.find(id => !placements[id]);
+  if (missing) return { need, item: missing, action: "build" };
+  const upgrade = candidates.find(id => state.active[id] && (state.gearLevels[id] ?? 1) < 5);
+  return upgrade ? { need, item: upgrade, action: "upgrade" } : null;
+}

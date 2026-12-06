@@ -27,6 +27,7 @@ type SceneProps = {
   selectedPlot: GalaxyPlot | null;
   previewItem?: GalaxyItem;
   previewDecor?: DecorItem | null;
+  decorCloseUp?: boolean;
   selectedDecorSlot?: number | null;
   onPlot?: (plot: GalaxyPlot) => void;
   onDecorSlot?: (slot: number) => void;
@@ -151,9 +152,10 @@ function Lots({ world, language, selectedPlot, previewItem, previewDecor, decor,
   </>;
 }
 
-function OverviewCamera({ selectedPlot, selectedDecorSlot, reduceMotion }: {
+function OverviewCamera({ selectedPlot, selectedDecorSlot, decorCloseUp, reduceMotion }: {
   selectedPlot: GalaxyPlot | null;
   selectedDecorSlot?: number | null;
+  decorCloseUp?: boolean;
   reduceMotion: boolean;
 }) {
   const { camera, size, invalidate } = useThree();
@@ -161,17 +163,22 @@ function OverviewCamera({ selectedPlot, selectedDecorSlot, reduceMotion }: {
   const shift = useMemo(() => new Vector3(), []);
   const target = useMemo(() => {
     const plot = DECOR_SLOTS.find(site => site.id === selectedDecorSlot) ?? GALAXY_PLOTS.find(site => site.id === selectedPlot);
-    return plot ? new Vector3(plot.x * .42, groundHeight(plot) * .32 - 1.1, plot.z * .42) : overview;
-  }, [selectedDecorSlot, selectedPlot]);
+    if (!plot) return overview;
+    return decorCloseUp
+      ? new Vector3(plot.x, groundHeight(plot) + .75, plot.z)
+      : new Vector3(plot.x * .42, groundHeight(plot) * .32 - 1.1, plot.z * .42);
+  }, [selectedDecorSlot, selectedPlot, decorCloseUp]);
   const aspect = size.width / Math.max(1, size.height);
-  const distance = Math.max(37, 51 / Math.max(.35, aspect)) / (2 * Math.tan(cameraSettings.fov * Math.PI / 360));
+  const distance = decorCloseUp ? Math.max(7.8, 5.6 / Math.max(.32, aspect))
+    : Math.max(37, 51 / Math.max(.35, aspect)) / (2 * Math.tan(cameraSettings.fov * Math.PI / 360));
+  const startingTarget = decorCloseUp ? target : overview;
   useLayoutEffect(() => {
     if (!controls.current) return;
-    camera.position.copy(overview).addScaledVector(viewDirection, distance);
-    controls.current.target.copy(overview);
+    camera.position.copy(startingTarget).addScaledVector(viewDirection, distance);
+    controls.current.target.copy(startingTarget);
     controls.current.update();
     invalidate();
-  }, [camera, distance, invalidate]);
+  }, [camera, distance, startingTarget, invalidate]);
   useFrame((_, delta) => {
     const orbit = controls.current;
     if (!orbit || orbit.target.distanceToSquared(target) < .0004) return;
@@ -182,7 +189,7 @@ function OverviewCamera({ selectedPlot, selectedDecorSlot, reduceMotion }: {
     invalidate();
   }, -2);
   return <OrbitControls ref={controls} enablePan={false} enableDamping={!reduceMotion} dampingFactor={.16}
-    minDistance={19} maxDistance={Math.max(85, distance * 1.35)}
+    minDistance={decorCloseUp ? 4.5 : 19} maxDistance={Math.max(85, distance * 1.35)}
     minPolarAngle={.22} maxPolarAngle={1.45} rotateSpeed={.65} />;
 }
 
@@ -207,6 +214,6 @@ export default function PlanetScene(props: SceneProps) {
     <PlanetAvatar location={location ?? landingAt(world.placements.beacon)} profile={props.avatar}
       heading={location ? heading : null} reduceMotion={reduceMotion} occluders={occluders} />
     {location ? <SurfaceExplorer location={location} heading={heading} pitch={pitch} placements={world.placements} reduceMotion={reduceMotion} />
-      : <OverviewCamera selectedPlot={selectedPlot} selectedDecorSlot={props.selectedDecorSlot} reduceMotion={reduceMotion} />}
+      : <OverviewCamera selectedPlot={selectedPlot} selectedDecorSlot={props.selectedDecorSlot} decorCloseUp={props.decorCloseUp} reduceMotion={reduceMotion} />}
   </Canvas>;
 }
