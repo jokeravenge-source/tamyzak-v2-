@@ -204,7 +204,8 @@ export default function PlanetScene(props: SceneProps) {
       <PlanetLandscape biome={world.biome} seed={world.seed} />
       <Lots {...props} />
     </group>
-    <PlanetAvatar location={location ?? landingAt(world.placements.beacon)} profile={props.avatar} reduceMotion={reduceMotion} occluders={occluders} />
+    <PlanetAvatar location={location ?? landingAt(world.placements.beacon)} profile={props.avatar}
+      heading={location ? heading : null} reduceMotion={reduceMotion} occluders={occluders} />
     {location ? <SurfaceExplorer location={location} heading={heading} pitch={pitch} placements={world.placements} reduceMotion={reduceMotion} />
       : <OverviewCamera selectedPlot={selectedPlot} selectedDecorSlot={props.selectedDecorSlot} reduceMotion={reduceMotion} />}
   </Canvas>;

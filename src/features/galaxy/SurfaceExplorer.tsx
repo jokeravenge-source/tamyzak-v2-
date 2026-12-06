@@ -1,10 +1,12 @@
-import { useLayoutEffect, useMemo, useRef, type RefObject } from "react";
+import { Component, Suspense, useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from "react";
 import { Html } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { MathUtils, PerspectiveCamera, Vector3, type Group } from "three";
 import { CharacterAvatar } from "@/components/CharacterAvatar";
+import { getCharacterVariant } from "@/lib/characterAccessoryFit";
 import type { ProfileCharacter } from "@/lib/profileCharacter";
 import { GALAXY_PLOTS, itemAtPlot, type GalaxyPlacements, type GalaxyPosition } from "./catalog";
+import { DefaultPlanetAvatar, type PlanetAvatarMotion } from "./DefaultPlanetAvatar";
 import { groundHeight } from "./islandLayout";
 
 export function SurfaceExplorer({ location, heading, pitch, placements, reduceMotion }: {
@@ -33,6 +35,7 @@ export function SurfaceExplorer({ location, heading, pitch, placements, reduceMo
       invalidate();
     };
   }, [camera, invalidate]);
+  useLayoutEffect(() => invalidate(), [location, heading, pitch, invalidate]);
   useFrame(({ camera, invalidate }, delta) => {
     const { x, z } = location;
     const y = groundHeight(location);
@@ -58,44 +61,78 @@ export function SurfaceExplorer({ location, heading, pitch, placements, reduceMo
   return null;
 }
 
-export function PlanetAvatar({ location, profile, reduceMotion, occluders }: {
+class AvatarModelBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() { return this.state.failed ? this.props.fallback : this.props.children; }
+}
+
+function restingFacing(heading: number | null) {
+  return heading === null ? .32 : Math.PI - heading;
+}
+
+export function PlanetAvatar({ location, profile, heading, reduceMotion, occluders }: {
   location: GalaxyPosition;
   profile: ProfileCharacter | null;
+  heading: number | null;
   reduceMotion: boolean;
   occluders: RefObject<Group>[];
 }) {
   const body = useRef<Group>(null);
   const sprite = useRef<Group>(null);
   const phase = useRef(0);
+  const surface = heading !== null;
+  const previousSurface = useRef(surface);
+  const motion = useRef<PlanetAvatarMotion>({ facing: restingFacing(heading), distance: 0, walking: false });
   const target = useMemo(() => new Vector3(location.x, groundHeight(location), location.z), [location]);
   const initialPosition = useRef(target.clone());
-  const { size } = useThree();
+  const { size, invalidate } = useThree();
   const avatarSize = 144;
   const avatarHeight = 2.2;
+  const gender = profile?.gender ?? "male";
+  const isDefault = getCharacterVariant(gender, profile?.traits?.variant) === 1;
+  useLayoutEffect(() => invalidate(), [target, invalidate]);
   useFrame(({ invalidate }, delta) => {
-    if (!body.current || !sprite.current) return;
+    if (!body.current) return;
     const ground = body.current.position;
     const distance = ground.distanceToSquared(target);
-    const moving = !reduceMotion && distance > .004 && distance <= 24;
+    const dx = target.x - ground.x, dz = target.z - ground.z;
+    const newLocation = previousSurface.current !== surface || distance > 24;
+    const moving = !reduceMotion && !newLocation && distance > .003;
     const blend = reduceMotion ? 1 : 1 - Math.exp(-MathUtils.clamp(delta, .013, .06) * 15);
+    previousSurface.current = surface;
+    const state = motion.current;
+    state.walking = surface && moving && Math.hypot(dx, dz) > .024;
+    if (newLocation || !surface) {
+      state.facing = restingFacing(heading);
+      state.distance = 0;
+    } else if (dx * dx + dz * dz > .003) {
+      state.facing = Math.atan2(dx, dz);
+      state.distance += Math.hypot(dx, dz) * (moving ? blend : 1);
+    }
     if (moving) ground.lerp(target, blend);
     else ground.copy(target);
     phase.current = moving ? phase.current + Math.min(delta, .06) * 16 : 0;
-    sprite.current.position.y = .085 + Math.abs(Math.sin(phase.current)) * .11;
+    if (sprite.current) sprite.current.position.y = .085 + Math.abs(Math.sin(phase.current)) * .11;
     if (moving) invalidate();
   }, -1);
+  const portrait = <group ref={sprite} position={[0, .085, 0]}>
+    <Html center occlude={occluders} distanceFactor={size.height * avatarHeight / avatarSize} zIndexRange={[3, 0]}
+      style={{ top: 0, left: 0, pointerEvents: "none" }}>
+      <div className="galaxy-character-sprite" aria-hidden="true">
+        <CharacterAvatar gender={gender} traits={profile?.traits} size={avatarSize} />
+      </div>
+    </Html>
+  </group>;
   return <group ref={body} position={initialPosition.current}>
     <mesh position={[0, .025, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[1, .64, 1]}>
       <circleGeometry args={[.55, 16]} />
       <meshBasicMaterial color="#0b1628" transparent opacity={.36} depthWrite={false} />
     </mesh>
-    <group ref={sprite} position={[0, .085, 0]}>
-      <Html center occlude={occluders} distanceFactor={size.height * avatarHeight / avatarSize} zIndexRange={[3, 0]}
-        style={{ top: 0, left: 0, pointerEvents: "none" }}>
-        <div className="galaxy-character-sprite" aria-hidden="true">
-          <CharacterAvatar gender={profile?.gender} traits={profile?.traits} size={avatarSize} />
-        </div>
-      </Html>
-    </group>
+    {isDefault ? <AvatarModelBoundary key={gender} fallback={portrait}>
+      <Suspense fallback={portrait}>
+        <DefaultPlanetAvatar gender={gender} traits={profile?.traits} motion={motion} reduceMotion={reduceMotion} />
+      </Suspense>
+    </AvatarModelBoundary> : portrait}
   </group>;
 }
