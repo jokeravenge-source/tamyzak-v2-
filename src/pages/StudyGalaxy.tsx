@@ -14,7 +14,6 @@ import { GalaxyMissions } from "@/features/galaxy/GalaxyMissions";
 import { GalaxyShop } from "@/features/galaxy/GalaxyShop";
 import { galaxyShop } from "@/features/galaxy/shopRepository";
 import type { DecorItem, ShopAction } from "@/features/galaxy/shop";
-import { useGalaxyAdmin } from "@/features/galaxy/useGalaxyAdmin";
 import "./StudyGalaxy.css";
 
 const GALAXY_TABS = [
@@ -334,14 +333,13 @@ export default function StudyGalaxy({ language, userId, accountLoading, onStudy,
 }) {
   const t = copy[language];
   const Back = language === "ar" ? ArrowRight : ArrowLeft;
-  const access = useGalaxyAdmin(userId);
   return <main dir={language === "ar" ? "rtl" : "ltr"} className="mx-auto min-h-dvh w-full max-w-7xl px-3 pb-10 pt-5 text-foreground sm:px-6 sm:pt-8">
     <header className="mb-4 flex items-center gap-3 sm:mb-5">
       <button type="button" onClick={onBack} aria-label={t.back} className="grid size-11 shrink-0 place-items-center rounded-xl border border-border bg-card hover:bg-secondary"><Back aria-hidden="true" className="size-5" /></button>
       <Orbit aria-hidden="true" className="size-6 shrink-0 text-primary" />
       <h1 className="text-2xl font-black tracking-tight sm:text-3xl">{t.title}</h1>
     </header>
-    {userId && access.allowed ? <GalaxyAccount key={userId} account={userId} language={language} onStudy={onStudy} /> :
-      <p role="status" className="rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">{accountLoading || access.checking ? t.opening : language === "ar" ? "مجرة تميّزك حالياً قيد الاختبار للإدارة فقط." : "Study Galaxy is currently in admin-only testing."}</p>}
+    {userId ? <GalaxyAccount key={userId} account={userId} language={language} onStudy={onStudy} /> :
+      <p role="status" className="rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">{accountLoading ? t.opening : t.signIn}</p>}
   </main>;
 }

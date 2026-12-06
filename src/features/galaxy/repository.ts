@@ -39,7 +39,10 @@ export async function getGalaxyWorld(account: string, change?: GalaxyPlacement):
     _expected_account: account,
     ...(change ? { _item: change.item, _plot: change.plot } : {}),
   });
-  if (error) throw new Error(error.code === "PGRST202" ? "galaxy_not_deployed" : error.message);
+  if (error) {
+    const awaitingMigration = error.code === "PGRST202" || error.message === "galaxy_admin_only";
+    throw new Error(awaitingMigration ? "galaxy_not_deployed" : error.message);
+  }
   return asWorld(data);
 }
 
