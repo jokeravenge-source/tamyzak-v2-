@@ -17,10 +17,21 @@ const due: Mistake = {
 };
 
 beforeEach(() => {
+  sessionStorage.clear();
   test.fetchAll.mockReset().mockResolvedValue([due]);
   test.fetchCards.mockReset().mockResolvedValue([]);
   test.opened.mockClear();
   test.lift.mockClear();
+});
+
+it("starts scheduled flashcards instead of the weak-topic or mistake deck", async () => {
+  const card = { card_key: "biology:3:Cell", subject: "biology", chapter: "3", question: "What is a cell?", answer: "The unit of life", language: "en" };
+  test.fetchCards.mockResolvedValue([card]);
+  sessionStorage.setItem("flashcards:review", "1");
+  render(<MyMistakes language="en" onBack={vi.fn()} />);
+  expect(await screen.findByText(card.question)).toBeVisible();
+  expect(screen.queryByText(due.question)).not.toBeInTheDocument();
+  expect(sessionStorage.getItem("flashcards:review")).toBeNull();
 });
 
 it("starts the selected subject’s ready review without a second entry tap", async () => {

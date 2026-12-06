@@ -6,6 +6,20 @@ type Location = { menu: string | null; subject: string | null; category: string 
 const home: Location = { menu: "basics", subject: null, category: null };
 
 describe("study section back history", () => {
+  it.each(["physicsSchemes", "biologySchemes"])("returns from practice to %s without reopening the quiz on Back", menu => {
+    const restore = vi.fn();
+    const { result, rerender } = renderHook(({ location }) => useStudyBackHistory(location, restore), { initialProps: { location: home } });
+    const subjects = { ...home, menu: "subjectsHub" };
+    const schemes = { ...home, menu };
+    rerender({ location: subjects });
+    rerender({ location: schemes });
+    rerender({ location: { ...home, menu: "mcqBank" } });
+    act(() => { expect(result.current.goBackTo(menu)).toBe(true); });
+    expect(restore).toHaveBeenLastCalledWith(schemes);
+    rerender({ location: schemes });
+    act(() => { expect(result.current.goBack()).toBe(true); });
+    expect(restore).toHaveBeenLastCalledWith(subjects);
+  });
   beforeEach(() => window.history.replaceState({}, "", "/"));
 
   it("returns through the previous sections with their subject and curriculum", () => {

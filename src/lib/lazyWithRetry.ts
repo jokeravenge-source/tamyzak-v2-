@@ -1,4 +1,5 @@
 import { createElement, lazy as reactLazy, type ComponentType } from "react";
+import { safeSessionStorage } from "@/lib/safeStorage";
 
 const RELOAD_KEY = "chunk-reload-at";
 
@@ -13,19 +14,19 @@ export function lazyWithRetry<T extends ComponentType<any>>(
   return reactLazy(async () => {
     try {
       const mod = await factory();
-      sessionStorage.removeItem(RELOAD_KEY);
+      safeSessionStorage.removeItem(RELOAD_KEY);
       return mod;
     } catch (err) {
       // one silent retry: transient network blips shouldn't reload the page
       try {
         const mod = await factory();
-        sessionStorage.removeItem(RELOAD_KEY);
+        safeSessionStorage.removeItem(RELOAD_KEY);
         return mod;
       } catch { /* fall through to reload */ }
-      const last = Number(sessionStorage.getItem(RELOAD_KEY) || 0);
+      const last = Number(safeSessionStorage.getItem(RELOAD_KEY) || 0);
       // only reload once per 10s to avoid infinite loops
       if (Date.now() - last > 10_000) {
-        sessionStorage.setItem(RELOAD_KEY, String(Date.now()));
+        safeSessionStorage.setItem(RELOAD_KEY, String(Date.now()));
         window.location.reload();
         // keep the promise pending while the page reloads
         return new Promise<{ default: T }>(() => {});
@@ -41,7 +42,7 @@ export function lazyWithRetry<T extends ComponentType<any>>(
             {
               className: "h-10 px-5 rounded-lg bg-primary text-primary-foreground font-semibold",
               onClick: () => {
-                sessionStorage.removeItem(RELOAD_KEY);
+                safeSessionStorage.removeItem(RELOAD_KEY);
                 window.location.reload();
               },
             },

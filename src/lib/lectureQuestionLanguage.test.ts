@@ -19,6 +19,8 @@ describe("English lecture question language", () => {
 
   it.each([
     "الخلية هي الوحدة الأساسية للتركيب والوظيفة.",
+    "- ما قبل الخلية النطفية الأولية تكون ثنائية المجموعة الكروموسومية.",
+    "- عدد الكروموسومات هو 46.",
     "## Review Questions\n1. What is osmosis?\n**الإجابة:** انتقال الماء عبر غشاء شبه نافذ.",
     "## Review Questions\n1. What is osmosis? انتقال الماء عبر غشاء شبه نافذ.",
     "| What is the source of pyruvic acid? | الجلوكوز بعد التحلل السكري |",

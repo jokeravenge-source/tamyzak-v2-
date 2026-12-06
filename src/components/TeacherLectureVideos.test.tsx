@@ -105,6 +105,15 @@ describe("Nadia's supplemental YouTube lectures", () => {
 });
 
 describe("English lecture note questions", () => {
+  it.each([2, 4, 6])("opens curated lecture %s without translating a different database source", async lecture => {
+    const topicKey = `nadia-en-ch3-lec${lecture}-study`;
+    backend.rows.push(row(topicKey));
+    render(<TeacherLectureVideos teacherId="nadia-al-nuaimy" topicKey={topicKey} language="en" contentLanguage="en" isAdmin={false} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Open notes" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Download PDF" })).toBeInTheDocument());
+    expect(backend.invoke).not.toHaveBeenCalled();
+    expect(backend.error).not.toHaveBeenCalled();
+  });
   it.each([1, 2, 3, 4, 5])("repairs existing questions in chapter %s and keeps Arabic answers", async (chapter) => {
     const topicKey = `nadia-en-ch${chapter}-lec1-study`;
     backend.rows.push(row(topicKey));

@@ -18,6 +18,11 @@
 - Keep the fixed study-room catalog in `pinnedStudyRooms` and derive session subjects from joined rooms, using a general session for rooms without a subject, so joining never requires a second curriculum choice.
 - Persist Ahmed Al-Nadawi admin edits and deletions in `ahmed_flashcard_overrides`, keyed by chapter, language and original source card ID; apply the same overlay in review and student decks so source files and student review histories remain intact. Only database-verified admins may write overrides.
 - MCQ bank grading awards once on the first correct answer, not the first attempt; serialize submissions per student/question and deduplicate rewards in the database so mistakes and concurrent retries cannot lose or duplicate points.
+- Use safeStorage for startup preferences and lazy-loader bookkeeping; blocked browser storage must fall back to same-tab memory instead of unmounting the app.
+- Return personalized practice through study history rather than a forward menu choice, so Back cannot reopen a completed practice detour.
+- Keep curated lecture notes marked separately from database note sources; only database-backed notes may request source-ID language repair.
+- Free Mutamayiz requests compact only the tool catalog while preserving core instructions and authoritative credit reservation, so a first message fits without increasing the daily allowance.
+- Home due-card actions open the existing saved-card review queue before weak-topic recommendations, so scheduled review cannot be replaced by a chapter deck.
 
 ## Mandatory Tamayzak design system
 
