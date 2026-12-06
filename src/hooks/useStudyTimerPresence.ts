@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import { studyActivityRpc } from "@/lib/studyActivityRpc";
+import { elapsedStudySeconds } from "@/lib/studyFocusPeriods";
+import { clearStudyTimerSnapshot, readStudyTimerLease, readStudyTimerSnapshot, STUDY_TIMER_LEASE_LOST } from "@/lib/studyTimerLease";
 import {
-  STUDY_SESSION_STORAGE_KEY,
   STUDY_TIMER_HEARTBEAT_MS,
   displayedStudyTimerSeconds,
   readStudyTimerFocus,
@@ -111,11 +113,13 @@ function reconcileChannel() {
   });
 }
 
-function refreshLocalTimer() {
-  try {
-    const saved = ownerId ? JSON.parse(localStorage.getItem(STUDY_SESSION_STORAGE_KEY) ?? "null") : null;
-    localTimer = typeof saved?.userId === "string" && saved.userId !== ownerId ? null : timerDisplayFromPersistedSession(saved);
-  } catch { localTimer = null; }
+function readSnapshot() {
+  try { return ownerId ? JSON.parse(readStudyTimerSnapshot() ?? "null") : null; }
+  catch { return null; }
+}
+
+function refreshLocalTimer(saved = readSnapshot()) {
+  localTimer = ownerId && readStudyTimerLease(saved, ownerId) ? timerDisplayFromPersistedSession(saved) : null;
   reconcileChannel();
 }
 
@@ -123,30 +127,57 @@ function refreshLocalTimer() {
 export function StudyTimerPresenceSync() {
   useEffect(() => {
     let mounted = true;
+    let lastHeartbeat: { id: string; subject: string; isRunning: boolean; at: number } | null = null;
+    const sync = () => {
+      const saved = readSnapshot();
+      refreshLocalTimer(saved);
+      const userId = ownerId;
+      if (!userId || !localTimer) return;
+      const lease = readStudyTimerLease(saved, userId);
+      if (!lease) return;
+      const now = Date.now();
+      const isRunning = saved.running === true && saved.phase !== "rest";
+      if (lastHeartbeat?.id === lease.id && lastHeartbeat.subject === saved.subject &&
+          lastHeartbeat.isRunning === isRunning && now - lastHeartbeat.at < STUDY_TIMER_HEARTBEAT_MS) return;
+      lastHeartbeat = { id: lease.id, subject: saved.subject, isRunning, at: now };
+      void Promise.resolve(studyActivityRpc("heartbeat_study_timer", {
+        _timer_id: lease.id,
+        _subject: saved.subject,
+        _mission: typeof saved.mission === "string" ? saved.mission.slice(0, 200) : "",
+        _elapsed_seconds: elapsedStudySeconds(Math.floor(Number(saved.accumulated ?? 0)), isRunning ? Number(saved.startedAt ?? 0) : 0, now),
+        _is_running: isRunning,
+      })).then(({ data, error }) => {
+        if (!mounted || ownerId !== userId || error || data !== false) return;
+        clearStudyTimerSnapshot(userId, lease.id);
+        window.dispatchEvent(new CustomEvent(STUDY_TIMER_LEASE_LOST, { detail: lease.id }));
+        notifyStudyTimerChanged();
+      }).catch(() => { /* The next heartbeat retries. */ });
+    };
     const setOwner = (userId: string | null) => {
       if (!mounted) return;
       if (ownerId !== userId) {
         if (lastTracked && channel) void channel.untrack();
         lastTracked = null;
+        lastHeartbeat = null;
       }
       ownerId = userId;
-      refreshLocalTimer();
+      sync();
     };
     void supabase.auth.getSession().then(({ data }) => setOwner(data.session?.user.id ?? null));
     const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => setOwner(session?.user.id ?? null));
-    const heartbeat = window.setInterval(refreshLocalTimer, STUDY_TIMER_HEARTBEAT_MS);
-    window.addEventListener(STUDY_TIMER_CHANGED, refreshLocalTimer);
-    window.addEventListener("storage", refreshLocalTimer);
-    window.addEventListener("focus", refreshLocalTimer);
-    document.addEventListener("visibilitychange", refreshLocalTimer);
+    const heartbeat = window.setInterval(sync, STUDY_TIMER_HEARTBEAT_MS);
+    window.addEventListener(STUDY_TIMER_CHANGED, sync);
+    window.addEventListener("storage", sync);
+    window.addEventListener("focus", sync);
+    document.addEventListener("visibilitychange", sync);
     return () => {
       mounted = false;
       authListener.subscription.unsubscribe();
       window.clearInterval(heartbeat);
-      window.removeEventListener(STUDY_TIMER_CHANGED, refreshLocalTimer);
-      window.removeEventListener("storage", refreshLocalTimer);
-      window.removeEventListener("focus", refreshLocalTimer);
-      document.removeEventListener("visibilitychange", refreshLocalTimer);
+      window.removeEventListener(STUDY_TIMER_CHANGED, sync);
+      window.removeEventListener("storage", sync);
+      window.removeEventListener("focus", sync);
+      document.removeEventListener("visibilitychange", sync);
       ownerId = null;
       refreshLocalTimer();
     };

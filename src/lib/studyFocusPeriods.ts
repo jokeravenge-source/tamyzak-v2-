@@ -41,8 +41,8 @@ export function trimFocusRuns(periods: StudyFocusPeriod[], removedSeconds: numbe
   }
 }
 
-export function focusPeriodsMultirange(periods: StudyFocusPeriod[]): string {
+export function focusPeriodsMultirange(periods: StudyFocusPeriod[], clockOffsetMs = 0): string {
   const ranges = periods.map(([start, end]) =>
-    `["${new Date(start).toISOString()}","${new Date(end).toISOString()}")`);
+    `["${new Date(start + clockOffsetMs).toISOString()}","${new Date(end + clockOffsetMs).toISOString()}")`);
   return `{${ranges.join(",")}}`;
 }

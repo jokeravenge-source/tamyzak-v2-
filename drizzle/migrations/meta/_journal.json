@@ -813,6 +813,13 @@
       "when": 1796552351466,
       "tag": "0115_apply_pending_galaxy_updates",
       "breakpoints": true
+    },
+    {
+      "idx": 116,
+      "version": "7",
+      "when": 1796601000000,
+      "tag": "0116_exclusive_study_activity",
+      "breakpoints": true
     }
   ]
 }

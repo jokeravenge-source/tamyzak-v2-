@@ -29,6 +29,8 @@ export interface TripAppProps {
   onBackToStudying?: () => void;
   /** Return to the Sessions entry chooser. */
   onExit?: () => void;
+  startBlockedReason?: string;
+  onActivityChanged?: () => void;
   /** Follow the host application\'s active language. */
   language?: Lang;
   /** Student name printed on earned visas. */
@@ -55,7 +57,7 @@ const btn = "trip-shadow inline-flex min-h-12 items-center justify-center gap-2 
 const btnPrimary = `${btn} bg-trip-sun text-trip-ink hover:brightness-105`;
 const btnSecondary = `${btn} bg-trip-cloud text-trip-ink`;
 
-export function TripApp({ studentId = "local-student", repository, onBackToStudying, onExit, language, studentName, studentGender, studentCharacter }: TripAppProps) {
+export function TripApp({ studentId = "local-student", repository, onBackToStudying, onExit, language, studentName, studentGender, studentCharacter, startBlockedReason, onActivityChanged }: TripAppProps) {
   const [lang, setLang] = useState<Lang>(language ?? "en");
   const t = DICTS[lang];
   const copy = FLIGHT_COPY[lang];
@@ -170,7 +172,7 @@ export function TripApp({ studentId = "local-student", repository, onBackToStudy
   );
 
   async function getTicket() {
-    if (creatingRef.current || !plan?.ok) return;
+    if (creatingRef.current || !plan?.ok || startBlockedReason) return;
     creatingRef.current = true;
     setCreating(true);
     setCreateError(null);
@@ -185,6 +187,7 @@ export function TripApp({ studentId = "local-student", repository, onBackToStudy
     } catch (error) {
       setCreateError(flightError(error, lang));
     } finally {
+      onActivityChanged?.();
       creatingRef.current = false;
       setCreating(false);
     }
@@ -381,7 +384,8 @@ export function TripApp({ studentId = "local-student", repository, onBackToStudy
           {createError && <p role="alert" className="mt-3 rounded-xl bg-trip-coral/30 p-2 font-bold">{createError}</p>}
           {bookedCities.has(selDestination.id) && <p className="mt-3 rounded-xl bg-trip-sun/40 p-2 text-sm font-bold">{copy.visitedError}</p>}
           {activeJourney && <p className="mt-3 rounded-xl bg-trip-sun/40 p-2 text-sm font-bold">{t.activeTrip} — {activeJourney.destCity}</p>}
-          <button className={`${btnPrimary} mt-4 w-full`} disabled={!plan?.ok || creating || (!activeJourney && bookedCities.has(selDestination.id))} aria-busy={creating}
+          {startBlockedReason && <p role="status" className="mt-3 rounded-xl bg-trip-sun/40 p-2 text-sm font-bold">{startBlockedReason}</p>}
+          <button className={`${btnPrimary} mt-4 w-full`} disabled={!plan?.ok || creating || (!activeJourney && (!!startBlockedReason || bookedCities.has(selDestination.id)))} aria-busy={creating}
             onClick={activeJourney ? () => openJourney(activeJourney) : getTicket}>
             {activeJourney ? t.resume : creating ? t.creating : t.getTicket}
           </button>
@@ -426,7 +430,7 @@ export function TripApp({ studentId = "local-student", repository, onBackToStudy
   } else {
     body = (
       <div className="flex flex-col gap-6">
-        <FlightInvitations repository={repo()} lang={lang} onAccepted={async (id) => { const list = await reload(); const journey = list.find((row) => row.id === id); if (journey) openJourney(journey); }} />
+        <FlightInvitations repository={repo()} lang={lang} blockedReason={startBlockedReason ?? (activeJourney ? copy.activeError : undefined)} onAccepted={async (id) => { onActivityChanged?.(); const list = await reload(); const journey = list.find((row) => row.id === id); if (journey) openJourney(journey); }} />
         <section className="flex flex-col items-center text-center">
           <div className="aspect-square w-full max-w-[20rem]"><Globe mode="idle" label="TRIP globe" /></div>
           <h1 className="font-display text-6xl font-bold tracking-tight">TRIP</h1>
@@ -437,8 +441,9 @@ export function TripApp({ studentId = "local-student", repository, onBackToStudy
               {t.resume}: {activeJourney.destCity}
             </button>
           ) : (
-            <button className={`${btnPrimary} mt-5 w-full max-w-xs`} onClick={() => setPhase("select")}>{t.start}</button>
+            <button className={`${btnPrimary} mt-5 w-full max-w-xs`} disabled={!!startBlockedReason} onClick={() => setPhase("select")}>{t.start}</button>
           )}
+          {startBlockedReason && <p role="status" className="mt-3 text-sm font-bold">{startBlockedReason}</p>}
           <button className={`${btnSecondary} mt-3 w-full max-w-xs`} onClick={() => setPhase("visas")}>
             <Stamp className="h-5 w-5" aria-hidden /> {t.visaCollection}
             {completedJourneys.length > 0 && (

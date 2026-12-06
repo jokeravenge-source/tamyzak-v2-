@@ -17,6 +17,7 @@ import StudyRoomActivity, { EncourageStudyRoomMember } from "./StudyRoomActivity
 import { Button } from "@/components/ui/button";
 import { PINNED_STUDY_ROOMS } from "@/lib/pinnedStudyRooms";
 import { clearSessionRoomLink, hasSessionRoomLink, SESSION_ROOM_CODE } from "@/lib/sessionRoyale";
+import { studyActivityMessage, studyActivityRpc } from "@/lib/studyActivityRpc";
 
 type Room = { id: string; code: string; name: string; owner_id: string; is_public: boolean; subject: string | null };
 type Member = { user_id: string; display_name: string; gender?: Gender; character?: CharacterTraits | null };
@@ -82,6 +83,9 @@ export default function PrivateStudyRooms({
   timerRunning,
   timerDisplayRunning,
   timerStarted,
+  activeRoomId,
+  blockedReason,
+  onActivityChanged,
 }: {
   language: "en" | "ar";
   children?: React.ReactNode;
@@ -91,6 +95,9 @@ export default function PrivateStudyRooms({
   timerRunning?: boolean;
   timerDisplayRunning?: boolean;
   timerStarted?: boolean;
+  activeRoomId?: string | null;
+  blockedReason?: string;
+  onActivityChanged?: () => void;
 }) {
   const ar = language === "ar";
   const formId = useId();
@@ -200,6 +207,7 @@ export default function PrivateStudyRooms({
         .eq("room_id", roomId).order("created_at", { ascending: true }).limit(200),
       supabase.from("study_rooms").select(roomColumns).eq("id", roomId).maybeSingle(),
     ]);
+    if (getActiveStudyRoomId() !== roomId) return;
     // Only replace the room object when something actually changed — a new
     // object identity on every refresh re-triggers effects and loops.
     if (roomRow) {
@@ -268,20 +276,25 @@ export default function PrivateStudyRooms({
     onRoomMembershipChange?.(!!room, room ?? undefined);
   }, [room, onRoomMembershipChange]);
 
-  // Restore last room
+  // Restore the account membership even if it was created on another device.
   useEffect(() => {
-    if (!userId) return;
-    if (hasSessionRoomLink() || new URLSearchParams(window.location.search).has("code")) return;
-    const saved = getActiveStudyRoomId();
-    if (!saved) return;
-    (async () => {
+    if (!userId || activeRoomId === undefined) return;
+    if (!activeRoomId) {
+      setActiveStudyRoomId(undefined);
+      setRoom(null); setMembers([]); setMessages([]);
+      return;
+    }
+    let live = true;
+    void (async () => {
       const { data, error } = await supabase.from("study_rooms")
-        .select(roomColumns).eq("id", saved).maybeSingle();
-      if (saved !== getActiveStudyRoomId()) return;
-      if (data) { setRoom(data as Room); loadRoom(data.id); }
-      else if (!error) setActiveStudyRoomId(undefined);
+        .select(roomColumns).eq("id", activeRoomId).maybeSingle();
+      if (!live || error || !data) return;
+      setActiveStudyRoomId(data.id);
+      setRoom(data as Room);
+      void loadRoom(data.id);
     })();
-  }, [userId, loadRoom]);
+    return () => { live = false; };
+  }, [userId, activeRoomId, loadRoom]);
 
   // Coalesce bursts of realtime events into a single refresh (stops flicker).
   const refreshTimer = useRef<number | null>(null);
@@ -365,6 +378,7 @@ export default function PrivateStudyRooms({
   }, [roomId, memberIds]);
 
   const createRoom = async () => {
+    if (blockedReason || busy) return;
     if (!userId) { toast.error(L.signIn); return; }
     if (!roomName.trim()) { toast.error(L.needName); return; }
     if (!(await ensureFreshSession())) { toast.error(L.signIn); return; }
@@ -372,29 +386,23 @@ export default function PrivateStudyRooms({
     try {
       let created: Room | null = null;
       for (let i = 0; i < 5 && !created; i++) {
-        const { data, error } = await supabase.from("study_rooms")
-          .insert({
-            code: makeCode(),
-            name: roomName.trim(),
-            owner_id: userId,
-            is_public: roomVisibility === "public",
-            subject,
-          })
-          .select(roomColumns).maybeSingle();
-        if (!error && data) created = data as Room;
-        else if (error && !error.message.includes("duplicate")) throw error;
+        const { data, error } = await studyActivityRpc("create_joined_study_room", {
+          _code: makeCode(), _name: roomName.trim(), _is_public: roomVisibility === "public",
+          _subject: subject, _display_name: displayName,
+        });
+        if (error && error.code !== "23505") throw new Error(error.message);
+        if (!error) created = data;
       }
       if (!created) throw new Error("could not create room");
-      await supabase.from("study_room_members")
-        .insert({ room_id: created.id, user_id: userId, display_name: displayName });
       setActiveStudyRoomId(created.id);
       setRoom(created);
       setRoomName("");
       setRoomVisibility("private");
       loadRoom(created.id);
-    } catch (e: any) {
-      toast.error(e?.message ?? "Error");
-    } finally { setBusy(false); }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Error";
+      toast.error(studyActivityMessage(message, language) ?? message);
+    } finally { setBusy(false); onActivityChanged?.(); }
   };
 
   const joinRoom = async () => {
@@ -405,6 +413,7 @@ export default function PrivateStudyRooms({
   };
 
   const joinByCode = async (code: string) => {
+    if (blockedReason || busy) return;
     if (!userId) { toast.error(L.signIn); return; }
     if (!(await ensureFreshSession())) { toast.error(L.signIn); return; }
     setBusy(true);
@@ -417,26 +426,30 @@ export default function PrivateStudyRooms({
           { room_id: data.id, user_id: userId, display_name: displayName, last_seen_at: new Date().toISOString() },
           { onConflict: "room_id,user_id" },
         );
-      if (error) { toast.error(L.youBanned); return; }
+      if (error) {
+        toast.error(studyActivityMessage(error.message, language) ?? (error.code === "42501" ? L.youBanned : error.message));
+        return;
+      }
       setActiveStudyRoomId(data.id);
       setRoom(data as Room);
       if (code === SESSION_ROOM_CODE && hasSessionRoomLink()) clearSessionRoomLink();
       setJoinCode("");
       loadRoom(data.id);
       toast.success(L.joined);
-    } finally { setBusy(false); }
+    } finally { setBusy(false); onActivityChanged?.(); }
   };
 
   // Auto-join from a shared invite link: /room?code=ABC123
   const autoJoined = useRef(false);
   useEffect(() => {
-    if (!userId || autoJoined.current) return;
+    if (!userId || autoJoined.current || blockedReason) return;
     const code = new URLSearchParams(window.location.search).get("code") ?? (hasSessionRoomLink() ? SESSION_ROOM_CODE : null);
     if (!code) return;
     autoJoined.current = true;
+    setJoinCode(code.trim().toUpperCase());
     void joinByCode(code.trim().toUpperCase());
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId]);
+  }, [userId, blockedReason]);
 
   const isOwner = !!room && (room.owner_id === userId || isAdmin);
   // Students who are studying come first, so their timers are not hidden
@@ -525,10 +538,12 @@ export default function PrivateStudyRooms({
 
   const leaveRoom = async () => {
     if (!room || !userId) return;
-    await supabase.from("study_room_members").delete().eq("room_id", room.id).eq("user_id", userId);
+    const { error } = await supabase.from("study_room_members").delete().eq("room_id", room.id).eq("user_id", userId);
+    if (error) { toast.error(error.message); return; }
     setActiveStudyRoomId(undefined);
     setRoom(null); setMembers([]); setMessages([]);
     loadPublicRooms();
+    onActivityChanged?.();
   };
 
   // Auto-leave (not a ban) after a full hour in the room without the timer running.
@@ -591,7 +606,7 @@ export default function PrivateStudyRooms({
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {PINNED_STUDY_ROOMS.map((pinned) => (
           <Button key={pinned.code} variant={room?.code === pinned.code ? "secondary" : "outline"}
-            disabled={busy || room?.code === pinned.code}
+            disabled={busy || !!blockedReason || room?.code === pinned.code}
             onClick={() => void joinByCode(pinned.code)}
             className="h-auto min-h-14 justify-start gap-2 whitespace-normal rounded-lg px-3 py-3 text-start">
             <Globe2 className="h-4 w-4 shrink-0 text-primary" />
@@ -608,6 +623,7 @@ export default function PrivateStudyRooms({
         <div className="flex items-center gap-2 mb-1 text-primary font-semibold">
           <DoorOpen className="w-4 h-4" /> <span>{L.title}</span>
         </div>
+        {blockedReason && <p role="status" className="mb-3 text-sm text-muted-foreground">{blockedReason}</p>}
         {pinnedRooms}
         <div className="mb-5">
           <div className="mb-2 flex items-center gap-2 text-sm font-semibold">
@@ -621,7 +637,7 @@ export default function PrivateStudyRooms({
                 <button
                   key={publicRoom.id}
                   type="button"
-                  disabled={busy}
+                  disabled={busy || !!blockedReason}
                   onClick={() => joinByCode(publicRoom.code)}
                   className="flex items-center gap-3 rounded-xl border border-primary/25 bg-background/60 p-3 text-start transition hover:border-primary/60 hover:bg-primary/5 disabled:opacity-50"
                 >
@@ -646,7 +662,7 @@ export default function PrivateStudyRooms({
               <label htmlFor={`${formId}-name`} className="text-xs font-semibold text-muted-foreground">{L.roomName}</label>
               <input id={`${formId}-name`} value={roomName} onChange={(e) => setRoomName(e.target.value)} placeholder={L.roomName}
                 className="min-h-11 w-full min-w-0 rounded-xl bg-background/60 border border-primary/30 px-3 py-2 text-base" />
-              <button onClick={createRoom} disabled={busy}
+              <button onClick={createRoom} disabled={busy || !!blockedReason}
                 className="flex min-h-11 w-full min-w-0 items-center justify-center gap-2 rounded-xl bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground [overflow-wrap:anywhere] disabled:opacity-50">
                 <Plus className="h-4 w-4 shrink-0" /> {L.create}
               </button>
@@ -656,8 +672,8 @@ export default function PrivateStudyRooms({
             <label htmlFor={`${formId}-code`} className="text-xs font-semibold text-muted-foreground">{L.code}</label>
             <input id={`${formId}-code`} dir="ltr" autoCapitalize="characters" autoCorrect="off" spellCheck={false} value={joinCode} onChange={(e) => setJoinCode(e.target.value.toUpperCase())} placeholder={L.enterCode}
               className="min-h-11 w-full min-w-0 rounded-xl bg-background/60 border border-primary/30 px-3 py-2 text-base font-mono tracking-widest" />
-            <button onClick={joinRoom} disabled={busy}
-              className="min-h-11 w-full min-w-0 rounded-xl border border-primary/50 px-3 py-2 text-sm font-semibold [overflow-wrap:anywhere]">{L.join}</button>
+            <button onClick={joinRoom} disabled={busy || !!blockedReason}
+              className="min-h-11 w-full min-w-0 rounded-xl border border-primary/50 px-3 py-2 text-sm font-semibold [overflow-wrap:anywhere] disabled:opacity-50">{L.join}</button>
           </div>
         </div>
         {children && <div className="mt-5 pt-5 border-t border-white/10">{children}</div>}

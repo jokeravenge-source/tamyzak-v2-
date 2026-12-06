@@ -1,4 +1,5 @@
-import { STUDY_SESSION_STORAGE_KEY, timerDisplayFromPersistedSession } from "./studyTimerDisplay";
+import { timerDisplayFromPersistedSession } from "./studyTimerDisplay";
+import { persistStudyTimerSnapshot, readStudyTimerLease, readStudyTimerSnapshot } from "./studyTimerLease";
 import { appendFocusRun, elapsedStudySeconds, restoreFocusPeriods } from "./studyFocusPeriods";
 import { MAX_SESSION_SECONDS } from "./sessionPresenceClock";
 
@@ -17,8 +18,8 @@ export function registerFloatingTimerControl(user: string, control: Control) {
 export function controlFloatingTimer(user: string, command: Command, now = Date.now()): boolean {
   if (live?.user === user) return live.control(command);
   try {
-    const s = JSON.parse(localStorage.getItem(STUDY_SESSION_STORAGE_KEY) ?? "null");
-    if (!s || s.userId !== user || !timerDisplayFromPersistedSession(s, now) || s.phase === "rest") return false;
+    const s = JSON.parse(readStudyTimerSnapshot() ?? "null");
+    if (!readStudyTimerLease(s, user) || !timerDisplayFromPersistedSession(s, now) || s.phase === "rest") return false;
     const base = Math.floor(Number(s.accumulated ?? 0));
     const anchor = s.running === true ? Number(s.startedAt ?? 0) : 0;
     const elapsed = elapsedStudySeconds(base, anchor, now);
@@ -40,7 +41,7 @@ export function controlFloatingTimer(user: string, command: Command, now = Date.
       s.startedAt = now;
       s.running = true;
     }
-    localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify(s));
+    persistStudyTimerSnapshot(JSON.stringify(s));
     window.dispatchEvent(new Event("study-session-timer-changed"));
     return true;
   } catch { return false; }

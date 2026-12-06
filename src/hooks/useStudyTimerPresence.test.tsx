@@ -18,6 +18,7 @@ type FakeChannel = {
 const backend = vi.hoisted(() => ({
   channels: [] as FakeChannel[],
   removed: vi.fn(),
+  heartbeat: vi.fn(),
 }));
 
 vi.mock("@/integrations/supabase/client", () => ({
@@ -27,6 +28,7 @@ vi.mock("@/integrations/supabase/client", () => ({
       onAuthStateChange: () => ({ data: { subscription: { unsubscribe: vi.fn() } } }),
     },
     removeChannel: backend.removed,
+    rpc: backend.heartbeat,
     channel: () => {
       const ch: FakeChannel = {
         state: {},
@@ -58,6 +60,7 @@ function RoomClock({ userId = "peer" }: { userId?: string }) {
 
 const now = 1_000_000;
 const activeSession = {
+  userId: "self", timerId: "00000000-0000-4000-8000-000000000001", clockOffsetMs: 0,
   subject: "chemistry", started: true, running: true,
   accumulated: 0, startedAt: now - 20_000,
   pomodoro: true, pomodoroWorkMin: 50, phase: "work", phaseStartSeconds: 0,
@@ -78,6 +81,7 @@ beforeEach(() => {
   localStorage.clear();
   backend.channels.length = 0;
   backend.removed.mockClear();
+  backend.heartbeat.mockReset().mockResolvedValue({ data: true, error: null });
   vi.useFakeTimers();
   vi.setSystemTime(now);
 });
@@ -95,9 +99,13 @@ describe("room timer synchronization", () => {
     await mountPublisher();
     const ch = backend.channels[0];
     expect(ch.track).toHaveBeenLastCalledWith(expect.objectContaining({ user_id: "self", seconds: 2980, direction: "down", isRunning: true }));
+    expect(backend.heartbeat).toHaveBeenLastCalledWith("heartbeat_study_timer", expect.objectContaining({
+      _timer_id: activeSession.timerId, _elapsed_seconds: 20, _is_running: true,
+    }));
     localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify({ ...activeSession, running: false, accumulated: 20, startedAt: null }));
     act(() => notifyStudyTimerChanged());
     expect(ch.track).toHaveBeenLastCalledWith(expect.objectContaining({ seconds: 2980, isRunning: false }));
+    expect(backend.heartbeat).toHaveBeenLastCalledWith("heartbeat_study_timer", expect.objectContaining({ _elapsed_seconds: 20, _is_running: false }));
     act(() => vi.advanceTimersByTime(10_000));
     expect(ch.track).toHaveBeenLastCalledWith(expect.objectContaining({ seconds: 2980, isRunning: false }));
   });
@@ -122,6 +130,15 @@ describe("room timer synchronization", () => {
     expect(backend.channels).toHaveLength(1);
     expect(backend.removed).not.toHaveBeenCalled();
     expect(backend.channels[0].track).toHaveBeenLastCalledWith(expect.objectContaining({ seconds: 2970 }));
+    expect(backend.heartbeat).toHaveBeenLastCalledWith("heartbeat_study_timer", expect.objectContaining({ _elapsed_seconds: 30 }));
+  });
+
+  it("removes an expired timer snapshot after the account rejects its heartbeat", async () => {
+    localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify(activeSession));
+    backend.heartbeat.mockResolvedValue({ data: false, error: null });
+    await mountPublisher();
+    expect(localStorage.getItem(STUDY_SESSION_STORAGE_KEY)).toBeNull();
+    expect(backend.removed).toHaveBeenCalledTimes(1);
   });
 
   it("gives a late joiner the countdown and ticks it down between heartbeats", () => {

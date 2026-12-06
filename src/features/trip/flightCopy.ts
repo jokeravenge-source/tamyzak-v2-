@@ -1,4 +1,5 @@
 import type { Lang } from "./i18n";
+import { studyActivityMessage } from "@/lib/studyActivityRpc";
 
 export const FLIGHT_COPY = {
   ar: {
@@ -44,5 +45,5 @@ export function flightError(error: unknown, lang: Lang) {
   if (message.includes("already_in_flight")) return t.activeError;
   if (message.includes("flight_full")) return t.fullError;
   if (message.includes("flight_not_active")) return t.ended;
-  return t.error;
+  return studyActivityMessage(message, lang) ?? t.error;
 }

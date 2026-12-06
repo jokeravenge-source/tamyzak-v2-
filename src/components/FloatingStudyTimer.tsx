@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ExternalLink, Pause, Play, PictureInPicture2, X } from "lucide-react";
 import { controlFloatingTimer } from "@/lib/floatingTimerControl";
-import { formatStudyTimer, STUDY_SESSION_STORAGE_KEY, timerDisplayFromPersistedSession } from "@/lib/studyTimerDisplay";
+import { formatStudyTimer, timerDisplayFromPersistedSession } from "@/lib/studyTimerDisplay";
+import { readStudyTimerLease, readStudyTimerSnapshot } from "@/lib/studyTimerLease";
 import { STUDY_TIMER_CHANGED } from "@/hooks/useStudyTimerPresence";
 import "./FloatingStudyTimer.css";
 
@@ -14,8 +15,8 @@ const SUBJECTS: Record<string, [string, string]> = { general:["General","عام"
 function readSnapshot(user: string | null, ar: boolean): Snapshot | null {
   if (!user) return null;
   try {
-    const saved = JSON.parse(localStorage.getItem(STUDY_SESSION_STORAGE_KEY) ?? "null");
-    if (!saved || (typeof saved.userId === "string" && saved.userId !== user)) return null;
+    const saved = JSON.parse(readStudyTimerSnapshot() ?? "null");
+    if (!readStudyTimerLease(saved, user)) return null;
     const clock = timerDisplayFromPersistedSession(saved);
     if (!clock) return null;
     return { time: formatStudyTimer(clock.seconds), phase: saved.pomodoro === true && saved.phase === "rest" ? "rest" : clock.isRunning ? "focus" : "paused", subject: SUBJECTS[saved.subject]?.[ar ? 1 : 0] ?? (ar ? "جلسة دراسة" : "Study session") };

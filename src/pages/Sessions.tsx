@@ -35,6 +35,9 @@ import { OPEN_FLOATING_STUDY_TIMER } from "@/components/FloatingStudyTimer";
 import { registerFloatingTimerControl } from "@/lib/floatingTimerControl";
 import { notifyCompanionSessionSaved } from "@/lib/studyCompanion";
 import { useSessionStudyStatus } from "@/hooks/useStudyStatus";
+import { useStudyActivity } from "@/hooks/useStudyActivity";
+import { studyActivityMessage, studyActivityRpc } from "@/lib/studyActivityRpc";
+import { clearStudyTimerSnapshot, persistStudyTimerSnapshot, readStudyTimerLease, readStudyTimerSnapshot, STUDY_TIMER_LEASE_LOST } from "@/lib/studyTimerLease";
 import { TripApp } from "@/features/trip/TripApp";
 import type { CharacterTraits, Gender } from "@/components/CharacterAvatar";
 import StudyChallengeHub from "@/components/StudyChallengeHub";
@@ -440,6 +443,8 @@ const T = {
     title: "Study Sessions", desc: "Pick a subject and start focusing. Adding a task is optional.",
     leaderboard: "Leaderboard", mission: "Mission for this session", missionPh: "e.g. Finish chapter 3 exercises",
     start: "Start", pause: "Pause", resume: "Resume", stop: "Stop & save",
+    timerUnavailable: "Could not connect to the study timer. Try again.",
+    timerOnAnotherDevice: "Your timer is active on another device. Save or discard it there to start here.",
     completed: "Mark mission completed", points: "pts", hours: "hours", minutes: "min", noOne: "No scores yet.",
     switchRoom: "Switch room",
     saved: "Session saved",
@@ -488,6 +493,8 @@ const T = {
     title: "جلسات الدراسة", desc: "اختر مادة وابدأ التركيز. إضافة مهمة اختيارية.",
     leaderboard: "لوحة المتصدرين", mission: "مهمة هذه الجلسة", missionPh: "مثلاً: إنهاء تمارين الفصل 3",
     start: "ابدأ", pause: "إيقاف مؤقت", resume: "متابعة", stop: "إيقاف وحفظ",
+    timerUnavailable: "تعذّر الاتصال بالمؤقّت. حاول مرّة ثانية.",
+    timerOnAnotherDevice: "مؤقّتك شغّال بجهاز ثاني. احفظه أو ألغِه من ذاك الجهاز حتى تبدأ هنا.",
     completed: "تم إنجاز المهمة", points: "نقطة", hours: "ساعة", minutes: "دقيقة", noOne: "لا توجد نتائج بعد.",
     switchRoom: "تغيير الغرفة",
     saved: "تم حفظ الجلسة",
@@ -552,6 +559,11 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
   const [leaderboardOpen, setLeaderboardOpen] = useState(false);
   const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
   const userId = currentUserId ?? loadedUserId;
+  const timerIdRef = useRef<string | null>(null);
+  const clockOffsetMs = useRef(0);
+  const startingRef = useRef(false);
+  const [starting, setStarting] = useState(false);
+  const { activity, refreshActivity } = useStudyActivity(userId, timerIdRef);
   const flightRepository = useMemo(() => userId ? createCloudRepository() : undefined, [userId]);
   const [displayName, setDisplayName] = useState("");
   const [flightCharacter, setFlightCharacter] = useState<Partial<CharacterTraits> | null>(null);
@@ -601,7 +613,6 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
   const [volume, setVolume] = useState(0.5);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const savingRef = useRef(false);
-  const heartbeatRef = useRef<number | null>(null);
   // Accumulated study seconds remain the source for saved sessions and rewards.
   // The single visible timer is also shared with rooms via realtime presence.
   const secondsRef = useRef(0);
@@ -649,6 +660,68 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
   useEffect(() => { pomodoroWorkMinRef.current = pomodoroWorkMin; }, [pomodoroWorkMin]);
   useEffect(() => { pomodoroRestMinRef.current = pomodoroRestMin; }, [pomodoroRestMin]);
   useEffect(() => { phaseRef.current = phase; }, [phase]);
+
+  const persistTimer = useCallback((activeSubject = subjectRef.current) => {
+    if (!startedRef.current || !activeSubject || !timerIdRef.current) return;
+    const isRunning = runningRef.current;
+    try {
+      persistStudyTimerSnapshot(JSON.stringify({
+        userId, timerId: timerIdRef.current, clockOffsetMs: clockOffsetMs.current,
+        subject: activeSubject, mission: missionRef.current, completed: completedRef.current,
+        started: true, running: isRunning, startedAt: isRunning ? resumeAtRef.current : null,
+        accumulated: isRunning ? accumulatedRef.current : secondsRef.current,
+        lastCheckInSeconds: lastCheckInSecondsRef.current, focusPeriods: focusPeriodsRef.current,
+        pomodoro: pomodoroRef.current, pomodoroWorkMin: pomodoroWorkMinRef.current,
+        pomodoroRestMin: pomodoroRestMinRef.current, phase: phaseRef.current,
+        phaseStartSeconds: phaseStartRef.current,
+        restEndsAt: phaseRef.current === "rest" ? restEndsAtRef.current : 0,
+      }));
+      notifyStudyTimerChanged();
+    } catch { /* The open timer continues if storage is unavailable. */ }
+  }, [userId]);
+
+  const resetTimer = useCallback(() => {
+    const timerId = timerIdRef.current;
+    timerIdRef.current = null;
+    startedRef.current = runningRef.current = false;
+    secondsRef.current = accumulatedRef.current = resumeAtRef.current = 0;
+    focusPeriodsRef.current = [];
+    setStarted(false); setRunning(false); setSeconds(0); setMission(""); setCompleted(false);
+    setLastCheckInSeconds(0);
+    setSaveOpen(false); setDiscardOpen(false);
+    setPhase("work");
+    phaseRef.current = "work";
+    phaseStartRef.current = restEndsAtRef.current = 0;
+    setRestRemaining(0);
+    lastPhaseSwitchRef.current = -1;
+    if (userId && timerId) clearStudyTimerSnapshot(userId, timerId);
+    notifyStudyTimerChanged();
+  }, [userId]);
+
+  useEffect(() => {
+    const loseLease = (event: Event) => {
+      if (!startedRef.current || savingRef.current || (event as CustomEvent<string>).detail !== timerIdRef.current) return;
+      resetTimer();
+      toast.info(studyActivityMessage("study_timer_expired", language));
+      void refreshActivity();
+    };
+    const syncTabs = (event: StorageEvent) => {
+      if (event.key !== PERSIST_KEY || !userId || !startedRef.current || savingRef.current) return;
+      try {
+        const oldLease = readStudyTimerLease(JSON.parse(event.oldValue ?? "null"), userId);
+        const newLease = readStudyTimerLease(JSON.parse(event.newValue ?? "null"), userId);
+        if (oldLease?.id !== timerIdRef.current || newLease?.id === timerIdRef.current) return;
+        resetTimer();
+        void refreshActivity();
+      } catch { /* Ignore malformed snapshots from another tab. */ }
+    };
+    window.addEventListener(STUDY_TIMER_LEASE_LOST, loseLease);
+    window.addEventListener("storage", syncTabs);
+    return () => {
+      window.removeEventListener(STUDY_TIMER_LEASE_LOST, loseLease);
+      window.removeEventListener("storage", syncTabs);
+    };
+  }, [language, refreshActivity, resetTimer, userId]);
 
   // A completed focus block automatically pauses study time and starts rest.
   useEffect(() => {
@@ -699,104 +772,24 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
     return () => window.clearInterval(id);
   }, [phase, pomodoro, started, pomodoroRestMin, L.restDone, beginStudyClock]);
 
-  // --- Live presence helpers ---
-  const upsertPresence = async (subj: string, miss: string) => {
-    if (!userId) return;
-    if (!startedRef.current) return;
-    const nowMs = Date.now();
-    const startedIso = new Date(nowMs - secondsRef.current * 1000).toISOString();
-    const nowIso = new Date(nowMs).toISOString();
-    try {
-      await supabase.from("active_sessions").upsert(
-      {
-        user_id: userId,
-        subject: subj,
-        mission: miss.slice(0, 200),
-        last_seen_at: nowIso,
-        started_at: startedIso,
-        elapsed_seconds: secondsRef.current,
-        is_running: runningRef.current,
-      },
-      { onConflict: "user_id" }
-      );
-    } catch { /* transient network error — heartbeat retries */ }
-  };
-  const clearPresence = async () => {
-    if (!userId) return;
-    try {
-      await supabase.from("active_sessions").delete().eq("user_id", userId);
-    } catch { /* ignore */ }
-  };
-
-  // Push a single presence update (used by heartbeat, focus, and pause/resume).
-  // Uses upsert so presence is recreated after a session was stopped/cleared.
-  const pushPresence = async () => {
-    if (!userId) return;
-    const nowMs = Date.now();
-    const startedIso = new Date(nowMs - secondsRef.current * 1000).toISOString();
-    if (!subjectRef.current || !startedRef.current) return;
-    try {
-      await supabase.from("active_sessions").upsert(
-        {
-          user_id: userId,
-          subject: subjectRef.current,
-          mission: (missionRef.current ?? "").slice(0, 200),
-          last_seen_at: new Date(nowMs).toISOString(),
-          started_at: startedIso,
-          elapsed_seconds: secondsRef.current,
-          is_running: runningRef.current,
-        },
-        { onConflict: "user_id" },
-      );
-    } catch { /* transient network error — next heartbeat retries */ }
-  };
-
-  // Heartbeat while a subject is selected so the room keeps showing the user
-  // (even while paused). Only fully clear presence when leaving the page.
-  useEffect(() => {
-    if (heartbeatRef.current) { window.clearInterval(heartbeatRef.current); heartbeatRef.current = null; }
-    if (userId && subject && started) {
-      upsertPresence(subject, mission);
-      heartbeatRef.current = window.setInterval(() => {
-        pushPresence();
-      }, 10000);
-      // Also refresh on tab focus (setInterval is throttled in background tabs).
-      const onVis = () => {
-        if (document.visibilityState === "visible" && userId) pushPresence();
-      };
-      document.addEventListener("visibilitychange", onVis);
-      window.addEventListener("focus", onVis);
-      return () => {
-        document.removeEventListener("visibilitychange", onVis);
-        window.removeEventListener("focus", onVis);
-        if (heartbeatRef.current) { window.clearInterval(heartbeatRef.current); heartbeatRef.current = null; }
-      };
-    }
-    return () => {
-      if (heartbeatRef.current) { window.clearInterval(heartbeatRef.current); heartbeatRef.current = null; }
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId, subject, started]);
-
-  // Immediate sync whenever play/pause toggles so the room reflects it instantly.
-  useEffect(() => {
-    if (userId && subject && started) pushPresence();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [running]);
-
-  // Keep presence alive even when leaving Sessions — the timer continues counting
-  // in the background and the user stays visible in the room. Presence is only
-  // cleared when the user explicitly stops/saves or switches rooms.
-
   // Restore once the session's owner is known.
   useEffect(() => {
     if (!userId || startedRef.current) return;
     try {
-      const raw = localStorage.getItem(PERSIST_KEY);
+      const raw = readStudyTimerSnapshot();
       if (!raw) return;
       const s = JSON.parse(raw);
       if (!s?.subject || s.started === false) return;
       if (typeof s.userId === "string" && s.userId !== userId) return;
+      const lease = readStudyTimerLease(s, userId);
+      if (!lease) {
+        localStorage.removeItem(PERSIST_KEY);
+        notifyStudyTimerChanged();
+        toast.info(language === "ar" ? "تحدّث نظام المؤقّت. ابدأ جلسة جديدة حتى ينحسب وقتك." : "The timer was updated. Start a new session to record study time.");
+        return;
+      }
+      timerIdRef.current = lease.id;
+      clockOffsetMs.current = lease.clockOffsetMs;
       const now = Date.now();
       const base = Math.max(0, Math.min(MAX_SECONDS, Math.floor(Number(s.accumulated)) || 0));
       const savedCheckIn = s.lastCheckInSeconds;
@@ -851,13 +844,14 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
       if (!shouldRun) appendFocusRun(focusPeriodsRef.current, savedAnchor, total - base);
       accumulatedRef.current = shouldRun && savedAnchor ? base : total;
       resumeAtRef.current = shouldRun ? savedAnchor || now : 0;
+      void refreshActivity();
     } catch {}
-  }, [userId]);
+  }, [userId, language, refreshActivity]);
 
   // Restore pomodoro settings on mount
   useEffect(() => {
     try {
-      const active = JSON.parse(localStorage.getItem(PERSIST_KEY) || "null");
+      const active = JSON.parse(readStudyTimerSnapshot() || "null");
       if (active?.subject && active.started !== false && typeof active.pomodoro === "boolean" &&
         (typeof active.userId !== "string" || active.userId === userId)) {
         return;
@@ -874,63 +868,14 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
     finally { setPomodoroSettingsLoaded(true); }
   }, [userId]);
 
-  // Persist on relevant state changes
+  // Retain the active run's anchor even when browser timers are throttled.
   useEffect(() => {
-    if (!started || !subject) return;
-    // Anchor the running timer to its actual resume moment so that backgrounded
-    // tabs (where setInterval is throttled and `seconds` goes stale) still
-    // restore the correct elapsed time on reopen.
-    const payload = {
-      userId,
-      subject, mission, completed, started: true,
-      running,
-      startedAt: running ? resumeAtRef.current || Date.now() : null,
-      accumulated: running ? accumulatedRef.current : seconds,
-      lastCheckInSeconds,
-      focusPeriods: focusPeriodsRef.current,
-      pomodoro,
-      pomodoroWorkMin,
-      pomodoroRestMin,
-      phase,
-      phaseStartSeconds: phaseStartRef.current,
-      restEndsAt: phase === "rest" ? restEndsAtRef.current : 0,
-    };
-    try {
-      localStorage.setItem(PERSIST_KEY, JSON.stringify(payload));
-      notifyStudyTimerChanged();
-    } catch { /* The open timer continues if storage is unavailable. */ }
-  }, [userId, started, subject, mission, completed, running, seconds, lastCheckInSeconds, pomodoro, pomodoroWorkMin, pomodoroRestMin, phase]);
+    persistTimer();
+  }, [persistTimer, started, subject, mission, completed, running, seconds, lastCheckInSeconds, pomodoro, pomodoroWorkMin, pomodoroRestMin, phase]);
 
-  // Flush the latest session snapshot whenever the page is about to be hidden
-  // or unloaded (tab close, route change, mobile background). Using refs keeps
-  // the write resilient to stale React state from throttled intervals.
+  // Flush the latest state before leaving the page or backgrounding the app.
   useEffect(() => {
-    const flush = () => {
-      if (!startedRef.current || !subjectRef.current) return;
-      const isRunning = runningRef.current;
-      const payload = {
-        userId,
-        subject: subjectRef.current,
-        mission: missionRef.current,
-        completed: completedRef.current,
-        started: true,
-        running: isRunning,
-        startedAt: isRunning ? (resumeAtRef.current || Date.now()) : null,
-        accumulated: isRunning ? accumulatedRef.current : secondsRef.current,
-        lastCheckInSeconds: lastCheckInSecondsRef.current,
-        focusPeriods: focusPeriodsRef.current,
-        pomodoro: pomodoroRef.current,
-        pomodoroWorkMin: pomodoroWorkMinRef.current,
-        pomodoroRestMin: pomodoroRestMinRef.current,
-        phase: phaseRef.current,
-        phaseStartSeconds: phaseStartRef.current,
-        restEndsAt: phaseRef.current === "rest" ? restEndsAtRef.current : 0,
-      };
-      try {
-        localStorage.setItem(PERSIST_KEY, JSON.stringify(payload));
-        notifyStudyTimerChanged();
-      } catch {}
-    };
+    const flush = () => persistTimer();
     const onHide = () => { if (document.visibilityState === "hidden") flush(); };
     window.addEventListener("pagehide", flush);
     window.addEventListener("beforeunload", flush);
@@ -941,7 +886,7 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
       window.removeEventListener("beforeunload", flush);
       document.removeEventListener("visibilitychange", onHide);
     };
-  }, [userId]);
+  }, [persistTimer]);
 
   // Persist pomodoro settings
   useEffect(() => {
@@ -1043,14 +988,38 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
     setBoard(rows);
   };
 
-  const startSession = () => {
-    window.dispatchEvent(new Event(OPEN_FLOATING_STUDY_TIMER));
+  const startSession = async () => {
+    if (!userId || !subject || startingRef.current || startedRef.current || savingRef.current) return;
     void unlockTimerAudio();
+    startingRef.current = true;
+    setStarting(true);
+    // Keep the same ID for a retry if the server committed before the response was lost.
+    const timerId = timerIdRef.current ?? crypto.randomUUID();
+    timerIdRef.current = timerId;
+    try {
+      const { data, error } = await studyActivityRpc("start_study_timer", { _timer_id: timerId });
+      if (error) {
+        const conflict = studyActivityMessage(error.message, language);
+        if (conflict) timerIdRef.current = null;
+        throw new Error(conflict ?? error.message);
+      }
+      if (!data || !Number.isFinite(Date.parse(data))) throw new Error(L.timerUnavailable);
+      clockOffsetMs.current = Date.parse(data) - Date.now();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : L.timerUnavailable);
+      return;
+    } finally {
+      startingRef.current = false;
+      setStarting(false);
+      void refreshActivity();
+    }
+    window.dispatchEvent(new Event(OPEN_FLOATING_STUDY_TIMER));
     if (pomodoro) {
       if (pomodoroWorkMin < 1) setPomodoroWorkMin(DEFAULT_WORK_MIN);
       if (pomodoroRestMin < 1) setPomodoroRestMin(DEFAULT_REST_MIN);
     }
     focusPeriodsRef.current = [];
+    lastCheckInSecondsRef.current = 0;
     setLastCheckInSeconds(0);
     startedRef.current = true;
     setStarted(true);
@@ -1061,13 +1030,13 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
     restEndsAtRef.current = 0;
     setRestRemaining(0);
     lastPhaseSwitchRef.current = -1;
+    persistTimer(subject);
   };
 
   const resumeSession = () => {
     if (!startedRef.current || secondsRef.current >= MAX_SECONDS || phaseRef.current === "rest") return;
     void unlockTimerAudio();
     beginStudyClock();
-    void pushPresence();
   };
 
   useEffect(() => {
@@ -1092,7 +1061,6 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
     setPhase("work");
     beginStudyClock();
     toast.success(L.restDone);
-    void pushPresence();
   };
 
   const togglePomodoro = () => {
@@ -1115,84 +1083,51 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
   };
 
   const stopAndSave = async (adjustedDuration?: number) => {
-    if (!userId || !subject) return;
-    if (savingRef.current) return;
+    const timerId = timerIdRef.current;
+    if (!userId || !subject || !timerId || savingRef.current) return;
     const pausedSeconds = pauseStudyClock();
     const durationSeconds = adjustedDuration ?? pausedSeconds;
     if (durationSeconds <= 0) {
-      focusPeriodsRef.current = [];
-      startedRef.current = false;
-      setStarted(false); setMission(""); setCompleted(false);
-      await clearPresence();
-      localStorage.removeItem(PERSIST_KEY);
-      notifyStudyTimerChanged();
+      await discardSession(false);
       return;
     }
     savingRef.current = true;
     // Refresh an expiring token first, otherwise the saved session is rejected.
     await ensureFreshSession().catch(() => false);
-    // 5 points per full studied hour.
-    const points = Math.floor(durationSeconds / STUDY_HOUR_SECONDS) * 5;
-    const session = {
-      id: crypto.randomUUID(),
-      user_id: userId, subject, mission: mission.trim(), duration_seconds: durationSeconds,
-      mission_completed: completed, points,
-    };
-    const periods = focusPeriodsMultirange(focusPeriodsRef.current);
-    let insertedId: string | null = null;
-    let lastErr: string | null = null;
+    const periods = focusPeriodsMultirange(focusPeriodsRef.current, clockOffsetMs.current);
+    let saved: { id: string; durationSeconds: number; points: number } | null = null;
+    let lastErr: string = L.timerUnavailable;
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
-        let { data: id, error } = await supabase.rpc("save_study_timer_session", {
-          _session_id: session.id, _subject: session.subject, _mission: session.mission,
-          _duration_seconds: durationSeconds, _mission_completed: session.mission_completed, _periods: periods,
+        const { data, error } = await studyActivityRpc("finish_study_timer", {
+          _timer_id: timerId, _subject: subject, _mission: mission.trim(),
+          _duration_seconds: durationSeconds, _mission_completed: completed, _periods: periods,
         });
-        // During a staggered deployment, keep personal saves working with the old schema.
-        if (error?.code === "PGRST202" && error.message.includes("save_study_timer_session")) {
-          const legacy = await supabase.from("study_sessions").insert(session).select("id").single();
-          error = legacy.error;
-          id = legacy.data?.id ?? null;
+        if (error?.message === "study_timer_expired") {
+          resetTimer();
+          void refreshActivity();
         }
-        if (!error) { insertedId = id; lastErr = null; break; }
-        lastErr = error.message;
+        if (!error) { saved = data; break; }
+        lastErr = studyActivityMessage(error.message, language) ?? error.message;
         if (!/fetch|network|timeout/i.test(error.message)) break;
-      } catch (e: any) {
-        lastErr = e?.message ?? "Network error";
+      } catch (error) {
+        lastErr = error instanceof Error ? error.message : L.timerUnavailable;
       }
       await new Promise((r) => setTimeout(r, 500 * (attempt + 1)));
     }
-    if (lastErr) {
-      savingRef.current = false;
+    savingRef.current = false;
+    if (!saved) {
       toast.error(lastErr);
       return;
     }
-    try { await clearPresence(); } catch { /* ignore */ }
-    if (points > 0 && insertedId) {
-      try {
-        await supabase.rpc("award_points_safe", {
-          _source: "session", _points: points, _ref_id: insertedId,
-        });
-      } catch { /* points can be reconciled later; the session is saved */ }
-    }
-    toast.success(`${L.saved} (+${points} ${L.points})`, {
-      description: `${L.finalTime}: ${fmt(durationSeconds)}`,
+    toast.success(`${L.saved} (+${saved.points} ${L.points})`, {
+      description: `${L.finalTime}: ${fmt(saved.durationSeconds)}`,
     });
     try { localStorage.setItem("session_completed_today_v1", new Date().toISOString().slice(0,10)); } catch {}
-    focusPeriodsRef.current = [];
-    startedRef.current = false;
-    secondsRef.current = accumulatedRef.current = 0;
-    setStarted(false); setSeconds(0); setMission(""); setCompleted(false);
-    localStorage.removeItem(PERSIST_KEY);
-    notifyStudyTimerChanged();
-    setPhase("work");
-    phaseRef.current = "work";
-    phaseStartRef.current = 0;
-    restEndsAtRef.current = 0;
-    setRestRemaining(0);
-    lastPhaseSwitchRef.current = -1;
+    resetTimer();
+    void refreshActivity();
     loadBoard(subject);
-    if (insertedId) notifyCompanionSessionSaved(userId, durationSeconds);
-    setTimeout(() => { savingRef.current = false; }, 500);
+    if (saved.durationSeconds > 0) notifyCompanionSessionSaved(userId, saved.durationSeconds);
   };
 
   const requestSave = () => {
@@ -1222,55 +1157,28 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
     secondsRef.current = adjustedSeconds;
     accumulatedRef.current = adjustedSeconds;
     resumeAtRef.current = 0;
-    try {
-      localStorage.setItem(PERSIST_KEY, JSON.stringify({
-        userId,
-        subject: subjectRef.current,
-        mission: missionRef.current,
-        completed: completedRef.current,
-        started: true,
-        running: false,
-        startedAt: null,
-        accumulated: adjustedSeconds,
-        lastCheckInSeconds: lastCheckInSecondsRef.current,
-        focusPeriods: focusPeriodsRef.current,
-        pomodoro: pomodoroRef.current,
-        pomodoroWorkMin: pomodoroWorkMinRef.current,
-        pomodoroRestMin: pomodoroRestMinRef.current,
-        phase: phaseRef.current,
-        phaseStartSeconds: phaseStartRef.current,
-        restEndsAt: restEndsAtRef.current,
-      }));
-      notifyStudyTimerChanged();
-    } catch { /* storage is best-effort; database save still continues */ }
+    persistTimer();
     setSaveOpen(false);
     setEditingSaveTime(false);
     setMinutesToRemove("");
     await stopAndSave(adjustedSeconds);
   };
 
-  const discardSession = async () => {
-    if (!started) return;
+  const discardSession = async (showToast = true) => {
+    const timerId = timerIdRef.current;
+    if (!startedRef.current || !timerId || savingRef.current) return;
     pauseStudyClock();
-    await clearPresence();
-    setStarted(false);
-    setSeconds(0);
-    setMission("");
-    setCompleted(false);
-    accumulatedRef.current = 0;
-    resumeAtRef.current = 0;
-    focusPeriodsRef.current = [];
-    startedRef.current = false;
-    setPhase("work");
-    phaseRef.current = "work";
-    phaseStartRef.current = 0;
-    restEndsAtRef.current = 0;
-    setRestRemaining(0);
-    lastPhaseSwitchRef.current = -1;
-    localStorage.removeItem(PERSIST_KEY);
-    notifyStudyTimerChanged();
-    setDiscardOpen(false);
-    toast.success(L.discarded);
+    savingRef.current = true;
+    try {
+      const { error } = await studyActivityRpc("discard_study_timer", { _timer_id: timerId });
+      if (error) throw new Error(error.message);
+      resetTimer();
+      void refreshActivity();
+      setDiscardOpen(false);
+      if (showToast) toast.success(L.discarded);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : L.timerUnavailable);
+    } finally { savingRef.current = false; }
   };
 
   const toggleMusic = async () => {
@@ -1297,6 +1205,23 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
     workMinutes: pomodoroWorkMin, restRemaining,
   });
   useSessionStudyStatus(userId, !started ? "ready" : pomodoro && phase === "rest" ? "rest" : running ? "studying" : "paused");
+
+  const flightActive = activity?.flightActive === true;
+  const roomBlock = flightActive ? studyActivityMessage("study_flight_active", language) : undefined;
+  const timerIsRemote = !started && activity?.hasTimer && !activity.ownsTimer;
+  const timerBlock = roomBlock ?? (timerIsRemote ? L.timerOnAnotherDevice : undefined);
+  const inRoom = activity ? activity.roomId !== null : joinedStudyRoom;
+  const flightBlock = flightActive ? undefined : inRoom
+    ? studyActivityMessage("study_room_active", language)
+    : started || activity?.hasTimer ? studyActivityMessage("study_timer_active", language) : undefined;
+  const invitationBlock = flightBlock ?? (flightActive
+    ? (language === "ar" ? "كمّل رحلتك الحالية حتى تنضم لرحلة ثانية." : "Finish your current flight before joining another.")
+    : undefined);
+  const roomAccess = { activeRoomId: activity?.roomId, blockedReason: roomBlock, onActivityChanged: refreshActivity };
+  const studyInRooms = () => {
+    if (roomBlock) { toast.info(roomBlock); return; }
+    setEntryMode("rooms");
+  };
 
   if (entryMode === null) {
     const choices = language === "ar"
@@ -1354,7 +1279,7 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
             <p className="mx-auto mt-4 max-w-2xl text-sm leading-7 text-muted-foreground md:text-base">{choices.description}</p>
           </header>
 
-          {flightRepository && <div className="mb-6"><FlightInvitations repository={flightRepository} lang={language} onAccepted={() => setEntryMode("flight")} /></div>}
+          {flightRepository && <div className="mb-6"><FlightInvitations repository={flightRepository} lang={language} blockedReason={invitationBlock} onAccepted={() => { setEntryMode("flight"); void refreshActivity(); }} /></div>}
           <section aria-label={choices.title} className="grid gap-4 md:grid-cols-2 md:gap-6">
             <button onClick={() => setEntryMode("challenge")} className="group relative min-h-[19rem] overflow-hidden rounded-[2rem] border border-violet-400/40 bg-gradient-to-br from-violet-600 via-indigo-600 to-cyan-500 p-6 text-start text-white shadow-[0_26px_80px_-42px_rgba(124,58,237,0.95)] transition-[box-shadow,transform] hover:-translate-y-0.5 hover:shadow-[0_30px_85px_-38px_rgba(124,58,237,0.9)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:p-8">
               <div aria-hidden="true" className="absolute -end-8 -top-16 h-52 w-52 rounded-full border-[34px] border-white/10" />
@@ -1378,7 +1303,7 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
               </span>
             </button>
 
-            <button onClick={() => setEntryMode("rooms")} className="group relative min-h-[19rem] overflow-hidden rounded-[2rem] border border-border/80 bg-card p-6 text-start shadow-[0_22px_70px_-44px_rgba(0,0,0,0.65)] transition-[border-color,box-shadow] hover:border-primary/45 hover:shadow-[0_26px_80px_-40px_hsl(var(--primary)/0.42)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:p-8">
+            <button disabled={!!roomBlock} onClick={studyInRooms} className="group relative min-h-[19rem] overflow-hidden rounded-[2rem] border border-border/80 bg-card p-6 text-start shadow-[0_22px_70px_-44px_rgba(0,0,0,0.65)] transition-[border-color,box-shadow] enabled:hover:border-primary/45 enabled:hover:shadow-[0_26px_80px_-40px_hsl(var(--primary)/0.42)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-65 md:p-8">
               <div aria-hidden="true" className="absolute -end-12 -top-12 h-40 w-40 rounded-full bg-primary/10" />
               <span className="relative inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 text-primary ring-1 ring-primary/20">
                 <UsersRound className="h-8 w-8" />
@@ -1386,11 +1311,11 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
               <h2 className="relative mt-8 text-2xl font-black md:text-3xl">{choices.roomsTitle}</h2>
               <p className="relative mt-3 max-w-md text-sm leading-7 text-muted-foreground">{choices.roomsDescription}</p>
               <span className="relative mt-8 inline-flex items-center gap-2 text-sm font-black text-primary">
-                {choices.roomsAction}<ChevronRight className={`h-4 w-4 transition-transform ${dir === "rtl" ? "rotate-180 group-hover:-translate-x-1" : "group-hover:translate-x-1"}`} />
+                {roomBlock ?? choices.roomsAction}{!roomBlock && <ChevronRight className={`h-4 w-4 transition-transform ${dir === "rtl" ? "rotate-180 group-hover:-translate-x-1" : "group-hover:translate-x-1"}`} />}
               </span>
             </button>
 
-            <button onClick={() => setEntryMode("flight")} className="group relative min-h-[19rem] overflow-hidden rounded-[2rem] border border-sky-300/70 bg-gradient-to-br from-sky-50 via-card to-cyan-100/70 p-6 text-start shadow-[0_22px_70px_-44px_rgba(14,116,144,0.7)] transition-[border-color,box-shadow] hover:border-sky-400 hover:shadow-[0_26px_80px_-40px_rgba(14,116,144,0.55)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:from-sky-950/50 dark:to-cyan-950/35 md:p-8">
+            <button disabled={!!flightBlock} onClick={() => setEntryMode("flight")} className="group relative min-h-[19rem] overflow-hidden rounded-[2rem] border border-sky-300/70 bg-gradient-to-br from-sky-50 via-card to-cyan-100/70 p-6 text-start shadow-[0_22px_70px_-44px_rgba(14,116,144,0.7)] transition-[border-color,box-shadow] enabled:hover:border-sky-400 enabled:hover:shadow-[0_26px_80px_-40px_rgba(14,116,144,0.55)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-65 dark:from-sky-950/50 dark:to-cyan-950/35 md:p-8">
               <div aria-hidden="true" className="absolute -end-10 -top-10 h-44 w-44 rounded-full border-[28px] border-sky-400/15" />
               <span className="relative inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-sky-500 text-white shadow-lg shadow-sky-500/20">
                 <PlaneTakeoff className="h-8 w-8" />
@@ -1398,7 +1323,7 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
               <h2 className="relative mt-8 text-2xl font-black md:text-3xl">{choices.flightTitle}</h2>
               <p className="relative mt-3 max-w-md text-sm leading-7 text-muted-foreground">{choices.flightDescription}</p>
               <span className="relative mt-8 inline-flex items-center gap-2 text-sm font-black text-sky-700 dark:text-sky-300">
-                {choices.flightAction}<ChevronRight className={`h-4 w-4 transition-transform ${dir === "rtl" ? "rotate-180 group-hover:-translate-x-1" : "group-hover:translate-x-1"}`} />
+                {flightBlock ?? (flightActive ? (language === "ar" ? "تابع رحلتك" : "Resume your flight") : choices.flightAction)}{!flightBlock && <ChevronRight className={`h-4 w-4 transition-transform ${dir === "rtl" ? "rotate-180 group-hover:-translate-x-1" : "group-hover:translate-x-1"}`} />}
               </span>
             </button>
           </section>
@@ -1408,11 +1333,11 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
   }
 
   if (entryMode === "challenge") {
-    return <StudyChallengeHub language={language} view="standard" onBack={() => setEntryMode(null)} onStudy={() => setEntryMode("rooms")} />;
+    return <StudyChallengeHub language={language} view="standard" onBack={() => setEntryMode(null)} onStudy={studyInRooms} />;
   }
 
   if (entryMode === "all_or_nothing") {
-    return <StudyChallengeHub language={language} view="all_or_nothing" onBack={() => setEntryMode(null)} onStudy={() => setEntryMode("rooms")} />;
+    return <StudyChallengeHub language={language} view="all_or_nothing" onBack={() => setEntryMode(null)} onStudy={studyInRooms} />;
   }
 
   if (entryMode === "flight") {
@@ -1425,8 +1350,10 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
         studentGender={flightGender}
         studentCharacter={flightCharacter}
         language={language}
-        onExit={() => setEntryMode(null)}
-        onBackToStudying={() => setEntryMode(null)}
+        startBlockedReason={flightBlock}
+        onActivityChanged={refreshActivity}
+        onExit={() => { setEntryMode(null); void refreshActivity(); }}
+        onBackToStudying={() => { setEntryMode(null); void refreshActivity(); }}
       />
     );
   }
@@ -1449,12 +1376,13 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
             </div>
           </header>
 
-          <PrivateStudyRooms language={language} onRoomMembershipChange={handleRoomMembershipChange} timerSeconds={mainTimer.seconds} timerRunning={running} timerDisplayRunning={mainTimer.isRunning} timerStarted={started} />
+          <PrivateStudyRooms {...roomAccess} language={language} onRoomMembershipChange={handleRoomMembershipChange} timerSeconds={mainTimer.seconds} timerRunning={running} timerDisplayRunning={mainTimer.isRunning} timerStarted={started} />
           <section className="mb-8">
             <h2 className="mb-3 text-sm font-semibold">{language === "ar" ? "جلسة فردية" : "Solo session"}</h2>
+            {timerBlock && <p role="status" className="mb-3 text-sm text-muted-foreground">{timerBlock}</p>}
             <div className="flex flex-wrap gap-2">
               {SUBJECTS.map((s) => (
-                <Button key={s.code} variant="outline" onClick={() => setSubject(s.code)} className="gap-2 rounded-lg">
+                <Button key={s.code} variant="outline" disabled={!!timerBlock} onClick={() => setSubject(s.code)} className="gap-2 rounded-lg">
                   <s.Icon className="h-4 w-4 text-primary" /> {language === "ar" ? s.ar : s.en}
                 </Button>
               ))}
@@ -1499,7 +1427,7 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
 
         {userId && roomCode === SESSION_ROOM_CODE && <SessionRoyalePanel key={userId} language={language} />}
         {/* Keep the timer primary; optional session tools stay behind one menu. */}
-        <PrivateStudyRooms language={language} subject={subject === "general" ? null : subject} onRoomMembershipChange={handleRoomMembershipChange} timerSeconds={mainTimer.seconds} timerRunning={running} timerDisplayRunning={mainTimer.isRunning} timerStarted={started}>
+        <PrivateStudyRooms {...roomAccess} language={language} subject={subject === "general" ? null : subject} onRoomMembershipChange={handleRoomMembershipChange} timerSeconds={mainTimer.seconds} timerRunning={running} timerDisplayRunning={mainTimer.isRunning} timerStarted={started}>
         <div className="min-w-0 space-y-5 rounded-[2rem] border border-border/70 bg-card/95 p-3 sm:p-5 shadow-[0_20px_60px_-38px_rgba(0,0,0,0.55)] md:p-8">
           <div className="min-w-0 py-5 text-center [container-type:inline-size]">
             <p className={`mb-2 text-xs font-bold uppercase tracking-[0.18em] ${phase === "rest" ? "text-sky-600 dark:text-sky-300" : "text-muted-foreground"}`}>{started ? (pomodoro ? (phase === "rest" ? L.restPhase : running ? L.workPhase : L.pause) : running ? L.workPhase : L.pause) : (language === "ar" ? "جاهز للبدء" : "Ready to focus")}</p>
@@ -1507,9 +1435,10 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
             <div className="mx-auto mt-5 max-w-md"><div className="mb-1.5 flex justify-between text-[10px] text-muted-foreground"><span>{started && pomodoro ? (phase === "rest" ? L.restPhase : L.workPhase) : (language === "ar" ? "التقدم نحو الساعة القادمة" : "Progress to next hour")}</span><span>{Math.floor(started && pomodoro ? pomodoroProgress : nextHourProgress)}%</span></div><div className="h-2 overflow-hidden rounded-full bg-foreground/10"><div className={`h-full rounded-full transition-all ${phase === "rest" && pomodoro ? "bg-gradient-to-r from-sky-500 to-cyan-300" : "bg-gradient-to-r from-primary to-cyan-400"}`} style={{ width: `${started && pomodoro ? pomodoroProgress : nextHourProgress}%` }} /></div></div>
           </div>
 
+          {!started && timerBlock && <p role="status" className="text-center text-sm text-muted-foreground">{timerBlock}</p>}
           <div className="grid min-w-0 grid-cols-1 gap-3 sm:flex sm:flex-wrap sm:justify-center">
             {!started ? (
-              <Button size="lg" onClick={startSession} className="h-auto min-h-12 w-full min-w-0 gap-2 whitespace-normal rounded-xl py-3 text-base shadow-lg shadow-primary/20 sm:w-auto"><Play className="w-5 h-5" /> {L.start}</Button>
+              <Button size="lg" disabled={!userId || starting || !!timerBlock} aria-busy={starting} onClick={() => void startSession()} className="h-auto min-h-12 w-full min-w-0 gap-2 whitespace-normal rounded-xl py-3 text-base shadow-lg shadow-primary/20 sm:w-auto"><Play className="w-5 h-5" /> {L.start}</Button>
             ) : (
               <>
                 {phase === "rest" && pomodoro ? (
@@ -1631,13 +1560,11 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
           {started && (
             <div className="flex justify-center">
               <button
-                onClick={async () => {
-                  // Switch room without ending the session: pause the timer,
-                  // clear presence in the current room, and return to room picker.
+                onClick={() => {
+                  // Pause the timer and return to the room picker.
                   // The session (time, mission, completion) is preserved and will
                   // continue under whichever room the user enters next.
                   pauseStudyClock();
-                  await clearPresence();
                   setSubject(null);
                 }}
                 className="text-xs text-primary underline underline-offset-4 hover:text-primary/80"
@@ -1743,7 +1670,7 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{L.discardCancel}</AlertDialogCancel>
-            <AlertDialogAction onClick={discardSession} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+            <AlertDialogAction onClick={() => void discardSession()} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
               {L.discardConfirmBtn}
             </AlertDialogAction>
           </AlertDialogFooter>

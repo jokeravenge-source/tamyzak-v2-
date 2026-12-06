@@ -6,16 +6,21 @@ import { COMPANION_SESSION_SAVED } from "@/lib/studyCompanion";
 import { useStudyStatus } from "@/hooks/useStudyStatus";
 
 const backend = vi.hoisted(() => ({
-  upsert: vi.fn(async () => ({ data: null, error: null })),
   save: vi.fn(),
+  start: vi.fn(),
+  activity: vi.fn(),
 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   auth: { getUser: async () => ({ data: { user: { id: "self" } } }) },
-  rpc: async (name: string, args: unknown) => name === "save_study_timer_session" ? backend.save(args) : { data: [], error: null },
+  rpc: async (name: string, args: unknown) => {
+    if (name === "finish_study_timer") return backend.save(args);
+    if (name === "start_study_timer") return backend.start(args);
+    if (name === "study_activity_state") return backend.activity(args);
+    return { data: [], error: null };
+  },
   from: () => {
     const query = {
       select: () => query, eq: () => query, in: () => query, order: () => query, limit: () => query,
-      upsert: backend.upsert,
       maybeSingle: async () => ({ data: { display_name: "Student" }, error: null }),
       then: (resolve: (result: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(resolve),
     };
@@ -38,17 +43,22 @@ vi.mock("@/components/StudyRoom", () => ({
 
 import Sessions from "./Sessions";
 
+const timerLease = { userId: "self", timerId: "00000000-0000-4000-8000-000000000001", clockOffsetMs: 0 };
+const freeActivity = { flightActive: false, roomId: null, hasTimer: false, ownsTimer: false };
+
 function StudyStatus() {
   return <output data-testid="character-status">{useStudyStatus("self")}</output>;
 }
 
 beforeEach(() => {
   localStorage.clear();
-  backend.upsert.mockClear();
   backend.save.mockReset();
+  backend.start.mockReset().mockImplementation(async () => ({ data: new Date().toISOString(), error: null }));
+  backend.activity.mockReset().mockResolvedValue({ data: freeActivity, error: null });
   vi.useFakeTimers();
   vi.setSystemTime(1_000_000);
   localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify({
+    ...timerLease,
     subject: "chemistry", started: true, running: true,
     accumulated: 0, startedAt: Date.now() - 20_000,
     pomodoro: true, pomodoroWorkMin: 50, pomodoroRestMin: 10,
@@ -72,7 +82,7 @@ describe("the session's one visible timer", () => {
       expect(screen.queryByRole("timer")).toBeNull();
       expect(screen.getByTestId("character-status")).toHaveTextContent("ready");
       await act(async () => fireEvent.click(screen.getByRole("button", { name: "Chemistry" })));
-      fireEvent.click(screen.getByRole("button", { name: "Start" }));
+      await act(async () => fireEvent.click(screen.getByRole("button", { name: "Start" })));
       expect(screen.getByTestId("character-status")).toHaveTextContent("studying");
       act(() => vi.advanceTimersByTime(2000));
       expect(screen.getByRole("timer")).toHaveTextContent("00:00:02");
@@ -97,7 +107,6 @@ describe("the session's one visible timer", () => {
     expect(screen.queryByText(/إجمالي وقت الدراسة/)).toBeNull();
     expect(screen.getByTestId("private-room-clock").textContent).toBe("2980");
     expect(screen.getByTestId("subject-room-clock").textContent).toBe("2980");
-    expect(backend.upsert).toHaveBeenCalledWith(expect.objectContaining({ elapsed_seconds: 20, is_running: true }), expect.anything());
     fireEvent.click(screen.getByRole("button", { name: "إيقاف مؤقت" }));
     act(() => vi.advanceTimersByTime(10_000));
     expect(mainClock.textContent).toBe("00:49:40");
@@ -119,6 +128,7 @@ describe("the hourly study check-in", () => {
 
   it("keeps a pending check-in across reloads and waits for the next full hour after continuing", async () => {
     localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify({
+      ...timerLease,
       subject: "chemistry", started: true, running: true,
       accumulated: 3598, startedAt: Date.now(), pomodoro: false,
     }));
@@ -158,6 +168,7 @@ describe("the hourly study check-in", () => {
 
   it("gives the student a full hour after a delayed check-in", async () => {
     localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify({
+      ...timerLease,
       subject: "chemistry", started: true, running: true,
       accumulated: 0, startedAt: Date.now(), pomodoro: false, lastCheckInSeconds: 0,
     }));
@@ -188,9 +199,9 @@ describe("the hourly study check-in", () => {
 
 it.each([true, false])("announces the adjusted focus duration only after a successful save (%s)", async saved => {
   localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify({
-    userId: "self", subject: "chemistry", started: true, running: false, accumulated: 200,
+    ...timerLease, subject: "chemistry", started: true, running: false, accumulated: 200,
   }));
-  backend.save.mockResolvedValue(saved ? { data: "saved-session", error: null } : { data: null, error: { message: "Save rejected" } });
+  backend.save.mockResolvedValue(saved ? { data: { id: timerLease.timerId, durationSeconds: 140, points: 0 }, error: null } : { data: null, error: { message: "Save rejected" } });
   const notify = vi.fn();
   window.addEventListener(COMPANION_SESSION_SAVED, notify);
   try {
@@ -202,10 +213,47 @@ it.each([true, false])("announces the adjusted focus duration only after a succe
     fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "1" } });
     fireEvent.click(screen.getByRole("button", { name: "Save adjusted session" }));
     await act(async () => {});
-    expect(backend.save).toHaveBeenCalledWith(expect.objectContaining({ _duration_seconds: 140 }));
+    expect(backend.save).toHaveBeenCalledWith(expect.objectContaining({ _timer_id: timerLease.timerId, _duration_seconds: 140 }));
     if (saved) expect(notify).toHaveBeenCalledWith(expect.objectContaining({ detail: { userId: "self", durationSeconds: 140 } }));
     else expect(notify).not.toHaveBeenCalled();
   } finally {
     window.removeEventListener(COMPANION_SESSION_SAVED, notify);
   }
+});
+
+describe("account-wide study activity", () => {
+  beforeEach(() => { localStorage.removeItem(STUDY_SESSION_STORAGE_KEY); });
+
+  it("keeps the room entry locked while the account is on a flight", async () => {
+    backend.activity.mockResolvedValue({ data: { ...freeActivity, flightActive: true }, error: null });
+    render(<Sessions language="en" onBack={vi.fn()} currentUserId="self" />);
+    await act(async () => {});
+    expect(screen.getByRole("button", { name: /Join study rooms/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Resume your flight/i })).toBeEnabled();
+  });
+
+  it("keeps flight entry locked while joined to a room on another device", async () => {
+    backend.activity.mockResolvedValue({ data: { ...freeActivity, roomId: "other-device-room" }, error: null });
+    render(<Sessions language="en" onBack={vi.fn()} currentUserId="self" />);
+    await act(async () => {});
+    const flight = screen.getByRole("button", { name: /Study while flying/i });
+    expect(flight).toBeDisabled();
+    expect(flight).toHaveTextContent("Leave your study room before starting a flight.");
+  });
+
+  it("leaves the local timer stopped when another device starts just before it", async () => {
+    backend.start.mockImplementation(async () => {
+      backend.activity.mockResolvedValue({ data: { ...freeActivity, hasTimer: true }, error: null });
+      return { data: null, error: { message: "study_timer_active" } };
+    });
+    render(<Sessions language="en" onBack={vi.fn()} currentUserId="self" />);
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("button", { name: /Join study rooms/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Chemistry" }));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Start" })));
+    expect(screen.getByRole("button", { name: "Start" })).toBeDisabled();
+    expect(screen.getByRole("timer")).toHaveTextContent("00:00:00");
+    expect(screen.getByText(/Your timer is active on another device/)).toBeVisible();
+    expect(localStorage.getItem(STUDY_SESSION_STORAGE_KEY)).toBeNull();
+  });
 });

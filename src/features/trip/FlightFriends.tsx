@@ -52,8 +52,8 @@ export function FlightFriends({ journey, repository, studentId, lang, onChanged 
   </section>;
 }
 
-export function FlightInvitations({ repository, lang, onAccepted }: {
-  repository: JourneyRepository; lang: Lang; onAccepted: (id: string) => void | Promise<void>;
+export function FlightInvitations({ repository, lang, blockedReason, onAccepted }: {
+  repository: JourneyRepository; lang: Lang; blockedReason?: string; onAccepted: (id: string) => void | Promise<void>;
 }) {
   const t = FLIGHT_COPY[lang];
   const [invites, setInvites] = useState<FlightInvitation[]>([]);
@@ -70,7 +70,7 @@ export function FlightInvitations({ repository, lang, onAccepted }: {
     return () => { live = false; window.clearInterval(id); window.removeEventListener("focus", check); };
   }, [repository]);
   const respond = async (id: string, accept: boolean) => {
-    if (busy || !repository.respondInvitation) return;
+    if (busy || !repository.respondInvitation || (accept && blockedReason)) return;
     setBusy(id);
     try { await repository.respondInvitation(id, accept); setInvites((rows) => rows.filter((row) => row.flightId !== id)); if (accept) await onAccepted(id); }
     catch (error) { toast.error(flightError(error, lang)); }
@@ -79,10 +79,11 @@ export function FlightInvitations({ repository, lang, onAccepted }: {
   if (!invites.length) return null;
   return <section className="space-y-3 rounded-2xl border-2 border-sky-400/40 bg-sky-50 p-4 text-slate-900" dir={lang === "ar" ? "rtl" : "ltr"} aria-label={t.incoming}>
     <h2 className="flex items-center gap-2 font-black"><UserPlus className="h-5 w-5" />{t.incoming}</h2>
+    {blockedReason && <p role="status" className="text-sm text-slate-700">{blockedReason}</p>}
     {invites.map((invite) => <article key={invite.flightId} className="rounded-xl border bg-white p-3">
       <p className="text-sm font-bold">{invite.hostName} {t.invited} {lang === "ar" ? invite.cityAr ?? invite.city : invite.city}</p>
       <div className="mt-3 flex flex-wrap gap-2">
-        <button disabled={busy !== null} onClick={() => void respond(invite.flightId, true)} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-sky-800 px-4 text-sm font-bold text-white disabled:opacity-50">{busy === invite.flightId ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}{t.join}</button>
+        <button disabled={busy !== null || !!blockedReason} onClick={() => void respond(invite.flightId, true)} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-sky-800 px-4 text-sm font-bold text-white disabled:opacity-50">{busy === invite.flightId ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}{t.join}</button>
         <button disabled={busy !== null} onClick={() => void respond(invite.flightId, false)} className="min-h-10 rounded-lg border px-4 text-sm font-bold disabled:opacity-50">{t.decline}</button>
       </div>
     </article>)}

@@ -5,7 +5,8 @@ import { STUDY_SESSION_STORAGE_KEY } from "./studyTimerDisplay";
 const now = 1700000000000;
 const read = () => JSON.parse(localStorage.getItem(STUDY_SESSION_STORAGE_KEY)!);
 const save = (overrides: object = {}) => localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify({
-  userId: "student", subject: "physics", started: true, running: true,
+  userId: "student", timerId: "00000000-0000-4000-8000-000000000001", clockOffsetMs: 0,
+  subject: "physics", started: true, running: true,
   startedAt: now - 12000, accumulated: 0, phase: "work", focusPeriods: [], lastCheckInSeconds: 0, ...overrides,
 }));
 
@@ -28,6 +29,8 @@ it("rejects other users and does not bypass check-ins or breaks", () => {
   expect(controlFloatingTimer("student","resume",now)).toBe(false);
   save({ phase:"rest", pomodoro:true, running:false, startedAt:null });
   expect(controlFloatingTimer("student","resume",now)).toBe(false);
+  save({ timerId: undefined });
+  expect(controlFloatingTimer("student","pause",now)).toBe(false);
 });
 
 it("delegates to the mounted Sessions controller instead of overwriting its timer", () => {
