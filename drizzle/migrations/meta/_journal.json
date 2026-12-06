@@ -806,6 +806,13 @@
       "when": 1796551860000,
       "tag": "0114_galaxy_all_users",
       "breakpoints": true
+    },
+    {
+      "idx": 115,
+      "version": "7",
+      "when": 1796552351466,
+      "tag": "0115_apply_pending_galaxy_updates",
+      "breakpoints": true
     }
   ]
 }
