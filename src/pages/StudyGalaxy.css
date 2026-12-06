@@ -42,6 +42,11 @@
 
 .galaxy-viewport { position: absolute; inset: 0; }
 
+.galaxy-character-sprite {
+  display: grid;
+  transform: translateY(-48%);
+}
+
 .galaxy-preview-orb {
   width: clamp(8rem, 38vw, 13rem);
   aspect-ratio: 1;

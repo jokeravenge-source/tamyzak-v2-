@@ -1,12 +1,15 @@
-import { Flower2, Route, Lamp, TreePine, Building2, Grid2X2 } from "lucide-react";
+import { Building2, Droplets, Flower2, Lamp, Route, TreePine } from "lucide-react";
 import type { GalaxyItem } from "./catalog";
+
+export const DECOR_SCALE = 4;
+
 export const DECOR = {
-  garden: {ar:"حديقة",en:"Garden",price:150,icon:Flower2,color:"#4ade80"},
-  road: {ar:"طريق",en:"Road",price:60,icon:Route,color:"#94a3b8"},
-  lamp: {ar:"مصباح",en:"Lamp",price:90,icon:Lamp,color:"#facc15"},
-  tree: {ar:"شجرة",en:"Tree",price:75,icon:TreePine,color:"#34d399"},
-  tower: {ar:"برج فضائي",en:"Space tower",price:250,icon:Building2,color:"#a78bfa"},
-  plaza: {ar:"ساحة",en:"Plaza",price:200,icon:Grid2X2,color:"#60a5fa"},
+  garden: { ar: "حديقة مدرّجة", en: "Terraced garden", price: 150, icon: Flower2, color: "#b6e68a", height: .22, radius: .60 },
+  road: { ar: "ممرّ حجري", en: "Stone path", price: 60, icon: Route, color: "#d4c7ac", height: .07, radius: 0 },
+  lamp: { ar: "فانوس نحاسي", en: "Copper lantern", price: 90, icon: Lamp, color: "#ffd38b", height: .43, radius: .32 },
+  tree: { ar: "شجرة مكعّبة", en: "Voxel tree", price: 75, icon: TreePine, color: "#82d7a9", height: .54, radius: .36 },
+  tower: { ar: "برج الإشارة", en: "Signal tower", price: 250, icon: Building2, color: "#cbb5f0", height: .62, radius: .56 },
+  plaza: { ar: "ساحة النافورة", en: "Fountain plaza", price: 200, icon: Droplets, color: "#83d8f4", height: .32, radius: .46 },
 } as const;
 export type DecorItem = keyof typeof DECOR;
 export type DecorPiece = {item: DecorItem; rotation:number};

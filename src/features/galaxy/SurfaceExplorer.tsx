@@ -1,10 +1,11 @@
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef, type RefObject } from "react";
+import { Html } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { MathUtils, PerspectiveCamera, Vector3, type Group } from "three";
+import { CharacterAvatar } from "@/components/CharacterAvatar";
 import type { ProfileCharacter } from "@/lib/profileCharacter";
 import { GALAXY_PLOTS, itemAtPlot, type GalaxyPlacements, type GalaxyPosition } from "./catalog";
 import { groundHeight } from "./islandLayout";
-import { VoxelBlocks, type Voxel } from "./VoxelStructures";
 
 export function SurfaceExplorer({ location, heading, pitch, placements, reduceMotion }: {
   location: GalaxyPosition;
@@ -57,68 +58,44 @@ export function SurfaceExplorer({ location, heading, pitch, placements, reduceMo
   return null;
 }
 
-export function VoxelExplorer({ location, heading, profile, reduceMotion }: {
+export function PlanetAvatar({ location, profile, reduceMotion, occluders }: {
   location: GalaxyPosition;
-  heading: number;
   profile: ProfileCharacter | null;
   reduceMotion: boolean;
+  occluders: RefObject<Group>[];
 }) {
   const body = useRef<Group>(null);
-  const left = useRef<Group>(null);
-  const right = useRef<Group>(null);
-  const leftArm = useRef<Group>(null);
-  const rightArm = useRef<Group>(null);
+  const sprite = useRef<Group>(null);
   const phase = useRef(0);
   const target = useMemo(() => new Vector3(location.x, groundHeight(location), location.z), [location]);
-  const targetPosition = useRef(target.clone());
-  const { upper, leg, arm } = useMemo(() => {
-    const skin = profile?.traits?.skin ?? "#d4a17e";
-    const hair = profile?.traits?.hairColor ?? "#332329";
-    const shirt = profile?.traits?.shirt ?? "#35495a";
-    const upper: Voxel[] = [
-      [0, 1.12, 0, .72, .60, .40, shirt],
-      [0, .88, 0, .75, .09, .44, "#354157"],
-      [0, 1.75, -.04, .69, .63, .58, skin],
-      [0, 2.06, .015, .76, .25, .68, hair],
-      [-.26, 1.97, -.253, .20, .24, .21, hair], [.26, 1.96, -.225, .19, .22, .21, hair],
-      [0, 1.43, .29, .54, .63, .27, "#28878c"], [0, 1.42, .43, .36, .45, .045, "#48a4a4"],
-      [0, 1.57, .46, .16, .09, .022, "#b9e0c5"], [0, 1.07, .42, .42, .12, .09, "#244e64"],
-      [-.15, 1.768, -.34, .075, .098, .024, "#262833"], [.15, 1.768, -.34, .075, .098, .024, "#262833"],
-    ];
-    if (profile?.gender === "female") upper.push([0, 1.7, .231, .70, .55, .22, hair]);
-    if (!profile || profile.traits?.accessory === "glasses") {
-      upper.push([-.15, 1.773, -.348, .24, .053, .029, "#393644"],
-        [.15, 1.773, -.348, .24, .053, .029, "#393644"], [0, 1.772, -.356, .09, .035, .02, "#393644"]);
-    }
-    const leg: Voxel[] = [[0, -.28, 0, .268, .52, .28, "#29394d"], [0, -.56, -.042, .29, .17, .39, "#594650"],
-      [0, -.626, -.059, .30, .058, .405, "#a39d98"]];
-    const arm: Voxel[] = [[0, -.168, 0, .226, .33, .29, shirt], [0, -.378, 0, .185, .14, .23, skin]];
-    return { upper, leg, arm };
-  }, [profile]);
+  const initialPosition = useRef(target.clone());
+  const { size } = useThree();
+  const avatarSize = 144;
+  const avatarHeight = 2.2;
   useFrame(({ invalidate }, delta) => {
-    if (!body.current) return;
+    if (!body.current || !sprite.current) return;
     const ground = body.current.position;
-    const moving = ground.distanceToSquared(target) > .004;
+    const distance = ground.distanceToSquared(target);
+    const moving = !reduceMotion && distance > .004 && distance <= 24;
     const blend = reduceMotion ? 1 : 1 - Math.exp(-MathUtils.clamp(delta, .013, .06) * 15);
-    if (ground.distanceToSquared(target) > 24) ground.copy(target);
-    else ground.lerp(target, blend);
-    const yaw = -heading;
-    body.current.rotation.y += Math.atan2(Math.sin(yaw - body.current.rotation.y), Math.cos(yaw - body.current.rotation.y)) * blend;
-    phase.current = moving && !reduceMotion ? phase.current + Math.min(delta, .06) * 18 : 0;
-    const swing = Math.sin(phase.current) * .49;
-    if (left.current) left.current.rotation.x = swing;
-    if (right.current) right.current.rotation.x = -swing;
-    if (leftArm.current) leftArm.current.rotation.x = -.75 * swing;
-    if (rightArm.current) rightArm.current.rotation.x = .75 * swing;
+    if (moving) ground.lerp(target, blend);
+    else ground.copy(target);
+    phase.current = moving ? phase.current + Math.min(delta, .06) * 16 : 0;
+    sprite.current.position.y = .085 + Math.abs(Math.sin(phase.current)) * .11;
     if (moving) invalidate();
-  });
-  return <group ref={body} position={targetPosition.current}>
-    <group scale={.77}>
-      <VoxelBlocks blocks={upper} />
-      <group ref={left} position={[-.193, .647, 0]}><VoxelBlocks blocks={leg} /></group>
-      <group ref={right} position={[.193, .647, 0]}><VoxelBlocks blocks={leg} /></group>
-      <group ref={leftArm} position={[-.466, 1.388, 0]}><VoxelBlocks blocks={arm} /></group>
-      <group ref={rightArm} position={[.466, 1.388, 0]}><VoxelBlocks blocks={arm} /></group>
+  }, -1);
+  return <group ref={body} position={initialPosition.current}>
+    <mesh position={[0, .025, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[1, .64, 1]}>
+      <circleGeometry args={[.55, 16]} />
+      <meshBasicMaterial color="#0b1628" transparent opacity={.36} depthWrite={false} />
+    </mesh>
+    <group ref={sprite} position={[0, .085, 0]}>
+      <Html center occlude={occluders} distanceFactor={size.height * avatarHeight / avatarSize} zIndexRange={[3, 0]}
+        style={{ top: 0, left: 0, pointerEvents: "none" }}>
+        <div className="galaxy-character-sprite" aria-hidden="true">
+          <CharacterAvatar gender={profile?.gender} traits={profile?.traits} size={avatarSize} />
+        </div>
+      </Html>
     </group>
   </group>;
 }

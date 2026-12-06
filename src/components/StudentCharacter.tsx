@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { BookOpen, Check, Coffee, Heart, Loader2, Pause, Sparkles, Clock3, Brain, MessageCircle, CalendarCheck, ChartNoAxesColumnIncreasing, Shirt, X, Bell, BellOff, RotateCcw } from "lucide-react";
 import { CharacterAvatar, FEMALE_VARIANTS, MALE_VARIANTS, SKIN_COLORS, getAvatarStyle, type Gender, type CharacterVariant } from "./CharacterAvatar";
 import type { AppLanguage } from "./LanguageGate";
@@ -12,7 +12,8 @@ import { getQuickStudyChapters } from "@/lib/quickStudySources";
 import { Button } from "./ui/button";
 import { useStudyStatus } from "@/hooks/useStudyStatus";
 import { getCharacterPenGrip, getCharacterSighPosition } from "@/lib/characterAccessoryFit";
-import { PROFILE_CHARACTER_CHANGED, loadProfileCharacter, saveInitialProfileCharacter, type ProfileCharacter } from "@/lib/profileCharacter";
+import { saveInitialProfileCharacter, type ProfileCharacter } from "@/lib/profileCharacter";
+import { profileCharacterKey, useProfileCharacter } from "@/hooks/useProfileCharacter";
 import { cn } from "@/lib/utils";
 import { useStudentCharacterShown } from "@/lib/studentCharacterVisibility";
 import { STUDY_SESSION_STORAGE_KEY, timerDisplayFromPersistedSession, formatStudyTimer } from "@/lib/studyTimerDisplay";
@@ -367,8 +368,8 @@ export default function StudentCharacter({ userId, language, visible, onNeedHelp
   const shown = useStudentCharacterShown(userId);
   const usage=usePartnerUsage(userId);
   const queryClient = useQueryClient();
-  const queryKey = ["profile-character", userId];
-  const profile = useQuery({ queryKey, queryFn: () => loadProfileCharacter(userId) });
+  const queryKey = profileCharacterKey(userId);
+  const profile = useProfileCharacter(userId);
   const [skipped, setSkipped] = useState(false);
   const [gender, setGender] = useState<Gender>("male");
   const [variant, setVariant] = useState<CharacterVariant | null>(null);
@@ -378,14 +379,6 @@ export default function StudentCharacter({ userId, language, visible, onNeedHelp
     onMutate: () => queryClient.cancelQueries({ queryKey }),
     onSuccess: character => queryClient.setQueryData(queryKey, character),
   });
-
-  useEffect(() => {
-    const refresh = (event: Event) => {
-      if ((event as CustomEvent<string>).detail === userId) void queryClient.invalidateQueries({ queryKey: ["profile-character", userId] });
-    };
-    window.addEventListener(PROFILE_CHARACTER_CHANGED, refresh);
-    return () => window.removeEventListener(PROFILE_CHARACTER_CHANGED, refresh);
-  }, [queryClient, userId]);
 
   if (!visible) return null;
   if (profile.data) return <>

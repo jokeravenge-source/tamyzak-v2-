@@ -1,15 +1,14 @@
 import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Construction, Footprints, Orbit, Maximize, X, Volume2, VolumeX, Info, MapPin, ShoppingCart, Timer } from "lucide-react";
 import { useReducedMotion } from "framer-motion";
 import type { AppLanguage } from "@/components/LanguageGate";
-import { loadProfileCharacter } from "@/lib/profileCharacter";
+import { useProfileCharacter } from "@/hooks/useProfileCharacter";
 import { GALAXY_BIOMES, GALAXY_PLOTS, GALAXY_ITEMS, GALAXY_SURVIVAL, itemAtPlot, type GalaxyItem, type GalaxyPlanet, type GalaxyPlot, type GalaxyPosition } from "./catalog";
 import { ColonyDashboard } from "./ColonyDashboard";
 import { GalaxyMiniMap, GalaxyPlayerHud } from "./GalaxyPlayerHud";
 import { landingAt, riverCenter, walkOnIsland } from "./islandLayout";
 import type { ColonyResources } from "./survival";
-import { DECOR_SLOTS, type DecorMap } from "./shop";
+import { DECOR, DECOR_SLOTS, type DecorItem, type DecorMap } from "./shop";
 
 const PlanetScene = lazy(() => import("./PlanetScene"));
 const DIRECTIONS = [
@@ -78,7 +77,7 @@ function riverAudio(context: AudioContext) {
 }
 
 type Panel = "build" | "guide" | "shop";
-export function PlanetExplorer({ world, account, language, caption, selectedPlot = null, previewItem, onPlot, className, resources, decor, selectedDecorSlot, onDecorSlot, shopPanel, buildPanel, onStudy }: {
+export function PlanetExplorer({ world, account, language, caption, selectedPlot = null, previewItem, onPlot, className, resources, decor, selectedDecorSlot, previewDecor, onDecorSlot, shopPanel, buildPanel, onStudy }: {
   world: GalaxyPlanet;
   account: string;
   language: AppLanguage;
@@ -90,8 +89,9 @@ export function PlanetExplorer({ world, account, language, caption, selectedPlot
   resources?: ColonyResources;
   decor?: DecorMap;
   selectedDecorSlot?: number | null;
+  previewDecor?: DecorItem | null;
   onDecorSlot?: (slot: number) => void;
-  shopPanel?: ReactNode;
+  shopPanel?: (onViewPreview: () => void) => ReactNode;
   buildPanel?: ReactNode;
   onStudy?: () => void;
 }) {
@@ -117,12 +117,13 @@ export function PlanetExplorer({ world, account, language, caption, selectedPlot
   const lastStep = useRef(-Infinity);
   const lastSound = useRef(-Infinity);
   const previousLocation = useRef<GalaxyPosition | null>(null);
-  const profile = useQuery({ queryKey: ["galaxy-player-avatar", account], queryFn: () => loadProfileCharacter(account), enabled: !!account, staleTime: 30000, retry: false });
+  const profile = useProfileCharacter(account);
   const obstacles = useMemo(() => [
     ...GALAXY_PLOTS.filter(site => itemAtPlot(world.placements, site.id)),
     ...DECOR_SLOTS.flatMap(site => {
       const item = decor?.[site.id]?.item;
-      return item === "tree" || item === "tower" || item === "lamp" ? [{ ...site, radius: .52 }] : [];
+      const radius = item ? DECOR[item].radius : 0;
+      return radius ? [{ ...site, radius }] : [];
     }),
   ], [world.placements, decor]);
 
@@ -265,11 +266,12 @@ export function PlanetExplorer({ world, account, language, caption, selectedPlot
     stopWalking();
     setPanel(current => current === name ? null : name);
   };
-  const choosePlot = onPlot && !walking ? (id: GalaxyPlot) => {
+  const choosePlot = onPlot && !walking && panel !== "shop" ? (id: GalaxyPlot) => {
     onPlot(id);
     if (!itemAtPlot(world.placements, id)) setPanel("build");
   } : undefined;
   const chooseDecor = onDecorSlot && !walking && panel === "shop" ? onDecorSlot : undefined;
+  const highlightedDecor = !walking && (panel === "shop" || (!panel && previewDecor)) ? selectedDecorSlot ?? null : null;
 
   const fallback = <PlanetPlaceholder world={world} label={t.fallback} />;
   const mapLocation = location ?? landingAt(world.placements.beacon);
@@ -295,10 +297,10 @@ export function PlanetExplorer({ world, account, language, caption, selectedPlot
       onLostPointerCapture={() => { drag.current = null; }} className="galaxy-viewport focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-sky-300">
       <SceneBoundary fallback={fallback}>
         <Suspense fallback={<PlanetPlaceholder world={world} />}>
-          <PlanetScene world={world} language={language} resources={resources} decor={decor} selectedDecorSlot={panel === "shop" ? selectedDecorSlot : null}
+          <PlanetScene world={world} language={language} resources={resources} decor={decor} selectedDecorSlot={highlightedDecor} previewDecor={previewDecor}
             onDecorSlot={chooseDecor} location={location} avatar={profile.data ?? null} heading={heading} pitch={pitch}
             reduceMotion={reduceMotion} animate={expanded && !reduceMotion} previewItem={previewItem}
-            selectedPlot={selectedPlot} onPlot={choosePlot} fallback={fallback} />
+            selectedPlot={highlightedDecor === null ? selectedPlot : null} onPlot={choosePlot} fallback={fallback} />
         </Suspense>
       </SceneBoundary>
     </div>
@@ -325,10 +327,11 @@ export function PlanetExplorer({ world, account, language, caption, selectedPlot
       </div>
     </header>
 
-    <GalaxyMiniMap world={world} language={language} resources={resources} decor={decor} location={mapLocation} heading={walking ? heading : -.5} selectedPlot={selectedPlot} />
+    <GalaxyMiniMap world={world} language={language} resources={resources} decor={decor} location={mapLocation} heading={walking ? heading : -.5}
+      selectedPlot={highlightedDecor === null ? selectedPlot : null} selectedDecorSlot={highlightedDecor} />
     {panel && <aside className="galaxy-game-panel" aria-label={t[panel]}>
       {panel === "build" && buildPanel}
-      {panel === "shop" && shopPanel}
+      {panel === "shop" && shopPanel?.(() => setPanel(null))}
       {panel === "guide" && <>
         <h3 className="mb-2 text-sm font-black">{t.guide}</h3>
         {resources && <div className="mb-3"><ColonyDashboard state={resources} placements={world.placements} language={language} compact /></div>}

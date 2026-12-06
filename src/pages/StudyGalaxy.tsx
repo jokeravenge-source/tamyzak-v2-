@@ -13,7 +13,7 @@ import { getGalaxyStudySessions } from "@/features/galaxy/missionRepository";
 import { GalaxyMissions } from "@/features/galaxy/GalaxyMissions";
 import { GalaxyShop } from "@/features/galaxy/GalaxyShop";
 import { galaxyShop } from "@/features/galaxy/shopRepository";
-import type { ShopAction } from "@/features/galaxy/shop";
+import type { DecorItem, ShopAction } from "@/features/galaxy/shop";
 import { useGalaxyAdmin } from "@/features/galaxy/useGalaxyAdmin";
 import "./StudyGalaxy.css";
 
@@ -94,7 +94,18 @@ function WorldBuilder({ account, language, onStudy, onTravel, onCommunicate }: S
   const shopKey = ["galaxy-shop", account] as const;
   const shopQuery = useQuery({ queryKey: shopKey, queryFn: () => galaxyShop(account), enabled: !!worldQuery.data, retry: false });
   const [decorSlot, setDecorSlot] = useState<number | null>(null);
-  const shopMutation = useMutation({ mutationFn: (action: ShopAction) => galaxyShop(account, action), onSuccess: state => { queryClient.setQueryData(shopKey, state); void queryClient.invalidateQueries({queryKey:key}); }, onError: () => { void queryClient.invalidateQueries({queryKey:shopKey}); } });
+  const [previewDecor, setPreviewDecor] = useState<DecorItem | null>(null);
+  const shopMutation = useMutation({
+    mutationFn: (action: ShopAction) => galaxyShop(account, action),
+    onMutate: () => queryClient.cancelQueries({ queryKey: shopKey }),
+    onSuccess: (state, action) => {
+      queryClient.setQueryData(shopKey, state);
+      if (action.action === "decorate") setPreviewDecor(null);
+      if (action.action === "move") setDecorSlot(action.target ?? null);
+      void queryClient.invalidateQueries({ queryKey: key });
+    },
+    onError: () => { void queryClient.invalidateQueries({ queryKey: shopKey }); },
+  });
   const world = worldQuery.data;
   if (!world) return <div className="grid min-h-72 place-content-center gap-3 rounded-[1.6rem] border border-border bg-card p-5 text-center">
     {worldQuery.isPending
@@ -127,15 +138,29 @@ function WorldBuilder({ account, language, onStudy, onTravel, onCommunicate }: S
   const chooseSite = (plot: GalaxyPlot) => {
     if (!save.isPending) {
       save.reset();
+      setPreviewDecor(null);
       setSelectedPlot(plot);
     }
   };
   const chooseItem = (item: GalaxyItem) => {
     save.reset();
+    setPreviewDecor(null);
     setSelectedItem(item);
     const placed = world.placements[item];
     setSelectedPlot(current => placed ?? (current && !itemAtPlot(world.placements, current) ? current
       : item === "beacon" && !itemAtPlot(world.placements, 7) ? 7 : null));
+  };
+  const chooseDecorSite = (slot: number) => {
+    if (shopMutation.isPending) return;
+    shopMutation.reset();
+    setDecorSlot(slot);
+    if (shopQuery.data?.decor[slot]) setPreviewDecor(null);
+  };
+  const chooseDecoration = (item: DecorItem | null) => {
+    if (shopMutation.isPending) return;
+    shopMutation.reset();
+    setPreviewDecor(item);
+    if (item) setSelectedPlot(null);
   };
 
   const sitePicker = <>
@@ -184,11 +209,25 @@ function WorldBuilder({ account, language, onStudy, onTravel, onCommunicate }: S
     {sitePicker}
   </>;
 
-  const shopPanel = <>{shopQuery.data ? <GalaxyShop state={shopQuery.data} world={world} language={language} busy={shopMutation.isPending} onAction={action=>shopMutation.mutate(action)} selectedSlot={decorSlot} onSelectSlot={setDecorSlot}/> : <p className="rounded-xl border border-border p-3 text-xs text-muted-foreground">{shopQuery.isError ? (language==="ar"?"متجر المجرة يحتاج تفعيل تحديث قاعدة البيانات أو إعادة المحاولة.":"Galaxy shop requires the database update or a retry.") : (language==="ar"?"تحميل المتجر…":"Loading shop…")}{shopQuery.isError&&<button type="button" className="mt-2 block font-bold text-primary" onClick={()=>void shopQuery.refetch()}>{t.retry}</button>}</p>}{shopMutation.isError&&<p role="alert" className="mt-2 text-xs font-bold text-destructive">{shopMutation.error.message.includes("insufficient")?(language==="ar"?"رصيد المجرة غير كافٍ.":"Not enough galaxy credits."):(language==="ar"?"تعذر تنفيذ العملية. حدّث المتجر وحاول مجدداً.":"Action failed. Refresh and retry.")}</p>}</>;
+  const shopPanel = (onViewPreview?: () => void) => <>
+    {shopQuery.data ? <GalaxyShop state={shopQuery.data} world={world} language={language} busy={shopMutation.isPending}
+      onAction={action => shopMutation.mutate(action)} selectedSlot={decorSlot} onSelectSlot={chooseDecorSite}
+      previewDecor={previewDecor} onPreviewDecor={chooseDecoration} onViewPreview={onViewPreview} />
+    : <p className="rounded-xl border border-border p-3 text-xs text-muted-foreground">
+      {shopQuery.isError ? language === "ar" ? "متجر المجرة يحتاج تفعيل تحديث قاعدة البيانات أو إعادة المحاولة." : "Galaxy shop requires the database update or a retry."
+        : language === "ar" ? "تحميل المتجر…" : "Loading shop…"}
+      {shopQuery.isError && <button type="button" className="mt-2 block min-h-11 font-bold text-primary" onClick={() => void shopQuery.refetch()}>{t.retry}</button>}
+    </p>}
+    {shopMutation.isError && <p role="alert" className="mt-2 text-xs font-bold text-destructive">
+      {shopMutation.error.message.includes("insufficient") ? language === "ar" ? "رصيد المجرة غير كافٍ." : "Not enough galaxy credits."
+        : language === "ar" ? "تعذر تنفيذ العملية. حدّث المتجر وحاول مجدداً." : "Action failed. Refresh and retry."}
+    </p>}
+  </>;
   return <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(18rem,1fr)] lg:gap-5">
     <PlanetExplorer world={world} account={account} language={language} caption={t.world}
       selectedPlot={selectedPlot} onPlot={chooseSite} className="lg:col-span-2"
-      resources={resources} decor={shopQuery.data?.decor} selectedDecorSlot={decorSlot} onDecorSlot={shopQuery.data ? setDecorSlot : undefined} shopPanel={shopPanel}
+      resources={resources} decor={shopQuery.data?.decor} selectedDecorSlot={decorSlot} previewDecor={previewDecor}
+      onDecorSlot={shopQuery.data ? chooseDecorSite : undefined} shopPanel={shopPanel}
       previewItem={selectedItem && selectedPlot && !occupying ? selectedItem : undefined} buildPanel={buildPanel} onStudy={onStudy} />
 
     <aside className="min-w-0 rounded-[1.6rem] border border-border bg-card p-4 shadow-sm sm:p-5 lg:col-start-2 lg:row-span-2 lg:row-start-2" aria-labelledby="galaxy-collection">
@@ -196,7 +235,7 @@ function WorldBuilder({ account, language, onStudy, onTravel, onCommunicate }: S
         <h2 id="galaxy-collection" className="flex items-center gap-2 text-lg font-black"><PackageOpen aria-hidden="true" className="size-5 text-primary" />{t.collection}</h2>
         <span className="min-w-0 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary"><bdi>{number.format(collected)} / {number.format(world.items.length)}</bdi> {t.earned}</span>
       </div>
-      <div className="mt-3">{shopPanel}</div>
+      <div className="mt-3">{shopPanel()}</div>
       <div className="mt-3"><ColonyDashboard state={resources} placements={world.placements} language={language} onTravel={onTravel} onCommunicate={onCommunicate} onSurvey={() => setShowSurvey(value => !value)} /></div>
       <div className="mt-3">{progress ? <GalaxyMissions progress={progress} language={language} placements={world.placements} onStudy={onStudy}/> : <div className="rounded-xl border border-border p-3 text-xs text-muted-foreground">{missionsQuery.isError ? (language === "ar" ? "تعذر تحميل مهمات الدراسة." : "Could not load study missions.") : (language === "ar" ? "جاري تحميل مهمات الدراسة…" : "Loading study missions…")}{missionsQuery.isError && <button type="button" className="mt-2 block font-bold text-primary" onClick={() => void missionsQuery.refetch()}>{t.retry}</button>}</div>}</div>
       {showSurvey && resources.active.telescope && <section className="mt-3 rounded-xl border border-sky-500/40 bg-background p-3"><h3 className="text-sm font-black">{language === "ar" ? "نتائج مسح المواقع" : "Site survey results"}</h3><p className="mt-1 text-xs text-muted-foreground">{language === "ar" ? "اختار موقعاً من نتائج المسح لتحديده على الكوكب." : "Select a surveyed site to highlight it on the planet."}</p><div className="mt-2 grid grid-cols-2 gap-2">{GALAXY_PLOTS.map(plot => {const id = itemAtPlot(world.placements, plot.id); return <button type="button" key={plot.id} onClick={() => chooseSite(plot.id)} className="min-h-11 rounded-lg border border-border p-2 text-start text-xs hover:bg-secondary"><bdi>{plot.id}</bdi> · {id ? GALAXY_ITEMS[id][language] : language === "ar" ? "متاح" : "Available"}<span className="mt-1 block text-[10px] text-muted-foreground" dir="ltr">X {plot.x} · Z {plot.z}</span></button>;})}</div></section>}

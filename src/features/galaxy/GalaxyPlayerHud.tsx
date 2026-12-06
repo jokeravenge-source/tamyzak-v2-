@@ -35,7 +35,7 @@ export function GalaxyPlayerHud({ account, profile, title, language, walking }: 
   </div>;
 }
 
-export function GalaxyMiniMap({ world, language, resources, decor, location, heading, selectedPlot }: {
+export function GalaxyMiniMap({ world, language, resources, decor, location, heading, selectedPlot, selectedDecorSlot }: {
   world: GalaxyPlanet;
   language: AppLanguage;
   resources?: ColonyResources;
@@ -43,6 +43,7 @@ export function GalaxyMiniMap({ world, language, resources, decor, location, hea
   location: GalaxyPosition;
   heading: number;
   selectedPlot: GalaxyPlot | null;
+  selectedDecorSlot: number | null;
 }) {
   const ar = language === "ar";
   const biome = GALAXY_BIOMES[world.biome];
@@ -54,9 +55,12 @@ export function GalaxyMiniMap({ world, language, resources, decor, location, hea
       <path d={ISLAND_MAP.roads} fill="#b9aa92" opacity=".74" />
       {DECOR_SLOTS.map(({ id, x, z }) => {
         const piece = decor?.[id];
-        return piece ? <circle key={id} cx={x} cy={z} r=".83" fill="#c8aaff" stroke="#102138" strokeWidth=".27">
-          <title>{DECOR[piece.item][language]}</title>
-        </circle> : null;
+        const selected = id === selectedDecorSlot;
+        if (!piece && !selected) return null;
+        return <circle key={id} cx={x} cy={z} r={selected ? "1.24" : ".83"}
+          fill={piece ? DECOR[piece.item].color : "none"} stroke={selected ? "#ffcb78" : "#102138"} strokeWidth={selected ? ".45" : ".27"}>
+          <title>{piece ? DECOR[piece.item][language] : ar ? "موقع الزينة المحدد" : "Selected decoration site"}</title>
+        </circle>;
       })}
       {GALAXY_PLOTS.map(({ id, x, z }) => {
         const item = itemAtPlot(world.placements, id);

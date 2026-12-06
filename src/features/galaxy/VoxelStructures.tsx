@@ -2,7 +2,6 @@ import { useLayoutEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Color, DoubleSide, Object3D, type Group, type InstancedMesh } from "three";
 import type { GalaxyItem } from "./catalog";
-import type { DecorPiece } from "./shop";
 
 export type Voxel = [x: number, y: number, z: number, width: number, height: number, depth: number, color: string];
 
@@ -36,10 +35,9 @@ export function VoxelBlocks({ blocks, preview = false, emission, shadows = true 
       depthWrite={!preview} emissive={emission ?? "#000000"} emissiveIntensity={emission ? .84 : 0} />
   </instancedMesh>;
 }
-
 const stone = "#737b8c", dark = "#303b50", slate = "#535d75", copper = "#b46c46";
 const wall = "#b1a49a", trim = "#e2cabb", amber = "#ffbe71", blue = "#3f70bd", mint = "#66d6e5";
-const purple = "#6e5895", green = "#578749";
+const purple = "#6e5895";
 const door: Voxel[] = [[0, .111, .192, .093, .19, .035, dark], [0, .106, .214, .063, .146, .016, copper]];
 const footing: Voxel[] = [[0, .029, 0, .46, .058, .43, stone], [0, .065, 0, .405, .024, .38, dark]];
 
@@ -174,17 +172,4 @@ export function VoxelBuilding({ item, powered, preview = false, animate = false 
       </mesh>
     </group>}
   </>;
-}
-
-const decor: Record<DecorPiece["item"], Voxel[]> = {
-  tree: [[0, .10, 0, .046, .19, .046, "#795538"], [0, .23, 0, .19, .14, .19, green], [0, .32, 0, .13, .09, .13, "#88bf58"]],
-  garden: [[0, .04, 0, .42, .06, .42, "#6b9e51"], ...[-.12, .12].flatMap(x => [-.12, .12].map((z): Voxel => [x, .09, z, .09, .05, .09, "#e7a4b9"]))],
-  road: [[0, .035, 0, .23, .05, .44, "#6b707e"], ...[-.13, 0, .13].map((z): Voxel => [0, .064, z, .025, .008, .07, "#e6d9a0"])],
-  lamp: [[0, .06, 0, .08, .08, .08, dark], [0, .18, 0, .035, .18, .035, wall], [0, .29, 0, .075, .065, .075, amber]],
-  tower: [[0, .19, 0, .20, .32, .20, wall], [0, .38, 0, .24, .065, .24, blue], [0, .44, 0, .14, .06, .14, mint]],
-  plaza: [[0, .035, 0, .43, .05, .43, stone], [0, .09, 0, .19, .07, .19, dark], [0, .16, 0, .1, .1, .1, mint]],
-};
-
-export function VoxelDecoration({ piece }: { piece: DecorPiece }) {
-  return <group rotation={[0, piece.rotation * Math.PI / 2, 0]}><VoxelBlocks blocks={decor[piece.item]} /></group>;
 }
