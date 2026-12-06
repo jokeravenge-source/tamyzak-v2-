@@ -4856,6 +4856,28 @@ export type Database = {
           },
         ]
       }
+      study_timer_leases: {
+        Row: {
+          expires_at: string
+          started_at: string
+          timer_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          expires_at: string
+          started_at: string
+          timer_id: string
+          user_id: string
+        }
+        Update: {
+          expires_at?: string
+          started_at?: string
+          timer_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       subject_file_text: {
         Row: {
           chapter: string
@@ -5706,6 +5728,10 @@ export type Database = {
         }
         Returns: Json
       }
+      assert_study_account_grounded: {
+        Args: { _user_id: string }
+        Returns: undefined
+      }
       award_points: {
         Args: { _action_type: string; _metadata?: Json }
         Returns: Json
@@ -5833,6 +5859,16 @@ export type Database = {
         }
         Returns: string
       }
+      create_joined_study_room: {
+        Args: {
+          _code: string
+          _display_name: string
+          _is_public: boolean
+          _name: string
+          _subject: string
+        }
+        Returns: Json
+      }
       create_literature_codes: {
         Args: {
           code_label?: string
@@ -5875,6 +5911,7 @@ export type Database = {
         }
         Returns: string
       }
+      discard_study_timer: { Args: { _timer_id: string }; Returns: undefined }
       dismiss_study_room_encouragements: {
         Args: { _room: string; _through: string }
         Returns: undefined
@@ -5888,6 +5925,17 @@ export type Database = {
         Returns: undefined
       }
       feature_usage_today: { Args: { _feature: string }; Returns: number }
+      finish_study_timer: {
+        Args: {
+          _duration_seconds: number
+          _mission: string
+          _mission_completed: boolean
+          _periods: unknown
+          _subject: string
+          _timer_id: string
+        }
+        Returns: Json
+      }
       french_flashcard_access: {
         Args: Record<PropertyKey, never>
         Returns: Json
@@ -5981,6 +6029,16 @@ export type Database = {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
           _user_id: string
+        }
+        Returns: boolean
+      }
+      heartbeat_study_timer: {
+        Args: {
+          _elapsed_seconds: number
+          _is_running: boolean
+          _mission: string
+          _subject: string
+          _timer_id: string
         }
         Returns: boolean
       }
@@ -6310,6 +6368,10 @@ export type Database = {
       }
       start_nadawi_admin_test: { Args: { _restart?: boolean }; Returns: Json }
       start_nadawi_contest: { Args: Record<PropertyKey, never>; Returns: Json }
+      start_study_timer: { Args: { _timer_id: string }; Returns: string }
+      study_account_has_flight: { Args: { _user_id: string }; Returns: boolean }
+      study_account_room: { Args: { _user_id: string }; Returns: string }
+      study_activity_state: { Args: { _timer_id?: string }; Returns: Json }
       study_challenge_saved_ranges: {
         Args: { _challenge_id: string }
         Returns: {
