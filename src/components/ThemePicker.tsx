@@ -1,3 +1,4 @@
+import { safeLocalStorage, safeSessionStorage } from "@/lib/safeStorage";
 import { useEffect, useState } from "react";
 import { Check, Palette, Moon, Sun } from "lucide-react";
 import {
@@ -286,16 +287,16 @@ export function getInitialTheme(): ThemeId {
   if (typeof window === "undefined") return "notion-light";
   // One-time switch: everyone moves to the light theme; they can still pick another afterwards.
   const MIGRATION_KEY = "app_theme_light_default_v1";
-  if (!localStorage.getItem(MIGRATION_KEY)) {
-    localStorage.setItem(MIGRATION_KEY, "1");
-    const prev = localStorage.getItem(THEME_STORAGE_KEY) as ThemeId | null;
+  if (!safeLocalStorage.getItem(MIGRATION_KEY)) {
+    safeLocalStorage.setItem(MIGRATION_KEY, "1");
+    const prev = safeLocalStorage.getItem(THEME_STORAGE_KEY) as ThemeId | null;
     const prevDef = THEMES.find((t) => t.id === prev);
     if (!prevDef || prevDef.mode === "dark") {
-      localStorage.setItem(THEME_STORAGE_KEY, "notion-light");
+      safeLocalStorage.setItem(THEME_STORAGE_KEY, "notion-light");
       return "notion-light";
     }
   }
-  const stored = localStorage.getItem(THEME_STORAGE_KEY) as ThemeId | null;
+  const stored = safeLocalStorage.getItem(THEME_STORAGE_KEY) as ThemeId | null;
   if (stored && THEMES.some((t) => t.id === stored)) return stored;
   return "notion-light";
 }
@@ -305,7 +306,7 @@ export const ThemePicker = ({ language = "en", variant = "floating" }: { languag
 
   useEffect(() => {
     applyTheme(theme);
-    localStorage.setItem(THEME_STORAGE_KEY, theme);
+    safeLocalStorage.setItem(THEME_STORAGE_KEY, theme);
   }, [theme]);
 
   const current = THEMES.find((t) => t.id === theme)!;

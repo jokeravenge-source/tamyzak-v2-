@@ -30,6 +30,7 @@ type LectureVideo = {
   note_source_ids?: string[];
   source_title?: string;
   remaining_coverage?: string;
+  curated_notes?: boolean;
 };
 
 type PrettyBlock = {
@@ -262,6 +263,7 @@ export default function TeacherLectureVideos({
       }));
       const curatedVideo: LectureVideo[] = curatedNote ? [{
         id: `curated:${teacherId}:${topicKey}`,
+        curated_notes: true,
         teacher_id: teacherId,
         topic_key: topicKey,
         youtube_url: "",
@@ -317,7 +319,7 @@ export default function TeacherLectureVideos({
         }
       }
 
-      const rows = curatedNote && savedVideos.length ? savedVideos.map((row) => ({ ...row, remaining_coverage: curatedNote.remainingCoverage, notes_parts: [{ title: curatedNote.title, notes: curatedNote.notes }] })) : [...curatedVideo, ...savedVideos, ...arabicFallbackVideo];
+      const rows = curatedNote && savedVideos.length ? savedVideos.map((row) => ({ ...row, curated_notes: true, remaining_coverage: curatedNote.remainingCoverage, notes_parts: [{ title: curatedNote.title, notes: curatedNote.notes }] })) : [...curatedVideo, ...savedVideos, ...arabicFallbackVideo];
       if (request !== videoRequest.current) return;
       const withSources = [...sourceVideos, ...rows];
       setVideos(englishTopicTitle ? withSources.map((row) => ({ ...row, title: englishTopicTitle, notes_parts: row.notes_parts.map((part, index) => ({ ...part, title: row.notes_parts.length === 1 ? englishTopicTitle : `${englishTopicTitle} — Section ${index + 1}` })) })) : withSources);
@@ -339,7 +341,7 @@ export default function TeacherLectureVideos({
   }, [teacherId, topicKey, contentLanguage]);
 
   const openNotes = async (video: LectureVideo) => {
-    if (!englishNadia || !video.notes_parts.some((part) => hasArabicLectureQuestions(part.notes))) {
+    if (video.curated_notes || !englishNadia || !video.notes_parts.some((part) => hasArabicLectureQuestions(part.notes))) {
       setOpenVideo(video);
       return;
     }

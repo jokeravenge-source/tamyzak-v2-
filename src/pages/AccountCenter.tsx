@@ -1,3 +1,5 @@
+import { Button } from "@/components/ui/button";
+import { getNavVisibilityMode, setNavVisibilityMode, type NavVisibilityMode } from "@/hooks/useNavVisibility";
 import { useEffect, useState, type ReactNode } from "react";
 import { getSignupSource } from "@/lib/analytics";
 import { notifyProfileCharacterChanged, saveProfileAccessoryFit } from "@/lib/profileCharacter";
@@ -129,6 +131,7 @@ const AccountCenter = ({
   const [settingsTab, setSettingsTab] = useState("profile");
   const [name, setName] = useState("");
   const hiddenStudyTools = useHiddenStudyTools();
+  const [navMode, setNavMode] = useState<NavVisibilityMode>(getNavVisibilityMode);
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -803,6 +806,18 @@ const AccountCenter = ({
                 })}
               </div>
             </div>
+
+            <section className="space-y-3" aria-label={language === "ar" ? "شريط التنقل" : "Navigation bar"}>
+              <h3 className="text-sm font-bold">{language === "ar" ? "شريط التنقل" : "Navigation bar"}</h3>
+              <div className="flex gap-2" role="group">
+                {(["always", "auto-hide"] as const).map((mode) => (
+                  <Button key={mode} variant={navMode === mode ? "default" : "outline"}
+                    aria-pressed={navMode === mode} onClick={() => { setNavMode(mode); setNavVisibilityMode(mode); }}>
+                    {mode === "always" ? (language === "ar" ? "ظاهر دائماً" : "Always visible") : (language === "ar" ? "إخفاء تلقائي" : "Auto-hide")}
+                  </Button>
+                ))}
+              </div>
+            </section>
 
             <div className="space-y-2.5 rounded-2xl border border-border bg-muted/25 p-3.5 sm:p-4">
               <div className="flex items-center gap-2.5">

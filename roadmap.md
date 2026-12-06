@@ -1,6 +1,7 @@
 # Task Roadmap
 
 ## In Progress
+- Review monitoring findings 1–13; fix verified regressions, test affected flows, and resolve findings without publishing.
 - Real-video notes verification awaits a Premium-enabled test account; the available signed-in account is blocked by the Premium screen.
 
 ## Done

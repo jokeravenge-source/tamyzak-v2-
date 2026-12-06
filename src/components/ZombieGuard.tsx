@@ -1,3 +1,4 @@
+import { safeLocalStorage } from "@/lib/safeStorage";
 import { useEffect } from "react";
 import { applyTheme } from "./ThemePicker";
 
@@ -6,38 +7,38 @@ const ZOMBIE_KEY = "zombie_mode_active_v1";
 
 export const setRedoRequired = (subject: string, chapter: string, minutes = 10) => {
   const payload = { subject, chapter, deadline: Date.now() + minutes * 60 * 1000 };
-  localStorage.setItem(REDO_KEY, JSON.stringify(payload));
+  safeLocalStorage.setItem(REDO_KEY, JSON.stringify(payload));
 };
 
 export const clearRedoAndZombie = () => {
-  localStorage.removeItem(REDO_KEY);
-  localStorage.removeItem(ZOMBIE_KEY);
+  safeLocalStorage.removeItem(REDO_KEY);
+  safeLocalStorage.removeItem(ZOMBIE_KEY);
   document.documentElement.classList.remove("zombie-mode");
   window.dispatchEvent(new Event("app:zombie-changed"));
 };
 
-export const isZombieActive = () => localStorage.getItem(ZOMBIE_KEY) === "1";
+export const isZombieActive = () => safeLocalStorage.getItem(ZOMBIE_KEY) === "1";
 
 /** Force zombie mode on (used by the mistakes punishment). */
 export const activateZombie = () => {
-  localStorage.setItem(ZOMBIE_KEY, "1");
+  safeLocalStorage.setItem(ZOMBIE_KEY, "1");
   document.documentElement.classList.add("zombie-mode");
   applyTheme("zombie" as any);
   window.dispatchEvent(new Event("app:zombie-changed"));
 };
 
 const evaluate = () => {
-  if (localStorage.getItem(ZOMBIE_KEY) === "1") {
+  if (safeLocalStorage.getItem(ZOMBIE_KEY) === "1") {
     document.documentElement.classList.add("zombie-mode");
     applyTheme("zombie" as any);
     return;
   }
-  const raw = localStorage.getItem(REDO_KEY);
+  const raw = safeLocalStorage.getItem(REDO_KEY);
   if (!raw) return;
   try {
     const p = JSON.parse(raw) as { deadline: number };
     if (Date.now() > p.deadline) {
-      localStorage.setItem(ZOMBIE_KEY, "1");
+      safeLocalStorage.setItem(ZOMBIE_KEY, "1");
       document.documentElement.classList.add("zombie-mode");
       applyTheme("zombie" as any);
       window.dispatchEvent(new Event("app:zombie-changed"));

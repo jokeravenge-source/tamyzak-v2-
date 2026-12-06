@@ -2,6 +2,7 @@ import { useMemo, useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { RotateCcw, Check } from "lucide-react";
 import type { AppLanguage } from "@/components/LanguageGate";
+import { diagramLabelGeometry } from "@/lib/diagramLabelGeometry";
 
 export type DiagramPart = {
   id: string;
@@ -198,14 +199,7 @@ const LabeledDiagram = ({ diagram, language }: { diagram: DiagramDef; language: 
             // arrows short and prevents the long crossed lines that appeared
             // when every label was forced to use only its left or right edge.
             // SVG viewBox is 100 x 75, so container-y% -> viewBox y = % * 0.75.
-            const w = p.lw ?? 17;
-            const labelHeight = 6;
-            const labelLeft = p.lx;
-            const labelRight = p.lx + w;
-            const labelTop = p.ly * 0.75;
-            const labelBottom = (p.ly + labelHeight) * 0.75;
-            const labelX = Math.min(Math.max(p.ax, labelLeft), labelRight);
-            const labelY = Math.min(Math.max(p.ay, labelTop), labelBottom);
+            const { endpoint: { x: labelX, y: labelY } } = diagramLabelGeometry(p);
             const emphasized = p.emphasizeArrow === true;
             return (
               <g key={p.id}>
@@ -234,7 +228,7 @@ const LabeledDiagram = ({ diagram, language }: { diagram: DiagramDef; language: 
           const chipId = placed[p.id] ?? null;
           const correct = chipId && chipId === p.id;
           const wrong = chipId && chipId !== p.id;
-          const w = p.lw ?? 17;
+          const label = diagramLabelGeometry(p);
           return (
             <motion.div
               key={p.id}
@@ -242,7 +236,7 @@ const LabeledDiagram = ({ diagram, language }: { diagram: DiagramDef; language: 
               animate={{ opacity: 1, scale: 1 }}
               transition={{ delay: 0.45 + i * 0.07 }}
               className="absolute"
-              style={{ left: `${p.lx}%`, top: `${p.ly}%`, width: `${w}%`, minWidth: 92 }}
+              style={{ left: `${label.left}%`, top: `${label.top}%`, width: `${label.width}%` }}
               dir={dir}
               data-drop-part={p.id}
               onDragOver={(e) => { e.preventDefault(); setOverId(p.id); }}

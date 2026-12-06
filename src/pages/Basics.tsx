@@ -1,3 +1,5 @@
+import { safeLocalStorage, safeSessionStorage } from "@/lib/safeStorage";
+import NewFeatureAnnouncement from "@/components/NewFeatureAnnouncement";
 import FeatureIcon3D from "@/components/ui/FeatureIcon3D";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { trackStreakUpdated } from "@/lib/analytics";
@@ -90,8 +92,8 @@ function useStreakDays(): number | null {
     try {
       const key = "tmz_streak_tracked_v1";
       const today = new Date().toISOString().slice(0, 10);
-      if (localStorage.getItem(key) === `${today}:${days}`) return;
-      localStorage.setItem(key, `${today}:${days}`);
+      if (safeLocalStorage.getItem(key) === `${today}:${days}`) return;
+      safeLocalStorage.setItem(key, `${today}:${days}`);
       trackStreakUpdated(days);
     } catch { /* ignore */ }
   }, [days]);
@@ -497,8 +499,8 @@ const Basics = ({
   const [recommendedProfile, setRecommendedProfile] = useState<WeeklyLearningProfile | null>(() => readWeeklyLearningProfile());
   type HomeDetailScreen = "plan" | "progress" | "streak" | "points" | "quickStudy";
   const [detailScreen, setDetailScreen] = useState<HomeDetailScreen | null>(() => {
-    if (sessionStorage.getItem(RETURN_TO_PROGRESS_KEY) !== "1") return null;
-    sessionStorage.removeItem(RETURN_TO_PROGRESS_KEY);
+    if (safeSessionStorage.getItem(RETURN_TO_PROGRESS_KEY) !== "1") return null;
+    safeSessionStorage.removeItem(RETURN_TO_PROGRESS_KEY);
     return "progress";
   });
   const detailOrigin = useRef<{ scroll: number; trigger: string } | null>(null);
@@ -622,14 +624,14 @@ const Basics = ({
   // Today's pending tasks → quick badge
   const [pendingTodos, setPendingTodos] = useState<number>(() => {
     try {
-      const arr = JSON.parse(localStorage.getItem("app_todos_v1") || "[]");
+      const arr = JSON.parse(safeLocalStorage.getItem("app_todos_v1") || "[]");
       return Array.isArray(arr) ? arr.filter((t: any) => !t.done).length : 0;
     } catch { return 0; }
   });
   useEffect(() => {
     const sync = () => {
       try {
-        const arr = JSON.parse(localStorage.getItem("app_todos_v1") || "[]");
+        const arr = JSON.parse(safeLocalStorage.getItem("app_todos_v1") || "[]");
         setPendingTodos(Array.isArray(arr) ? arr.filter((t: any) => !t.done).length : 0);
       } catch { setPendingTodos(0); }
     };
@@ -641,7 +643,7 @@ const Basics = ({
     };
   }, []);
 
-  const [username, setUsername] = useState<string>(() => localStorage.getItem("app_display_name_v1") || "");
+  const [username, setUsername] = useState<string>(() => safeLocalStorage.getItem("app_display_name_v1") || "");
   const [totalPoints, setTotalPoints] = useState<number>(0);
   const [boardRank, setBoardRank] = useState<number | null>(null);
   const [boardTotal, setBoardTotal] = useState<number>(0);
@@ -690,10 +692,10 @@ const Basics = ({
       const { data: p } = await supabase.from("profiles").select("display_name").eq("user_id", u.user.id).maybeSingle();
       if (p?.display_name) {
         setUsername(p.display_name);
-        localStorage.setItem("app_display_name_v1", p.display_name);
+        safeLocalStorage.setItem("app_display_name_v1", p.display_name);
       }
     })();
-    const onChange = () => setUsername(localStorage.getItem("app_display_name_v1") || "");
+    const onChange = () => setUsername(safeLocalStorage.getItem("app_display_name_v1") || "");
     window.addEventListener("app:username-changed", onChange);
     return () => window.removeEventListener("app:username-changed", onChange);
   }, []);
@@ -754,22 +756,28 @@ const Basics = ({
     setShowRecommendedStudy(true);
   };
   const openRecommendedFlashcards = () => {
+    if (dueCards > 0) {
+      safeSessionStorage.removeItem(DAILY_FLASHCARD_TARGET_KEY);
+      safeSessionStorage.setItem("flashcards:review", "1");
+      navigate("mistakes");
+      return;
+    }
     try {
       if (dailyRecommendedProfile) {
-        sessionStorage.setItem(DAILY_FLASHCARD_TARGET_KEY, JSON.stringify({ ...dailyRecommendedProfile, date: todayKey() }));
+        safeSessionStorage.setItem(DAILY_FLASHCARD_TARGET_KEY, JSON.stringify({ ...dailyRecommendedProfile, date: todayKey() }));
         window.dispatchEvent(new CustomEvent("app:open-personalized-practice", {
           detail: { kind: "flashcards", subject: dailyRecommendedProfile.subject, chapterNumber: dailyRecommendedProfile.chapterNumber },
         }));
         return;
       }
-      if (dueCards > 0) sessionStorage.removeItem(DAILY_FLASHCARD_TARGET_KEY);
+      if (dueCards > 0) safeSessionStorage.removeItem(DAILY_FLASHCARD_TARGET_KEY);
     } catch { /* ignore */ }
     navigate("flashcards");
   };
   const openRecommendedMcqs = () => {
     try {
       if (dailyRecommendedProfile) {
-        sessionStorage.setItem(DAILY_MCQ_TARGET_KEY, JSON.stringify({ ...dailyRecommendedProfile, date: todayKey() }));
+        safeSessionStorage.setItem(DAILY_MCQ_TARGET_KEY, JSON.stringify({ ...dailyRecommendedProfile, date: todayKey() }));
         window.dispatchEvent(new CustomEvent("app:open-personalized-practice", {
           detail: { kind: "mcq", subject: dailyRecommendedProfile.subject, chapterNumber: dailyRecommendedProfile.chapterNumber },
         }));
@@ -1078,7 +1086,7 @@ const Basics = ({
                 <button
                   onClick={() => {
                     try {
-                      if (onboarding?.completed) localStorage.setItem("app_subject_v1", onboarding.subject);
+                      if (onboarding?.completed) safeLocalStorage.setItem("app_subject_v1", onboarding.subject);
                     } catch { /* ignore */ }
                     if (onboarding?.completed) {
                       window.dispatchEvent(new CustomEvent("app:set-subject", { detail: { subject: onboarding.subject } }));
@@ -1488,6 +1496,7 @@ const Basics = ({
           </section>
 
           <div className="mb-4"><HomeSocialCard language={language} /></div>
+          <NewFeatureAnnouncement language={language} />
 
           <HomeHighlights
             language={language}

@@ -1,3 +1,4 @@
+import { safeLocalStorage, safeSessionStorage } from "@/lib/safeStorage";
 import { useRef, useState } from "react";
 import { trackEvent, getSignupSource } from "@/lib/analytics";
 import { supabase } from "@/integrations/supabase/client";
@@ -73,12 +74,12 @@ const getReturnUrl = () => {
 };
 
 export const Auth = ({ onAuthed, onGuest, onLanguageChange, initialMode = "signin" }: AuthProps) => {
-  const [language, setLanguage] = useState<AppLanguage>(() => localStorage.getItem(LANGUAGE_STORAGE_KEY) === "en" ? "en" : "ar");
+  const [language, setLanguage] = useState<AppLanguage>(() => safeLocalStorage.getItem(LANGUAGE_STORAGE_KEY) === "en" ? "en" : "ar");
   const text = AUTH_COPY[language];
   const [authError, setAuthError] = useState("");
   const changeLanguage = (next: AppLanguage) => {
     setLanguage(next);
-    localStorage.setItem(LANGUAGE_STORAGE_KEY, next);
+    safeLocalStorage.setItem(LANGUAGE_STORAGE_KEY, next);
     onLanguageChange?.(next);
   };
   const [mode, setMode] = useState<AuthMode>(initialMode);

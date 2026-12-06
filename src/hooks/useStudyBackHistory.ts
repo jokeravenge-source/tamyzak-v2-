@@ -29,5 +29,17 @@ export function useStudyBackHistory<T extends StudyLocation>(location: T, restor
     return true;
   };
 
-  return { goBack, clear: () => { visits.current = []; } };
+  const goBackTo = (menu: string) => {
+    let index = visits.current.length - 1;
+    while (index >= 0 && visits.current[index].location.menu !== menu) index--;
+    if (index < 0) return false;
+    const visit = visits.current[index];
+    visits.current.splice(index);
+    restoring.current = true;
+    window.history.replaceState(window.history.state, "", visit.url);
+    restore(visit.location);
+    return true;
+  };
+
+  return { goBack, goBackTo, clear: () => { visits.current = []; } };
 }

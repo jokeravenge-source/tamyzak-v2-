@@ -24,6 +24,9 @@ export function hasArabicLectureQuestions(notes: string): boolean {
     if (heading && questionLabel.test(heading[2])) return true;
     if (/\*\*[^*]*(?:السؤال|سؤال|المطلوب|أسئلة|اسئلة)[^*]*\*\*/u.test(line)) return true;
     const plain = line.replace(/^(?:>\s*)?(?:(?:[-*•]|[\d٠-٩]+[.)])\s+)?/, "").replace(/^\*\*/, "");
+    // Unmarked explanation bullets often start with nouns such as عدد or ما قبل.
+    const explanationBullet = /^[-*•]\s/.test(line) && !reviewLevel && !/[?؟]/.test(line) && !/\*\*/.test(line);
+    if (explanationBullet && /^(?:ما قبل\s|عدد\s)/u.test(plain)) continue;
     if (imperative.test(plain)) return true;
     if (/^(?:ما(?:ذا)?|لماذا|كيف|متى|أين|هل|كم|أي|من (?:هو|الذي|المسؤول))(?:\s|[:：])/u.test(plain)) return true;
     if (reviewLevel && /^[\d٠-٩]+[.)]\s/.test(line)) {

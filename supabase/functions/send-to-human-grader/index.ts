@@ -63,12 +63,14 @@ Deno.serve(async (req) => {
       const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
       if (supabaseUrl && serviceKey) {
         const adminDb = createClient(supabaseUrl, serviceKey);
-        // Only attach the answer key for exams the caller actually submitted (or admins).
-        const [{ data: done }, { data: isAdmin }] = await Promise.all([
-          adminDb.from("course_exam_completions").select("id").eq("exam_id", examId).eq("user_id", auth.userId).maybeSingle(),
-          adminDb.rpc("has_role", { _user_id: auth.userId, _role: "admin" }),
-        ]);
-        const { data: examRow } = done || isAdmin
+        // First submissions have no completion row yet. Check that the exam
+        // is visible to this authenticated caller, then resolve its private key.
+        const callerDb = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY") ?? "", {
+          global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
+        });
+        const { data: visibleExam, error: visibilityError } = await callerDb
+          .from("course_exams").select("id").eq("id", examId).maybeSingle();
+        const { data: examRow } = !visibilityError && visibleExam
           ? await adminDb.from("course_exams").select("answer_path").eq("id", examId).maybeSingle()
           : { data: null };
         if (examRow?.answer_path) {

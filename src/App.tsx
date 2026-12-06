@@ -1,3 +1,4 @@
+import { safeLocalStorage, safeSessionStorage } from "@/lib/safeStorage";
 import { captureBattleChannelLink, pendingBattleChannelId } from "./lib/battleChannelLink";
 import { captureSessionRoomLink } from "./lib/sessionRoyale";
 import { useFlightStudySync } from "./hooks/useFlightStudySync";
@@ -190,7 +191,7 @@ function hasPersistedAuthSession(): boolean {
     for (let i = 0; i < window.localStorage.length; i++) {
       const key = window.localStorage.key(i);
       if (!key || !key.startsWith("sb-") || !key.endsWith("-auth-token")) continue;
-      const raw = window.localStorage.getItem(key);
+      const raw = safeLocalStorage.getItem(key);
       if (!raw) continue;
       const stored = JSON.parse(raw) as { access_token?: unknown; user?: { id?: unknown } };
       if (typeof stored.access_token === "string" && typeof stored.user?.id === "string") return true;
@@ -231,7 +232,7 @@ const McqBankDeepLink = () => {
   const [authed, setAuthed] = useState(false);
   const [checking, setChecking] = useState(true);
   const [userId, setUserId] = useState<string | null>(null);
-  const language: AppLanguage = (() => { try { return localStorage.getItem(LANGUAGE_STORAGE_KEY) === "en" ? "en" : "ar"; } catch { return "ar"; } })();
+  const language: AppLanguage = (() => { try { return safeLocalStorage.getItem(LANGUAGE_STORAGE_KEY) === "en" ? "en" : "ar"; } catch { return "ar"; } })();
   useEffect(() => {
     let active = true;
     const updateUser = (id: string | null) => {
@@ -716,15 +717,15 @@ const StudentApp = () => {
     void syncAttribution();
     void logSignupCompleted({ src: captureAttribution().src });
     void redeemPendingReferral(
-      (typeof localStorage !== "undefined" && localStorage.getItem(LANGUAGE_STORAGE_KEY)) === "ar" ? "ar" : "en"
+      safeLocalStorage.getItem(LANGUAGE_STORAGE_KEY) === "ar" ? "ar" : "en"
     );
   }, [authed]);
 
   useEffect(() => {
     if (!authed || typeof window === "undefined") return;
-    const returnPath = sessionStorage.getItem("tamayzak_return_after_auth");
+    const returnPath = safeSessionStorage.getItem("tamayzak_return_after_auth");
     if (!returnPath) return;
-    sessionStorage.removeItem("tamayzak_return_after_auth");
+    safeSessionStorage.removeItem("tamayzak_return_after_auth");
     if (/^\/malazam(?:\/|$)/.test(returnPath)) window.location.assign(returnPath);
   }, [authed]);
 
@@ -740,11 +741,11 @@ const StudentApp = () => {
     ) {
       const l = new URLSearchParams(window.location.search).get("lang");
       if (l === "ar" || l === "en") {
-        localStorage.setItem(LANGUAGE_STORAGE_KEY, l);
+        safeLocalStorage.setItem(LANGUAGE_STORAGE_KEY, l);
         return l as AppLanguage;
       }
     }
-    const saved = localStorage.getItem(LANGUAGE_STORAGE_KEY);
+    const saved = safeLocalStorage.getItem(LANGUAGE_STORAGE_KEY);
     return saved === "ar" || saved === "en" ? saved : null;
   });
   const [changingLanguage, setChangingLanguage] = useState(false);
@@ -756,16 +757,16 @@ const StudentApp = () => {
   const [subject, setSubject] = useState<AppSubject | null>(() => {
     if (typeof window === "undefined") return null;
     if (window.location.pathname.replace(/\/+$/, "") === "/physics-activities") {
-      localStorage.setItem(SUBJECT_STORAGE_KEY, "physics");
+      safeLocalStorage.setItem(SUBJECT_STORAGE_KEY, "physics");
       return "physics";
     }
     if (getNadiaMinisterialRouteMatch()) {
-      localStorage.setItem(SUBJECT_STORAGE_KEY, "biology");
+      safeLocalStorage.setItem(SUBJECT_STORAGE_KEY, "biology");
       return "biology";
     }
     if (window.location.pathname.replace(/\/+$/, "") === "/flashcards/ahmed-al-nadawi") {
-      localStorage.setItem(SUBJECT_STORAGE_KEY, "chemistry");
-      sessionStorage.setItem(CHEMISTRY_FLASHCARD_TEACHER_STORAGE_KEY, "ahmed-al-nadawi");
+      safeLocalStorage.setItem(SUBJECT_STORAGE_KEY, "chemistry");
+      safeSessionStorage.setItem(CHEMISTRY_FLASHCARD_TEACHER_STORAGE_KEY, "ahmed-al-nadawi");
       return "chemistry";
     }
     if (window.location.pathname.startsWith("/flashcards")) {
@@ -773,30 +774,30 @@ const StudentApp = () => {
       const s = params.get("subject") as AppSubject | null;
       if (s) {
         try {
-          localStorage.setItem(SUBJECT_STORAGE_KEY, s);
+          safeLocalStorage.setItem(SUBJECT_STORAGE_KEY, s);
           // The teacher's main English link should always open the English
           // flashcard sections menu, not a category remembered on this device.
           if (s === "english" && window.location.pathname.replace(/\/+$/, "") === "/flashcards") {
-            localStorage.removeItem(ENGLISH_CATEGORY_STORAGE_KEY);
+            safeLocalStorage.removeItem(ENGLISH_CATEGORY_STORAGE_KEY);
           }
-          if (s === "physics") sessionStorage.setItem(PHYSICS_FLASHCARD_TEACHER_STORAGE_KEY, "haydar-diwan");
+          if (s === "physics") safeSessionStorage.setItem(PHYSICS_FLASHCARD_TEACHER_STORAGE_KEY, "haydar-diwan");
           if (s === "biology") {
             const list = params.get("list");
             if (list === "nadia-al-nuaimi" || list === "mohammed-al-anzi") {
-              sessionStorage.setItem(BIOLOGY_FLASHCARD_TEACHER_STORAGE_KEY, list);
+              safeSessionStorage.setItem(BIOLOGY_FLASHCARD_TEACHER_STORAGE_KEY, list);
             }
           }
           if (s === "chemistry") {
             const list = params.get("list");
             if (list === "wijdan" || list === "ahmed-al-nadawi") {
-              sessionStorage.setItem(CHEMISTRY_FLASHCARD_TEACHER_STORAGE_KEY, list);
+              safeSessionStorage.setItem(CHEMISTRY_FLASHCARD_TEACHER_STORAGE_KEY, list);
             }
           }
         } catch { /* ignore */ }
         return s;
       }
     }
-    return localStorage.getItem(SUBJECT_STORAGE_KEY) as AppSubject | null;
+    return safeLocalStorage.getItem(SUBJECT_STORAGE_KEY) as AppSubject | null;
   });
 
   useEffect(() => {
@@ -812,10 +813,10 @@ const StudentApp = () => {
     const requestedCategory = new URLSearchParams(window.location.search).get("category");
     const validCategories: EnglishCategory[] = ["grammar", "literature", "paragraphs", "verbs", "readingPractice"];
     if (requestedCategory && validCategories.includes(requestedCategory as EnglishCategory)) {
-      localStorage.setItem(ENGLISH_CATEGORY_STORAGE_KEY, requestedCategory);
+      safeLocalStorage.setItem(ENGLISH_CATEGORY_STORAGE_KEY, requestedCategory);
       return requestedCategory as EnglishCategory;
     }
-    return localStorage.getItem(ENGLISH_CATEGORY_STORAGE_KEY) as EnglishCategory | null;
+    return safeLocalStorage.getItem(ENGLISH_CATEGORY_STORAGE_KEY) as EnglishCategory | null;
   });
   type MenuChoice = MainMenuChoice;
   const [menuChoice, setMenuChoice] = useState<MenuChoice | null>(() => {
@@ -823,43 +824,43 @@ const StudentApp = () => {
     if (typeof window === "undefined") return null;
     if (window.location.pathname.replace(/\/+$/, "") === PAPER_REVIEW_PATH) return "paperReview";
     if (window.location.pathname.replace(/\/+$/, "") === "/physics-activities") {
-      localStorage.setItem(MENU_STORAGE_KEY, "physicsActivities");
+      safeLocalStorage.setItem(MENU_STORAGE_KEY, "physicsActivities");
       return "physicsActivities";
     }
     if (getNadiaMinisterialRouteMatch()) {
-      localStorage.setItem(MENU_STORAGE_KEY, "ministerialBank");
+      safeLocalStorage.setItem(MENU_STORAGE_KEY, "ministerialBank");
       return "ministerialBank";
     }
     if (window.location.pathname.startsWith("/flashcards")) {
-      localStorage.setItem(MENU_STORAGE_KEY, "flashcards");
+      safeLocalStorage.setItem(MENU_STORAGE_KEY, "flashcards");
       return "flashcards";
     }
     // Public SEO deep links such as /malazam/physics-chapter-1 open Al-Malazam.
     if (window.location.pathname.startsWith("/malazam")) {
-      localStorage.setItem(MENU_STORAGE_KEY, "malazam");
+      safeLocalStorage.setItem(MENU_STORAGE_KEY, "malazam");
       return "malazam";
     }
     if (window.location.pathname.startsWith("/teachers")) {
-      localStorage.setItem(MENU_STORAGE_KEY, "teachers");
+      safeLocalStorage.setItem(MENU_STORAGE_KEY, "teachers");
       return "teachers";
     }
     if (window.location.pathname.startsWith("/enrichments")) {
-      localStorage.setItem(MENU_STORAGE_KEY, "adminNotes");
+      safeLocalStorage.setItem(MENU_STORAGE_KEY, "adminNotes");
       return "adminNotes";
     }
     if (window.location.pathname.replace(/\/+$/, "") === "/study-race") {
       return "studyRace";
     }
     if (window.location.pathname.startsWith("/who-is-best")) {
-      localStorage.setItem(MENU_STORAGE_KEY, "whoIsBest");
+      safeLocalStorage.setItem(MENU_STORAGE_KEY, "whoIsBest");
       return "whoIsBest";
     }
     // Shared study-room invite link: /room?code=ABC123
     if (window.location.pathname.startsWith("/room")) {
-      localStorage.setItem(MENU_STORAGE_KEY, "sessions");
+      safeLocalStorage.setItem(MENU_STORAGE_KEY, "sessions");
       return "sessions";
     }
-    return localStorage.getItem(MENU_STORAGE_KEY) as MenuChoice | null;
+    return safeLocalStorage.getItem(MENU_STORAGE_KEY) as MenuChoice | null;
   });
   const [studyToolScope, setStudyToolScope] = useState<Partial<StudyToolScope> | null>(null);
   const [practiceReturnTarget, setPracticeReturnTarget] = useState<"physicsSchemes" | "biologySchemes" | "basics" | null>(null);
@@ -884,12 +885,12 @@ const StudentApp = () => {
   // even for admins (which normally short-circuit to AdminDashboard).
   const [adminPreviewDay, setAdminPreviewDay] = useState<number | null>(() => {
     if (typeof window === "undefined") return null;
-    const raw = sessionStorage.getItem("daily_game_preview_day");
+    const raw = safeSessionStorage.getItem("daily_game_preview_day");
     const n = raw ? parseInt(raw, 10) : NaN;
     return Number.isFinite(n) ? n : null;
   });
   const exitAdminPreview = () => {
-    try { sessionStorage.removeItem("daily_game_preview_day"); } catch {}
+    try { safeSessionStorage.removeItem("daily_game_preview_day"); } catch {}
     setAdminPreviewDay(null);
   };
 
@@ -898,16 +899,16 @@ const StudentApp = () => {
     setStudyToolScope(previous.studyToolScope);
     setSubject(previous.subject);
     setEnglishCategory(previous.category);
-    if (previous.menu) localStorage.setItem(MENU_STORAGE_KEY, previous.menu);
-    else localStorage.removeItem(MENU_STORAGE_KEY);
-    if (previous.subject) localStorage.setItem(SUBJECT_STORAGE_KEY, previous.subject);
-    else localStorage.removeItem(SUBJECT_STORAGE_KEY);
-    if (previous.category) localStorage.setItem(ENGLISH_CATEGORY_STORAGE_KEY, previous.category);
-    else localStorage.removeItem(ENGLISH_CATEGORY_STORAGE_KEY);
+    if (previous.menu) safeLocalStorage.setItem(MENU_STORAGE_KEY, previous.menu);
+    else safeLocalStorage.removeItem(MENU_STORAGE_KEY);
+    if (previous.subject) safeLocalStorage.setItem(SUBJECT_STORAGE_KEY, previous.subject);
+    else safeLocalStorage.removeItem(SUBJECT_STORAGE_KEY);
+    if (previous.category) safeLocalStorage.setItem(ENGLISH_CATEGORY_STORAGE_KEY, previous.category);
+    else safeLocalStorage.removeItem(ENGLISH_CATEGORY_STORAGE_KEY);
   });
   useEffect(() => {
     if (!authed) return;
-    const next = localStorage.getItem(LANGUAGE_STORAGE_KEY);
+    const next = safeLocalStorage.getItem(LANGUAGE_STORAGE_KEY);
     if (next === "ar" || next === "en") setLanguage(next);
   }, [authed]);
   const resetLanguage = () => {
@@ -915,7 +916,7 @@ const StudentApp = () => {
     setSubject(null);
     setMenuChoice(null);
     setStudyToolScope(null);
-    localStorage.removeItem(MENU_STORAGE_KEY);
+    safeLocalStorage.removeItem(MENU_STORAGE_KEY);
     setChangingLanguage(true);
     setLanguage(null);
   };
@@ -926,7 +927,7 @@ const StudentApp = () => {
   };
   const resetSubject = () => {
     setSubject(null);
-    localStorage.removeItem(ENGLISH_CATEGORY_STORAGE_KEY);
+    safeLocalStorage.removeItem(ENGLISH_CATEGORY_STORAGE_KEY);
     setEnglishCategory(null);
   };
   const resetMenu = () => {
@@ -934,9 +935,9 @@ const StudentApp = () => {
     setSubject(null);
     setMenuChoice(null);
     setStudyToolScope(null);
-    localStorage.removeItem(ENGLISH_CATEGORY_STORAGE_KEY);
+    safeLocalStorage.removeItem(ENGLISH_CATEGORY_STORAGE_KEY);
     setEnglishCategory(null);
-    localStorage.removeItem(MENU_STORAGE_KEY);
+    safeLocalStorage.removeItem(MENU_STORAGE_KEY);
   };
   const { isPremium, loading: subscriptionLoading, userId, activationConfirmed, premiumExpiresAt, subscription } = useSubscription({ watchActivation: true });
   const chooseMenu = useCallback((choice: MenuChoice) => {
@@ -951,12 +952,12 @@ const StudentApp = () => {
     const gated = isGatedMenu(choice);
     if (gated && !unlockedKeys.includes(gated) && (!isPremiumTool(choice) || isPremium)) {
       setUnlockHighlight(gated);
-      localStorage.setItem(MENU_STORAGE_KEY, "unlocks");
+      safeLocalStorage.setItem(MENU_STORAGE_KEY, "unlocks");
       setMenuChoice("unlocks");
       return;
     }
     if (choice !== "unlocks") setUnlockHighlight(null);
-    localStorage.setItem(MENU_STORAGE_KEY, choice);
+    safeLocalStorage.setItem(MENU_STORAGE_KEY, choice);
     setMenuChoice(choice);
   }, [unlockedKeys, isPremium]);
   const openSubjectTool = (choice: MenuChoice, scope?: StudyToolScope) => {
@@ -970,12 +971,12 @@ const StudentApp = () => {
       return;
     }
     if (choice === "flashcards" || choice === "examGenerator") {
-      localStorage.setItem(SUBJECT_STORAGE_KEY, code);
+      safeLocalStorage.setItem(SUBJECT_STORAGE_KEY, code);
       setSubject(code);
       if (choice === "flashcards") {
-        if (code === "chemistry") sessionStorage.removeItem(CHEMISTRY_FLASHCARD_TEACHER_STORAGE_KEY);
+        if (code === "chemistry") safeSessionStorage.removeItem(CHEMISTRY_FLASHCARD_TEACHER_STORAGE_KEY);
         if (code === "english") {
-          localStorage.removeItem(ENGLISH_CATEGORY_STORAGE_KEY);
+          safeLocalStorage.removeItem(ENGLISH_CATEGORY_STORAGE_KEY);
           setEnglishCategory(null);
         }
         // A previously opened shared chapter URL cannot override this new tool selection.
@@ -983,17 +984,17 @@ const StudentApp = () => {
       }
     }
     if (choice === "ministerialBank") {
-      sessionStorage.setItem("ministerial_subject_focus_v1", code);
+      safeSessionStorage.setItem("ministerial_subject_focus_v1", code);
       // Keep Nadia's dedicated biology data source and its existing access behavior.
       if (code === "biology") {
-        localStorage.setItem(SUBJECT_STORAGE_KEY, code);
+        safeLocalStorage.setItem(SUBJECT_STORAGE_KEY, code);
         setSubject(code);
         window.history.replaceState(window.history.state, "", "/ministerial-questions-for-nadia-al-nuamey");
       }
     } else if (choice === "mcqBank") {
       const bank = scopedMcqSubject(code);
       if (!bank) return;
-      sessionStorage.setItem("mcq_subject_focus_v1", bank);
+      safeSessionStorage.setItem("mcq_subject_focus_v1", bank);
     }
     chooseMenu(choice);
     if (["mistakes", "paperReview", "mcq", "videoNotes", "podcastTutor"].includes(choice)) setStudyToolScope(scope);
@@ -1042,7 +1043,7 @@ const StudentApp = () => {
       const nextSubject = (detail?.subject ?? profile?.subject) as AppSubject | undefined;
       const nextChapter = detail?.chapterNumber ?? profile?.chapterNumber;
       if (!nextSubject || !nextChapter) return;
-      localStorage.setItem(SUBJECT_STORAGE_KEY, nextSubject);
+      safeLocalStorage.setItem(SUBJECT_STORAGE_KEY, nextSubject);
       setSubject(nextSubject);
       if (kind === "flashcards") {
         window.history.replaceState({}, "", `/flashcards/${nextChapter}`);
@@ -1067,7 +1068,7 @@ const StudentApp = () => {
     }
 
     rememberStudySubjectFocus("biology");
-    localStorage.setItem(SUBJECT_STORAGE_KEY, "biology");
+    safeLocalStorage.setItem(SUBJECT_STORAGE_KEY, "biology");
     window.history.replaceState({}, "", "/");
     chooseMenu("subjectsHub");
   };
@@ -1080,7 +1081,7 @@ const StudentApp = () => {
     const open = () => setMutamayizOpen(true);
     window.addEventListener("app:mutamayiz-open-tool", openTool);
     window.addEventListener("app:open-mutamayiz", open);
-    const schedule = () => { try { sessionStorage.setItem("companion:autoSchedule", "1"); } catch { /* optional shortcut */ } setMutamayizOpen(true); };
+    const schedule = () => { try { safeSessionStorage.setItem("companion:autoSchedule", "1"); } catch { /* optional shortcut */ } setMutamayizOpen(true); };
     window.addEventListener("app:companion-auto-schedule", schedule);
     return () => { window.removeEventListener("app:mutamayiz-open-tool", openTool); window.removeEventListener("app:open-mutamayiz", open); window.removeEventListener("app:companion-auto-schedule", schedule); };
   }, [chooseMenu]);
@@ -1234,7 +1235,7 @@ const StudentApp = () => {
           onNav={chooseMenu}
           onCompanionHomeChange={setCompanionHome}
           onPracticeTopic={(target) => {
-            sessionStorage.setItem(TOPIC_PRACTICE_TARGET_KEY, JSON.stringify(target));
+            safeSessionStorage.setItem(TOPIC_PRACTICE_TARGET_KEY, JSON.stringify(target));
             setPracticeReturnTarget("basics");
             chooseMenu("mcqBank");
           }}
@@ -1290,8 +1291,10 @@ const StudentApp = () => {
         <McqBank language={language} userId={userId} onBack={() => {
           const returnTarget = practiceReturnTarget;
           setPracticeReturnTarget(null);
-          if (returnTarget === "basics") sessionStorage.setItem(RETURN_TO_PROGRESS_KEY, "1");
-          if (returnTarget) chooseMenu(returnTarget);
+          if (returnTarget === "basics") safeSessionStorage.setItem(RETURN_TO_PROGRESS_KEY, "1");
+          if (returnTarget) {
+            if (!sectionHistory.goBackTo(returnTarget)) chooseMenu(returnTarget);
+          }
           else resetMenu();
         }} />
       ) : menuChoice === "mistakes" ? (
@@ -1434,7 +1437,7 @@ const StudentApp = () => {
           language={language}
           onBack={resetSubject}
           onSelect={(c) => {
-            localStorage.setItem(ENGLISH_CATEGORY_STORAGE_KEY, c);
+            safeLocalStorage.setItem(ENGLISH_CATEGORY_STORAGE_KEY, c);
             setEnglishCategory(c);
           }}
         />
@@ -1442,7 +1445,7 @@ const StudentApp = () => {
         <EnglishVerbForms
           language={language}
           onBack={() => {
-            localStorage.removeItem(ENGLISH_CATEGORY_STORAGE_KEY);
+            safeLocalStorage.removeItem(ENGLISH_CATEGORY_STORAGE_KEY);
             setEnglishCategory(null);
           }}
         />
@@ -1450,7 +1453,7 @@ const StudentApp = () => {
         <EnglishReadingPractice
           language={language}
           onBack={() => {
-            localStorage.removeItem(ENGLISH_CATEGORY_STORAGE_KEY);
+            safeLocalStorage.removeItem(ENGLISH_CATEGORY_STORAGE_KEY);
             setEnglishCategory(null);
           }}
         />

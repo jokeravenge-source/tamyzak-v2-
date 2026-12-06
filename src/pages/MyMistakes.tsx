@@ -9,6 +9,7 @@ import { fetchAllMistakes, recordMistake, resolveMistake, type Mistake } from "@
 import { cardKey, fetchDueFlashcards, loadDeckStates, rateCard, type DueFlashcard, type SrsRating } from "@/lib/srs";
 import { recordTopicPractice } from "@/lib/topicMastery";
 import { markMistakesOpened, liftMistakesPunishment } from "@/components/MistakesPunishment";
+import { safeSessionStorage } from "@/lib/safeStorage";
 
 const SOURCE_LABELS: Record<string, { ar: string; en: string }> = {
   mcq_bank: { ar: "بنك الأسئلة", en: "MCQ Bank" },
@@ -30,6 +31,12 @@ export default function MyMistakes({ language, onBack, subject, startReview = fa
   const Back = isAr ? ArrowRight : ArrowLeft;
   const subjectTitle = SUBJECTS_ORDER.find(entry => entry.code === subject)?.[language];
   const autoStart = useRef(startReview);
+  const [flashcardReview] = useState(() => {
+    const requested = safeSessionStorage.getItem("flashcards:review") === "1";
+    safeSessionStorage.removeItem("flashcards:review");
+    return requested;
+  });
+  const autoStartCards = useRef(flashcardReview);
 
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState<Mistake[]>([]);
@@ -51,6 +58,11 @@ export default function MyMistakes({ language, onBack, subject, startReview = fa
       : [fetchAllMistakes(), fetchDueFlashcards()]);
     setItems(list);
     setDueCards(cards);
+    if (autoStartCards.current) {
+      autoStartCards.current = false;
+      setDailyDeck(cards.map(item => ({ kind: "card" as const, item })));
+      setMode("daily");
+    }
     const ready = list.filter(m => !m.resolved && new Date(m.next_review_at).getTime() <= Date.now());
     if (!subject && !ready.length) liftMistakesPunishment();
     if (autoStart.current) {

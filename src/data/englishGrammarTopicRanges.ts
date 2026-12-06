@@ -18,6 +18,7 @@ export const englishGrammarTopicRanges: Record<string, EnglishGrammarTopicRange[
     { key: "ed-ing-adjectives", en: "-ed / -ing adjectives", ar: "صفات ed و ing", start: 72, end: 77 },
     { key: "adjectives-adverbs", en: "Adjectives & adverbs", ar: "الصفات والظروف", start: 78, end: 86 },
     { key: "phrasal-verbs", en: "Phrasal verbs", ar: "الأفعال المركبة", start: 87, end: 95 },
+    { key: "nadawi-2027", en: "Al-Nadawi 2027 practice", ar: "تدريبات النداوي 2027", start: 101, end: 200 },
     { key: "hurt-sore", en: "Hurt, sore & was/were", ar: "hurt و sore و was/were", start: 96, end: 100 },
   ],
   "2": [
@@ -29,6 +30,7 @@ export const englishGrammarTopicRanges: Record<string, EnglishGrammarTopicRange[
     { key: "suggestions-offers", en: "Suggestions & offers", ar: "الاقتراحات والعروض", start: 74, end: 80 },
     { key: "expectations", en: "Expectations", ar: "التوقعات", start: 81, end: 88 },
     { key: "used-to", en: "Used to", ar: "الماضي المعتاد: used to", start: 89, end: 91 },
+    { key: "nadawi-2027", en: "Al-Nadawi 2027 practice", ar: "تدريبات النداوي 2027", start: 101, end: 200 },
     { key: "causatives", en: "Causative verbs", ar: "الأفعال السببية", start: 92, end: 100 },
   ],
   "3": [
