@@ -1,5 +1,4 @@
 import { safeLocalStorage, safeSessionStorage } from "@/lib/safeStorage";
-import NewFeatureAnnouncement from "@/components/NewFeatureAnnouncement";
 import FeatureIcon3D from "@/components/ui/FeatureIcon3D";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { trackStreakUpdated } from "@/lib/analytics";
@@ -1496,7 +1495,6 @@ const Basics = ({
           </section>
 
           <div className="mb-4"><HomeSocialCard language={language} /></div>
-          <NewFeatureAnnouncement language={language} />
 
           <HomeHighlights
             language={language}
