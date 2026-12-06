@@ -4,6 +4,31 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <script id="tamayzak-domain-redirect">
+      (() => {
+        const { hostname, pathname, search, hash } = window.location;
+        if (hostname !== "tamyazak.site" && hostname !== "www.tamyazak.site") return;
+
+        // The Android wrapper and existing sign-in requests use their original origin.
+        if (/\bAndroid\b[^)]*; wv\)/i.test(navigator.userAgent)
+          || /^\/(reset-password|android-login\.html|~oauth)(\/|$)/.test(pathname)) return;
+
+        const query = new URLSearchParams(search);
+        const fragment = new URLSearchParams(hash.slice(1));
+        const callbackFields = [
+          "access_token", "refresh_token", "provider_token", "provider_refresh_token",
+          "token_hash", "error", "error_code", "error_description",
+        ];
+        if ((query.has("code") && query.has("state"))
+          || callbackFields.some(field => query.has(field) || fragment.has(field))) return;
+
+        const destination = new URL("https://tamyzak.lovable.app");
+        destination.pathname = pathname;
+        destination.search = search;
+        destination.hash = hash;
+        window.location.replace(destination.href);
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" />
