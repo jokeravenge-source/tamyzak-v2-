@@ -44,7 +44,9 @@ import StudyChallengeHub from "@/components/StudyChallengeHub";
 import { createCloudRepository } from "@/features/trip/cloudRepository";
 import { FlightInvitations } from "@/features/trip/FlightFriends";
 import { formatStudyTimer as fmt, studyTimerDisplay, STUDY_SESSION_STORAGE_KEY } from "@/lib/studyTimerDisplay";
-import { appendFocusRun, elapsedStudySeconds, focusPeriodsMultirange, restoreFocusPeriods, trimFocusRuns, type StudyFocusPeriod } from "@/lib/studyFocusPeriods";
+import { appendFocusRun, elapsedStudySeconds, focusPeriodsMultirange, restoreFocusPeriods, restoreStudyCheckIn, STUDY_HOUR_SECONDS, studyRunLimit, trimFocusRuns, type StudyFocusPeriod } from "@/lib/studyFocusPeriods";
+import { MAX_SESSION_SECONDS as MAX_SECONDS } from "@/lib/sessionPresenceClock";
+import { playStudyTimerAlarm, unlockStudyTimerAudio } from "@/lib/studyTimerAudio";
 import {
   matchingPomodoroPreset,
   POMODORO_PRESETS,
@@ -374,57 +376,10 @@ const QURAN_TRACK_LABELS = {
   ar: ["سورة يس"],
   en: ["Surah Yasin"],
 } as const;
-const STUDY_HOUR_SECONDS = 60 * 60;
-const MAX_SECONDS = 48 * STUDY_HOUR_SECONDS;
 const PERSIST_KEY = STUDY_SESSION_STORAGE_KEY;
 const POMODORO_KEY = "pomodoro_settings_v1";
 const DEFAULT_WORK_MIN = 45;
 const DEFAULT_REST_MIN = 5;
-
-type AudioWindow = Window & { webkitAudioContext?: typeof AudioContext };
-let timerAudioContext: AudioContext | null = null;
-
-const getTimerAudioContext = () => {
-  if (timerAudioContext && timerAudioContext.state !== "closed") return timerAudioContext;
-  const AudioContextClass = window.AudioContext ?? (window as AudioWindow).webkitAudioContext;
-  if (!AudioContextClass) return null;
-  timerAudioContext = new AudioContextClass();
-  return timerAudioContext;
-};
-
-// Called from a click/tap so browsers permit the later completion sounds.
-const unlockTimerAudio = async () => {
-  try {
-    const ctx = getTimerAudioContext();
-    if (ctx?.state === "suspended") await ctx.resume();
-  } catch { /* Audio is a progressive enhancement. */ }
-};
-
-// Distinct sounds make it clear whether study or rest just finished.
-const playAlarm = (completedPhase: PomodoroPhase | "hour" = "work") => {
-  try {
-    const ctx = getTimerAudioContext();
-    if (!ctx) return;
-    if (ctx.state === "suspended") void ctx.resume();
-    const now = ctx.currentTime;
-    const notes = completedPhase === "rest"
-      ? [988, 784, 659, 784]
-      : [659, 784, 988, 1175];
-    notes.forEach((frequency, index) => {
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.type = "sine";
-      o.frequency.value = frequency;
-      const t0 = now + index * 0.24;
-      g.gain.setValueAtTime(0, t0);
-      g.gain.linearRampToValueAtTime(0.32, t0 + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.2);
-      o.connect(g).connect(ctx.destination);
-      o.start(t0);
-      o.stop(t0 + 0.22);
-    });
-  } catch { /* The timer still works when audio is unavailable. */ }
-};
 
 const SUBJECTS = [
   { code: "islamic", en: "Islamic", ar: "التربية الإسلامية", Icon: Moon },
@@ -488,7 +443,7 @@ const T = {
     discardCancel: "Keep session",
     discardConfirmBtn: "Yes, discard",
     hourTitle: "One hour completed!",
-    hourDesc: "Great work — take a quick breath. Click continue when you're ready to keep studying.",
+    hourDesc: "Your timer is paused. Select Continue session when you're ready for the next hour.",
     hourContinue: "Continue session",
     saveTitle: "Save this session?",
     saveQuestion: "Do you want to remove any minutes before saving?",
@@ -539,7 +494,7 @@ const T = {
     discardCancel: "الاحتفاظ بالجلسة",
     discardConfirmBtn: "نعم، احذف",
     hourTitle: "أتممت ساعة كاملة!",
-    hourDesc: "أحسنت — خذ نفساً سريعاً. اضغط على متابعة عندما تكون جاهزاً لمواصلة الدراسة.",
+    hourDesc: "المؤقّت متوقّف. من تجهز للساعة الجاية اضغط «متابعة الجلسة».",
     hourContinue: "متابعة الجلسة",
     saveTitle: "حفظ هذه الجلسة؟",
     saveQuestion: "تريد تحذف دقائق من الوقت قبل الحفظ؟",
@@ -645,16 +600,22 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
   const secondsRef = useRef(0);
   useEffect(() => { secondsRef.current = seconds; }, [seconds]);
   const runningRef = useRef(false);
+  const pomodoroRef = useRef(false);
+  const pomodoroWorkMinRef = useRef(DEFAULT_WORK_MIN);
+  const getFocusLimit = useCallback(() => studyRunLimit(lastCheckInSecondsRef.current,
+    phaseStartRef.current, pomodoroRef.current ? pomodoroWorkMinRef.current : null), []);
   const beginStudyClock = useCallback(() => {
-    if (runningRef.current || savingRef.current) return;
+    if (runningRef.current || savingRef.current || secondsRef.current >= MAX_SECONDS ||
+        secondsRef.current >= lastCheckInSecondsRef.current + STUDY_HOUR_SECONDS) return false;
     accumulatedRef.current = secondsRef.current;
     resumeAtRef.current = Date.now();
     runningRef.current = true;
     setRunning(true);
+    return true;
   }, []);
   const pauseStudyClock = useCallback(() => {
     if (!runningRef.current) return secondsRef.current;
-    const elapsed = elapsedStudySeconds(accumulatedRef.current, resumeAtRef.current);
+    const elapsed = elapsedStudySeconds(accumulatedRef.current, resumeAtRef.current, Date.now(), getFocusLimit());
     appendFocusRun(focusPeriodsRef.current, resumeAtRef.current, elapsed - accumulatedRef.current);
     resumeAtRef.current = 0;
     accumulatedRef.current = secondsRef.current = elapsed;
@@ -662,13 +623,14 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
     setRunning(false);
     setSeconds(elapsed);
     return elapsed;
-  }, []);
+  }, [getFocusLimit]);
   const sampleStudyClock = useCallback(() => {
     if (!runningRef.current) return;
-    const elapsed = elapsedStudySeconds(accumulatedRef.current, resumeAtRef.current);
-    if (elapsed >= MAX_SECONDS) pauseStudyClock();
+    const limit = getFocusLimit();
+    const elapsed = elapsedStudySeconds(accumulatedRef.current, resumeAtRef.current, Date.now(), limit);
+    if (elapsed >= limit) pauseStudyClock();
     else setSeconds(elapsed);
-  }, [pauseStudyClock]);
+  }, [getFocusLimit, pauseStudyClock]);
   // Mirror identity/progress fields so the pagehide flush can write the
   // latest values even after React has begun tearing the component down.
   const subjectRef = useRef<string | null>(null);
@@ -679,8 +641,6 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
   useEffect(() => { missionRef.current = mission; }, [mission]);
   useEffect(() => { completedRef.current = completed; }, [completed]);
   useEffect(() => { startedRef.current = started; }, [started]);
-  const pomodoroRef = useRef(false);
-  const pomodoroWorkMinRef = useRef(DEFAULT_WORK_MIN);
   const pomodoroRestMinRef = useRef(DEFAULT_REST_MIN);
   const phaseRef = useRef<PomodoroPhase>("work");
   useEffect(() => { pomodoroRef.current = pomodoro; }, [pomodoro]);
@@ -714,6 +674,7 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
     secondsRef.current = accumulatedRef.current = resumeAtRef.current = 0;
     focusPeriodsRef.current = [];
     setStarted(false); setRunning(false); setSeconds(0); setMission(""); setCompleted(false);
+    lastCheckInSecondsRef.current = 0;
     setLastCheckInSeconds(0);
     setSaveOpen(false); setDiscardOpen(false);
     setPhase("work");
@@ -769,14 +730,14 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
     setPhase("rest");
     pauseStudyClock();
     toast.success(L.workDone);
-    playAlarm("work");
+    playStudyTimerAlarm("work");
   }, [seconds, pomodoro, started, phase, hourPauseDue, pomodoroWorkMin, pomodoroRestMin, L.workDone, pauseStudyClock]);
 
   // Force a check-in pause after every full hour of studying.
   useEffect(() => {
     if (!hourPauseDue) return;
     pauseStudyClock();
-    playAlarm("hour");
+    setEntryMode(mode => mode ?? "rooms");
   }, [hourPauseDue, pauseStudyClock]);
 
   // Rest countdown is deadline-based, so throttled/background tabs do not add delay.
@@ -795,7 +756,7 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
         lastPhaseSwitchRef.current = -1;
         beginStudyClock();
         toast.success(L.restDone);
-        playAlarm("rest");
+        playStudyTimerAlarm("rest");
       } else {
         setRestRemaining(left);
       }
@@ -825,11 +786,9 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
       clockOffsetMs.current = lease.clockOffsetMs;
       const now = Date.now();
       const base = Math.max(0, Math.min(MAX_SECONDS, Math.floor(Number(s.accumulated)) || 0));
-      const savedCheckIn = s.lastCheckInSeconds;
-      // Older sessions only saved the elapsed time at their last pause or resume.
-      setLastCheckInSeconds(Number.isInteger(savedCheckIn) && savedCheckIn >= 0 && savedCheckIn <= MAX_SECONDS
-        ? savedCheckIn
-        : base - base % STUDY_HOUR_SECONDS);
+      const savedCheckIn = restoreStudyCheckIn(s.lastCheckInSeconds, base);
+      lastCheckInSecondsRef.current = savedCheckIn;
+      setLastCheckInSeconds(savedCheckIn);
       const savedPreset = matchingPomodoroPreset(
         Number(s.pomodoroWorkMin ?? DEFAULT_WORK_MIN),
         Number(s.pomodoroRestMin ?? DEFAULT_REST_MIN),
@@ -838,9 +797,12 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
       const savedPhase: PomodoroPhase = savedPomodoro && s.phase === "rest" ? "rest" : "work";
       const savedAnchor = s.running && savedPhase === "work" && Number.isSafeInteger(s.startedAt) &&
         s.startedAt > 0 && s.startedAt <= now ? Number(s.startedAt) : 0;
-      const total = elapsedStudySeconds(base, savedAnchor, now);
+      const savedPhaseStart = Number(s.phaseStartSeconds ?? 0);
+      phaseStartRef.current = Number.isFinite(savedPhaseStart) ? Math.max(0, Math.floor(savedPhaseStart)) : 0;
+      const limit = studyRunLimit(savedCheckIn, phaseStartRef.current, savedPomodoro ? savedPreset.workMinutes : null);
+      const total = elapsedStudySeconds(base, savedAnchor, now, limit);
       focusPeriodsRef.current = restoreFocusPeriods(s.focusPeriods, base, savedAnchor || now);
-      let shouldRun = !!s.running && total < MAX_SECONDS;
+      let shouldRun = savedAnchor > 0 && total < limit;
       setSubject(s.subject);
       setMission(s.mission ?? "");
       setCompleted(!!s.completed);
@@ -849,7 +811,6 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
       setPomodoro(savedPomodoro);
       setPomodoroWorkMin(savedPreset.workMinutes);
       setPomodoroRestMin(savedPreset.restMinutes);
-      phaseStartRef.current = Math.max(0, Number(s.phaseStartSeconds ?? 0));
       lastPhaseSwitchRef.current = -1;
       if (savedPhase === "rest") {
         const restEndsAt = Number(s.restEndsAt ?? 0);
@@ -865,7 +826,7 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
           phaseStartRef.current = total;
           phaseRef.current = "work";
           setPhase("work");
-          shouldRun = total < MAX_SECONDS;
+          shouldRun = total < Math.min(MAX_SECONDS, savedCheckIn + STUDY_HOUR_SECONDS);
         }
       } else {
         phaseRef.current = "work";
@@ -1005,7 +966,7 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
 
   const startSession = async () => {
     if (!userId || !subject || startingRef.current || startedRef.current || savingRef.current) return;
-    void unlockTimerAudio();
+    void unlockStudyTimerAudio();
     startingRef.current = true;
     setStarting(true);
     // Keep the same ID for a retry if the server committed before the response was lost.
@@ -1049,9 +1010,9 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
   };
 
   const resumeSession = () => {
-    if (!startedRef.current || secondsRef.current >= MAX_SECONDS || phaseRef.current === "rest") return;
-    void unlockTimerAudio();
-    beginStudyClock();
+    if (!startedRef.current || phaseRef.current === "rest" || secondsRef.current >= getFocusLimit()) return false;
+    void unlockStudyTimerAudio();
+    return runningRef.current || beginStudyClock();
   };
 
   useEffect(() => {
@@ -1059,15 +1020,14 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
     return registerFloatingTimerControl(userId, command => {
       if (!startedRef.current || savingRef.current || phaseRef.current === "rest") return false;
       if (command === "pause") { pauseStudyClock(); return true; }
-      if (hourPauseDue || secondsRef.current >= MAX_SECONDS) return false;
-      resumeSession();
-      return true;
+      sampleStudyClock();
+      return resumeSession();
     });
-  }, [userId, hourPauseDue, running, phase]);
+  }, [userId, hourPauseDue, running, phase, sampleStudyClock]);
 
   const skipPomodoroRest = () => {
     if (!pomodoro || phaseRef.current !== "rest") return;
-    void unlockTimerAudio();
+    void unlockStudyTimerAudio();
     restEndsAtRef.current = 0;
     setRestRemaining(0);
     phaseStartRef.current = secondsRef.current;
@@ -1081,18 +1041,20 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
   const togglePomodoro = () => {
     if (started) return;
     const next = !pomodoro;
-    if (next) void unlockTimerAudio();
+    if (next) void unlockStudyTimerAudio();
     setPomodoro(next);
   };
 
   const selectPomodoroPreset = (workMinutes: number, restMinutes: number) => {
     if (started) return;
-    void unlockTimerAudio();
+    void unlockStudyTimerAudio();
     setPomodoroWorkMin(workMinutes);
     setPomodoroRestMin(restMinutes);
   };
 
   const continueAfterHour = () => {
+    if (secondsRef.current < lastCheckInSecondsRef.current + STUDY_HOUR_SECONDS) return;
+    lastCheckInSecondsRef.current = secondsRef.current;
     setLastCheckInSeconds(secondsRef.current);
     resumeSession();
   };
@@ -1692,7 +1654,7 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      <AlertDialog open={hourPauseDue}>
+      <AlertDialog open={hourPauseDue && !saveOpen && !discardOpen}>
         <AlertDialogContent dir={dir}>
           <AlertDialogHeader>
             <AlertDialogTitle>{L.hourTitle}</AlertDialogTitle>

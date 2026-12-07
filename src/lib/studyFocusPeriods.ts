@@ -1,10 +1,21 @@
 import { MAX_SESSION_SECONDS } from "./sessionPresenceClock";
 
 export type StudyFocusPeriod = [start: number, end: number];
+export const STUDY_HOUR_SECONDS = 3600;
 
-export function elapsedStudySeconds(accumulated: number, startedAt: number, now = Date.now()): number {
+export function restoreStudyCheckIn(value: unknown, accumulated: number): number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= accumulated
+    ? value : accumulated - accumulated % STUDY_HOUR_SECONDS;
+}
+
+export function studyRunLimit(lastCheckIn: number, phaseStart: number, workMinutes: number | null): number {
+  return Math.min(MAX_SESSION_SECONDS, lastCheckIn + STUDY_HOUR_SECONDS,
+    workMinutes === null ? MAX_SESSION_SECONDS : phaseStart + workMinutes * 60);
+}
+
+export function elapsedStudySeconds(accumulated: number, startedAt: number, now = Date.now(), limit = MAX_SESSION_SECONDS): number {
   const extra = startedAt ? Math.max(0, Math.floor((now - startedAt) / 1000)) : 0;
-  return Math.min(MAX_SESSION_SECONDS, accumulated + extra);
+  return Math.min(MAX_SESSION_SECONDS, Math.max(accumulated, Math.min(limit, accumulated + extra)));
 }
 
 /** Close only the portion added to the timer's elapsed total by this run. */

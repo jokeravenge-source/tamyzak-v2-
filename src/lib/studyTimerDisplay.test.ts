@@ -79,6 +79,16 @@ describe("the shared study timer", () => {
     expect(timer.seconds).toBe(44 * 60 + 40);
   });
 
+  it("stops the room clock and the reopened timer at the same hourly check-in", () => {
+    const active = { ...session, pomodoro: false, accumulated: 3550, lastCheckInSeconds: 0 };
+    const roomTimer = timerDisplayFromPersistedSession(active, now)!;
+    expect(roomTimer.checkInDeadline).toBe(now + 30_000);
+    expect(displayedStudyTimerSeconds(roomTimer, now + 300_000)).toBe(3600);
+    expect(timerDisplayFromPersistedSession(active, now + 300_000)).toMatchObject({
+      seconds: 3600, elapsedSeconds: 3600, isRunning: false, checkInSeconds: 3600, checkInDeadline: null,
+    });
+  });
+
   it("never lets a countdown go negative or an elapsed clock exceed 48 hours", () => {
     const countdown = timerDisplayFromPersistedSession(session, now)!;
     expect(displayedStudyTimerSeconds(countdown, now + 60 * 60_000)).toBe(0);

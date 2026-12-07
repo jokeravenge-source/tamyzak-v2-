@@ -247,4 +247,33 @@ try {
   await as(manualStudent);
   assert.deepEqual(await finish(manualTimer, 3600, manualPeriods), { id: manualTimer, durationSeconds: 3600, points: 10, endReason: "manual" });
   console.log("Automatic timer saving passed: Baghdad midnight, inactivity, old clients, retries, and ten points per hour.");
+
+  await as(nightStudent);
+  assert.equal(await heartbeat(secondTimer), true);
+  await db.exec("RESET ROLE");
+  await seedDueTimer(emptyStudent, emptyTimer, eveningStart, midnight, eveningStart, "{}", 0);
+  const inactivitySql = await migration("20261207133630_extend_study_timer_inactivity");
+  assert.equal(inactivitySql, await readFile(new URL("../../drizzle/migrations/0121_extend_study_timer_inactivity.sql", import.meta.url), "utf8"));
+  await db.exec(inactivitySql);
+
+  assert.equal(await value(`SELECT public.study_timer_expiration('2026-12-06 04:00Z', '2026-12-06 05:00Z')
+    = '2026-12-06 17:00Z'::timestamptz AS value`), true);
+  assert.equal(await value(`SELECT public.study_timer_expiration('2026-12-06 05:00Z', '2026-12-06 18:00Z')
+    = '2026-12-06 21:00Z'::timestamptz AS value`), true);
+  const migratedExpiryIsCorrect = () => value(`SELECT t.expires_at = least(public.study_timer_midnight(t.started_at), p.last_seen_at + interval '12 hours') AS value
+    FROM public.study_timer_leases t JOIN public.active_sessions p USING (user_id) WHERE t.timer_id=$1`, [secondTimer]);
+  assert.equal(await migratedExpiryIsCorrect(), true);
+  assert.equal(await value("SELECT expires_at = $2::timestamptz AS value FROM public.study_timer_leases WHERE timer_id=$1", [emptyTimer, midnight]), true);
+  await as(nightStudent);
+  assert.equal(await heartbeat(secondTimer), true);
+  await db.exec("RESET ROLE");
+  assert.equal(await migratedExpiryIsCorrect(), true);
+
+  await as(manualStudent);
+  const extendedTimer = id(108);
+  await start(extendedTimer);
+  await db.exec("RESET ROLE");
+  assert.equal(await value(`SELECT expires_at = least(public.study_timer_midnight(started_at), started_at + interval '12 hours') AS value
+    FROM public.study_timer_leases WHERE timer_id=$1`, [extendedTimer]), true);
+  console.log("The 12-hour grace period applies to new timers, existing leases, and heartbeats, with the Baghdad midnight cutoff.");
 } finally { await db.close(); }

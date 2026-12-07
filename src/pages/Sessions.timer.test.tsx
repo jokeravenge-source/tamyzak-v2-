@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { STUDY_SESSION_STORAGE_KEY } from "@/lib/studyTimerDisplay";
 import { COMPANION_SESSION_SAVED } from "@/lib/studyCompanion";
+import { controlFloatingTimer } from "@/lib/floatingTimerControl";
 import { useStudyStatus } from "@/hooks/useStudyStatus";
 
 const backend = vi.hoisted(() => ({
@@ -122,7 +123,8 @@ describe("the hourly study check-in", () => {
   async function openStudyRooms() {
     const view = render(<Sessions language="en" onBack={vi.fn()} />);
     await act(async () => {});
-    fireEvent.click(screen.getByRole("button", { name: /Join study rooms/i }));
+    const rooms = screen.queryByRole("button", { name: /Join study rooms/i });
+    if (rooms) fireEvent.click(rooms);
     return view;
   }
 
@@ -166,19 +168,36 @@ describe("the hourly study check-in", () => {
     expect(screen.getByRole("timer").textContent).toBe("02:05:00");
   });
 
-  it("gives the student a full hour after a delayed check-in", async () => {
+  it("keeps only the first hour when reopening late and requires an explicit check-in", async () => {
+    const startedAt = Date.now();
     localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify({
       ...timerLease,
       subject: "chemistry", started: true, running: true,
-      accumulated: 0, startedAt: Date.now(), pomodoro: false, lastCheckInSeconds: 0,
+      accumulated: 0, startedAt, pomodoro: false, lastCheckInSeconds: 0,
     }));
-    vi.setSystemTime(Date.now() + 115 * 60_000);
+    vi.setSystemTime(startedAt + 115 * 60_000);
     await openStudyRooms();
-    expect(storedSession()).toMatchObject({ running: false, accumulated: 6900 });
+    expect(storedSession()).toMatchObject({ running: false, accumulated: 3600, focusPeriods: [[startedAt, startedAt + 3600_000]] });
+    expect(controlFloatingTimer("self", "resume")).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "Continue session" }));
     act(() => vi.advanceTimersByTime(5 * 60_000));
     expect(screen.queryByRole("alertdialog")).toBeNull();
-    expect(screen.getByRole("timer").textContent).toBe("02:00:00");
+    expect(screen.getByRole("timer").textContent).toBe("01:05:00");
+  });
+
+  it("freezes at the hourly boundary when an open app wakes after sleep", async () => {
+    const startedAt = Date.now();
+    localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify({
+      ...timerLease, subject: "chemistry", started: true, running: true,
+      accumulated: 0, startedAt, pomodoro: false, lastCheckInSeconds: 0,
+    }));
+    await openStudyRooms();
+    act(() => {
+      vi.setSystemTime(startedAt + 140 * 60_000);
+      vi.advanceTimersByTime(1000);
+    });
+    expect(screen.getByRole("alertdialog", { name: title })).toBeTruthy();
+    expect(storedSession()).toMatchObject({ running: false, accumulated: 3600, focusPeriods: [[startedAt, startedAt + 3600_000]] });
   });
 
   it("starts a Pomodoro break after the check-in when both fall at the same hour", async () => {

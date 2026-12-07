@@ -2,14 +2,17 @@ import { useEffect, useMemo, useSyncExternalStore } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { studyActivityRpc } from "@/lib/studyActivityRpc";
-import { appendFocusRun, elapsedStudySeconds, focusPeriodsMultirange } from "@/lib/studyFocusPeriods";
+import { appendFocusRun, focusPeriodsMultirange } from "@/lib/studyFocusPeriods";
 import { notifyCompanionSessionSaved } from "@/lib/studyCompanion";
+import { playStudyTimerAlarm } from "@/lib/studyTimerAudio";
 import { clearStudyTimerSnapshot, readStudyTimerLease, readStudyTimerSnapshot, STUDY_TIMER_LEASE_LOST } from "@/lib/studyTimerLease";
 import {
   STUDY_TIMER_HEARTBEAT_MS,
   displayedStudyTimerSeconds,
+  isStudyTimerFocusing,
   readStudyTimerFocus,
   timerDisplayFromPersistedSession,
+  type PersistedStudyTimerDisplay,
   type StudyTimerDisplay,
 } from "@/lib/studyTimerDisplay";
 
@@ -20,7 +23,7 @@ let timers = emptyTimers;
 let channel: RealtimeChannel | null = null;
 let subscribed = false;
 let ownerId: string | null = null;
-let localTimer: StudyTimerDisplay | null = null;
+let localTimer: PersistedStudyTimerDisplay | null = null;
 let lastTracked: StudyTimerDisplay | null = null;
 
 export function notifyStudyTimerChanged() {
@@ -50,7 +53,8 @@ function publishTimer() {
     oldFocus?.periods.at(-1)?.[1] === focus?.periods.at(-1)?.[1] &&
     previousSeconds !== null && Math.abs(previousSeconds - localTimer.seconds) <= 1) return;
   lastTracked = localTimer;
-  void channel.track({ user_id: ownerId, ...localTimer });
+  const { seconds, direction, isRunning, sampledAt } = localTimer;
+  void channel.track({ user_id: ownerId, seconds, direction, isRunning, sampledAt, focus });
 }
 
 function reconcileChannel() {
@@ -119,8 +123,8 @@ function readSnapshot() {
   catch { return null; }
 }
 
-function refreshLocalTimer(saved = readSnapshot()) {
-  localTimer = ownerId && readStudyTimerLease(saved, ownerId) ? timerDisplayFromPersistedSession(saved) : null;
+function refreshLocalTimer(saved = readSnapshot(), now = Date.now()) {
+  localTimer = ownerId && readStudyTimerLease(saved, ownerId) ? timerDisplayFromPersistedSession(saved, now) : null;
   reconcileChannel();
 }
 
@@ -128,22 +132,39 @@ function refreshLocalTimer(saved = readSnapshot()) {
 export function StudyTimerPresenceSync() {
   useEffect(() => {
     let mounted = true;
-    let lastHeartbeat: { id: string; subject: string; isRunning: boolean; at: number } | null = null;
+    let lastHeartbeat: { id: string; subject: string; isRunning: boolean; checkIn: number | null; at: number } | null = null;
+    let checkInDeadline: number | null = null;
+    let checkInTimeout: number | undefined;
+    let lastCheckInAlarm: string | null = null;
     const sync = (event?: Event) => {
       const saved = readSnapshot();
-      refreshLocalTimer(saved);
+      const now = Date.now();
+      refreshLocalTimer(saved, now);
+      const timer = localTimer;
+      const deadline = timer?.checkInDeadline ?? null;
+      if (deadline !== checkInDeadline) {
+        window.clearTimeout(checkInTimeout);
+        checkInDeadline = deadline;
+        if (deadline !== null) {
+          checkInTimeout = window.setTimeout(() => {
+            checkInDeadline = null;
+            notifyStudyTimerChanged();
+          }, Math.max(0, deadline - now));
+        }
+      }
       const userId = ownerId;
-      if (!userId || !localTimer) return;
+      if (!userId || !timer) return;
       const lease = readStudyTimerLease(saved, userId);
       if (!lease) return;
-      const now = Date.now();
-      const isRunning = saved.running === true && saved.phase !== "rest";
+      const isRunning = isStudyTimerFocusing(timer, false);
+      const checkIn = timer.checkInSeconds;
       const leavingView = event?.type === "pagehide" || (event?.type === "visibilitychange" && document.hidden);
       if (!leavingView && lastHeartbeat?.id === lease.id && lastHeartbeat.subject === saved.subject &&
-          lastHeartbeat.isRunning === isRunning && now >= lastHeartbeat.at && now - lastHeartbeat.at < STUDY_TIMER_HEARTBEAT_MS) return;
-      lastHeartbeat = { id: lease.id, subject: saved.subject, isRunning, at: now };
+          lastHeartbeat.isRunning === isRunning && lastHeartbeat.checkIn === checkIn &&
+          now >= lastHeartbeat.at && now - lastHeartbeat.at < STUDY_TIMER_HEARTBEAT_MS) return;
+      lastHeartbeat = { id: lease.id, subject: saved.subject, isRunning, checkIn, at: now };
 
-      const focus = localTimer.focus;
+      const focus = timer.focus;
       const periods = [...(focus?.periods ?? [])];
       if (focus?.run) {
         const [start, limit] = focus.run;
@@ -153,7 +174,7 @@ export function StudyTimerPresenceSync() {
         _timer_id: lease.id,
         _subject: saved.subject,
         _mission: typeof saved.mission === "string" ? saved.mission.slice(0, 200) : "",
-        _elapsed_seconds: elapsedStudySeconds(Math.floor(Number(saved.accumulated ?? 0)), isRunning ? Number(saved.startedAt ?? 0) : 0, now),
+        _elapsed_seconds: timer.elapsedSeconds,
         _is_running: isRunning,
       };
       void Promise.resolve(studyActivityRpc("sync_study_timer", {
@@ -166,7 +187,17 @@ export function StudyTimerPresenceSync() {
           if (legacy.error || legacy.data === null) return;
           data = { active: legacy.data, saved: null };
         } else if (error) return;
-        if (!mounted || ownerId !== userId || !data || data.active || readStudyTimerLease(readSnapshot(), userId)?.id !== lease.id) return;
+        if (!mounted || ownerId !== userId || !data) return;
+        const latest = readSnapshot();
+        if (readStudyTimerLease(latest, userId)?.id !== lease.id) return;
+        if (data.active) {
+          const alarm = `${lease.id}:${checkIn}`;
+          if (checkIn !== null && lastCheckInAlarm !== alarm && timerDisplayFromPersistedSession(latest)?.checkInSeconds === checkIn) {
+            lastCheckInAlarm = alarm;
+            playStudyTimerAlarm("hour");
+          }
+          return;
+        }
         clearStudyTimerSnapshot(userId, lease.id);
         if (data.saved && data.saved.durationSeconds > 0 && (data.saved.endReason === "midnight" || data.saved.endReason === "inactive")) {
           notifyCompanionSessionSaved(userId, data.saved.durationSeconds, data.saved);
@@ -191,15 +222,18 @@ export function StudyTimerPresenceSync() {
     window.addEventListener(STUDY_TIMER_CHANGED, sync);
     window.addEventListener("storage", sync);
     window.addEventListener("focus", sync);
+    window.addEventListener("pageshow", sync);
     window.addEventListener("pagehide", sync);
     document.addEventListener("visibilitychange", sync);
     return () => {
       mounted = false;
       authListener.subscription.unsubscribe();
       window.clearInterval(heartbeat);
+      window.clearTimeout(checkInTimeout);
       window.removeEventListener(STUDY_TIMER_CHANGED, sync);
       window.removeEventListener("storage", sync);
       window.removeEventListener("focus", sync);
+      window.removeEventListener("pageshow", sync);
       window.removeEventListener("pagehide", sync);
       document.removeEventListener("visibilitychange", sync);
       ownerId = null;

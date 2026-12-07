@@ -1,6 +1,6 @@
 import { restSecondsRemaining, workSecondsRemaining } from "./pomodoro";
 import { MAX_SESSION_SECONDS, STARTED_PRESENCE_MS } from "./sessionPresenceClock";
-import { restoreFocusPeriods, type StudyFocusPeriod } from "./studyFocusPeriods";
+import { elapsedStudySeconds, restoreFocusPeriods, restoreStudyCheckIn, STUDY_HOUR_SECONDS, studyRunLimit, type StudyFocusPeriod } from "./studyFocusPeriods";
 
 export const STUDY_SESSION_STORAGE_KEY = "study_session_state_v1";
 
@@ -15,6 +15,12 @@ export type StudyTimerDisplay = {
 };
 
 export type StudyTimerFocus = { periods: StudyFocusPeriod[]; run: StudyFocusPeriod | null };
+export type PersistedStudyTimerDisplay = StudyTimerDisplay & {
+  elapsedSeconds: number;
+  focusLimit: number;
+  checkInSeconds: number | null;
+  checkInDeadline: number | null;
+};
 export const STUDY_TIMER_HEARTBEAT_MS = 10_000;
 
 export function readStudyTimerFocus(value: unknown, sampledAt: number): StudyTimerFocus | undefined {
@@ -62,28 +68,24 @@ export function studyTimerDisplay({
   };
 }
 
-export function timerDisplayFromPersistedSession(value: unknown, now = Date.now()): StudyTimerDisplay | null {
+export function timerDisplayFromPersistedSession(value: unknown, now = Date.now()): PersistedStudyTimerDisplay | null {
   if (!value || typeof value !== "object") return null;
   const session = value as Record<string, unknown>;
   if (typeof session.subject !== "string" || !session.subject || session.started === false) return null;
-  const accumulated = Number(session.accumulated ?? 0);
+  const accumulated = Math.floor(Number(session.accumulated ?? 0));
   const startedAt = Number(session.startedAt ?? 0);
   if (!Number.isFinite(accumulated) || accumulated < 0 || accumulated > MAX_SESSION_SECONDS ||
     !Number.isFinite(startedAt)) return null;
-  const running = session.running === true;
-  const elapsedSeconds = Math.min(MAX_SESSION_SECONDS, accumulated +
-    (running && startedAt > 0 ? Math.max(0, Math.floor((now - startedAt) / 1000)) : 0));
   const workMinutes = Number(session.pomodoroWorkMin ?? 45);
   const phaseStartSeconds = Number(session.phaseStartSeconds ?? 0);
   if (!Number.isFinite(workMinutes) || workMinutes <= 0 || workMinutes * 60 > MAX_SESSION_SECONDS ||
     !Number.isFinite(phaseStartSeconds) || phaseStartSeconds < 0) return null;
   const phase = session.phase === "rest" ? "rest" : "work";
-  const checkIn = Number(session.lastCheckInSeconds);
-  const previousCheckIn = Number.isInteger(checkIn) && checkIn >= 0 && checkIn <= accumulated
-    ? checkIn : Math.floor(accumulated / 3600) * 3600;
-  const focusLimit = Math.min(MAX_SESSION_SECONDS, previousCheckIn + 3600,
-    session.pomodoro === true ? phaseStartSeconds + workMinutes * 60 : MAX_SESSION_SECONDS);
-  const isFocusing = running && phase === "work" && startedAt > 0 && startedAt <= now;
+  const previousCheckIn = restoreStudyCheckIn(session.lastCheckInSeconds, accumulated);
+  const nextCheckIn = previousCheckIn + STUDY_HOUR_SECONDS;
+  const focusLimit = studyRunLimit(previousCheckIn, phaseStartSeconds, session.pomodoro === true ? workMinutes : null);
+  const isFocusing = session.running === true && phase === "work" && startedAt > 0 && startedAt <= now;
+  const elapsedSeconds = elapsedStudySeconds(accumulated, isFocusing ? startedAt : 0, now, focusLimit);
   const closed = restoreFocusPeriods(session.focusPeriods, accumulated, isFocusing ? startedAt : now);
   const run: StudyFocusPeriod | null = isFocusing && focusLimit > accumulated
     ? [startedAt, startedAt + Math.floor(focusLimit - accumulated) * 1000]
@@ -92,7 +94,7 @@ export function timerDisplayFromPersistedSession(value: unknown, now = Date.now(
     ...studyTimerDisplay({
       elapsedSeconds,
       started: true,
-      running,
+      running: isFocusing && elapsedSeconds < focusLimit,
       pomodoro: session.pomodoro === true,
       phase,
       phaseStartSeconds,
@@ -101,6 +103,10 @@ export function timerDisplayFromPersistedSession(value: unknown, now = Date.now(
     }),
     sampledAt: now,
     focus: { periods: closed, run },
+    elapsedSeconds,
+    focusLimit,
+    checkInSeconds: elapsedSeconds >= nextCheckIn && elapsedSeconds < MAX_SESSION_SECONDS ? nextCheckIn : null,
+    checkInDeadline: run && focusLimit === nextCheckIn && elapsedSeconds < nextCheckIn && nextCheckIn < MAX_SESSION_SECONDS ? run[1] : null,
   };
 }
 
@@ -110,7 +116,8 @@ export function displayedStudyTimerSeconds(timer: StudyTimerDisplay | undefined,
     (timer.direction !== "up" && timer.direction !== "down")) return null;
   const age = now - (timer.observedAt ?? timer.sampledAt);
   if (!Number.isFinite(age) || age < -60_000 || age > STARTED_PRESENCE_MS) return null;
-  const extra = timer.isRunning ? Math.floor(Math.max(0, age) / 1000) : 0;
+  const focusRemainingMs = timer.focus?.run ? Math.max(0, timer.focus.run[1] - timer.sampledAt) : Infinity;
+  const extra = timer.isRunning ? Math.floor(Math.max(0, Math.min(age, focusRemainingMs)) / 1000) : 0;
   return Math.max(0, Math.min(MAX_SESSION_SECONDS,
     Math.floor(timer.seconds) + (timer.direction === "down" ? -extra : extra)));
 }

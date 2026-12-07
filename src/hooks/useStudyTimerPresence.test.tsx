@@ -21,7 +21,10 @@ const backend = vi.hoisted(() => ({
   channels: [] as FakeChannel[],
   removed: vi.fn(),
   rpc: vi.fn(),
+  alarm: vi.fn(),
 }));
+
+vi.mock("@/lib/studyTimerAudio", () => ({ playStudyTimerAlarm: backend.alarm }));
 
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
@@ -84,6 +87,7 @@ beforeEach(() => {
   localStorage.clear();
   backend.channels.length = 0;
   backend.removed.mockClear();
+  backend.alarm.mockClear();
   backend.rpc.mockReset().mockResolvedValue({ data: { active: true, saved: null }, error: null });
   vi.useFakeTimers();
   vi.setSystemTime(now);
@@ -171,6 +175,24 @@ describe("room timer synchronization", () => {
     expect(takePendingCompanionAutoSave("another student")).toBeNull();
     expect(takePendingCompanionAutoSave("self")).toEqual({ userId: "self", durationSeconds: 3600, reason: "midnight" });
     expect(takePendingCompanionAutoSave("self")).toBeNull();
+    expect(backend.alarm).not.toHaveBeenCalled();
+  });
+
+  it("plays the hour reminder once and synchronizes the pause away from the Sessions page", async () => {
+    localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify({
+      ...activeSession, accumulated: 3598, startedAt: now, pomodoro: false, lastCheckInSeconds: 0,
+    }));
+    await mountPublisher();
+    await act(async () => { vi.advanceTimersByTime(1999); });
+    expect(backend.alarm).not.toHaveBeenCalled();
+    await act(async () => { vi.advanceTimersByTime(1); });
+    expect(backend.alarm).toHaveBeenCalledExactlyOnceWith("hour");
+    expect(backend.rpc).toHaveBeenLastCalledWith("sync_study_timer", expect.objectContaining({
+      _elapsed_seconds: 3600, _is_running: false, _focus_periods: focusRange(now, now + 2000),
+    }));
+    await act(async () => { vi.advanceTimersByTime(15_000); });
+    expect(backend.alarm).toHaveBeenCalledTimes(1);
+    expect(backend.rpc).toHaveBeenLastCalledWith("sync_study_timer", expect.objectContaining({ _elapsed_seconds: 3600 }));
   });
 
   it("gives a late joiner the countdown and ticks it down between heartbeats", () => {
