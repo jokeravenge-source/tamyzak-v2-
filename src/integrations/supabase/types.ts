@@ -6480,6 +6480,10 @@ export type Database = {
         }
         Returns: Json
       }
+      study_timer_expiration: {
+        Args: { _last_sync: string; _started_at: string }
+        Returns: string
+      }
       study_timer_midnight: { Args: { _started_at: string }; Returns: string }
       study_timer_receipt: {
         Args: { _timer_id: string; _user_id: string }

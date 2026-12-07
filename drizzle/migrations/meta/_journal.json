@@ -855,6 +855,13 @@
       "when": 1796650590000,
       "tag": "0121_extend_study_timer_inactivity",
       "breakpoints": true
+    },
+    {
+      "idx": 122,
+      "version": "7",
+      "when": 1796651478047,
+      "tag": "0122_apply_pending_timer_inactivity",
+      "breakpoints": true
     }
   ]
 }
