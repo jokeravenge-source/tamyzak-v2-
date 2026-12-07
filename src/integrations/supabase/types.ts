@@ -5454,6 +5454,45 @@ export type Database = {
         }
         Relationships: []
       }
+      username_request_telegram_deliveries: {
+        Row: {
+          claimed_at: string | null
+          next_attempt_at: string
+          queued_at: string
+          request_id: string
+          sent_at: string | null
+          state: string
+          telegram_message_id: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          claimed_at?: string | null
+          next_attempt_at?: string
+          queued_at?: string
+          request_id: string
+          sent_at?: string | null
+          state?: string
+          telegram_message_id?: number | null
+        }
+        Update: {
+          claimed_at?: string | null
+          next_attempt_at?: string
+          queued_at?: string
+          request_id?: string
+          sent_at?: string | null
+          state?: string
+          telegram_message_id?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "username_request_telegram_deliveries_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: true
+            referencedRelation: "username_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       username_requests: {
         Row: {
           created_at: string
@@ -5817,6 +5856,16 @@ export type Database = {
         Args: { _batch_id: string; _limit?: number }
         Returns: {
           user_id: string
+        }[]
+      }
+      claim_username_request_telegram: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          claimed_at: string
+          current_name: string
+          request_id: string
+          requested_name: string
+          telegram_id: number
         }[]
       }
       cleanup_inactive_study_room_members: {

@@ -869,6 +869,13 @@
       "when": 1796654243000,
       "tag": "0123_username_request_telegram",
       "breakpoints": true
+    },
+    {
+      "idx": 124,
+      "version": "7",
+      "when": 1796655644661,
+      "tag": "0124_apply_pending_username_request_telegram",
+      "breakpoints": true
     }
   ]
 }
