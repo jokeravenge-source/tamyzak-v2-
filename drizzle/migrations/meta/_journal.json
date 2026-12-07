@@ -862,6 +862,13 @@
       "when": 1796651478047,
       "tag": "0122_apply_pending_timer_inactivity",
       "breakpoints": true
+    },
+    {
+      "idx": 123,
+      "version": "7",
+      "when": 1796654243000,
+      "tag": "0123_username_request_telegram",
+      "breakpoints": true
     }
   ]
 }

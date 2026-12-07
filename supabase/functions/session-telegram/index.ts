@@ -5,6 +5,7 @@ import { dueSessionPosts, makeSessionNotice, sessionAnnouncementSlot, type Sessi
 import { authenticateCronRequest } from "../_shared/cron-auth.ts";
 import { callTelegramGateway, TAMAYZAK_BOT_USERNAME } from "../_shared/telegram-gateway.ts";
 import { deliverMarketPrivateBatch } from "../_shared/code-market-private.ts";
+import { deliverUsernameRequestBatch } from "../_shared/username-request-telegram.ts";
 
 function hasScheduledServiceBearer(req: Request, key: string) {
   // The checked-in pg_cron job uses the service-role key. The platform-managed
@@ -28,9 +29,14 @@ Deno.serve(async (req) => {
     const slotTime = sessionAnnouncementSlot(now);
     const slot = new Date(slotTime).toISOString();
     const due = dueSessionPosts(slotTime, now);
-    // The existing minute cron drains the private queue only outside the
-    // session/battle/break posting windows. Never publish offers to a channel.
-    if (!due.length) return Response.json({ due: false, market: await deliverMarketPrivateBatch(admin) });
+    // Drain private deliveries outside the session, battle and break posting windows.
+    if (!due.length) {
+      const [market, usernames] = await Promise.all([
+        deliverMarketPrivateBatch(admin),
+        deliverUsernameRequestBatch(admin).catch(() => ({ sent: 0, state: "queue_unavailable" })),
+      ]);
+      return Response.json({ due: false, market, usernames });
+    }
     const stillDue = (kind: SessionNotice["kind"]) => dueSessionPosts(slotTime, Date.now()).includes(kind);
 
     const lookup = await admin.from("session_telegram_posts").select("kind").eq("slot", slot).in("kind", due);

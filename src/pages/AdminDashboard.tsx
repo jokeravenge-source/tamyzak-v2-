@@ -7,6 +7,7 @@ import * as pdfjsLib from "pdfjs-dist";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import AdminNotesTab from "@/components/AdminNotesTab";
 import AdminTelegramDelivery from "@/components/AdminTelegramDelivery";
+import TelegramLinkCard from "@/components/TelegramLinkCard";
 import AdminBankTab from "@/components/AdminBankTab";
 import AdminAnalyticsTab from "@/components/AdminAnalyticsTab";
 import ChapterProgressCircles from "@/components/ChapterProgressCircles";
@@ -1389,6 +1390,10 @@ const AdminDashboard = ({ onLogout }: { onLogout: () => void }) => {
               <h3 className="font-semibold flex items-center gap-2"><UserCog className="w-4 h-4 text-primary" /> Pending username change requests</h3>
               <p className="text-xs text-muted-foreground mt-1">Approve to update the user's display name. Reject to deny the change.</p>
             </div>
+            <section aria-label="Username request notifications" className="space-y-3">
+              <p className="text-sm text-muted-foreground">Connect @ias404 to receive each username request in its own private Telegram message.</p>
+              <TelegramLinkCard language="en" />
+            </section>
             {ureqLoading ? (
               <div className="flex justify-center py-10"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
             ) : ureqs.length === 0 ? (
