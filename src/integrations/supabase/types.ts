@@ -4834,15 +4834,18 @@ export type Database = {
       }
       study_timer_focus: {
         Row: {
+          end_reason: string
           periods: unknown
           session_id: string
         }
         ComputedFields: never
         Insert: {
+          end_reason?: string
           periods: unknown
           session_id: string
         }
         Update: {
+          end_reason?: string
           periods?: unknown
           session_id?: string
         }
@@ -4859,6 +4862,8 @@ export type Database = {
       study_timer_leases: {
         Row: {
           expires_at: string
+          focus_periods: unknown
+          mission_completed: boolean
           started_at: string
           timer_id: string
           user_id: string
@@ -4866,12 +4871,16 @@ export type Database = {
         ComputedFields: never
         Insert: {
           expires_at: string
+          focus_periods?: unknown
+          mission_completed?: boolean
           started_at: string
           timer_id: string
           user_id: string
         }
         Update: {
           expires_at?: string
+          focus_periods?: unknown
+          mission_completed?: boolean
           started_at?: string
           timer_id?: string
           user_id?: string
@@ -5925,6 +5934,14 @@ export type Database = {
         Returns: undefined
       }
       feature_usage_today: { Args: { _feature: string }; Returns: number }
+      finalize_due_study_timer: {
+        Args: { _at: string; _user_id: string }
+        Returns: undefined
+      }
+      finalize_due_study_timers: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       finish_study_timer: {
         Args: {
           _duration_seconds: number
@@ -6205,6 +6222,22 @@ export type Database = {
         }
         Returns: string
       }
+      record_study_timer_session: {
+        Args: {
+          _completed: boolean
+          _end_reason: string
+          _mission: string
+          _periods: unknown
+          _recorded_focus: boolean
+          _saved_at: string
+          _subject: string
+          _timer: Omit<
+            Database["public"]["Tables"]["study_timer_leases"]["Row"],
+            Database["public"]["Tables"]["study_timer_leases"]["ComputedFields"]
+          >
+        }
+        Returns: undefined
+      }
       redeem_character_code: { Args: { access_code: string }; Returns: Json }
       redeem_literature_code: { Args: { access_code: string }; Returns: Json }
       redeem_premium_promo: { Args: { _code: string }; Returns: Json }
@@ -6447,6 +6480,11 @@ export type Database = {
         }
         Returns: Json
       }
+      study_timer_midnight: { Args: { _started_at: string }; Returns: string }
+      study_timer_receipt: {
+        Args: { _timer_id: string; _user_id: string }
+        Returns: Json
+      }
       submit_ahmed_nadawi_admin_test_answer: {
         Args: { _answer?: string; _attempt_id: string; _question_index: number }
         Returns: Json
@@ -6470,6 +6508,18 @@ export type Database = {
       sync_my_study_flights: { Args: Record<PropertyKey, never>; Returns: Json }
       sync_study_flight_account_internal: {
         Args: { _uid: string }
+        Returns: Json
+      }
+      sync_study_timer: {
+        Args: {
+          _elapsed_seconds: number
+          _focus_periods: unknown
+          _is_running: boolean
+          _mission: string
+          _mission_completed: boolean
+          _subject: string
+          _timer_id: string
+        }
         Returns: Json
       }
       take_study_room_ownership: { Args: { _room: string }; Returns: undefined }

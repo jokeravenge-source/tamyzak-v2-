@@ -834,6 +834,13 @@
       "when": 1796643780000,
       "tag": "0118_auto_save_study_timers",
       "breakpoints": true
+    },
+    {
+      "idx": 119,
+      "version": "7",
+      "when": 1796648597889,
+      "tag": "0119_apply_pending_timer_auto_save",
+      "breakpoints": true
     }
   ]
 }
