@@ -29,7 +29,7 @@ vi.mock("@/lib/studyTimerAudio", () => ({ playStudyTimerAlarm: backend.alarm }))
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     auth: {
-      getSession: async () => ({ data: { session: { user: { id: "self" } } } }),
+      getSession: async () => ({ data: { session: { user: { id: "self" }, access_token: "test-token", expires_at: 20_000 } } }),
       onAuthStateChange: () => ({ data: { subscription: { unsubscribe: vi.fn() } } }),
     },
     removeChannel: backend.removed,
@@ -106,7 +106,7 @@ describe("room timer synchronization", () => {
     await mountPublisher();
     const ch = backend.channels[0];
     expect(ch.track).toHaveBeenLastCalledWith(expect.objectContaining({ user_id: "self", seconds: 2980, direction: "down", isRunning: true }));
-    expect(backend.rpc).toHaveBeenLastCalledWith("sync_study_timer", expect.objectContaining({
+    expect(backend.rpc).toHaveBeenLastCalledWith("checkpoint_study_timer", expect.objectContaining({
       _timer_id: activeSession.timerId, _elapsed_seconds: 20, _is_running: true,
       _focus_periods: focusRange(now - 20_000, now),
     }));
@@ -115,7 +115,7 @@ describe("room timer synchronization", () => {
     }));
     act(() => notifyStudyTimerChanged());
     expect(ch.track).toHaveBeenLastCalledWith(expect.objectContaining({ seconds: 2980, isRunning: false }));
-    expect(backend.rpc).toHaveBeenLastCalledWith("sync_study_timer", expect.objectContaining({
+    expect(backend.rpc).toHaveBeenLastCalledWith("checkpoint_study_timer", expect.objectContaining({
       _elapsed_seconds: 20, _is_running: false, _focus_periods: focusRange(now - 20_000, now),
     }));
     act(() => vi.advanceTimersByTime(10_000));
@@ -142,7 +142,7 @@ describe("room timer synchronization", () => {
     expect(backend.channels).toHaveLength(1);
     expect(backend.removed).not.toHaveBeenCalled();
     expect(backend.channels[0].track).toHaveBeenLastCalledWith(expect.objectContaining({ seconds: 2970 }));
-    expect(backend.rpc).toHaveBeenLastCalledWith("sync_study_timer", expect.objectContaining({ _elapsed_seconds: 30 }));
+    expect(backend.rpc).toHaveBeenLastCalledWith("checkpoint_study_timer", expect.objectContaining({ _elapsed_seconds: 30 }));
   });
 
   it("removes an expired timer snapshot after the account rejects its heartbeat", async () => {
@@ -153,14 +153,45 @@ describe("room timer synchronization", () => {
     expect(backend.removed).toHaveBeenCalledTimes(1);
   });
 
-  it("synchronizes progress when leaving even between regular samples", async () => {
+  it("keeps the authenticated exit checkpoint in flight when the page closes", async () => {
+    const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ active: true, saved: null }) });
+    vi.stubGlobal("fetch", fetch);
+    try {
+      localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify(activeSession));
+      await mountPublisher();
+      act(() => vi.advanceTimersByTime(3000));
+      await act(async () => { window.dispatchEvent(new Event("pagehide")); });
+      expect(backend.rpc).toHaveBeenCalledTimes(1);
+      expect(fetch).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/\/rest\/v1\/rpc\/checkpoint_study_timer$/), expect.objectContaining({
+        method: "POST", keepalive: true, headers: expect.objectContaining({ Authorization: "Bearer test-token" }),
+      }));
+      expect(JSON.parse(fetch.mock.calls[0][1].body)).toMatchObject({
+        _timer_id: activeSession.timerId, _sampled_at: new Date(now + 3000).toISOString(),
+        _elapsed_seconds: 23, _focus_periods: focusRange(now - 20_000, now + 3000),
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("retries a missed checkpoint as soon as the connection returns", async () => {
+    backend.rpc.mockResolvedValueOnce({ data: null, error: { message: "Offline" } });
     localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify(activeSession));
     await mountPublisher();
     act(() => vi.advanceTimersByTime(3000));
-    act(() => window.dispatchEvent(new Event("pagehide")));
+    await act(async () => { window.dispatchEvent(new Event("online")); });
+    expect(backend.rpc).toHaveBeenCalledTimes(2);
+    expect(backend.rpc).toHaveBeenLastCalledWith("checkpoint_study_timer", expect.objectContaining({ _elapsed_seconds: 23 }));
+  });
+
+  it("uses the original server sync while the checkpoint migration is pending", async () => {
+    backend.rpc.mockResolvedValueOnce({ data: null, error: { code: "PGRST202" } });
+    localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify(activeSession));
+    await mountPublisher();
     expect(backend.rpc).toHaveBeenLastCalledWith("sync_study_timer", expect.objectContaining({
-      _focus_periods: focusRange(now - 20_000, now + 3000),
+      _focus_periods: focusRange(now - 20_000, now),
     }));
+    expect(backend.rpc.mock.lastCall?.[1]).not.toHaveProperty("_sampled_at");
   });
 
   it("clears the ended timer and hands its saved time to the returning student", async () => {
@@ -187,12 +218,12 @@ describe("room timer synchronization", () => {
     expect(backend.alarm).not.toHaveBeenCalled();
     await act(async () => { vi.advanceTimersByTime(1); });
     expect(backend.alarm).toHaveBeenCalledExactlyOnceWith("hour");
-    expect(backend.rpc).toHaveBeenLastCalledWith("sync_study_timer", expect.objectContaining({
+    expect(backend.rpc).toHaveBeenLastCalledWith("checkpoint_study_timer", expect.objectContaining({
       _elapsed_seconds: 3600, _is_running: false, _focus_periods: focusRange(now, now + 2000),
     }));
     await act(async () => { vi.advanceTimersByTime(15_000); });
     expect(backend.alarm).toHaveBeenCalledTimes(1);
-    expect(backend.rpc).toHaveBeenLastCalledWith("sync_study_timer", expect.objectContaining({ _elapsed_seconds: 3600 }));
+    expect(backend.rpc).toHaveBeenLastCalledWith("checkpoint_study_timer", expect.objectContaining({ _elapsed_seconds: 3600 }));
   });
 
   it("gives a late joiner the countdown and ticks it down between heartbeats", () => {

@@ -96,12 +96,10 @@ describe("the session's one visible timer", () => {
     }
   });
 
-  it("renders one Arabic focus timer, passes that value to both rooms, and keeps real study seconds", async () => {
-    const { container } = render(<Sessions language="ar" onBack={vi.fn()} />);
+  it("shows the restored Arabic timer immediately and shares one clock with both rooms", async () => {
+    render(<Sessions language="ar" onBack={vi.fn()} />);
     await act(async () => {});
-    expect(screen.getByRole("heading", { name: "شلون تريد تدرس اليوم؟" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /الانضمام للغرف/ }));
-    await act(async () => {});
+    expect(screen.queryByRole("heading", { name: "شلون تريد تدرس اليوم؟" })).toBeNull();
     const mainClock = screen.getByRole("timer", { name: "وقت الجلسة" });
     expect(mainClock.textContent).toBe("00:49:40");
     expect(mainClock.getAttribute("dir")).toBe("ltr");
@@ -226,7 +224,6 @@ it.each([true, false])("announces the adjusted focus duration only after a succe
   try {
     render(<Sessions language="en" onBack={vi.fn()} currentUserId="self" />);
     await act(async () => {});
-    fireEvent.click(screen.getByRole("button", { name: /Join study rooms/i }));
     fireEvent.click(screen.getByRole("button", { name: "Stop & save" }));
     fireEvent.click(screen.getByRole("button", { name: "Yes, edit time" }));
     fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "1" } });

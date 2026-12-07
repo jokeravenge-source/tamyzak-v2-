@@ -883,6 +883,13 @@
       "when": 1796677048000,
       "tag": "0125_mutamayiz_free_daily_allowance",
       "breakpoints": true
+    },
+    {
+      "idx": 126,
+      "version": "7",
+      "when": 1796678700000,
+      "tag": "0126_order_study_timer_checkpoints",
+      "breakpoints": true
     }
   ]
 }

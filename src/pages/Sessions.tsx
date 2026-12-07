@@ -807,6 +807,7 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
       setMission(s.mission ?? "");
       setCompleted(!!s.completed);
       setStarted(true);
+      setEntryMode(mode => mode ?? "rooms");
       setSeconds(total);
       setPomodoro(savedPomodoro);
       setPomodoroWorkMin(savedPreset.workMinutes);

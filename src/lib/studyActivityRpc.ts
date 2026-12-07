@@ -19,15 +19,16 @@ type TimerArgs = { _timer_id: string };
 type TimerHeartbeat = TimerArgs & {
   _subject: string; _mission: string; _elapsed_seconds: number; _is_running: boolean;
 };
+type TimerProgress = TimerHeartbeat & { _focus_periods: string; _mission_completed: boolean };
+type TimerSync = { active: boolean; saved: StudyTimerReceipt | null };
 type StudyRoom = { id: string; code: string; name: string; owner_id: string; is_public: boolean; subject: string | null };
 type StudyActivityCalls = {
   study_activity_state: [{ _timer_id: string | null }, StudyActivity];
   start_study_timer: [TimerArgs, string];
   discard_study_timer: [TimerArgs, null];
   heartbeat_study_timer: [TimerHeartbeat, boolean];
-  sync_study_timer: [TimerHeartbeat & {
-    _focus_periods: string; _mission_completed: boolean;
-  }, { active: boolean; saved: StudyTimerReceipt | null }];
+  sync_study_timer: [TimerProgress, TimerSync];
+  checkpoint_study_timer: [TimerProgress & { _sampled_at: string }, TimerSync];
   finish_study_timer: [TimerArgs & {
     _subject: string; _mission: string; _duration_seconds: number; _mission_completed: boolean; _periods: string;
   }, StudyTimerReceipt];
@@ -37,11 +38,52 @@ type StudyActivityCalls = {
 };
 
 // The migration can be deployed independently of regenerated Supabase types.
+type RpcResult<Data> = { data: Data | null; error: { message: string; code?: string } | null };
 type StudyActivityRpc = <Name extends keyof StudyActivityCalls>(name: Name, args: StudyActivityCalls[Name][0]) =>
-  PromiseLike<{ data: StudyActivityCalls[Name][1] | null; error: { message: string; code?: string } | null }>;
+  PromiseLike<RpcResult<StudyActivityCalls[Name][1]>>;
 
 export const studyActivityRpc: StudyActivityRpc = (name, args) =>
   (supabase.rpc as unknown as StudyActivityRpc).call(supabase, name, args);
+
+type TimerCheckpointRpc = "checkpoint_study_timer" | "sync_study_timer" | "heartbeat_study_timer";
+
+async function sendTimerCheckpoint<Name extends TimerCheckpointRpc>(
+  name: Name, args: StudyActivityCalls[Name][0], accessToken?: string,
+): Promise<RpcResult<StudyActivityCalls[Name][1]>> {
+  if (!accessToken) return studyActivityRpc(name, args);
+  const body = JSON.stringify(args);
+  // Fetch restricts the total bytes of requests that can outlive the page.
+  if (new TextEncoder().encode(body).length > 60_000) return studyActivityRpc(name, args);
+  const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/rest/v1/rpc/${name}`, {
+    method: "POST",
+    keepalive: true,
+    headers: {
+      apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body,
+  });
+  if (response.ok) return { data: await response.json(), error: null };
+  const error = await response.json().catch(() => ({ message: response.statusText }));
+  return { data: null, error };
+}
+
+export async function syncStudyTimerProgress(progress: TimerProgress, sampledAt: number, accessToken?: string): Promise<TimerSync | null> {
+  // On page exit use the authenticated request directly so dispatch does not
+  // have to wait for the SDK's session lookup before the browser suspends it.
+  const ordered = await sendTimerCheckpoint("checkpoint_study_timer", {
+    ...progress, _sampled_at: new Date(sampledAt).toISOString(),
+  }, accessToken);
+  if (ordered.error?.code !== "PGRST202") return ordered.data;
+
+  const original = await sendTimerCheckpoint("sync_study_timer", progress, accessToken);
+  if (original.error?.code !== "PGRST202") return original.data;
+
+  const { _focus_periods, _mission_completed, ...heartbeat } = progress;
+  const legacy = await sendTimerCheckpoint("heartbeat_study_timer", heartbeat, accessToken);
+  return legacy.data === null ? null : { active: legacy.data, saved: null };
+}
 
 const activityMessages = {
   study_flight_active: {

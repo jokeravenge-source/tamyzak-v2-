@@ -21,6 +21,9 @@ const finish = (timer, seconds = 1, periods = "{}") => value(
 const sync = (timer, periods, elapsed = 0) => value(
   "SELECT public.sync_study_timer($1,'physics','Review', $2,false,$3,true) AS value", [timer, elapsed, periods],
 );
+const checkpoint = (timer, periods, sampledAt, running = false) => value(
+  "SELECT public.checkpoint_study_timer($1,'physics','Review',0,$2,$3,true,$4) AS value", [timer, running, periods, sampledAt],
+);
 const flight = (action, flightId = null, destination = null, invitee = null, accept = null) => value(
   "SELECT public.study_flights_action($1,$2,$3,$4,$5) AS value", [action, flightId, destination, invitee, accept],
 );
@@ -276,4 +279,49 @@ try {
   assert.equal(await value(`SELECT expires_at = least(public.study_timer_midnight(started_at), started_at + interval '12 hours') AS value
     FROM public.study_timer_leases WHERE timer_id=$1`, [extendedTimer]), true);
   console.log("The 12-hour grace period applies to new timers, existing leases, and heartbeats, with the Baghdad midnight cutoff.");
+
+  const checkpointSql = await migration("20261207212500_order_study_timer_checkpoints");
+  assert.equal(checkpointSql, await readFile(new URL("../../drizzle/migrations/0126_order_study_timer_checkpoints.sql", import.meta.url), "utf8"));
+  await db.exec(checkpointSql);
+  const exitTimer = id(109);
+  await as(friend);
+  await start(exitTimer);
+  await db.exec("RESET ROLE");
+  const keepFixtureActive = () => db.query("UPDATE public.study_timer_leases SET expires_at=now()+interval '2 minutes' WHERE timer_id=$1", [exitTimer]);
+  await db.query("UPDATE public.study_timer_leases SET started_at=date_trunc('second',now()-interval '65 minutes') WHERE timer_id=$1", [exitTimer]);
+  await keepFixtureActive();
+  const { latestPeriods, latestAt, earlierAt } = await value(`SELECT jsonb_build_object(
+    'latestPeriods', tstzmultirange(tstzrange(started_at, started_at + interval '1 hour','[)'))::text,
+    'latestAt', started_at + interval '1 hour', 'earlierAt', started_at + interval '59 minutes') AS value
+    FROM public.study_timer_leases WHERE timer_id = $1`, [exitTimer]);
+
+  await as(manualStudent);
+  assert.deepEqual(await checkpoint(exitTimer, latestPeriods, latestAt), { active: false, saved: null });
+  await as(friend);
+  assert.deepEqual(await checkpoint(exitTimer, latestPeriods, latestAt), { active: true, saved: null });
+  // Keep the fixture active even if its simulated start falls on the previous day.
+  await db.exec("RESET ROLE");
+  await keepFixtureActive();
+  await as(friend);
+  assert.deepEqual(await checkpoint(exitTimer, "{}", earlierAt, true), { active: true, saved: null });
+  assert.deepEqual(await checkpoint(exitTimer, "{}", latestAt, true), { active: true, saved: null });
+  assert.equal(await value("SELECT elapsed_seconds AS value FROM public.active_sessions WHERE user_id=$1", [friend]), 3600);
+  assert.equal(await value("SELECT is_running AS value FROM public.active_sessions WHERE user_id=$1", [friend]), false);
+
+  await db.exec("RESET ROLE");
+  await db.query("UPDATE public.study_timer_leases SET expires_at=now()-interval '1 second' WHERE timer_id=$1", [exitTimer]);
+  await db.exec(scheduled.command);
+  await as(friend);
+  const exitSave = { id: exitTimer, durationSeconds: 3600, points: 10, endReason: "inactive" };
+  assert.deepEqual(await checkpoint(exitTimer, "{}", earlierAt), { active: false, saved: exitSave });
+  assert.deepEqual(await finish(exitTimer), exitSave);
+
+  // A close checkpoint sampled before the cutoff can finish a due lease before cron runs.
+  await db.exec("RESET ROLE");
+  await seedDueTimer(emptyStudent, emptyTimer, eveningStart, midnight, eveningStart, "{}", 0);
+  await as(emptyStudent);
+  const midnightSave = { id: emptyTimer, durationSeconds: 3600, points: 10, endReason: "midnight" };
+  assert.deepEqual(await checkpoint(emptyTimer, nightPeriods, midnight), { active: false, saved: midnightSave });
+  assert.deepEqual(await checkpoint(emptyTimer, "{}", midnight), { active: false, saved: midnightSave });
+  console.log("The exit checkpoint survives reordering, retries, account isolation, and automatic saving.");
 } finally { await db.close(); }
