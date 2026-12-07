@@ -4863,6 +4863,7 @@ export type Database = {
         Row: {
           expires_at: string
           focus_periods: unknown
+          last_checkpoint_at: string | null
           mission_completed: boolean
           started_at: string
           timer_id: string
@@ -4872,6 +4873,7 @@ export type Database = {
         Insert: {
           expires_at: string
           focus_periods?: unknown
+          last_checkpoint_at?: string | null
           mission_completed?: boolean
           started_at: string
           timer_id: string
@@ -4880,6 +4882,7 @@ export type Database = {
         Update: {
           expires_at?: string
           focus_periods?: unknown
+          last_checkpoint_at?: string | null
           mission_completed?: boolean
           started_at?: string
           timer_id?: string
@@ -5820,6 +5823,19 @@ export type Database = {
           _window_seconds?: number
         }
         Returns: boolean
+      }
+      checkpoint_study_timer: {
+        Args: {
+          _elapsed_seconds: number
+          _focus_periods: unknown
+          _is_running: boolean
+          _mission: string
+          _mission_completed: boolean
+          _sampled_at: string
+          _subject: string
+          _timer_id: string
+        }
+        Returns: Json
       }
       claim_channel_battle: { Args: { _id: string }; Returns: Json }
       claim_code_market_dm_batch: {
