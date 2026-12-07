@@ -119,14 +119,29 @@ describe("study flight cabin", () => {
     expect(screen.getAllByTestId("character")[0]).toHaveAttribute("data-gender", "female");
     expect(screen.getAllByTestId("character")[0]).toHaveAttribute("data-variant", "7");
     fireEvent.click(screen.getByRole("button", { name: /TAKE A BREAK AT A STATION/ }));
-    await screen.findByRole("region", { name: "Travellers’ lounge" });
+    const lounge = await screen.findByRole("region", { name: "Travellers’ lounge" });
     expect(screen.queryByRole("region", { name: "Cabin" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "CONTINUE THE TRIP" }));
-    await screen.findByRole("region", { name: "Cabin" });
+    const resume = screen.getByRole("button", { name: "Resume flight" });
+    expect(resume.compareDocumentPosition(lounge) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Flight map" }));
     expect(screen.queryByRole("region", { name: "Cabin" })).toBeNull();
     expect(screen.getByText("Flight map preview")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Resume flight" }));
+    await screen.findByRole("button", { name: /TAKE A BREAK AT A STATION/ });
+    expect((await repository.list("student-1"))[0].pausedAt).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Cabin" }));
+    expect(await screen.findByRole("region", { name: "Cabin" })).toBeVisible();
     view.unmount();
+  });
+
+  it("shows the paused flight status to a passenger without a resume control", async () => {
+    const values = new Map<string, string>();
+    const local = createLocalRepository({ getItem: key => values.get(key) ?? null, setItem: (key, value) => { values.set(key, value); } });
+    const { journey } = await local.create("host", "AE:dubai");
+    const repository = { ...local, list: async () => [{ ...journey, hostId: "host", pausedAt: Date.now() }] };
+    render(<TripApp studentId="passenger" repository={repository} language="ar" />);
+    expect(await screen.findByText("بانتظار صاحب الرحلة حتى يستأنفها.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "استئناف الرحلة" })).not.toBeInTheDocument();
   });
 
   it("shows automatic visa points while keeping the visa in the passport", async () => {

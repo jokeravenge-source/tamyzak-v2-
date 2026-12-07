@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Globe2, Plane, Shuffle, Stamp } from "lucide-react";
+import { ArrowLeft, Coffee, Globe2, LoaderCircle, Plane, Play, Shuffle, Stamp } from "lucide-react";
 import { BoardingPass } from "./BoardingPass";
 import type { CharacterTraits, Gender } from "@/components/CharacterAvatar";
 import { TRIP_INTRO_MS, TRIP_ORIGIN, TRIP_VIRTUAL_SPEED_KMH } from "./config";
@@ -236,6 +236,7 @@ export function TripApp({ studentId = "local-student", repository, onBackToStudy
       </div>
     </header>
   );
+  const operationAlert = operationError && <p role="alert" className="rounded-xl bg-trip-coral/25 p-3 text-sm font-bold">{operationError}</p>;
 
   let body: React.ReactNode;
 
@@ -256,8 +257,33 @@ export function TripApp({ studentId = "local-student", repository, onBackToStudy
     const friends = (viewing.passengers ?? []).filter((person) => person.userId !== studentId && person.status === "accepted");
     const mySeat = viewing.passengers?.find((person) => person.userId === studentId)?.seatNumber ?? 0;
     const isHost = !viewing.hostId || viewing.hostId === studentId;
+    const showControls = !s.arrived && !viewing.legacy && (s.paused || isHost);
+    const action = s.paused ? "resume" : "pause";
+    const actionPending = busyAction === action;
+    const ActionIcon = actionPending ? LoaderCircle : s.paused ? Play : Coffee;
     body = (
       <div className="flex flex-col gap-4">
+        {showControls ? (
+          <div className={s.paused ? "sticky top-[max(.5rem,env(safe-area-inset-top))] z-20 space-y-2 rounded-2xl border-2 border-trip-ink/20 bg-trip-cream p-3 trip-shadow-sm sm:p-4" : "space-y-2"}>
+            <div className={s.paused ? "flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between" : "flex justify-end"}>
+              {s.paused && (
+                <div role="status" className="min-w-0 text-start">
+                  <p className="font-display text-lg font-bold leading-tight">{t.flightPaused}</p>
+                  {!isHost && <p className="mt-1 text-sm font-semibold">{copy.waitingForHost}</p>}
+                </div>
+              )}
+              {isHost && (
+                <button type="button" disabled={busyAction !== null} aria-busy={actionPending}
+                  className={s.paused ? `${btnPrimary} w-full py-2 sm:w-auto` : `${btnSecondary} max-w-full py-2`}
+                  onClick={() => void flightAction(action, viewing)}>
+                  <ActionIcon aria-hidden className={`h-5 w-5 shrink-0${actionPending ? " motion-safe:animate-spin" : ""}`} />
+                  {s.paused ? actionPending ? t.resumingFlight : t.continueTrip : t.takeBreak}
+                </button>
+              )}
+            </div>
+            {operationAlert}
+          </div>
+        ) : operationAlert}
         <div role="group" aria-label={t.flightView} className="mx-auto flex rounded-2xl border-2 border-trip-ink/25 bg-trip-cream p-1">
           {(["cabin", "map"] as const).map((view) => (
             <button key={view} type="button" aria-pressed={flightView === view} onClick={() => setFlightView(view)}
@@ -281,18 +307,7 @@ export function TripApp({ studentId = "local-student", repository, onBackToStudy
         <FlightItinerary stages={viewing.itinerary} elapsedSec={s.elapsedSec} lang={lang} />
         {repo().accountBacked && <p className="rounded-xl bg-trip-cream p-3 text-sm font-bold text-trip-ink">{copy.studyTime}</p>}
         {!s.arrived && !viewing.legacy && <FlightFriends journey={viewing} repository={repo()} studentId={studentId} lang={lang} onChanged={reload} />}
-        {!s.arrived && !viewing.legacy && isHost && (
-          s.paused ? (
-            <div className="trip-shadow rounded-2xl border-[3px] bg-trip-sun/40 p-4 text-center" role="status">
-              <p className="font-display text-xl font-bold">☕ {t.atStation}</p>
-              <p className="text-sm font-semibold">{t.atStationMsg}</p>
-              <button disabled={busyAction !== null} className={`${btnPrimary} mt-3 w-full`} onClick={() => void flightAction("resume", viewing)}>{t.continueTrip}</button>
-            </div>
-          ) : (
-            <button disabled={busyAction !== null} className={btnSecondary} onClick={() => void flightAction("pause", viewing)}>☕ {t.takeBreak}</button>
-          )
-        )}
-        {!isHost && !s.arrived && <p className="text-center text-xs font-semibold">{copy.hostControls}</p>}
+        {!isHost && !s.arrived && !s.paused && <p className="text-center text-xs font-semibold">{copy.hostControls}</p>}
         <p className="text-center text-xs font-semibold text-muted-foreground">{t.distanceNote}</p>
       </div>
     );
@@ -498,7 +513,7 @@ export function TripApp({ studentId = "local-student", repository, onBackToStudy
     <div dir={lang === "ar" ? "rtl" : "ltr"} className="trip-world min-h-screen bg-trip-sky text-trip-ink">
       <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 pb-12 pt-4">
         {header}
-        {operationError && <p role="alert" className="rounded-xl bg-trip-coral/25 p-3 text-sm font-bold">{operationError}</p>}
+        {(phase !== "ticket" || !viewing) && operationAlert}
         {body}
       </main>
     </div>
