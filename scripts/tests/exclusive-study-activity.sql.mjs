@@ -8,12 +8,18 @@ const migration = (name) => readFile(new URL(`../../supabase/migrations/${name}.
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const [student, pilot, guest, friend] = [1, 2, 3, 4].map(id);
 const [firstTimer, secondTimer, thirdTimer] = [101, 102, 103].map(id);
+const [nightStudent, inactiveStudent, legacyStudent, manualStudent, emptyStudent] = [5, 6, 7, 8, 9].map(id);
+const [inactiveTimer, legacyTimer, manualTimer, emptyTimer] = [104, 105, 106, 107].map(id);
+const nightTimer = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const value = async (sql, args = []) => (await db.query(sql, args)).rows[0]?.value;
 const activity = (timer = null) => value("SELECT public.study_activity_state($1) AS value", [timer]);
 const start = (timer) => value("SELECT public.start_study_timer($1)::text AS value", [timer]);
 const heartbeat = (timer, elapsed = 0) => value("SELECT public.heartbeat_study_timer($1,'physics','', $2,false) AS value", [timer, elapsed]);
 const finish = (timer, seconds = 1, periods = "{}") => value(
   "SELECT public.finish_study_timer($1,'physics','', $2,false,$3) AS value", [timer, seconds, periods],
+);
+const sync = (timer, periods, elapsed = 0) => value(
+  "SELECT public.sync_study_timer($1,'physics','Review', $2,false,$3,true) AS value", [timer, elapsed, periods],
 );
 const flight = (action, flightId = null, destination = null, invitee = null, accept = null) => value(
   "SELECT public.study_flights_action($1,$2,$3,$4,$5) AS value", [action, flightId, destination, invitee, accept],
@@ -32,6 +38,10 @@ async function as(user) {
 try {
   await db.exec(`
     CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
+    CREATE SCHEMA cron;
+    CREATE TABLE cron.job (id serial, name text, schedule text, command text);
+    CREATE FUNCTION cron.schedule(text,text,text) RETURNS int LANGUAGE sql AS
+      $$ INSERT INTO cron.job(name,schedule,command) VALUES ($1,$2,$3) RETURNING id $$;
     CREATE SCHEMA auth;
     GRANT USAGE ON SCHEMA auth TO authenticated;
     CREATE TABLE auth.users (id uuid PRIMARY KEY);
@@ -56,7 +66,7 @@ try {
     );
     CREATE TABLE public.study_challenge_members (challenge_id uuid, user_id uuid, status text, joined_at timestamptz);
   `);
-  for (const user of [student, pilot, guest, friend]) {
+  for (const user of [student, pilot, guest, friend, nightStudent, inactiveStudent, legacyStudent, manualStudent, emptyStudent]) {
     await db.query("INSERT INTO auth.users VALUES ($1)", [user]);
     await db.query("INSERT INTO public.profiles VALUES ($1,'Student','male',null)", [user]);
   }
@@ -168,4 +178,73 @@ try {
   await joinRoom(room, guest);
   assert.equal((await activity()).roomId, room);
   console.log("Exclusive study activity passed: device locks, guarded room and flight entry, focus, retries, expiry, and arrival.");
+
+  await db.exec("RESET ROLE");
+  const autoSaveSql = await migration("20261207114300_auto_save_study_timers");
+  assert.equal(autoSaveSql, await readFile(new URL("../../drizzle/migrations/0118_auto_save_study_timers.sql", import.meta.url), "utf8"));
+  await db.exec(autoSaveSql);
+
+  async function seedDueTimer(user, timer, started, expires, sampled, focus, elapsed) {
+    await db.query(`INSERT INTO public.study_timer_leases(user_id,timer_id,started_at,expires_at,focus_periods,mission_completed)
+      VALUES ($1,$2,$3,$4,$5,true)`, [user, timer, started, expires, focus]);
+    await db.query(`INSERT INTO public.active_sessions(user_id,subject,mission,started_at,last_seen_at,elapsed_seconds,is_running)
+      VALUES ($1,'physics','Review',$2,$3,$4,true)`, [user, started, sampled, elapsed]);
+  }
+
+  const midnight = "2026-12-06T21:00:00Z";
+  const eveningStart = "2026-12-06T19:30:00Z";
+  const nightPeriods = "{[2026-12-06 19:30Z,2026-12-06 20:00Z),[2026-12-06 20:30Z,2026-12-06 21:00Z)}";
+  await seedDueTimer(nightStudent, nightTimer, eveningStart, midnight, midnight, nightPeriods, 3600);
+  await seedDueTimer(inactiveStudent, inactiveTimer, "2026-12-06T04:00:00Z", "2026-12-06T20:00:00Z", "2026-12-06T18:00:00Z",
+    "{[2026-12-06 04:00Z,2026-12-06 18:00Z)}", 50400);
+  await seedDueTimer(legacyStudent, legacyTimer, "2026-12-06T04:00:00Z", "2026-12-06T07:00:00Z", "2026-12-06T05:00:00Z", null, 3600);
+  await seedDueTimer(emptyStudent, emptyTimer, eveningStart, midnight, eveningStart, "{}", 0);
+
+  await as(nightStudent);
+  await assert.rejects(() => db.query("SELECT public.finalize_due_study_timers()"), /permission denied/);
+  await db.exec("RESET ROLE");
+  await db.query("SELECT set_config('test.user_id','',false)");
+  const scheduled = (await db.query("SELECT schedule, command FROM cron.job WHERE name = 'tamayzak-auto-save-study-timers'")).rows[0];
+  assert.deepEqual(scheduled, { schedule: "* * * * *", command: "SELECT public.finalize_due_study_timers();" });
+  await db.exec("SET ROLE service_role");
+  await db.exec(scheduled.command);
+  await db.exec(scheduled.command);
+  await db.exec("RESET ROLE");
+
+  const nightReceipt = { id: nightTimer, durationSeconds: 3600, points: 10, endReason: "midnight" };
+  assert.deepEqual(await value("SELECT public.study_timer_receipt($1,$2) AS value", [nightStudent, nightTimer]), nightReceipt);
+  assert.deepEqual(await value("SELECT public.study_timer_receipt($1,$2) AS value", [inactiveStudent, inactiveTimer]),
+    { id: inactiveTimer, durationSeconds: 50400, points: 140, endReason: "inactive" });
+  assert.equal(await value("SELECT (created_at AT TIME ZONE 'Asia/Baghdad')::date::text AS value FROM public.study_sessions WHERE id=$1", [nightTimer]), "2026-12-06");
+  assert.equal(await value("SELECT mission_completed AS value FROM public.study_sessions WHERE id=$1", [nightTimer]), true);
+  assert.equal(await value("SELECT periods = $2::tstzmultirange AS value FROM public.study_timer_focus WHERE session_id=$1", [nightTimer, nightPeriods]), true);
+  assert.equal(await value("SELECT isempty(periods) AS value FROM public.study_timer_focus WHERE session_id=$1", [legacyTimer]), true);
+  assert.equal(await value("SELECT duration_seconds AS value FROM public.study_sessions WHERE id=$1", [legacyTimer]), 3600);
+  assert.equal(await value("SELECT count(*)::int AS value FROM public.study_sessions WHERE id=$1", [emptyTimer]), 0);
+  assert.equal(await value("SELECT count(*)::int AS value FROM public.active_sessions WHERE user_id=$1", [nightStudent]), 0);
+
+  await as(nightStudent);
+  assert.deepEqual(await sync(nightTimer, nightPeriods), { active: false, saved: nightReceipt });
+  assert.deepEqual(await finish(nightTimer), nightReceipt);
+  assert.equal(await heartbeat(nightTimer), false);
+  assert.equal(await value("SELECT public.award_points_safe('session',120,$1) AS value", [nightTimer.toUpperCase()]), null);
+  assert.equal(await value("SELECT public.award_points_safe('session',120,$1) AS value", [manualTimer]), null);
+  assert.ok(await start(secondTimer));
+  await db.exec("RESET ROLE");
+  assert.equal(await value("SELECT sum(points)::int AS value FROM public.user_points WHERE user_id=$1", [nightStudent]), 10);
+  assert.equal(await value("SELECT points AS value FROM public.user_points WHERE user_id=$1 AND ref_id=$2", [student, firstTimer]), 5);
+
+  await as(manualStudent);
+  await start(manualTimer);
+  assert.deepEqual(await sync(manualTimer, "{}", 50000), { active: true, saved: null });
+  assert.equal(await value("SELECT elapsed_seconds AS value FROM public.active_sessions WHERE user_id=$1", [manualStudent]), 0);
+  assert.equal(await heartbeat(manualTimer), true);
+  await db.exec("RESET ROLE");
+  assert.equal(await value("SELECT expires_at <= public.study_timer_midnight(started_at) AS value FROM public.study_timer_leases WHERE user_id=$1", [manualStudent]), true);
+  // Give the manual timer a complete hour even if this test runs shortly after local midnight.
+  const manualPeriods = await value(`UPDATE public.study_timer_leases SET started_at=date_trunc('second',now()-interval '65 minutes'), expires_at=now()+interval '1 minute'
+    WHERE user_id=$1 RETURNING tstzmultirange(tstzrange(started_at,started_at+interval '1 hour','[)'))::text AS value`, [manualStudent]);
+  await as(manualStudent);
+  assert.deepEqual(await finish(manualTimer, 3600, manualPeriods), { id: manualTimer, durationSeconds: 3600, points: 10, endReason: "manual" });
+  console.log("Automatic timer saving passed: Baghdad midnight, inactivity, old clients, retries, and ten points per hour.");
 } finally { await db.close(); }

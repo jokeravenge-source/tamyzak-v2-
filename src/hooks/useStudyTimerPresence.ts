@@ -2,7 +2,8 @@ import { useEffect, useMemo, useSyncExternalStore } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { studyActivityRpc } from "@/lib/studyActivityRpc";
-import { elapsedStudySeconds } from "@/lib/studyFocusPeriods";
+import { appendFocusRun, elapsedStudySeconds, focusPeriodsMultirange } from "@/lib/studyFocusPeriods";
+import { notifyCompanionSessionSaved } from "@/lib/studyCompanion";
 import { clearStudyTimerSnapshot, readStudyTimerLease, readStudyTimerSnapshot, STUDY_TIMER_LEASE_LOST } from "@/lib/studyTimerLease";
 import {
   STUDY_TIMER_HEARTBEAT_MS,
@@ -128,7 +129,7 @@ export function StudyTimerPresenceSync() {
   useEffect(() => {
     let mounted = true;
     let lastHeartbeat: { id: string; subject: string; isRunning: boolean; at: number } | null = null;
-    const sync = () => {
+    const sync = (event?: Event) => {
       const saved = readSnapshot();
       refreshLocalTimer(saved);
       const userId = ownerId;
@@ -137,19 +138,40 @@ export function StudyTimerPresenceSync() {
       if (!lease) return;
       const now = Date.now();
       const isRunning = saved.running === true && saved.phase !== "rest";
-      if (lastHeartbeat?.id === lease.id && lastHeartbeat.subject === saved.subject &&
-          lastHeartbeat.isRunning === isRunning && now - lastHeartbeat.at < STUDY_TIMER_HEARTBEAT_MS) return;
+      const leavingView = event?.type === "pagehide" || (event?.type === "visibilitychange" && document.hidden);
+      if (!leavingView && lastHeartbeat?.id === lease.id && lastHeartbeat.subject === saved.subject &&
+          lastHeartbeat.isRunning === isRunning && now >= lastHeartbeat.at && now - lastHeartbeat.at < STUDY_TIMER_HEARTBEAT_MS) return;
       lastHeartbeat = { id: lease.id, subject: saved.subject, isRunning, at: now };
-      void Promise.resolve(studyActivityRpc("heartbeat_study_timer", {
+
+      const focus = localTimer.focus;
+      const periods = [...(focus?.periods ?? [])];
+      if (focus?.run) {
+        const [start, limit] = focus.run;
+        appendFocusRun(periods, start, Math.floor((Math.min(now, limit) - start) / 1000));
+      }
+      const heartbeat = {
         _timer_id: lease.id,
         _subject: saved.subject,
         _mission: typeof saved.mission === "string" ? saved.mission.slice(0, 200) : "",
         _elapsed_seconds: elapsedStudySeconds(Math.floor(Number(saved.accumulated ?? 0)), isRunning ? Number(saved.startedAt ?? 0) : 0, now),
         _is_running: isRunning,
-      })).then(({ data, error }) => {
-        if (!mounted || ownerId !== userId || error || data !== false) return;
+      };
+      void Promise.resolve(studyActivityRpc("sync_study_timer", {
+        ...heartbeat,
+        _focus_periods: focusPeriodsMultirange(periods, lease.clockOffsetMs),
+        _mission_completed: saved.completed === true,
+      })).then(async ({ data, error }) => {
+        if (error?.code === "PGRST202") {
+          const legacy = await studyActivityRpc("heartbeat_study_timer", heartbeat);
+          if (legacy.error || legacy.data === null) return;
+          data = { active: legacy.data, saved: null };
+        } else if (error) return;
+        if (!mounted || ownerId !== userId || !data || data.active || readStudyTimerLease(readSnapshot(), userId)?.id !== lease.id) return;
         clearStudyTimerSnapshot(userId, lease.id);
-        window.dispatchEvent(new CustomEvent(STUDY_TIMER_LEASE_LOST, { detail: lease.id }));
+        if (data.saved && data.saved.durationSeconds > 0 && (data.saved.endReason === "midnight" || data.saved.endReason === "inactive")) {
+          notifyCompanionSessionSaved(userId, data.saved.durationSeconds, data.saved);
+        }
+        window.dispatchEvent(new CustomEvent(STUDY_TIMER_LEASE_LOST, { detail: { timerId: lease.id, saved: data.saved } }));
         notifyStudyTimerChanged();
       }).catch(() => { /* The next heartbeat retries. */ });
     };
@@ -169,6 +191,7 @@ export function StudyTimerPresenceSync() {
     window.addEventListener(STUDY_TIMER_CHANGED, sync);
     window.addEventListener("storage", sync);
     window.addEventListener("focus", sync);
+    window.addEventListener("pagehide", sync);
     document.addEventListener("visibilitychange", sync);
     return () => {
       mounted = false;
@@ -177,6 +200,7 @@ export function StudyTimerPresenceSync() {
       window.removeEventListener(STUDY_TIMER_CHANGED, sync);
       window.removeEventListener("storage", sync);
       window.removeEventListener("focus", sync);
+      window.removeEventListener("pagehide", sync);
       document.removeEventListener("visibilitychange", sync);
       ownerId = null;
       refreshLocalTimer();

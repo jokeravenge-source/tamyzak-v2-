@@ -1,7 +1,9 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { useEffect, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { takePendingCompanionAutoSave } from "@/lib/studyCompanion";
 import { displayedStudyTimerSeconds, STUDY_SESSION_STORAGE_KEY, type StudyTimerDisplay } from "@/lib/studyTimerDisplay";
+import { STUDY_TIMER_LEASE_LOST } from "@/lib/studyTimerLease";
 
 type TimerPayload = StudyTimerDisplay & { user_id: string };
 type FakeChannel = {
@@ -18,7 +20,7 @@ type FakeChannel = {
 const backend = vi.hoisted(() => ({
   channels: [] as FakeChannel[],
   removed: vi.fn(),
-  heartbeat: vi.fn(),
+  rpc: vi.fn(),
 }));
 
 vi.mock("@/integrations/supabase/client", () => ({
@@ -28,7 +30,7 @@ vi.mock("@/integrations/supabase/client", () => ({
       onAuthStateChange: () => ({ data: { subscription: { unsubscribe: vi.fn() } } }),
     },
     removeChannel: backend.removed,
-    rpc: backend.heartbeat,
+    rpc: backend.rpc,
     channel: () => {
       const ch: FakeChannel = {
         state: {},
@@ -59,6 +61,7 @@ function RoomClock({ userId = "peer" }: { userId?: string }) {
 }
 
 const now = 1_000_000;
+const focusRange = (start: number, end: number) => `{["${new Date(start).toISOString()}","${new Date(end).toISOString()}")}`;
 const activeSession = {
   userId: "self", timerId: "00000000-0000-4000-8000-000000000001", clockOffsetMs: 0,
   subject: "chemistry", started: true, running: true,
@@ -81,7 +84,7 @@ beforeEach(() => {
   localStorage.clear();
   backend.channels.length = 0;
   backend.removed.mockClear();
-  backend.heartbeat.mockReset().mockResolvedValue({ data: true, error: null });
+  backend.rpc.mockReset().mockResolvedValue({ data: { active: true, saved: null }, error: null });
   vi.useFakeTimers();
   vi.setSystemTime(now);
 });
@@ -99,13 +102,18 @@ describe("room timer synchronization", () => {
     await mountPublisher();
     const ch = backend.channels[0];
     expect(ch.track).toHaveBeenLastCalledWith(expect.objectContaining({ user_id: "self", seconds: 2980, direction: "down", isRunning: true }));
-    expect(backend.heartbeat).toHaveBeenLastCalledWith("heartbeat_study_timer", expect.objectContaining({
+    expect(backend.rpc).toHaveBeenLastCalledWith("sync_study_timer", expect.objectContaining({
       _timer_id: activeSession.timerId, _elapsed_seconds: 20, _is_running: true,
+      _focus_periods: focusRange(now - 20_000, now),
     }));
-    localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify({ ...activeSession, running: false, accumulated: 20, startedAt: null }));
+    localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify({
+      ...activeSession, running: false, accumulated: 20, startedAt: null, focusPeriods: [[now - 20_000, now]],
+    }));
     act(() => notifyStudyTimerChanged());
     expect(ch.track).toHaveBeenLastCalledWith(expect.objectContaining({ seconds: 2980, isRunning: false }));
-    expect(backend.heartbeat).toHaveBeenLastCalledWith("heartbeat_study_timer", expect.objectContaining({ _elapsed_seconds: 20, _is_running: false }));
+    expect(backend.rpc).toHaveBeenLastCalledWith("sync_study_timer", expect.objectContaining({
+      _elapsed_seconds: 20, _is_running: false, _focus_periods: focusRange(now - 20_000, now),
+    }));
     act(() => vi.advanceTimersByTime(10_000));
     expect(ch.track).toHaveBeenLastCalledWith(expect.objectContaining({ seconds: 2980, isRunning: false }));
   });
@@ -130,15 +138,39 @@ describe("room timer synchronization", () => {
     expect(backend.channels).toHaveLength(1);
     expect(backend.removed).not.toHaveBeenCalled();
     expect(backend.channels[0].track).toHaveBeenLastCalledWith(expect.objectContaining({ seconds: 2970 }));
-    expect(backend.heartbeat).toHaveBeenLastCalledWith("heartbeat_study_timer", expect.objectContaining({ _elapsed_seconds: 30 }));
+    expect(backend.rpc).toHaveBeenLastCalledWith("sync_study_timer", expect.objectContaining({ _elapsed_seconds: 30 }));
   });
 
   it("removes an expired timer snapshot after the account rejects its heartbeat", async () => {
     localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify(activeSession));
-    backend.heartbeat.mockResolvedValue({ data: false, error: null });
+    backend.rpc.mockResolvedValue({ data: { active: false, saved: null }, error: null });
     await mountPublisher();
     expect(localStorage.getItem(STUDY_SESSION_STORAGE_KEY)).toBeNull();
     expect(backend.removed).toHaveBeenCalledTimes(1);
+  });
+
+  it("synchronizes progress when leaving even between regular samples", async () => {
+    localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify(activeSession));
+    await mountPublisher();
+    act(() => vi.advanceTimersByTime(3000));
+    act(() => window.dispatchEvent(new Event("pagehide")));
+    expect(backend.rpc).toHaveBeenLastCalledWith("sync_study_timer", expect.objectContaining({
+      _focus_periods: focusRange(now - 20_000, now + 3000),
+    }));
+  });
+
+  it("clears the ended timer and hands its saved time to the returning student", async () => {
+    const saved = { id: activeSession.timerId, durationSeconds: 3600, points: 10, endReason: "midnight" };
+    localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify(activeSession));
+    backend.rpc.mockResolvedValue({ data: { active: false, saved }, error: null });
+    const onEnd = vi.fn();
+    window.addEventListener(STUDY_TIMER_LEASE_LOST, onEnd, { once: true });
+    await mountPublisher();
+    expect(localStorage.getItem(STUDY_SESSION_STORAGE_KEY)).toBeNull();
+    expect(onEnd).toHaveBeenCalledWith(expect.objectContaining({ detail: { timerId: saved.id, saved } }));
+    expect(takePendingCompanionAutoSave("another student")).toBeNull();
+    expect(takePendingCompanionAutoSave("self")).toEqual({ userId: "self", durationSeconds: 3600, reason: "midnight" });
+    expect(takePendingCompanionAutoSave("self")).toBeNull();
   });
 
   it("gives a late joiner the countdown and ticks it down between heartbeats", () => {

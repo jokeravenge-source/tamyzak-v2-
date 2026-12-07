@@ -2,6 +2,7 @@ import { useMemo, useSyncExternalStore } from "react";
 import type { AppLanguage } from "@/components/LanguageGate";
 import type { recommendQuickStudy } from "@/lib/quickStudy";
 import type { QuickStudySelection } from "@/lib/quickStudySources";
+import type { StudyTimerReceipt } from "@/lib/studyActivityRpc";
 
 export type CompanionReviewMode = "resume" | "five";
 export type QuickStudyRound = NonNullable<ReturnType<typeof recommendQuickStudy>>;
@@ -21,6 +22,9 @@ const CHAPTER_PREFIX = "tamayzak:companion-chapter:v1:";
 const STUDY_CHANGED = "tamayzak:companion-study-changed";
 export const OPEN_COMPANION_REVIEW = "tamayzak:companion-open-review";
 export const COMPANION_SESSION_SAVED = "tamayzak:companion-session-saved";
+export type CompanionSessionSave = { userId: string; durationSeconds: number; reason?: "midnight" | "inactive" };
+let pendingAutoSave: CompanionSessionSave | null = null;
+let lastAutomaticTimerId: string | null = null;
 
 function stored(key: string) {
   try { return localStorage.getItem(key); } catch { return null; }
@@ -97,6 +101,20 @@ export function useCompanionStudy(userId: string | null, language: AppLanguage) 
   }, [rawReview, rawChapter, language]);
 }
 
-export function notifyCompanionSessionSaved(userId: string, durationSeconds: number) {
-  window.dispatchEvent(new CustomEvent(COMPANION_SESSION_SAVED, { detail: { userId, durationSeconds } }));
+export function takePendingCompanionAutoSave(userId: string) {
+  if (pendingAutoSave?.userId !== userId) return null;
+  const save = pendingAutoSave;
+  pendingAutoSave = null;
+  return save;
+}
+
+export function notifyCompanionSessionSaved(userId: string, durationSeconds: number, receipt?: StudyTimerReceipt) {
+  const detail: CompanionSessionSave = { userId, durationSeconds };
+  if (receipt?.endReason === "midnight" || receipt?.endReason === "inactive") {
+    if (lastAutomaticTimerId === receipt.id) return;
+    lastAutomaticTimerId = receipt.id;
+    detail.reason = receipt.endReason;
+    pendingAutoSave = detail;
+  }
+  window.dispatchEvent(new CustomEvent(COMPANION_SESSION_SAVED, { detail }));
 }

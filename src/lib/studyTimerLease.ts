@@ -1,6 +1,8 @@
 import { STUDY_SESSION_STORAGE_KEY } from "./studyTimerDisplay";
+import type { StudyTimerReceipt } from "./studyActivityRpc";
 
 export const STUDY_TIMER_LEASE_LOST = "study-timer-lease-lost";
+export type StudyTimerLeaseLost = CustomEvent<{ timerId: string; saved: StudyTimerReceipt | null }>;
 let memorySnapshot: string | null = null;
 
 export function readStudyTimerSnapshot() {

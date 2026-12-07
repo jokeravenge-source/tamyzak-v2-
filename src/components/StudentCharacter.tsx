@@ -7,7 +7,7 @@ import UsageIntroGate from "./UsageIntroGate";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "./ui/dialog";
 import { STUDY_ROOM_CHEER_RECEIVED, type StudyRoomCheerEvent } from "@/hooks/useStudyRoomActivity";
 import { CHARACTER_ANSWER_EVENT, useIsCharacterPracticing } from "@/hooks/useCharacterPractice";
-import { COMPANION_SESSION_SAVED, useCompanionStudy, type CompanionReviewMode } from "@/lib/studyCompanion";
+import { COMPANION_SESSION_SAVED, takePendingCompanionAutoSave, useCompanionStudy, type CompanionReviewMode, type CompanionSessionSave } from "@/lib/studyCompanion";
 import { getQuickStudyChapters } from "@/lib/quickStudySources";
 import { Button } from "./ui/button";
 import { useStudyStatus } from "@/hooks/useStudyStatus";
@@ -125,13 +125,19 @@ function useBoredCharacter(enabled: boolean) {
   return enabled && bored;
 }
 
-function savedSessionMessage(seconds: number, language: AppLanguage) {
+function savedSessionMessage(seconds: number, language: AppLanguage, reason?: CompanionSessionSave["reason"]) {
   const format = (duration: number, unit: "minute" | "second") =>
     new Intl.NumberFormat(language === "ar" ? "ar-IQ" : "en", { style: "unit", unit, unitDisplay: "long" }).format(duration);
   const minutes = Math.floor(seconds / 60);
   const remainder = Math.floor(seconds % 60);
   const time = [minutes && format(minutes, "minute"), remainder && format(remainder, "second")]
     .filter(Boolean).join(language === "ar" ? " و" : " and ");
+  if (reason === "midnight") return language === "ar"
+    ? `بقى المؤقّت مفتوح لنص الليل. حفظتلك ${time} من دراستك.`
+    : `The timer stayed open until midnight. I saved ${time} of your study time.`;
+  if (reason === "inactive") return language === "ar"
+    ? `خلّيت المؤقّت مفتوح ورحت. حفظتلك ${time} من دراستك.`
+    : `You left the timer open. I saved ${time} of your study time.`;
   return language === "ar" ? `درست ${time} بهالجلسة. خوش شغل!` : `You studied for ${time}. Great work!`;
 }
 
@@ -186,24 +192,28 @@ function CharacterStatus({ userId, character, language, onReview, onAction, usag
 
   const [cheer, setCheer] = useState(0);
   const [tap, setTap] = useState(0);
-  const [saved, setSaved] = useState<{ seconds: number; id: number } | null>(null);
+  const [saved, setSaved] = useState<{ seconds: number; id: number; reason?: CompanionSessionSave["reason"] } | null>(null);
   const savedSequence = useRef(0);
   useEffect(() => {
-    let timeout: number | undefined;
-    const onSaved = (event: Event) => {
-      const detail = (event as CustomEvent<{ userId: string; durationSeconds: number }>).detail;
+    const showSaved = (detail: CompanionSessionSave | null) => {
       if (detail?.userId !== userId || !Number.isFinite(detail.durationSeconds) || detail.durationSeconds < 1) return;
-      setSaved({ seconds: detail.durationSeconds, id: ++savedSequence.current });
-      notify();
-      window.clearTimeout(timeout);
-      timeout = window.setTimeout(() => setSaved(null), 4800);
+      setSaved({ seconds: detail.durationSeconds, id: ++savedSequence.current, reason: detail.reason });
+      if (!quiet) setOpen(true);
+    };
+    const onSaved = (event: Event) => {
+      const detail = (event as CustomEvent<CompanionSessionSave>).detail;
+      if (detail?.userId === userId && detail.reason) takePendingCompanionAutoSave(userId);
+      showSaved(detail);
     };
     window.addEventListener(COMPANION_SESSION_SAVED, onSaved);
-    return () => {
-      window.removeEventListener(COMPANION_SESSION_SAVED, onSaved);
-      window.clearTimeout(timeout);
-    };
+    showSaved(takePendingCompanionAutoSave(userId));
+    return () => window.removeEventListener(COMPANION_SESSION_SAVED, onSaved);
   }, [userId, quiet]);
+  useEffect(() => {
+    if (!saved) return;
+    const timeout = window.setTimeout(() => setSaved(null), saved.reason ? 8500 : 4800);
+    return () => window.clearTimeout(timeout);
+  }, [saved]);
   const [answer, setAnswer] = useState<{ kind: "correct" | "incorrect"; id: number } | null>(null);
   const answerSequence = useRef(0);
   useEffect(() => {
@@ -237,7 +247,8 @@ function CharacterStatus({ userId, character, language, onReview, onAction, usag
   const bored = useBoredCharacter(studyStatus === "ready" && !practicing);
   const status = practicing ? "solving" : bored ? "bored" : studyStatus;
   const detectedMood=usePartnerMood(userId,studyStatus,practicing,usage,tasks.length>0&&doneCount===tasks.length);
-  const mood=quiet?"normal":detectedMood;
+  const automaticSave = !!saved?.reason;
+  const mood=quiet?"normal":automaticSave?"longAbsence":detectedMood;
   const moodCopy=mood==="normal"?null:moods[mood][language];
   useEffect(()=>{if(mood!=="normal"&&!quiet)setOpen(true)},[mood,quiet]);
   // A newly entered state speaks automatically, even if the previous bubble
@@ -266,7 +277,7 @@ function CharacterStatus({ userId, character, language, onReview, onAction, usag
   const reviewPrompt = !chapterTitle ? t.fiveMinutePrompt : language === "ar"
     ? (resumeReview ? `هلا رجعت! آخر مرة كنت تراجع «${chapterTitle}». نكمّل؟` : `عندك ٥ دقايق نراجع «${chapterTitle}»؟`)
     : (resumeReview ? `Welcome back! Ready to pick up your review of ${chapterTitle}?` : `Got five minutes to review ${chapterTitle}?`);
-  const speech = saved ? savedSessionMessage(saved.seconds, language) :
+  const speech = saved ? savedSessionMessage(saved.seconds, language, saved.reason) :
     answer ? (answer.kind==="incorrect" && wrongStreak>=2 ? (ar?"خل نراجع الأخطاء سوا، سؤال سؤال.":"Let’s review the mistakes together, one at a time.") : t.speech[answer.kind]) : cheer > 0 ? t.speech.cheer : moodCopy ? moodCopy.message : (status==="ready" || status==="bored") && nextTask ? (ar?"نكمّل مهمتنا الجاية؟ "+nextTask.text:"Ready for our next task? "+nextTask.text) : offerReview ? reviewPrompt : t.speech[status];
   useEffect(()=>{
     if(quiet||status!=="ready"||!onAction||!nextTask||!today)return;
@@ -293,7 +304,7 @@ function CharacterStatus({ userId, character, language, onReview, onAction, usag
   }, [userId, quiet]);
 
   return (
-    <aside data-partner-mood={mood} data-study-status={status} data-answer-reaction={answer?.kind} data-answer-cycle={answer ? answer.id % 2 : undefined} data-session-saved={saved ? saved.id % 2 : undefined} className="student-character student-character--partner pointer-events-none fixed bottom-[calc(var(--nav-safe)+.5rem)] left-[max(.625rem,env(safe-area-inset-left))] z-[34] flex max-w-[75vw] items-end gap-2" dir="ltr" data-right={!!position&&position.x>.5} data-top={!!position&&position.y<.48}
+    <aside data-partner-mood={mood} data-study-status={status} data-answer-reaction={answer?.kind} data-answer-cycle={answer ? answer.id % 2 : undefined} data-session-saved={saved && !automaticSave ? saved.id % 2 : undefined} className="student-character student-character--partner pointer-events-none fixed bottom-[calc(var(--nav-safe)+.5rem)] left-[max(.625rem,env(safe-area-inset-left))] z-[34] flex max-w-[75vw] items-end gap-2" dir="ltr" data-right={!!position&&position.x>.5} data-top={!!position&&position.y<.48}
       style={position?({"--partner-left":"calc(8px + "+position.x+" * (100vw - var(--pet-size) - 16px))",left:"var(--partner-left)",top:"calc(8px + "+position.y+" * (100dvh - var(--pet-size) - 100px))",bottom:"auto"} as CSSProperties):undefined}>
       <button ref={pet} type="button" onClick={onTap} onPointerDown={handleDown} onPointerMove={handleMove} onPointerUp={handleEnd} onPointerCancel={handleEnd} onLostPointerCapture={handleEnd} data-tapped={tap > 0 || undefined} aria-label={ar?"رفيق الدراسة؛ اضغط للقائمة أو اسحب لتغيير المكان":"Study partner; tap for menu or drag to move"} aria-expanded={menu} aria-controls={menu ? messageId+"-menu" : undefined}
         className="student-character__button pointer-events-auto relative grid shrink-0 place-items-center rounded-3xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
@@ -315,14 +326,14 @@ function CharacterStatus({ userId, character, language, onReview, onAction, usag
           {status === "rest" && <span className="student-character__extra student-character__extra--rest"><Coffee size={13} strokeWidth={2.4} /><i /><i /></span>}
           {status === "paused" && <span className="student-character__extra student-character__extra--paused"><Pause size={11} fill="currentColor" /></span>}
           {status === "studying" && <span className="student-character__focus-glint" />}
-          {mood!=="normal"&&!answer&&!saved&&<span aria-hidden="true" className="student-character__mood-mark">{mood==="longAbsence"?"…":mood==="veryLongBreak"||mood==="longBreak"?"!":"…"}</span>}
+          {mood!=="normal"&&!answer&&(!saved||automaticSave)&&<span aria-hidden="true" className="student-character__mood-mark">{mood==="longAbsence"?"…":mood==="veryLongBreak"||mood==="longBreak"?"!":"…"}</span>}
           {status === "ready" && <span className="student-character__ready-glint" />}
         </span>
         {answer && <span key={`answer-${answer.id}`} className="student-character__answer-fx" data-kind={answer.kind} aria-hidden="true">
           <span className="student-character__answer-motion"><i/><i/><i/><i/><i/><i/></span>
           <span className="student-character__answer-badge">{answer.kind === "correct" ? <Check size={20} strokeWidth={3}/> : <Heart size={18} strokeWidth={2.5}/>}</span>
         </span>}
-        {saved && <span key={`saved-${saved.id}`} className="student-character__answer-fx" data-kind="correct" aria-hidden="true">
+        {saved && !automaticSave && <span key={`saved-${saved.id}`} className="student-character__answer-fx" data-kind="correct" aria-hidden="true">
           <span className="student-character__answer-motion"><i/><i/><i/><i/><i/><i/></span>
           <span className="student-character__answer-badge"><Sparkles size={18} strokeWidth={2.5} /></span>
         </span>}
@@ -335,7 +346,7 @@ function CharacterStatus({ userId, character, language, onReview, onAction, usag
         id={messageId} dir={language === "ar" ? "rtl" : "ltr"} className="student-character__message student-character__speech-bubble">
         <button type="button" aria-label={ar?"إخفاء فقاعة الكلام":"Dismiss chat bubble"} className="student-character__bubble-close pointer-events-auto" onClick={()=>setOpen(false)}><X className="size-3.5" aria-hidden="true"/></button>
         <div role="status" aria-live="polite" aria-atomic="true">
-          <span className="student-character__speech-status">{saved ? t.saved : !answer&&!cheer&&moodCopy ? moodCopy.title : t[status]}</span>
+          <span className="student-character__speech-status">{saved && !automaticSave ? t.saved : !answer&&!cheer&&moodCopy ? moodCopy.title : t[status]}</span>
           {speech && <span className="student-character__speech-text">{speech}</span>}
         </div>
         {answer?.kind==="incorrect" && wrongStreak>=2 && onAction && <Button type="button" size="sm" variant="outline" className="pointer-events-auto mt-1 w-full text-xs" onClick={()=>go("chat")}>{ar?"اشرحلي":"Get help"}</Button>}

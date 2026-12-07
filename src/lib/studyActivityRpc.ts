@@ -7,18 +7,30 @@ export type StudyActivity = {
   ownsTimer: boolean;
 };
 
+export type StudyTimerEndReason = "manual" | "midnight" | "inactive";
+export type StudyTimerReceipt = {
+  id: string;
+  durationSeconds: number;
+  points: number;
+  endReason?: StudyTimerEndReason;
+};
+
 type TimerArgs = { _timer_id: string };
+type TimerHeartbeat = TimerArgs & {
+  _subject: string; _mission: string; _elapsed_seconds: number; _is_running: boolean;
+};
 type StudyRoom = { id: string; code: string; name: string; owner_id: string; is_public: boolean; subject: string | null };
 type StudyActivityCalls = {
   study_activity_state: [{ _timer_id: string | null }, StudyActivity];
   start_study_timer: [TimerArgs, string];
   discard_study_timer: [TimerArgs, null];
-  heartbeat_study_timer: [TimerArgs & {
-    _subject: string; _mission: string; _elapsed_seconds: number; _is_running: boolean;
-  }, boolean];
+  heartbeat_study_timer: [TimerHeartbeat, boolean];
+  sync_study_timer: [TimerHeartbeat & {
+    _focus_periods: string; _mission_completed: boolean;
+  }, { active: boolean; saved: StudyTimerReceipt | null }];
   finish_study_timer: [TimerArgs & {
     _subject: string; _mission: string; _duration_seconds: number; _mission_completed: boolean; _periods: string;
-  }, { id: string; durationSeconds: number; points: number }];
+  }, StudyTimerReceipt];
   create_joined_study_room: [{
     _code: string; _name: string; _is_public: boolean; _subject: string | null; _display_name: string;
   }, StudyRoom];
@@ -47,6 +59,10 @@ const activityMessages = {
   study_timer_expired: {
     ar: "انتهت صلاحية هالمؤقّت. تگدر تبدأ جلسة جديدة.",
     en: "This timer expired. You can start a new session.",
+  },
+  invalid_study_timer: {
+    ar: "تعذّر تسجيل وقت المؤقّت. جرّب مرّة ثانية.",
+    en: "Could not record this timer. Try again.",
   },
 } as const;
 

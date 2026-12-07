@@ -33,11 +33,11 @@ import { pushTodos, pullTodos } from "@/lib/todosSync";
 import { notifyStudyTimerChanged } from "@/hooks/useStudyTimerPresence";
 import { OPEN_FLOATING_STUDY_TIMER } from "@/components/FloatingStudyTimer";
 import { registerFloatingTimerControl } from "@/lib/floatingTimerControl";
-import { notifyCompanionSessionSaved } from "@/lib/studyCompanion";
+import { COMPANION_SESSION_SAVED, notifyCompanionSessionSaved, type CompanionSessionSave } from "@/lib/studyCompanion";
 import { useSessionStudyStatus } from "@/hooks/useStudyStatus";
 import { useStudyActivity } from "@/hooks/useStudyActivity";
-import { studyActivityMessage, studyActivityRpc } from "@/lib/studyActivityRpc";
-import { clearStudyTimerSnapshot, persistStudyTimerSnapshot, readStudyTimerLease, readStudyTimerSnapshot, STUDY_TIMER_LEASE_LOST } from "@/lib/studyTimerLease";
+import { studyActivityMessage, studyActivityRpc, type StudyTimerReceipt } from "@/lib/studyActivityRpc";
+import { clearStudyTimerSnapshot, persistStudyTimerSnapshot, readStudyTimerLease, readStudyTimerSnapshot, STUDY_TIMER_LEASE_LOST, type StudyTimerLeaseLost } from "@/lib/studyTimerLease";
 import { TripApp } from "@/features/trip/TripApp";
 import type { CharacterTraits, Gender } from "@/components/CharacterAvatar";
 import StudyChallengeHub from "@/components/StudyChallengeHub";
@@ -76,6 +76,7 @@ const SessionsHistory = ({ language, userId }: { language: AppLanguage; userId: 
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [sortField, setSortField] = useState<SortField>("date");
   const [sortDir, setSortDir] = useState<SortDir>("desc");
+  const historyRequest = useRef(0);
 
   const L = language === "ar"
     ? { title: "سجل جلساتي", empty: "لا توجد جلسات سابقة.", delete: "حذف", deleted: "تم حذف الجلسة", confirmT: "حذف هذه الجلسة؟", confirmD: "لا يمكن التراجع. لن تُعاد النقاط.", cancel: "إلغاء", yes: "نعم، احذف", loading: "جاري التحميل...", pts: "نقطة", mins: "دقيقة", noMission: "بدون مهمة", sort: "ترتيب", byDate: "التاريخ", byMins: "الدقائق", byPoints: "النقاط", asc: "تصاعدي", desc: "تنازلي" }
@@ -88,8 +89,9 @@ const SessionsHistory = ({ language, userId }: { language: AppLanguage; userId: 
     chemistry: { en: "Chemistry", ar: "الكيمياء" }, biology: { en: "Biology", ar: "الأحياء" },
   };
 
-  const load = async () => {
+  const load = useCallback(async () => {
     if (!userId) return;
+    const request = ++historyRequest.current;
     setLoading(true);
     const { data, error } = await supabase
       .from("study_sessions")
@@ -97,14 +99,22 @@ const SessionsHistory = ({ language, userId }: { language: AppLanguage; userId: 
       .eq("user_id", userId)
       .order("created_at", { ascending: false })
       .limit(200);
+    if (request !== historyRequest.current) return;
     if (!error) setRows((data ?? []) as PastSession[]);
     setLoading(false);
-  };
+  }, [userId]);
 
   useEffect(() => {
-    load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId]);
+    void load();
+    const onSave = (event: Event) => {
+      if ((event as CustomEvent<CompanionSessionSave>).detail?.userId === userId) void load();
+    };
+    window.addEventListener(COMPANION_SESSION_SAVED, onSave);
+    return () => {
+      historyRequest.current += 1;
+      window.removeEventListener(COMPANION_SESSION_SAVED, onSave);
+    };
+  }, [load, userId]);
 
   const sortedRows = useMemo(() => {
     const sorted = [...rows];
@@ -448,8 +458,9 @@ const T = {
     completed: "Mark mission completed", points: "pts", hours: "hours", minutes: "min", noOne: "No scores yet.",
     switchRoom: "Switch room",
     saved: "Session saved",
+    autoSaved: "Session saved automatically",
     pointsTitle: "How points work",
-    pointsLine1: "You earn 5 points for every full hour you study.",
+    pointsLine1: "You earn 10 points for every full hour you study.",
     pointsLine2: "Mark your mission complete to keep a clear record of your progress.",
     pointsLine3: "Points add up per subject on the leaderboard.",
     pomodoro: "Pomodoro",
@@ -471,7 +482,7 @@ const T = {
     discardTitle: "Discard this session?",
     discardIntro: "This will permanently remove the current session. The following will NOT be saved:",
     discardBullet1: "Time studied so far in this session",
-    discardBullet2: "Points you would have earned (5 per full hour)",
+    discardBullet2: "Points you would have earned (10 per full hour)",
     discardBullet3: "Your mission text and completion status",
     discardNote: "Your past saved sessions and leaderboard score are not affected. This action cannot be undone.",
     discardCancel: "Keep session",
@@ -498,8 +509,9 @@ const T = {
     completed: "تم إنجاز المهمة", points: "نقطة", hours: "ساعة", minutes: "دقيقة", noOne: "لا توجد نتائج بعد.",
     switchRoom: "تغيير الغرفة",
     saved: "تم حفظ الجلسة",
+    autoSaved: "انحفظت جلستك تلقائياً",
     pointsTitle: "كيف تُحسب النقاط",
-    pointsLine1: "تحصل على 5 نقاط لكل ساعة دراسة كاملة.",
+    pointsLine1: "تحصل على ١٠ نقاط لكل ساعة دراسة كاملة.",
     pointsLine2: "علّم المهمة كمكتملة حتى يبقى إنجازك واضحاً بسجل الجلسات.",
     pointsLine3: "تتجمع النقاط لكل مادة على لوحة المتصدرين.",
     pomodoro: "بومودورو",
@@ -521,7 +533,7 @@ const T = {
     discardTitle: "إلغاء هذه الجلسة؟",
     discardIntro: "سيتم حذف الجلسة الحالية نهائياً. لن يتم حفظ ما يلي:",
     discardBullet1: "الوقت الذي درسته في هذه الجلسة",
-    discardBullet2: "النقاط التي كنت ستكسبها (5 نقاط لكل ساعة كاملة)",
+    discardBullet2: "النقاط التي كنت ستكسبها (١٠ نقاط لكل ساعة كاملة)",
     discardBullet3: "نص المهمة وحالة الإنجاز",
     discardNote: "جلساتك المحفوظة سابقاً ونقاطك على لوحة المتصدرين لن تتأثر. لا يمكن التراجع عن هذا الإجراء.",
     discardCancel: "الاحتفاظ بالجلسة",
@@ -556,6 +568,21 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
   const [started, setStarted] = useState(false);
   const [completed, setCompleted] = useState(false);
   const [board, setBoard] = useState<{ name: string; points: number }[]>([]);
+  const loadBoard = useCallback(async (subj: string) => {
+    const { data } = await supabase.from("study_sessions").select("user_id,points").eq("subject", subj);
+    if (!data) return;
+    const map = new Map<string, number>();
+    data.forEach((r) => map.set(r.user_id, (map.get(r.user_id) ?? 0) + (r.points ?? 0)));
+    const ids = Array.from(map.keys());
+    if (ids.length === 0) { setBoard([]); return; }
+    const { data: profs } = await supabase.from("profiles").select("user_id,display_name").in("user_id", ids);
+    const nameMap = new Map((profs ?? []).map((p) => [p.user_id, p.display_name]));
+    const rows = ids
+      .map((id) => ({ name: nameMap.get(id) ?? "Student", points: map.get(id) ?? 0 }))
+      .sort((a, b) => b.points - a.points)
+      .slice(0, 20);
+    setBoard(rows);
+  }, []);
   const [leaderboardOpen, setLeaderboardOpen] = useState(false);
   const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
   const userId = currentUserId ?? loadedUserId;
@@ -700,9 +727,15 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
 
   useEffect(() => {
     const loseLease = (event: Event) => {
-      if (!startedRef.current || savingRef.current || (event as CustomEvent<string>).detail !== timerIdRef.current) return;
+      const detail = (event as StudyTimerLeaseLost).detail;
+      if (!startedRef.current || savingRef.current || detail?.timerId !== timerIdRef.current) return;
       resetTimer();
-      toast.info(studyActivityMessage("study_timer_expired", language));
+      if (detail.saved && detail.saved.durationSeconds > 0) {
+        toast.success(L.autoSaved, { description: `${fmt(detail.saved.durationSeconds)} · +${detail.saved.points} ${L.points}` });
+        if (subjectRef.current) void loadBoard(subjectRef.current);
+      } else {
+        toast.info(studyActivityMessage("study_timer_expired", language));
+      }
       void refreshActivity();
     };
     const syncTabs = (event: StorageEvent) => {
@@ -721,7 +754,7 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
       window.removeEventListener(STUDY_TIMER_LEASE_LOST, loseLease);
       window.removeEventListener("storage", syncTabs);
     };
-  }, [language, refreshActivity, resetTimer, userId]);
+  }, [L.autoSaved, L.points, language, loadBoard, refreshActivity, resetTimer, userId]);
 
   // A completed focus block automatically pauses study time and starts rest.
   useEffect(() => {
@@ -918,9 +951,8 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
   }, []);
 
   useEffect(() => {
-    if (!subject) return;
-    loadBoard(subject);
-  }, [subject]);
+    if (subject) void loadBoard(subject);
+  }, [loadBoard, subject]);
 
   useEffect(() => {
     if (entryMode !== null || !userId) return;
@@ -970,23 +1002,6 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
 
   // Music volume sync
   useEffect(() => { if (audioRef.current) audioRef.current.volume = volume; }, [volume]);
-
-  const loadBoard = async (subj: string) => {
-    const { data } = await supabase.from("study_sessions").select("user_id,points").eq("subject", subj);
-    if (!data) return;
-    const map = new Map<string, number>();
-    data.forEach((r: any) => map.set(r.user_id, (map.get(r.user_id) ?? 0) + (r.points ?? 0)));
-    const ids = Array.from(map.keys());
-    if (ids.length === 0) { setBoard([]); return; }
-    const { data: profs } = await supabase.from("profiles").select("user_id,display_name").in("user_id", ids);
-    const nameMap = new Map<string, string>();
-    (profs ?? []).forEach((p: any) => nameMap.set(p.user_id, p.display_name));
-    const rows = ids
-      .map((id) => ({ name: nameMap.get(id) ?? "Student", points: map.get(id) ?? 0 }))
-      .sort((a, b) => b.points - a.points)
-      .slice(0, 20);
-    setBoard(rows);
-  };
 
   const startSession = async () => {
     if (!userId || !subject || startingRef.current || startedRef.current || savingRef.current) return;
@@ -1095,7 +1110,7 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
     // Refresh an expiring token first, otherwise the saved session is rejected.
     await ensureFreshSession().catch(() => false);
     const periods = focusPeriodsMultirange(focusPeriodsRef.current, clockOffsetMs.current);
-    let saved: { id: string; durationSeconds: number; points: number } | null = null;
+    let saved: StudyTimerReceipt | null = null;
     let lastErr: string = L.timerUnavailable;
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
@@ -1120,14 +1135,15 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
       toast.error(lastErr);
       return;
     }
-    toast.success(`${L.saved} (+${saved.points} ${L.points})`, {
+    const savedTitle = saved.endReason === "midnight" || saved.endReason === "inactive" ? L.autoSaved : L.saved;
+    toast.success(`${savedTitle} (+${saved.points} ${L.points})`, {
       description: `${L.finalTime}: ${fmt(saved.durationSeconds)}`,
     });
     try { localStorage.setItem("session_completed_today_v1", new Date().toISOString().slice(0,10)); } catch {}
     resetTimer();
     void refreshActivity();
     loadBoard(subject);
-    if (saved.durationSeconds > 0) notifyCompanionSessionSaved(userId, saved.durationSeconds);
+    if (saved.durationSeconds > 0) notifyCompanionSessionSaved(userId, saved.durationSeconds, saved);
   };
 
   const requestSave = () => {
