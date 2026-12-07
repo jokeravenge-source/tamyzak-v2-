@@ -876,6 +876,13 @@
       "when": 1796655644661,
       "tag": "0124_apply_pending_username_request_telegram",
       "breakpoints": true
+    },
+    {
+      "idx": 125,
+      "version": "7",
+      "when": 1796677048000,
+      "tag": "0125_mutamayiz_free_daily_allowance",
+      "breakpoints": true
     }
   ]
 }

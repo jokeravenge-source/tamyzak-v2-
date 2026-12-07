@@ -3,6 +3,10 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 export class MutamayizQuotaError extends Error {
   constructor() { super("free_credit_limit"); }
 }
+
+const FREE_DAILY_LIMIT_MICROS = 800_000;
+export const MUTAMAYIZ_FREE_DAILY_CREDITS = FREE_DAILY_LIMIT_MICROS / 1_000_000;
+
 const rate = (name: string, fallback: number) => {
   const value = Number(Deno.env.get(name));
   return Number.isFinite(value) && value > 0 ? value : fallback;
@@ -23,7 +27,7 @@ export async function mutamayizBudget(userId: string, authorization: string) {
   return {
     async reserve(payload: unknown, maxTokens: number): Promise<string> {
       const amount = micros(new TextEncoder().encode(JSON.stringify(payload)).length + 128, maxTokens);
-      if (amount > 200000) throw new MutamayizQuotaError();
+      if (amount > FREE_DAILY_LIMIT_MICROS) throw new MutamayizQuotaError();
       const { data, error } = await admin.rpc("reserve_mutamayiz_credits", { p_user: userId, p_micros: amount });
       if (error) throw new Error("credit_budget_unavailable");
       if (typeof data !== "string") throw new MutamayizQuotaError();

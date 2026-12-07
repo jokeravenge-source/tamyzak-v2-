@@ -1,9 +1,10 @@
 import {afterAll,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
 import { ministerialPhysicsCh1 } from "../data/ministerialPhysicsCh1";
 import { ministerialPhysicsCh1Ar } from "../data/ministerialPhysicsCh1Ar";
-const backend=vi.hoisted(()=>({auth:vi.fn(),guard:vi.fn(),fetch:vi.fn(),env:{} as Record<string,string>,handler:null as null|((req:Request)=>Promise<Response>)}));
+const backend=vi.hoisted(()=>({auth:vi.fn(),guard:vi.fn(),fetch:vi.fn(),rpc:vi.fn(),env:{} as Record<string,string>,handler:null as null|((req:Request)=>Promise<Response>)}));
 vi.mock('../../supabase/functions/_shared/auth.ts',()=>({requireUser:backend.auth}));
 vi.mock('../../supabase/functions/_shared/guard.ts',()=>({protect:backend.guard}));
+vi.mock("https://esm.sh/@supabase/supabase-js@2.57.4", () => ({ createClient: () => ({ rpc: backend.rpc }) }));
 vi.mock("@lovable.dev/ai-gateway", () => ({
   GatewayError: class extends Error {},
   generateChatCompletion: async (payload: unknown) => {
@@ -19,6 +20,7 @@ beforeAll(async()=>{
 });
 beforeEach(()=>{
  backend.env={};backend.auth.mockReset().mockResolvedValue({ok:true,userId:'student'});backend.guard.mockReset().mockResolvedValue({ok:true});
+ backend.rpc.mockReset().mockResolvedValue({data:true,error:null});
  backend.fetch.mockReset().mockResolvedValue(new Response(JSON.stringify({choices:[{message:{content:'هلا بيك من متميز'},finish_reason:'stop'}]}),{status:200}));
  vi.stubGlobal('fetch',backend.fetch);
 });
@@ -26,6 +28,14 @@ afterAll(()=>vi.unstubAllGlobals());
 const request=(body:unknown)=>backend.handler!(new Request('https://example.test/functions/v1/excellence-companion',{method:'POST',headers:{Authorization:'Bearer fixture-token','Content-Type':'application/json'},body:JSON.stringify(body)}));
 const conversation=()=>JSON.parse(backend.fetch.mock.calls[0][1].body).messages;
 describe('unified assistant edge request',()=>{
+ it.each([["en", "0.8 credits"], ["ar", "0.8 كريدت"]])("reports the free allowance when a reservation is denied (%s)", async (language, label) => {
+  backend.rpc.mockImplementation(async (name: string) => ({ data: name === "can_use_premium_tools" ? false : null, error: null }));
+  const result = await request({ language, messages: [{ role: "user", content: "هلا" }] });
+  expect(await result.json()).toMatchObject({ error: "free_credit_limit", reply: expect.stringContaining(label) });
+  expect(backend.rpc).toHaveBeenCalledWith("reserve_mutamayiz_credits", expect.objectContaining({ p_user: "student" }));
+  expect(backend.fetch).not.toHaveBeenCalled();
+ });
+
  it.each(['unified','schedule','problem','psych','science','guide'])('routes %s requests through the same identity and capabilities',async mode=>{
   const result=await request({mode,language:'ar',messages:[{role:'user',content:'ساعدني'}]});expect(result.status).toBe(200);
   const prompt=conversation()[0].content;expect(prompt).toContain('أنت "متميز"');expect(prompt).toContain('إجابة الأسئلة العلمية');expect(prompt).toContain('تخطيط جدول');expect(prompt).toContain('دعم الطالب نفسياً');
