@@ -841,6 +841,13 @@
       "when": 1796648597889,
       "tag": "0119_apply_pending_timer_auto_save",
       "breakpoints": true
+    },
+    {
+      "idx": 120,
+      "version": "7",
+      "when": 1796648985083,
+      "tag": "0120_rotate_koki_skin_unlock_code",
+      "breakpoints": true
     }
   ]
 }
