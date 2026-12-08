@@ -6,7 +6,9 @@ const state = Buffer.from(webcrypto.getRandomValues(new Uint8Array(32))).toStrin
 const publicSpki = publicKey.export({ type: 'spki', format: 'der' }).toString('base64url');
 const access = 'fake-test-access-token', refresh = 'fake-test-refresh-token';
 let counter = 0;
-async function load({ query = '', hash = '', pending, status = 200 } = {}) {
+const lovableOrigin = 'https://tamyzak.lovable.app';
+const customOrigin = 'https://tamyazak.site';
+async function load({ origin = customOrigin, query = '', hash = '', pending, status = 200 } = {}) {
   const originals = Object.getOwnPropertyDescriptors(globalThis);
   const stored = new Map(pending ? [['tamayzak.android.auth.v1', JSON.stringify(pending)]] : []);
   const elements = { title: { textContent: '' }, message: { textContent: '' }, return: { hidden: true, href: '' } };
@@ -14,7 +16,7 @@ async function load({ query = '', hash = '', pending, status = 200 } = {}) {
   const nativeSetTimeout = globalThis.setTimeout;
   const mocks = {
     window: {}, location: {
-      origin: 'https://tamyazak.site', search: query, hash,
+      origin, search: query, hash,
       replace(url) { redirects.push(url); },
       assign(url) { appLaunches.push(url); },
     },
@@ -38,16 +40,18 @@ async function load({ query = '', hash = '', pending, status = 200 } = {}) {
     }
   }
 }
-test('native requests redirect to the existing broker with the same-origin callback', async () => {
-  const result = await load({ query: '?' + new URLSearchParams({ state, key: publicSpki, provider: 'google' }) });
-  const url = new URL(result.redirects[0]);
-  assert.equal(url.origin, 'https://tamyazak.site'); assert.equal(url.pathname, '/~oauth/initiate');
-  assert.equal(url.searchParams.get('redirect_uri'), 'https://tamyazak.site/android-login.html');
-  assert.equal(url.searchParams.get('state'), state); assert.equal(result.requests.length, 0);
-  assert.equal(JSON.parse(result.stored.get('tamayzak.android.auth.v1')).key, publicSpki);
-});
+for (const origin of [lovableOrigin, customOrigin]) {
+  test(`native requests use the same-origin broker and callback on ${origin}`, async () => {
+    const result = await load({ origin, query: '?' + new URLSearchParams({ state, key: publicSpki, provider: 'google' }) });
+    const url = new URL(result.redirects[0]);
+    assert.equal(url.origin, origin); assert.equal(url.pathname, '/~oauth/initiate');
+    assert.equal(url.searchParams.get('redirect_uri'), origin + '/android-login.html');
+    assert.equal(url.searchParams.get('state'), state); assert.equal(result.requests.length, 0);
+    assert.equal(JSON.parse(result.stored.get('tamayzak.android.auth.v1')).key, publicSpki);
+  });
+}
 test('valid callbacks validate the session and produce only an encrypted explicit-package app intent', async () => {
-  const result = await load({ pending: { state, key: publicSpki, created: Date.now() },
+  const result = await load({ origin: lovableOrigin, pending: { state, key: publicSpki, created: Date.now() },
     hash: '#' + new URLSearchParams({ access_token: access, refresh_token: refresh, expires_in: '3600', state }) });
   assert.equal(result.requests[0][1].headers.Authorization, 'Bearer ' + access);
   assert.equal(result.requests[0][1].cache, 'no-store');
@@ -65,7 +69,16 @@ test('valid callbacks validate the session and produce only an encrypted explici
   decipher.setAAD(Buffer.from(state)); decipher.setAuthTag(bytes.subarray(-16));
   const session = JSON.parse(Buffer.concat([decipher.update(bytes.subarray(0, -16)), decipher.final()]));
   assert.equal(session.access_token, access); assert.equal(session.refresh_token, refresh);
+  assert.equal(session.origin, lovableOrigin);
   assert.equal(result.stored.size, 0);
+});
+test('other Lovable subdomains cannot hand over a session', async () => {
+  const result = await load({ origin: 'https://another-project.lovable.app',
+    pending: { state, key: publicSpki, created: Date.now() },
+    hash: '#' + new URLSearchParams({ access_token: access, refresh_token: refresh, state }) });
+  assert.deepEqual(result.requests, []);
+  assert.deepEqual(result.appLaunches, []);
+  assert.equal(result.elements.return.hidden, true);
 });
 test('mismatched request states cannot hand over a session', async () => {
   const result = await load({ pending: { state, key: publicSpki, created: Date.now() },

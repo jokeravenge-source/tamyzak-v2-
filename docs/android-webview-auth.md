@@ -5,6 +5,11 @@ the existing Lovable broker redirects cannot share a WebView session by opening
 a Custom Tab alone. These public static files are the necessary compatibility
 addition; the normal web login and existing app routes are unchanged.
 
+For the Lovable address, the WebView opens `https://tamyzak.lovable.app` and
+the system browser starts from `https://tamyzak.lovable.app/android-login.html`.
+Use the same origin to receive the encrypted session in the app. The older
+`https://tamyazak.site` flow also uses its own origin for the broker and callback.
+
 `android-login.html` starts the existing `/~oauth/initiate` flow in a Custom Tab.
 Its browser-only callback validates the returned access token at the existing
 Supabase `/auth/v1/user` endpoint. It encrypts the session with a per-request

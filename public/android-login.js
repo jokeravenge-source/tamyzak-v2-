@@ -1,7 +1,7 @@
 import { encryptSession, toBase64Url } from './android-auth-crypto.js';
 import { authConfig } from './android-auth-config.js';
 
-const ORIGIN = 'https://tamyazak.site';
+const TRUSTED_ORIGINS = new Set(['https://tamyzak.lovable.app', 'https://tamyazak.site']);
 const STORAGE = 'tamayzak.android.auth.v1';
 const title = document.getElementById('title');
 const message = document.getElementById('message');
@@ -11,7 +11,8 @@ function fail() {
   sessionStorage.removeItem(STORAGE);
 }
 async function run() {
-  if (location.origin !== ORIGIN || window.top !== window.self) throw new Error('Origin');
+  const origin = location.origin;
+  if (!TRUSTED_ORIGINS.has(origin) || window.top !== window.self) throw new Error('Origin');
   const query = new URLSearchParams(location.search);
   const fragment = new URLSearchParams(location.hash.slice(1));
   // Remove tokens from the current history entry before any network requests.
@@ -21,8 +22,8 @@ async function run() {
     if (!/^[A-Za-z0-9_-]{43}$/.test(state || '') || !/^[A-Za-z0-9_-]{300,600}$/.test(key || '') ||
         !['google', 'apple', 'microsoft', 'lovable'].includes(provider)) throw new Error('Request');
     sessionStorage.setItem(STORAGE, JSON.stringify({ state, key, created: Date.now() }));
-    const broker = new URL('/~oauth/initiate', ORIGIN);
-    broker.search = new URLSearchParams({ provider, state, redirect_uri: ORIGIN + '/android-login.html' }).toString();
+    const broker = new URL('/~oauth/initiate', origin);
+    broker.search = new URLSearchParams({ provider, state, redirect_uri: origin + '/android-login.html' }).toString();
     location.replace(broker.toString()); return;
   }
   const pending = JSON.parse(sessionStorage.getItem(STORAGE) || 'null');
@@ -42,7 +43,7 @@ async function run() {
     });
   } finally { clearTimeout(timer); }
   if (!response.ok || !(await response.json()).id) throw new Error('Session');
-  const envelope = await encryptSession({ origin: ORIGIN, state: pending.state, access_token: access, refresh_token: refresh,
+  const envelope = await encryptSession({ origin, state: pending.state, access_token: access, refresh_token: refresh,
     expires_in: Number(fragment.get('expires_in')) || 3600 }, pending.key, pending.state);
   const payload = toBase64Url(new TextEncoder().encode(JSON.stringify(envelope)));
   const callbackQuery = new URLSearchParams({ state: pending.state, payload }).toString();
