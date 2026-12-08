@@ -1,15 +1,17 @@
 import { MAX_SESSION_SECONDS } from "./sessionPresenceClock";
 
 export type StudyFocusPeriod = [start: number, end: number];
-export const STUDY_HOUR_SECONDS = 3600;
+export const STUDY_CHECK_IN_SECONDS = 5 * 60 * 60;
 
 export function restoreStudyCheckIn(value: unknown, accumulated: number): number {
-  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= accumulated
-    ? value : accumulated - accumulated % STUDY_HOUR_SECONDS;
+  const confirmed = typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= accumulated
+    ? value : accumulated;
+  // Align older hourly confirmations to completed five-hour blocks.
+  return confirmed - confirmed % STUDY_CHECK_IN_SECONDS;
 }
 
 export function studyRunLimit(lastCheckIn: number, phaseStart: number, workMinutes: number | null): number {
-  return Math.min(MAX_SESSION_SECONDS, lastCheckIn + STUDY_HOUR_SECONDS,
+  return Math.min(MAX_SESSION_SECONDS, lastCheckIn + STUDY_CHECK_IN_SECONDS,
     workMinutes === null ? MAX_SESSION_SECONDS : phaseStart + workMinutes * 60);
 }
 

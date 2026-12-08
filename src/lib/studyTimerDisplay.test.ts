@@ -66,10 +66,10 @@ describe("the shared study timer", () => {
     expect(displayedStudyTimerSeconds(timer, now + 10_000)).toBe(30);
   });
 
-  it("publishes closed study spans and caps a live focus run at the hourly check-in", () => {
+  it("publishes closed study spans and caps a live focus run at the five-hour check-in", () => {
     const past: [number, number][] = [[now - 90_000, now - 30_000]];
     const timer = timerDisplayFromPersistedSession({
-      ...session, pomodoro: false, accumulated: 3550, lastCheckInSeconds: 0, focusPeriods: past,
+      ...session, pomodoro: false, accumulated: 17_950, lastCheckInSeconds: 0, focusPeriods: past,
     }, now);
     expect(timer?.focus).toEqual({ periods: past, run: [now - 20_000, now + 30_000] });
   });
@@ -79,13 +79,13 @@ describe("the shared study timer", () => {
     expect(timer.seconds).toBe(44 * 60 + 40);
   });
 
-  it("stops the room clock and the reopened timer at the same hourly check-in", () => {
-    const active = { ...session, pomodoro: false, accumulated: 3550, lastCheckInSeconds: 0 };
+  it("stops the room clock and the reopened timer at the same five-hour check-in", () => {
+    const active = { ...session, pomodoro: false, accumulated: 17_950, lastCheckInSeconds: 0 };
     const roomTimer = timerDisplayFromPersistedSession(active, now)!;
     expect(roomTimer.checkInDeadline).toBe(now + 30_000);
-    expect(displayedStudyTimerSeconds(roomTimer, now + 300_000)).toBe(3600);
+    expect(displayedStudyTimerSeconds(roomTimer, now + 300_000)).toBe(18_000);
     expect(timerDisplayFromPersistedSession(active, now + 300_000)).toMatchObject({
-      seconds: 3600, elapsedSeconds: 3600, isRunning: false, checkInSeconds: 3600, checkInDeadline: null,
+      seconds: 18_000, elapsedSeconds: 18_000, isRunning: false, checkInSeconds: 18_000, checkInDeadline: null,
     });
   });
 

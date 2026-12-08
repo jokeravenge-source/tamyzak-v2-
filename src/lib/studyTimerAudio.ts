@@ -22,10 +22,10 @@ export async function unlockStudyTimerAudio() {
 const alarmNotes = {
   work: [659, 784, 988, 1175],
   rest: [988, 784, 659, 784],
-  hour: [880, 1175, 880, 1175, 1568],
+  "check-in": [880, 1175, 880, 1175, 1568],
 };
 
-export function playStudyTimerAlarm(completedPhase: PomodoroPhase | "hour") {
+export function playStudyTimerAlarm(completedPhase: PomodoroPhase | "check-in") {
   try {
     const ctx = getTimerAudioContext();
     if (!ctx) return;

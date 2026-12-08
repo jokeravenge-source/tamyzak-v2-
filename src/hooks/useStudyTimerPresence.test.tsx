@@ -209,21 +209,21 @@ describe("room timer synchronization", () => {
     expect(backend.alarm).not.toHaveBeenCalled();
   });
 
-  it("plays the hour reminder once and synchronizes the pause away from the Sessions page", async () => {
+  it("plays the five-hour reminder once and synchronizes the pause away from the Sessions page", async () => {
     localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify({
-      ...activeSession, accumulated: 3598, startedAt: now, pomodoro: false, lastCheckInSeconds: 0,
+      ...activeSession, accumulated: 17_998, startedAt: now, pomodoro: false, lastCheckInSeconds: 0,
     }));
     await mountPublisher();
     await act(async () => { vi.advanceTimersByTime(1999); });
     expect(backend.alarm).not.toHaveBeenCalled();
     await act(async () => { vi.advanceTimersByTime(1); });
-    expect(backend.alarm).toHaveBeenCalledExactlyOnceWith("hour");
+    expect(backend.alarm).toHaveBeenCalledExactlyOnceWith("check-in");
     expect(backend.rpc).toHaveBeenLastCalledWith("checkpoint_study_timer", expect.objectContaining({
-      _elapsed_seconds: 3600, _is_running: false, _focus_periods: focusRange(now, now + 2000),
+      _elapsed_seconds: 18_000, _is_running: false, _focus_periods: focusRange(now, now + 2000),
     }));
     await act(async () => { vi.advanceTimersByTime(15_000); });
     expect(backend.alarm).toHaveBeenCalledTimes(1);
-    expect(backend.rpc).toHaveBeenLastCalledWith("checkpoint_study_timer", expect.objectContaining({ _elapsed_seconds: 3600 }));
+    expect(backend.rpc).toHaveBeenLastCalledWith("checkpoint_study_timer", expect.objectContaining({ _elapsed_seconds: 18_000 }));
   });
 
   it("gives a late joiner the countdown and ticks it down between heartbeats", () => {

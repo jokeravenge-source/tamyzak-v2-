@@ -193,7 +193,7 @@ export function StudyTimerPresenceSync() {
           const alarm = `${lease.id}:${checkIn}`;
           if (checkIn !== null && lastCheckInAlarm !== alarm && timerDisplayFromPersistedSession(latest)?.checkInSeconds === checkIn) {
             lastCheckInAlarm = alarm;
-            playStudyTimerAlarm("hour");
+            playStudyTimerAlarm("check-in");
           }
           return;
         }

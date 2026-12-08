@@ -25,8 +25,10 @@ it("pauses and resumes a persisted session without losing focus periods", () => 
 it("rejects other users and does not bypass check-ins or breaks", () => {
   save();
   expect(controlFloatingTimer("other","pause",now)).toBe(false);
-  save({ running:false, accumulated:3600, startedAt:null });
-  expect(controlFloatingTimer("student","resume",now)).toBe(false);
+  save({ running: false, accumulated: 3600, startedAt: null });
+  expect(controlFloatingTimer("student", "resume", now)).toBe(true);
+  save({ running: false, accumulated: 18_000, startedAt: null });
+  expect(controlFloatingTimer("student", "resume", now)).toBe(false);
   save({ phase:"rest", pomodoro:true, running:false, startedAt:null });
   expect(controlFloatingTimer("student","resume",now)).toBe(false);
   save({ timerId: undefined });

@@ -1,6 +1,6 @@
 import { restSecondsRemaining, workSecondsRemaining } from "./pomodoro";
 import { MAX_SESSION_SECONDS, STARTED_PRESENCE_MS } from "./sessionPresenceClock";
-import { elapsedStudySeconds, restoreFocusPeriods, restoreStudyCheckIn, STUDY_HOUR_SECONDS, studyRunLimit, type StudyFocusPeriod } from "./studyFocusPeriods";
+import { elapsedStudySeconds, restoreFocusPeriods, restoreStudyCheckIn, STUDY_CHECK_IN_SECONDS, studyRunLimit, type StudyFocusPeriod } from "./studyFocusPeriods";
 
 export const STUDY_SESSION_STORAGE_KEY = "study_session_state_v1";
 
@@ -82,7 +82,7 @@ export function timerDisplayFromPersistedSession(value: unknown, now = Date.now(
     !Number.isFinite(phaseStartSeconds) || phaseStartSeconds < 0) return null;
   const phase = session.phase === "rest" ? "rest" : "work";
   const previousCheckIn = restoreStudyCheckIn(session.lastCheckInSeconds, accumulated);
-  const nextCheckIn = previousCheckIn + STUDY_HOUR_SECONDS;
+  const nextCheckIn = previousCheckIn + STUDY_CHECK_IN_SECONDS;
   const focusLimit = studyRunLimit(previousCheckIn, phaseStartSeconds, session.pomodoro === true ? workMinutes : null);
   const isFocusing = session.running === true && phase === "work" && startedAt > 0 && startedAt <= now;
   const elapsedSeconds = elapsedStudySeconds(accumulated, isFocusing ? startedAt : 0, now, focusLimit);

@@ -36,9 +36,8 @@ export function elapsedFromFreshPresence(presence: SessionPresence, nowMs: numbe
   return Math.min(MAX_SESSION_SECONDS, snapshotSeconds + Math.floor(tickLagMs / 1000));
 }
 
-// Phones stop sending heartbeats when the screen locks or the tab is in the
-// background, but the student's own timer keeps counting. Keep showing a started
-// timer for this long after its last heartbeat (sessions pause at least hourly).
+// Keep showing a room timer through backgrounding and screen locks. The room
+// hides an old heartbeat after this window while the student's timer keeps its own time.
 export const STARTED_PRESENCE_MS = 65 * 60_000;
 
 /** Students who started their timer show a time; anyone who never started (or left long ago) stays blank. */

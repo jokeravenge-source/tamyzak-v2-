@@ -44,7 +44,7 @@ import StudyChallengeHub from "@/components/StudyChallengeHub";
 import { createCloudRepository } from "@/features/trip/cloudRepository";
 import { FlightInvitations } from "@/features/trip/FlightFriends";
 import { formatStudyTimer as fmt, studyTimerDisplay, STUDY_SESSION_STORAGE_KEY } from "@/lib/studyTimerDisplay";
-import { appendFocusRun, elapsedStudySeconds, focusPeriodsMultirange, restoreFocusPeriods, restoreStudyCheckIn, STUDY_HOUR_SECONDS, studyRunLimit, trimFocusRuns, type StudyFocusPeriod } from "@/lib/studyFocusPeriods";
+import { appendFocusRun, elapsedStudySeconds, focusPeriodsMultirange, restoreFocusPeriods, restoreStudyCheckIn, STUDY_CHECK_IN_SECONDS, studyRunLimit, trimFocusRuns, type StudyFocusPeriod } from "@/lib/studyFocusPeriods";
 import { MAX_SESSION_SECONDS as MAX_SECONDS } from "@/lib/sessionPresenceClock";
 import { playStudyTimerAlarm, unlockStudyTimerAudio } from "@/lib/studyTimerAudio";
 import {
@@ -442,9 +442,10 @@ const T = {
     discardNote: "Your past saved sessions and leaderboard score are not affected. This action cannot be undone.",
     discardCancel: "Keep session",
     discardConfirmBtn: "Yes, discard",
-    hourTitle: "One hour completed!",
-    hourDesc: "Your timer is paused. Select Continue session when you're ready for the next hour.",
-    hourContinue: "Continue session",
+    checkInTitle: "Five hours completed!",
+    checkInDescription: "The timer is paused. Select Continue session to resume.",
+    checkInContinue: "Continue session",
+    checkInProgressLabel: "Next check-in after 5 hours",
     saveTitle: "Save this session?",
     saveQuestion: "Do you want to remove any minutes before saving?",
     saveWithoutEdit: "No, save as is",
@@ -493,9 +494,10 @@ const T = {
     discardNote: "جلساتك المحفوظة سابقاً ونقاطك على لوحة المتصدرين لن تتأثر. لا يمكن التراجع عن هذا الإجراء.",
     discardCancel: "الاحتفاظ بالجلسة",
     discardConfirmBtn: "نعم، احذف",
-    hourTitle: "أتممت ساعة كاملة!",
-    hourDesc: "المؤقّت متوقّف. من تجهز للساعة الجاية اضغط «متابعة الجلسة».",
-    hourContinue: "متابعة الجلسة",
+    checkInTitle: "أتممت خمس ساعات من الدراسة!",
+    checkInDescription: "المؤقّت متوقّف. اضغط «متابعة الجلسة» حتى يرجع يشتغل.",
+    checkInContinue: "متابعة الجلسة",
+    checkInProgressLabel: "التقدّم للمتابعة بعد ٥ ساعات",
     saveTitle: "حفظ هذه الجلسة؟",
     saveQuestion: "تريد تحذف دقائق من الوقت قبل الحفظ؟",
     saveWithoutEdit: "لا، احفظها مثل ما هي",
@@ -572,7 +574,7 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
   const lastCheckInSecondsRef = useRef(0);
   useEffect(() => { lastCheckInSecondsRef.current = lastCheckInSeconds; }, [lastCheckInSeconds]);
   const secondsSinceCheckIn = Math.max(0, seconds - lastCheckInSeconds);
-  const hourPauseDue = started && seconds < MAX_SECONDS && secondsSinceCheckIn >= STUDY_HOUR_SECONDS;
+  const checkInDue = started && seconds < MAX_SECONDS && secondsSinceCheckIn >= STUDY_CHECK_IN_SECONDS;
   const [pomodoroWorkMin, setPomodoroWorkMin] = useState(DEFAULT_WORK_MIN);
   const [pomodoroRestMin, setPomodoroRestMin] = useState(DEFAULT_REST_MIN);
   const [pomodoroSettingsLoaded, setPomodoroSettingsLoaded] = useState(false);
@@ -606,7 +608,7 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
     phaseStartRef.current, pomodoroRef.current ? pomodoroWorkMinRef.current : null), []);
   const beginStudyClock = useCallback(() => {
     if (runningRef.current || savingRef.current || secondsRef.current >= MAX_SECONDS ||
-        secondsRef.current >= lastCheckInSecondsRef.current + STUDY_HOUR_SECONDS) return false;
+        secondsRef.current >= lastCheckInSecondsRef.current + STUDY_CHECK_IN_SECONDS) return false;
     accumulatedRef.current = secondsRef.current;
     resumeAtRef.current = Date.now();
     runningRef.current = true;
@@ -719,7 +721,7 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
 
   // A completed focus block automatically pauses study time and starts rest.
   useEffect(() => {
-    if (!pomodoro || !started || phase !== "work" || hourPauseDue) return;
+    if (!pomodoro || !started || phase !== "work" || checkInDue) return;
     const remaining = workSecondsRemaining(seconds, phaseStartRef.current, pomodoroWorkMin);
     if (remaining > 0 || lastPhaseSwitchRef.current === phaseStartRef.current) return;
     lastPhaseSwitchRef.current = phaseStartRef.current;
@@ -731,14 +733,14 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
     pauseStudyClock();
     toast.success(L.workDone);
     playStudyTimerAlarm("work");
-  }, [seconds, pomodoro, started, phase, hourPauseDue, pomodoroWorkMin, pomodoroRestMin, L.workDone, pauseStudyClock]);
+  }, [seconds, pomodoro, started, phase, checkInDue, pomodoroWorkMin, pomodoroRestMin, L.workDone, pauseStudyClock]);
 
-  // Force a check-in pause after every full hour of studying.
+  // Pause after five more hours of focus until the student checks in.
   useEffect(() => {
-    if (!hourPauseDue) return;
+    if (!checkInDue) return;
     pauseStudyClock();
     setEntryMode(mode => mode ?? "rooms");
-  }, [hourPauseDue, pauseStudyClock]);
+  }, [checkInDue, pauseStudyClock]);
 
   // Rest countdown is deadline-based, so throttled/background tabs do not add delay.
   useEffect(() => {
@@ -827,7 +829,7 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
           phaseStartRef.current = total;
           phaseRef.current = "work";
           setPhase("work");
-          shouldRun = total < Math.min(MAX_SECONDS, savedCheckIn + STUDY_HOUR_SECONDS);
+          shouldRun = total < Math.min(MAX_SECONDS, savedCheckIn + STUDY_CHECK_IN_SECONDS);
         }
       } else {
         phaseRef.current = "work";
@@ -1024,7 +1026,7 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
       sampleStudyClock();
       return resumeSession();
     });
-  }, [userId, hourPauseDue, running, phase, sampleStudyClock]);
+  }, [userId, checkInDue, running, phase, sampleStudyClock]);
 
   const skipPomodoroRest = () => {
     if (!pomodoro || phaseRef.current !== "rest") return;
@@ -1053,10 +1055,11 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
     setPomodoroRestMin(restMinutes);
   };
 
-  const continueAfterHour = () => {
-    if (secondsRef.current < lastCheckInSecondsRef.current + STUDY_HOUR_SECONDS) return;
-    lastCheckInSecondsRef.current = secondsRef.current;
-    setLastCheckInSeconds(secondsRef.current);
+  const confirmCheckIn = () => {
+    if (secondsRef.current < lastCheckInSecondsRef.current + STUDY_CHECK_IN_SECONDS) return;
+    const confirmed = restoreStudyCheckIn(undefined, secondsRef.current);
+    lastCheckInSecondsRef.current = confirmed;
+    setLastCheckInSeconds(confirmed);
     resumeSession();
   };
 
@@ -1377,7 +1380,7 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
   const subj = SUBJECTS.find((s) => s.code === subject) ?? { code: "general", ar: "الدراسة", en: "Study", Icon: BookOpen };
   const ActiveSubjectIcon = subj.Icon;
   const activeTint = SUBJECT_TINTS[subj.code] ?? { card: "border-primary/25 bg-primary/10", icon: "bg-primary/15 text-primary" };
-  const nextHourProgress = Math.min(100, (secondsSinceCheckIn / STUDY_HOUR_SECONDS) * 100);
+  const checkInProgress = Math.min(100, (secondsSinceCheckIn / STUDY_CHECK_IN_SECONDS) * 100);
   const focusRemaining = workSecondsRemaining(seconds, phaseStartRef.current, pomodoroWorkMin);
   const pomodoroRemaining = phase === "rest" ? restRemaining : focusRemaining;
   const pomodoroPhaseSeconds = (phase === "rest" ? pomodoroRestMin : pomodoroWorkMin) * 60;
@@ -1411,7 +1414,7 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
           <div className="min-w-0 py-5 text-center [container-type:inline-size]">
             <p className={`mb-2 text-xs font-bold uppercase tracking-[0.18em] ${phase === "rest" ? "text-sky-600 dark:text-sky-300" : "text-muted-foreground"}`}>{started ? (pomodoro ? (phase === "rest" ? L.restPhase : running ? L.workPhase : L.pause) : running ? L.workPhase : L.pause) : (language === "ar" ? "جاهز للبدء" : "Ready to focus")}</p>
             <div role="timer" aria-label={language === "ar" ? "وقت الجلسة" : "Session timer"} dir="ltr" className="max-w-full whitespace-nowrap font-mono text-[min(4.5rem,15cqw)] font-black tabular-nums tracking-tight text-foreground">{fmt(mainTimer.seconds)}</div>
-            <div className="mx-auto mt-5 max-w-md"><div className="mb-1.5 flex justify-between text-[10px] text-muted-foreground"><span>{started && pomodoro ? (phase === "rest" ? L.restPhase : L.workPhase) : (language === "ar" ? "التقدم نحو الساعة القادمة" : "Progress to next hour")}</span><span>{Math.floor(started && pomodoro ? pomodoroProgress : nextHourProgress)}%</span></div><div className="h-2 overflow-hidden rounded-full bg-foreground/10"><div className={`h-full rounded-full transition-all ${phase === "rest" && pomodoro ? "bg-gradient-to-r from-sky-500 to-cyan-300" : "bg-gradient-to-r from-primary to-cyan-400"}`} style={{ width: `${started && pomodoro ? pomodoroProgress : nextHourProgress}%` }} /></div></div>
+            <div className="mx-auto mt-5 max-w-md"><div className="mb-1.5 flex justify-between text-[10px] text-muted-foreground"><span>{started && pomodoro ? (phase === "rest" ? L.restPhase : L.workPhase) : L.checkInProgressLabel}</span><span>{Math.floor(started && pomodoro ? pomodoroProgress : checkInProgress)}%</span></div><div className="h-2 overflow-hidden rounded-full bg-foreground/10"><div className={`h-full rounded-full transition-all ${phase === "rest" && pomodoro ? "bg-gradient-to-r from-sky-500 to-cyan-300" : "bg-gradient-to-r from-primary to-cyan-400"}`} style={{ width: `${started && pomodoro ? pomodoroProgress : checkInProgress}%` }} /></div></div>
           </div>
 
           {!started && timerBlock && <p role="status" className="text-center text-sm text-muted-foreground">{timerBlock}</p>}
@@ -1655,18 +1658,18 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      <AlertDialog open={hourPauseDue && !saveOpen && !discardOpen}>
+      <AlertDialog open={checkInDue && !saveOpen && !discardOpen}>
         <AlertDialogContent dir={dir}>
           <AlertDialogHeader>
-            <AlertDialogTitle>{L.hourTitle}</AlertDialogTitle>
+            <AlertDialogTitle>{L.checkInTitle}</AlertDialogTitle>
             <AlertDialogDescription>
-              <span className="block text-sm">{L.hourDesc}</span>
+              <span className="block text-sm">{L.checkInDescription}</span>
               <span className="block mt-3 text-2xl font-mono text-primary">{fmt(seconds)}</span>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogAction onClick={continueAfterHour}>
-              {L.hourContinue}
+            <AlertDialogAction onClick={confirmCheckIn}>
+              {L.checkInContinue}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
