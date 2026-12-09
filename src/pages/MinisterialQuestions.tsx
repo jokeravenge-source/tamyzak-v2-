@@ -1,3 +1,4 @@
+import { MinisterialExamSource } from "@/components/MinisterialExamSource";
 import { Helmet } from "react-helmet-async";
 import SeoHead from "@/components/SeoHead";
 import { ministerialPhysicsCh1Ar } from "@/data/ministerialPhysicsCh1Ar";
@@ -94,6 +95,7 @@ const MinisterialQuestions = () => {
               {s.items.map((it, i) => (
                 <article key={i} className="rounded-2xl border border-border bg-card p-4">
                   <h3 className="text-base font-semibold leading-relaxed">{it.q}</h3>
+                  <MinisterialExamSource question={it.q} language="ar" />
                   <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{it.a}</p>
                 </article>
               ))}

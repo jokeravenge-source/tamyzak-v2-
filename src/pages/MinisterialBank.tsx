@@ -1,3 +1,4 @@
+import { MinisterialExamSource } from "@/components/MinisterialExamSource";
 import { useMemo, useState } from "react";
 import { useFeatureUsed } from "@/hooks/useFeatureUsed";
 import { useCharacterPractice } from "@/hooks/useCharacterPractice";
@@ -962,6 +963,7 @@ type AnswerCheckResult = {
               </div>
               <div className="rounded-3xl p-6 md:p-8 border border-primary/40 bg-secondary/40 backdrop-blur">
                 <p className="text-lg md:text-xl text-foreground leading-relaxed">{current.q}</p>
+                <MinisterialExamSource question={current.q} language={language} />
               </div>
               <div className={`rounded-3xl p-6 md:p-8 border backdrop-blur ${answerCheck.isCorrect ? "border-emerald-400/40 bg-emerald-500/10" : "border-red-400/40 bg-red-500/10"}`}>
                 <div className="flex items-start justify-between gap-4">
@@ -1077,6 +1079,7 @@ type AnswerCheckResult = {
               </div>
               <div className="rounded-3xl p-6 md:p-8 border border-primary/40 bg-secondary/40 backdrop-blur">
                 <p className="text-lg md:text-xl text-foreground leading-relaxed">{current.q}</p>
+                <MinisterialExamSource question={current.q} language={language} />
               </div>
               <div>
                 <label className="block text-sm text-muted-foreground mb-2">{t.yourAnswer}</label>
