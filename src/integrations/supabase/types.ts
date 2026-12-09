@@ -4156,6 +4156,7 @@ export type Database = {
         Row: {
           challenge_id: string
           created_at: string
+          invited_after_start: boolean
           invited_by: string
           joined_at: string | null
           status: string
@@ -4165,6 +4166,7 @@ export type Database = {
         Insert: {
           challenge_id: string
           created_at?: string
+          invited_after_start?: boolean
           invited_by: string
           joined_at?: string | null
           status?: string
@@ -4173,6 +4175,7 @@ export type Database = {
         Update: {
           challenge_id?: string
           created_at?: string
+          invited_after_start?: boolean
           invited_by?: string
           joined_at?: string | null
           status?: string
@@ -6127,6 +6130,10 @@ export type Database = {
       increment_site_visits: {
         Args: Record<PropertyKey, never>
         Returns: number
+      }
+      invite_friends_to_study_challenge: {
+        Args: { _challenge_id: string; _invitee_ids: string[] }
+        Returns: string[]
       }
       is_banned_from_room: { Args: { _room: string }; Returns: boolean }
       is_course_enrolled: { Args: { _course: string }; Returns: boolean }
