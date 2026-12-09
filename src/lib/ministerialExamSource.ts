@@ -1,5 +1,5 @@
 type Round = "preliminary" | "first" | "second" | "third" | "supplementary" | "special";
-type ExamSource = { year: number; round: Round; qualifier?: string };
+export type ExamSource = { year: number; round: Round; qualifier?: string; questionNumber?: string; paperUrl?: string };
 
 const roundNames: Record<Round, { ar: string; en: string }> = {
   preliminary: { ar: "التمهيدي", en: "Preliminary" },
@@ -57,7 +57,7 @@ function parsePart(value: string): ExamSource | null {
 }
 
 /** Read only explicit source annotations. Do not infer a year or round from question wording. */
-export function getMinisterialExamSources(question: string): ExamSource[] {
+export function getMinisterialExamSources(question: string, verifiedSources: readonly ExamSource[] = []): ExamSource[] {
   const found = new Map<string, ExamSource>();
   for (const match of question.matchAll(/\(([^()\r\n]{2,160})\)/g)) {
     const entries = normalize(match[1]).split(/\s+[\/–—-]\s+|[،,؛;]|\s+و\s*/);
@@ -67,10 +67,13 @@ export function getMinisterialExamSources(question: string): ExamSource[] {
       if (ref) found.set(`${ref.year}:${ref.round}:${ref.qualifier ?? ""}`, ref);
     }
   }
+  for (const ref of verifiedSources) {
+    found.set(`${ref.year}:${ref.round}:${ref.qualifier ?? ""}`, ref);
+  }
   return [...found.values()];
 }
 
 export function formatMinisterialExamSource(source: ExamSource, language: "ar" | "en") {
   const year = language === "ar" ? new Intl.NumberFormat("ar-IQ", { useGrouping: false }).format(source.year) : String(source.year);
-  return [year, roundNames[source.round][language], source.qualifier].filter(Boolean).join(" · ");
+  return [year, roundNames[source.round][language], source.qualifier, source.questionNumber && (language === "ar" ? "س " : "Q ") + source.questionNumber].filter(Boolean).join(" · ");
 }

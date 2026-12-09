@@ -10,7 +10,7 @@ import { toast } from "@/hooks/use-toast";
 import { awardAction } from "@/lib/unlocks";
 import { recordMistake } from "@/lib/mistakes";
 import PointsHint from "@/components/PointsHint";
-import { ministerialChemCh1 } from "@/data/ministerialChemCh1";
+import { ministerialChemCh1, type MinisterialQuestion } from "@/data/ministerialChemCh1";
 import { ministerialChemCh2 } from "@/data/ministerialChemCh2";
 import { ministerialChemCh3 } from "@/data/ministerialChemCh3";
 import { ministerialChemCh4 } from "@/data/ministerialChemCh4";
@@ -401,7 +401,7 @@ type AnswerCheckResult = {
   const nadiaChapter = isNadiaBank
     ? nadiaMinisterialChapters.find((chapter) => chapter.number === chapterN)
     : undefined;
-  const allQuestions = nadiaChapter
+  const allQuestions: readonly MinisterialQuestion[] = nadiaChapter
     ? [...(language === "ar" ? nadiaChapter.arabic : nadiaChapter.english)]
     : subject === "physics" && chapterN === 1
       ? (language === "ar" ? ministerialPhysicsCh1Ar : ministerialPhysicsCh1)
@@ -963,7 +963,7 @@ type AnswerCheckResult = {
               </div>
               <div className="rounded-3xl p-6 md:p-8 border border-primary/40 bg-secondary/40 backdrop-blur">
                 <p className="text-lg md:text-xl text-foreground leading-relaxed">{current.q}</p>
-                <MinisterialExamSource question={current.q} language={language} />
+                <MinisterialExamSource question={current.q} verifiedSources={current.sources} language={language} />
               </div>
               <div className={`rounded-3xl p-6 md:p-8 border backdrop-blur ${answerCheck.isCorrect ? "border-emerald-400/40 bg-emerald-500/10" : "border-red-400/40 bg-red-500/10"}`}>
                 <div className="flex items-start justify-between gap-4">
@@ -1079,7 +1079,7 @@ type AnswerCheckResult = {
               </div>
               <div className="rounded-3xl p-6 md:p-8 border border-primary/40 bg-secondary/40 backdrop-blur">
                 <p className="text-lg md:text-xl text-foreground leading-relaxed">{current.q}</p>
-                <MinisterialExamSource question={current.q} language={language} />
+                <MinisterialExamSource question={current.q} verifiedSources={current.sources} language={language} />
               </div>
               <div>
                 <label className="block text-sm text-muted-foreground mb-2">{t.yourAnswer}</label>

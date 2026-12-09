@@ -3,6 +3,7 @@ import { Helmet } from "react-helmet-async";
 import SeoHead from "@/components/SeoHead";
 import { ministerialPhysicsCh1Ar } from "@/data/ministerialPhysicsCh1Ar";
 import { ministerialPhysicsCh2Ar } from "@/data/ministerialPhysicsCh2Ar";
+import type { MinisterialQuestion } from "@/data/ministerialChemCh1";
 import { ministerialChemCh1Ar } from "@/data/ministerialChemCh1Ar";
 import { ministerialChemCh3Ar } from "@/data/ministerialChemCh3Ar";
 import { ministerialBioCh1Ar } from "@/data/ministerialBioCh1Ar";
@@ -13,7 +14,7 @@ import { ministerialArabicNida } from "@/data/ministerialArabicNida";
 
 const SITE_URL = "https://tamyazak.site";
 
-const sections = [
+const sections: { id: string; title: string; items: readonly MinisterialQuestion[] }[] = [
   { id: "physics", title: "الفيزياء — الفصل الأول", items: ministerialPhysicsCh1Ar.slice(0, 12) },
   { id: "physics2", title: "الفيزياء — الفصل الثاني (الفيزياء الحديثة)", items: ministerialPhysicsCh2Ar.slice(0, 12) },
   { id: "chemistry", title: "الكيمياء — الفصل الأول", items: ministerialChemCh1Ar.slice(0, 12) },
@@ -95,7 +96,7 @@ const MinisterialQuestions = () => {
               {s.items.map((it, i) => (
                 <article key={i} className="rounded-2xl border border-border bg-card p-4">
                   <h3 className="text-base font-semibold leading-relaxed">{it.q}</h3>
-                  <MinisterialExamSource question={it.q} language="ar" />
+                  <MinisterialExamSource question={it.q} verifiedSources={it.sources} language="ar" />
                   <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{it.a}</p>
                 </article>
               ))}

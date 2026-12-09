@@ -1,4 +1,7 @@
-export type MinisterialQuestion = { q: string; a: string };
+import { chemFirstRoundSource } from "./ministerialChemExamPapers";
+import type { ExamSource } from "@/lib/ministerialExamSource";
+
+export type MinisterialQuestion = { q: string; a: string; sources?: readonly ExamSource[] };
 
 export const ministerialChemCh1: MinisterialQuestion[] = [
   { q: "Thermodynamics explains many important phenomena, numerate it.", a: "1) The reason for the occurrence of chemical reactions. 2) Estimates the chemical and physical changes that one or more substances undergo under certain conditions. 3) The reason why some reactions occur spontaneously while others don't under the same conditions. 4) The reason why the energy accompanying reactions is sometimes given to the reaction while sometimes it is released as a result of the reaction." },
@@ -7,7 +10,7 @@ export const ministerialChemCh1: MinisterialQuestion[] = [
   { q: "Surrounding: All ______ and ______ changes surrounding and affecting ______.", a: "Physical, chemical, system." },
   { q: "Define open system.", a: "If substance and energy interaction occurs between the system and surroundings, this is called an open system (e.g., an open pot containing boiling water)." },
   { q: "Define closed system.", a: "If there is only energy interaction between the system and surroundings, and substance interaction isn't allowed, this is called a closed system (e.g., a closed metal container with boiling water)." },
-  { q: "Define isolated system.", a: "If there is neither energy nor substance interaction between the system and surroundings, it is called an isolated system (e.g., a thermos)." },
+  { sources: [chemFirstRoundSource(2026, "1/B/3")], q: "Define isolated system.", a: "If there is neither energy nor substance interaction between the system and surroundings, it is called an isolated system (e.g., a thermos)." },
   { q: "If boundaries allow only energy interaction but don't allow matter interaction, the system is called: (Open, closed, isolated).", a: "Closed." },
   { q: "System is ______ if its boundaries allow matter and energy interchange with surroundings.", a: "Open." },
   { q: "Define open system and isolated system with an example of each.", a: "Open system: substance and energy interaction occurs with surroundings (e.g., open pot of boiling water). Isolated system: neither energy nor substance interaction with surroundings (e.g., a thermos)." },
@@ -19,7 +22,7 @@ export const ministerialChemCh1: MinisterialQuestion[] = [
   { q: "Heat capacity is ______.", a: "The amount of heat necessary to raise the temperature of (m) grams of any substance by 1°C. Symbol: C, unit: J/°C, an extensive property." },
   { q: "Define specific heat.", a: "The amount of heat necessary to raise the temperature of 1 gram of a substance by 1°C. Symbol: ζ, unit: J/(g·°C), an intensive property." },
   { q: "The amount of heat necessary to increase the temperature of one gram of substance by 1°C is: (heat capacity, specific heat, releasing heat).", a: "Specific heat." },
-  { q: "What is the difference between specific heat and heat capacity? And what are their units?", a: "Specific heat: heat to raise 1 g by 1°C, symbol ζ, unit J/(g·°C), intensive. Heat capacity: heat to raise m grams by 1°C, symbol C, unit J/°C, extensive." },
+  { sources: [chemFirstRoundSource(2026, "6/B/I")], q: "What is the difference between specific heat and heat capacity? And what are their units?", a: "Heat capacity C is the energy needed to warm the entire object by one degree, measured in J/K or J/°C. Specific heat c is for a unit of mass, measured in J/(g·K) or J/(g·°C) when mass is in grams." },
   { q: "Define state function.", a: "A property or quantity that depends only on the initial and final states of change, regardless of the path followed. Examples: enthalpy, entropy and Gibbs free energy." },
   { q: "State function depends on ______ and ______ and doesn't depend on ______.", a: "Initial state before change, final state after change, path followed." },
   { q: "What does state function mean? Give an example of a state function and an example of a path function.", a: "State function: depends only on initial and final states, not path. Example state functions: enthalpy, entropy, Gibbs free energy. Example path (process) functions: heat (q) and work (w)." },
@@ -79,4 +82,6 @@ export const ministerialChemCh1: MinisterialQuestion[] = [
   { q: "The reaction NH₃(g) + HCl(g) → NH₄Cl(s) occurs spontaneously at low temperatures. Explain by Gibbs' relationship.", a: "ΔH = − (exothermic combination), ΔS = − (two gases → one highly ordered solid). At low T, |TΔS| is small so |ΔH| > |TΔS|, keeping ΔG = − (spontaneous)." },
   { q: "Why does 2HgO(s) → 2Hg(l) + O₂(g) occur spontaneously at high temperatures?", a: "ΔH = + (endothermic decomposition), ΔS = + (gas evolution increases entropy). The reaction becomes spontaneous (ΔG = −) only at high T when |TΔS| > |ΔH|." },
   { q: "Calcium carbonate does not decompose at normal temperatures. Explain by Gibbs' relationship.", a: "CaCO₃(s) → CaO(s) + CO₂(g). ΔH = + (endothermic), ΔS = + (gas produced increases entropy). At low/normal T, |ΔH| > |TΔS|, so ΔG = + and decomposition is non-spontaneous." },
+  { q: "Use Hess’s law to find the standard enthalpy of formation of methane, CH₄. Standard combustion enthalpies (kJ/mol): graphite −394, hydrogen −286, methane −891.", a: "Combine the combustion of one mole of graphite and two moles of hydrogen, then reverse methane combustion: ΔH°f = [−394 + 2(−286)] − (−891) = −75 kJ/mol.", sources: [chemFirstRoundSource(2024, "1/A")] },
+  { q: "Burning 3.9 g of acetylene (C₂H₂) releases 195 kJ. Find its standard enthalpy of formation. Its molar mass is 26 g/mol; the standard formation enthalpies of CO₂ and H₂O are −393.5 and −286 kJ/mol, respectively.", a: "n = 3.9 ÷ 26 = 0.15 mol, so ΔH°c = −195 ÷ 0.15 = −1300 kJ/mol. For C₂H₂ + 5/2 O₂ → 2CO₂ + H₂O, −1300 = 2(−393.5) − 286 − ΔH°f(C₂H₂); hence ΔH°f = +227 kJ/mol.", sources: [chemFirstRoundSource(2025, "1/A")] },
 ];
