@@ -2,8 +2,9 @@ import { useLayoutEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Color, DoubleSide, Object3D, type Group, type InstancedMesh } from "three";
 import type { GalaxyItem } from "./catalog";
+import { buildingAppearance, buildingMaterials, type Voxel } from "./voxelBuildingModels";
 
-export type Voxel = [x: number, y: number, z: number, width: number, height: number, depth: number, color: string];
+export type { Voxel } from "./voxelBuildingModels";
 
 export function VoxelBlocks({ blocks, preview = false, emission, shadows = true }: {
   blocks: readonly Voxel[];
@@ -35,65 +36,8 @@ export function VoxelBlocks({ blocks, preview = false, emission, shadows = true 
       depthWrite={!preview} emissive={emission ?? "#000000"} emissiveIntensity={emission ? .84 : 0} />
   </instancedMesh>;
 }
-const stone = "#737b8c", dark = "#303b50", slate = "#535d75", copper = "#b46c46";
-const wall = "#b1a49a", trim = "#e2cabb", amber = "#ffbe71", blue = "#3f70bd", mint = "#66d6e5";
-const purple = "#6e5895";
-const door: Voxel[] = [[0, .111, .192, .093, .19, .035, dark], [0, .106, .214, .063, .146, .016, copper]];
-const footing: Voxel[] = [[0, .029, 0, .46, .058, .43, stone], [0, .065, 0, .405, .024, .38, dark]];
 
-const models: Record<GalaxyItem, Voxel[]> = {
-  beacon: [
-    [0, .03, 0, .42, .06, .42, stone], [0, .08, 0, .34, .045, .34, dark],
-    [0, .116, 0, .27, .04, .28, copper], [0, .248, 0, .18, .24, .12, dark],
-    [-.11, .219, 0, .042, .19, .14, copper], [.11, .219, 0, .042, .19, .14, copper],
-    [0, .142, .14, .16, .046, .043, copper], [0, .399, 0, .18, .033, .12, slate],
-  ],
-  solar: [...footing, [-.12, .145, 0, .04, .14, .064, stone], [.12, .145, 0, .04, .14, .064, stone],
-    [0, .103, .141, .115, .072, .092, slate], [0, .141, .148, .095, .013, .079, copper]],
-  greenhouse: [...footing, ...door, [0, .081, 0, .393, .031, .365, "#566158"],
-    ...[-.188, .188].flatMap(x => [-.178, 0, .178].map((z): Voxel => [x, .191, z, .016, .235, .016, dark])),
-    ...[-.188, .188].map((x): Voxel => [x, .303, 0, .02, .02, .375, dark]),
-    [0, .375, 0, .019, .022, .376, dark], [0, .212, .207, .105, .025, .032, copper],
-    ...[-.10, .10].flatMap(x => [-.12, -.02, .082].flatMap((z): Voxel[] => [
-      [x, .101, z, .12, .033, .082, "#74523c"],
-      [x - .026, .129, z, .046, .031, .046, "#709d44"],
-      [x + .025, .135, z + .012, .042, .046, .039, "#91a747"],
-    ]))],
-  habitat: [...footing, ...door, [0, .186, -.012, .39, .221, .363, wall], [0, .307, -.016, .418, .045, .379, slate],
-    [-.107, .334, -.047, .15, .023, .19, dark], [.112, .332, .088, .158, .04, .183, copper],
-    [-.172, .186, .172, .029, .218, .034, trim], [.172, .186, .172, .029, .218, .034, trim],
-    [-.111, .193, .176, .115, .099, .024, dark], [.11, .193, .175, .044, .099, .024, dark],
-    [-.121, .369, -.107, .016, .083, .016, stone], [-.093, .354, -.107, .016, .053, .016, stone]],
-  telescope: [...footing, ...door, [0, .159, 0, .357, .171, .357, wall], [0, .252, 0, .369, .033, .362, copper],
-    [0, .287, 0, .32, .052, .31, purple], [0, .334, 0, .262, .052, .252, purple],
-    [0, .374, 0, .189, .037, .181, "#8d75ad"], [0, .396, 0, .116, .026, .11, dark]],
-  relay: [...footing, [0, .113, 0, .266, .072, .259, slate], [0, .231, 0, .086, .202, .086, wall],
-    [0, .343, 0, .28, .037, .24, copper], [0, .376, 0, .237, .031, .197, slate],
-    [0, .41, 0, .166, .032, .137, dark], [0, .457, 0, .036, .086, .036, trim]],
-  shuttle: [...footing, [0, .246, 0, .129, .32, .139, trim], [0, .432, 0, .101, .081, .113, stone],
-    [0, .491, 0, .063, .048, .071, trim], [0, .532, 0, .031, .032, .039, trim],
-    [-.108, .168, 0, .097, .187, .117, blue], [.108, .168, 0, .097, .187, .117, blue],
-    [0, .187, .076, .106, .043, .013, copper], [0, .087, 0, .077, .046, .077, dark]],
-};
-
-const bolt = ["....##.", "...##..", "..##...", ".#####.", "...##..", "..##...", ".##...."];
-const lights: Record<GalaxyItem, Voxel[]> = {
-  beacon: [
-    ...bolt.flatMap((row, y) => Array.from(row).flatMap((cell, x): Voxel[] => cell === "#" ?
-      [[(x - 3) * .027, .373 - y * .029, .067, .029, .031, .024, mint]] : [])),
-    [0, .147, .167, .102, .019, .011, amber],
-  ],
-  solar: [[0, .123, .191, .048, .019, .012, mint]],
-  greenhouse: [[0, .223, .226, .068, .012, .011, amber], ...[-.105, .105].map((x): Voxel => [x, .275, 0, .013, .012, .28, amber])],
-  habitat: [[-.139, .189, .19, .043, .077, .017, amber], [-.086, .189, .19, .043, .077, .017, amber],
-    [.11, .189, .189, .03, .077, .015, amber], [0, .255, .189, .077, .02, .024, amber]],
-  telescope: [[-.119, .173, .184, .054, .067, .017, amber], [.119, .173, .184, .054, .067, .017, amber]],
-  relay: [[0, .493, 0, .063, .043, .063, amber]],
-  shuttle: [[0, .319, .077, .079, .068, .02, mint]],
-};
-const inactive = Object.fromEntries(Object.entries(lights).map(([item, lights]) => [
-  item, lights.map(([x, y, z, w, h, d]): Voxel => [x, y, z, w, h, d, "#485057"]),
-])) as Record<GalaxyItem, Voxel[]>;
+const { stone, dark, slate, copper, alloy, enamel } = buildingMaterials;
 
 const solarRack: Voxel[] = [
   [0, 0, 0, .201, .025, .306, dark],
@@ -108,6 +52,10 @@ const fans: Voxel[] = [
   [0, 0, 0, .023, .023, .017, dark],
   [0, 0, 0, .079, .012, .009, stone],
   [0, 0, 0, .012, .079, .009, stone],
+];
+const finder: Voxel[] = [
+  [.042, .16, 0, .103, .025, .032, copper], [.085, .191, 0, .047, .101, .045, enamel],
+  [.085, .246, 0, .041, .018, .04, alloy],
 ];
 
 function Greenhouse({ preview, running }: { preview: boolean; running: boolean }) {
@@ -142,31 +90,35 @@ function Greenhouse({ preview, running }: { preview: boolean; running: boolean }
   </>;
 }
 
-export function VoxelBuilding({ item, powered, preview = false, animate = false }: {
+export function VoxelBuilding({ item, powered, level = 1, preview = false, animate = false }: {
   item: GalaxyItem;
   powered: boolean;
+  level?: number;
   preview?: boolean;
   animate?: boolean;
 }) {
+  const { blocks, lamps, unlit } = buildingAppearance(item, level);
+  const rim = level >= 4 ? .089 : .072;
   return <>
-    <VoxelBlocks blocks={models[item]} preview={preview} />
-    <VoxelBlocks blocks={powered || preview ? lights[item] : inactive[item]} preview={preview}
-      emission={powered && !preview ? item === "beacon" || item === "solar" ? "#5bdafb" : "#ffad5d" : undefined} />
+    <VoxelBlocks blocks={blocks} preview={preview} />
+    <VoxelBlocks blocks={powered || preview ? lamps : unlit} preview={preview}
+      emission={powered && !preview ? item === "beacon" || item === "solar" ? "#399eba" : "#ad7047" : undefined} />
     {item === "solar" && [-.111, .111].map(x => <group key={x} position={[x, .223, -.022]} rotation={[.34, 0, 0]}>
       <VoxelBlocks blocks={solarRack} preview={preview} />
     </group>)}
     {item === "greenhouse" && <Greenhouse preview={preview} running={powered && animate} />}
     {item === "telescope" && <group position={[0, .398, -.032]} rotation={[.87, 0, -.22]}>
+      {level >= 2 && <VoxelBlocks blocks={finder} preview={preview} />}
       <mesh position={[0, .122, 0]} castShadow={!preview}>
-        <cylinderGeometry args={[.064, .051, .255, 8]} />
+        <cylinderGeometry args={[rim - .008, .051, .255, 8]} />
         <meshStandardMaterial color={preview ? "#accdff" : slate} transparent={preview} opacity={preview ? .43 : 1} />
       </mesh>
       <mesh position={[0, .253, 0]} castShadow={!preview}>
-        <cylinderGeometry args={[.072, .072, .049, 8]} />
-        <meshStandardMaterial color={preview ? "#accdff" : copper} transparent={preview} opacity={preview ? .43 : 1} />
+        <cylinderGeometry args={[rim, rim, .049, 8]} />
+        <meshStandardMaterial color={preview ? "#accdff" : level >= 4 ? alloy : copper} transparent={preview} opacity={preview ? .43 : 1} />
       </mesh>
       <mesh position={[0, .280, 0]}>
-        <cylinderGeometry args={[.048, .05, .01, 8]} />
+        <cylinderGeometry args={[rim - .022, rim - .02, .01, 8]} />
         <meshStandardMaterial color={powered ? "#ffd699" : slate} emissive={powered && !preview ? "#ff9749" : "#000000"} emissiveIntensity={.8}
           transparent={preview} opacity={preview ? .43 : 1} />
       </mesh>

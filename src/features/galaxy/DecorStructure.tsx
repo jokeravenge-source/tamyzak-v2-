@@ -1,20 +1,34 @@
+import { useMemo, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
+import { Object3D, type InstancedMesh } from "three";
 import { GALAXY_BIOMES, type GalaxyBiome } from "./catalog";
 import { DECOR_SCALE, type DecorItem, type DecorPiece } from "./shop";
 import { VoxelBlocks, type Voxel } from "./VoxelStructures";
 
 const materials = {
-  azure: { stone: "#777a82", paving: "#c2a98c", trunk: "#775141", foliage: "#286c50", tips: "#88ad58", blooms: "#ce75aa" },
-  ember: { stone: "#795b59", paving: "#c19c7e", trunk: "#6f4636", foliage: "#9c5338", tips: "#dea052", blooms: "#f08472" },
-  glacier: { stone: "#68879d", paving: "#adc7d2", trunk: "#496577", foliage: "#48838e", tips: "#9cc6c7", blooms: "#c9e1ef" },
-  violet: { stone: "#6d658b", paving: "#b5a3bf", trunk: "#645079", foliage: "#69508d", tips: "#ad89d0", blooms: "#da83c2" },
+  azure: { stone: "#526578", paving: "#d2bea2", trunk: "#82563d", foliage: "#246649", tips: "#66af65", blooms: "#ef86a9" },
+  ember: { stone: "#73585e", paving: "#e1b184", trunk: "#824b34", foliage: "#a14c39", tips: "#efa052", blooms: "#ffcc83" },
+  glacier: { stone: "#537488", paving: "#c1d8dc", trunk: "#496c7b", foliage: "#37788b", tips: "#78bac2", blooms: "#d6e9fa" },
+  violet: { stone: "#625579", paving: "#d6bad9", trunk: "#6c4c72", foliage: "#654293", tips: "#ab78d0", blooms: "#f397d5" },
 } satisfies Record<GalaxyBiome, Record<string, string>>;
 
-const dark = "#303b50";
-const copper = "#b8835a";
-const brass = "#dda96e";
-const amber = "#ffd18d";
+const dark = "#2d3c51";
+const copper = "#a96a50";
+const brass = "#dda66a";
+const amber = "#ffcf83";
+const soil = "#674b45";
+const sides = [-1, 1];
+const fountainSpouts = [[-1, 0], [1, 0], [0, -1], [0, 1]];
 
 type DecorationModel = { blocks: Voxel[]; lit?: Voxel[]; emission?: string };
+
+function steppedSlab(y: number, width: number, height: number, color: string): Voxel[] {
+  const center = width * .72;
+  return [
+    [0, y, 0, width, height, center, color],
+    ...sides.map((side): Voxel => [0, y, side * (width + center) / 4, center, height, (width - center) / 2, color]),
+  ];
+}
 
 function makeDecorations(biome: GalaxyBiome): Record<DecorItem, DecorationModel> {
   const { stone, paving, trunk, foliage, tips, blooms } = materials[biome];
@@ -22,111 +36,146 @@ function makeDecorations(biome: GalaxyBiome): Record<DecorItem, DecorationModel>
   return {
     garden: {
       blocks: [
-        [0, .028, 0, .43, .056, .41, stone],
-        [0, .061, 0, .4, .018, .38, paving],
-        ...[-.117, .117].flatMap(x => [.08, -.087].flatMap((z, terrace): Voxel[] => {
-          const y = terrace * .047;
+        ...steppedSlab(.024, .49, .048, stone),
+        ...steppedSlab(.057, .473, .018, paving),
+        ...sides.flatMap(side => [.098, -.105].flatMap((z, row): Voxel[] => {
+          const x = side * .133;
+          const terrace = row * .076;
           return [
-            [x, .085 + y / 2, z, .145, .052 + y, .142, stone],
-            [x, .111 + y, z, .153, .013, .15, paving],
-            [x, .12 + y, z, .122, .017, .116, "#746452"],
-            [x - .028, .139 + y, z + .023, .045, .039, .045, foliage],
-            [x + .028, .153 + y, z - .028, .043, .066, .048, tips],
-            [x + .028, .194 + y, z - .031, .049, .021, .046, blooms],
-            [x - .022, .167 + y, z + .019, .036, .022, .037, terrace ? blooms : peak],
+            [x, .092 + terrace / 2, z, .184, .06 + terrace, .17, stone],
+            [x, .125 + terrace, z, .194, .024, .18, copper],
+            [x, .142 + terrace, z, .161, .018, .144, soil],
+            [x - .039 * side, .164 + terrace, z + .03, .068, .048, .066, foliage],
+            [x - .041 * side, .194 + terrace, z + .035, .049, .025, .051, tips],
+            [x + .036 * side, .185 + terrace, z - .034, .065, .078, .063, foliage],
+            [x + .036 * side, .232 + terrace, z - .034, .061, .026, .061, blooms],
+            [x + .036 * side, .25 + terrace, z - .034, .025, .018, .027, amber],
+            [x - .033 * side, .196 + terrace, z - .044, .037, .075, .033, tips],
+            [x - .033 * side, .24 + terrace, z - .044, .042, .025, .043, peak],
+            [x, .099 + terrace, z + .087, .08, .02, .012, paving],
           ];
         })),
-        ...[-.124, -.04, .044, .128].map((z): Voxel => [0, .073, z, .067, .014, .073, stone]),
-        ...[-.145, .145].map((x): Voxel => [x, .102, .171, .074, .065, .032, trunk]),
+        ...[-.175, -.09, -.005, .08, .165].map((z, i): Voxel => [0, .074, z, .068, .016, .074, i % 2 ? stone : paving]),
+        ...sides.flatMap((side): Voxel[] => {
+          const x = side * .181;
+          return [[x, .069, .181, .067, .024, .078, stone], [x, .097, .181, .047, .039, .048, foliage], [x, .122, .182, .033, .022, .037, blooms]];
+        }),
       ],
     },
     road: {
       blocks: [
-        [0, .02, 0, .36, .04, .454, stone],
-        ...[-.16, 0, .16].flatMap((z, row) => [-.098, 0, .098].map((x, col): Voxel => [
-          x, .046, z, .09, .019, .148, (row + col) % 2 ? paving : stone,
+        [0, .012, 0, .474, .024, .50, dark],
+        ...[-.186, -.062, .062, .186].flatMap((z, row) => [-.126, 0, .126].map((x, col): Voxel => [
+          x, .029, z, .119, .023, .116, (row + col) % 3 === 0 ? stone : paving,
         ])),
-        ...[-.163, .163].flatMap(x => [-.15, 0, .15].map((z): Voxel => [x, .054, z, .029, .032, .139, paving])),
+        ...sides.flatMap(side => [-.186, -.062, .062, .186].map((z, row): Voxel => [
+          side * .213, .035, z, .046, .025, .117, row % 2 ? stone : copper,
+        ])),
       ],
-      lit: [[-.163, .073, -.171, .026, .011, .046, amber], [.163, .073, .171, .026, .011, .046, amber]],
-      emission: "#d69c62",
+      lit: sides.flatMap(side => [-.188, .188].map((z): Voxel => [side * .213, .047, z, .024, .012, .044, amber])),
+      emission: "#a96c38",
     },
     lamp: {
       blocks: [
-        [0, .026, 0, .171, .052, .174, stone], [0, .062, 0, .13, .029, .134, dark],
-        [0, .191, 0, .039, .243, .039, copper], [0, .105, 0, .066, .06, .069, brass],
-        [0, .28, 0, .059, .022, .059, brass], [0, .312, 0, .136, .033, .136, dark],
-        [0, .421, 0, .153, .031, .153, copper], [0, .45, 0, .111, .027, .111, brass],
-        [0, .471, 0, .068, .017, .068, copper],
-        ...[-.058, .058].flatMap(x => [-.058, .058].map((z): Voxel => [x, .368, z, .015, .095, .015, copper])),
+        ...steppedSlab(.022, .247, .044, stone),
+        [0, .062, 0, .176, .036, .176, dark], [0, .09, 0, .124, .021, .124, brass],
+        [0, .226, 0, .052, .254, .052, copper], [0, .129, 0, .083, .057, .083, dark],
+        [0, .163, 0, .069, .021, .069, brass], [0, .333, 0, .08, .035, .08, brass],
+        [0, .357, 0, .171, .032, .171, dark], [0, .375, 0, .151, .023, .151, copper],
+        ...sides.flatMap(side => sides.map((z): Voxel => [side * .071, .426, z * .071, .021, .108, .021, copper])),
+        [0, .488, 0, .184, .026, .184, dark], [0, .508, 0, .157, .019, .157, brass],
+        [0, .524, 0, .106, .025, .106, copper], [0, .54, 0, .053, .034, .053, brass],
       ],
-      lit: [[0, .366, 0, .098, .09, .099, amber]],
-      emission: "#ffb764",
+      lit: [[0, .424, 0, .117, .094, .117, amber], [0, .426, 0, .124, .024, .124, "#ffedbc"]],
+      emission: "#f4a458",
     },
     tree: {
       blocks: [
-        [0, .024, 0, .28, .048, .25, stone],
-        [0, .194, 0, .071, .31, .075, trunk],
-        [-.054, .075, .017, .069, .057, .04, trunk],
-        [.054, .097, -.031, .057, .095, .035, trunk],
-        [0, .297, -.005, .245, .129, .245, foliage],
-        [-.113, .347, .063, .116, .123, .123, foliage],
-        [.117, .374, .062, .117, .096, .122, tips],
-        [.04, .403, -.078, .215, .137, .239, foliage],
-        [-.044, .474, .033, .19, .111, .171, tips],
-        [-.025, .541, -.024, .096, .06, .094, tips],
-        [-.119, .407, .097, .052, .043, .063, tips],
-        ...[[-.099, .371, .125], [.11, .33, .117], [.091, .474, -.102]].map(([x, y, z]): Voxel => [
-          x, y, z, .039, .045, .04, blooms,
+        ...steppedSlab(.022, .375, .044, stone),
+        [0, .051, 0, .29, .019, .29, soil],
+        [0, .225, 0, .088, .342, .092, trunk],
+        [-.052, .088, .045, .126, .054, .05, trunk], [.063, .092, -.036, .104, .064, .047, trunk],
+        [-.071, .266, .035, .142, .059, .045, trunk],
+        [.079, .317, -.021, .158, .047, .048, trunk],
+        [-.104, .316, .047, .051, .104, .054, trunk],
+        [0, .386, -.003, .291, .137, .284, foliage],
+        [-.132, .38, .073, .173, .131, .172, foliage],
+        [.13, .426, -.044, .166, .127, .196, foliage],
+        [-.138, .454, .068, .148, .057, .145, tips],
+        [.133, .502, -.05, .153, .059, .147, tips],
+        [-.018, .495, -.064, .21, .115, .23, foliage],
+        [-.029, .572, -.075, .176, .069, .178, tips],
+        [-.036, .63, -.067, .108, .068, .112, tips],
+        [.045, .462, .105, .163, .068, .121, tips],
+        ...[[-.148, .438, .143], [.149, .421, .059], [.07, .492, .137], [-.075, .587, -.156]].map(([x, y, z]): Voxel => [
+          x, y, z, .047, .043, .043, blooms,
         ]),
+        ...sides.map((side): Voxel => [side * .126, .071, side * .102, .066, .027, .057, foliage]),
       ],
     },
     tower: {
       blocks: [
-        [0, .03, 0, .31, .06, .31, stone], [0, .075, 0, .258, .033, .258, copper],
-        [0, .1, 0, .221, .033, .221, dark],
-        [0, .255, 0, .169, .32, .167, stone], [0, .142, .085, .091, .075, .025, dark],
-        ...[-.099, .099].flatMap((x): Voxel[] => [
-          [x, .238, .008, .035, .289, .152, paving],
-          [x, .356, .11, .025, .072, .024, copper],
-        ]),
-        [0, .405, 0, .237, .052, .229, dark],
-        [0, .467, 0, .175, .065, .175, copper],
-        [0, .515, 0, .137, .029, .137, brass],
-        [0, .568, 0, .043, .095, .043, dark],
-        [0, .587, 0, .151, .024, .029, brass],
+        ...steppedSlab(.031, .41, .062, stone),
+        [0, .074, 0, .315, .026, .315, copper], [0, .108, 0, .269, .044, .269, dark],
+        [0, .297, 0, .184, .365, .185, stone], [0, .156, .099, .103, .072, .024, dark],
+        ...sides.flatMap(side => sides.flatMap((z): Voxel[] => [
+          [side * .092, .275, z * .091, .044, .322, .043, paving],
+          [side * .092, .327, z * .098, .053, .031, .05, copper],
+        ])),
+        [0, .442, 0, .256, .035, .256, copper], [0, .486, 0, .28, .053, .275, dark],
+        [0, .536, 0, .239, .055, .229, stone], [0, .577, 0, .263, .028, .252, brass],
+        [0, .63, 0, .057, .098, .058, dark],
+        [0, .681, 0, .212, .031, .044, copper], [0, .699, 0, .152, .021, .032, brass],
+        ...sides.map((side): Voxel => [side * .095, .688, 0, .047, .053, .079, stone]),
       ],
       lit: [
-        [0, .464, .092, .132, .031, .018, glow],
-        [0, .464, -.092, .132, .031, .018, glow],
-        [0, .624, 0, .059, .032, .059, peak],
-        ...[.19, .25, .31].map((y): Voxel => [0, y, .087, .103, .019, .015, glow]),
+        [0, .534, .121, .194, .034, .019, glow], [0, .534, -.121, .194, .034, .019, glow],
+        [.126, .534, 0, .02, .034, .181, glow], [-.126, .534, 0, .02, .034, .181, glow],
+        [0, .742, 0, .066, .048, .066, peak],
+        ...[.233, .28, .37].map((y): Voxel => [0, y, .099, .089, .017, .016, glow]),
       ],
-      emission: glow,
+      emission: "#4e738f",
     },
     plaza: {
       blocks: [
-        [0, .026, 0, .453, .052, .453, stone],
-        [0, .063, 0, .415, .026, .415, paving],
-        [0, .085, 0, .294, .032, .294, dark],
-        ...[-.139, .139].flatMap((f): Voxel[] => [
-          [f, .115, 0, .039, .06, .314, stone], [0, .115, f, .314, .06, .039, stone],
-          [f, .149, 0, .047, .015, .326, paving], [0, .149, f, .326, .015, .047, paving],
+        ...steppedSlab(.027, .50, .054, stone),
+        ...steppedSlab(.064, .468, .02, paving),
+        ...steppedSlab(.089, .438, .032, dark),
+        ...fountainSpouts.flatMap(([x, z]): Voxel[] => [
+          [.195 * x, .123, .195 * z, x ? .042 : .298, .082, z ? .042 : .298, stone],
+          [.198 * x, .169, .198 * z, x ? .053 : .309, .023, z ? .053 : .309, paving],
+          [.211 * x, .137, .211 * z, x ? .021 : .081, .023, z ? .021 : .081, copper],
         ]),
-        ...[-.181, .181].flatMap(x => [-.181, .181].map((z): Voxel => [x, .08, z, .037, .015, .037, stone])),
-        [0, .138, 0, .105, .061, .105, stone],
-        [0, .192, 0, .072, .079, .072, copper],
-        [0, .23, 0, .151, .029, .151, stone],
+        ...sides.flatMap(side => sides.flatMap((z): Voxel[] => [
+          [side * .162, .129, z * .162, .065, .075, .065, stone],
+          [side * .163, .172, z * .163, .069, .021, .069, brass],
+        ])),
+        [0, .14, 0, .135, .041, .135, stone],
+        [0, .178, 0, .103, .051, .103, copper],
+        [0, .243, 0, .078, .111, .078, stone],
+        [0, .276, 0, .112, .022, .112, brass],
+        ...steppedSlab(.305, .178, .039, copper),
+        ...steppedSlab(.338, .254, .03, paving),
+        ...fountainSpouts.map(([x, z]): Voxel => [
+          .107 * x, .36, .107 * z, x ? .043 : .155, .024, z ? .043 : .155, stone,
+        ]),
+        [0, .382, 0, .072, .045, .072, brass],
+        [0, .41, 0, .048, .021, .048, dark],
       ],
       lit: [
-        [0, .119, 0, .246, .01, .246, glow],
-        [0, .248, 0, .133, .012, .133, glow],
-        [-.058, .187, .048, .019, .113, .024, glow],
-        [.058, .187, -.048, .019, .113, .024, glow],
-        [0, .281, 0, .056, .063, .059, glow],
-        [0, .324, 0, .031, .027, .032, peak],
+        ...steppedSlab(.116, .372, .022, "#2e9eb7"),
+        ...steppedSlab(.356, .183, .014, "#6bdfe1"),
+        [0, .454, 0, .037, .07, .037, "#75ebff"],
+        [0, .496, 0, .025, .02, .026, "#b5fdff"], [0, .519, 0, .016, .014, .016, "#b5fdff"],
+        ...fountainSpouts.flatMap(([x, z]): Voxel[] => [
+          [.104 * x, .37, .104 * z, x ? .057 : .038, .012, z ? .057 : .038, "#8cf6ff"],
+          [.137 * x, .346, .137 * z, x ? .021 : .032, .047, z ? .021 : .032, "#64d6ed"],
+          [.149 * x, .239, .149 * z, .021, .172, .021, "#4bb7d4"],
+          [.144 * x, .135, .144 * z, x ? .046 : .082, .011, z ? .046 : .082, "#9af3f2"],
+          [.149 * x + .024 * z, .128, .149 * z + .024 * x, x ? .065 : .017, .009, z ? .065 : .017, "#62d9e1"],
+        ]),
       ],
-      emission: glow,
+      emission: "#1b596d",
     },
   };
 }
@@ -138,10 +187,44 @@ const decor = {
   violet: makeDecorations("violet"),
 };
 
-export function VoxelDecoration({ piece, biome, preview = false }: { piece: DecorPiece; biome: GalaxyBiome; preview?: boolean }) {
+function FountainDroplets() {
+  const mesh = useRef<InstancedMesh>(null);
+  const time = useRef(0);
+  const transform = useMemo(() => new Object3D(), []);
+  useFrame((_, delta) => {
+    const drops = mesh.current;
+    if (!drops) return;
+    time.current = (time.current + Math.min(delta, .04) * 1.25) % 1;
+    fountainSpouts.forEach(([x, z], side) => {
+      for (let i = 0; i < 3; i++) {
+        const progress = (time.current + i / 3 + side * .11) % 1;
+        const reach = .131 + progress * .033;
+        const width = .02 + progress * .006;
+        transform.position.set(reach * x + z * .018, .349 - progress * progress * .209, reach * z + x * .018);
+        transform.scale.set(width, .021 + progress * .037, width);
+        transform.updateMatrix();
+        drops.setMatrixAt(side * 3 + i, transform.matrix);
+      }
+    });
+    drops.instanceMatrix.needsUpdate = true;
+  });
+  return <instancedMesh ref={mesh} args={[undefined, undefined, 12]} frustumCulled={false} raycast={() => {}}>
+    <boxGeometry />
+    <meshStandardMaterial color="#b1f7ff" emissive="#348ba3" emissiveIntensity={.75} roughness={.32} />
+  </instancedMesh>;
+}
+
+export function VoxelDecoration({ piece, biome, widthScale, preview = false, animate = false }: {
+  piece: DecorPiece;
+  biome: GalaxyBiome;
+  widthScale: number;
+  preview?: boolean;
+  animate?: boolean;
+}) {
   const model = decor[biome][piece.item];
-  return <group scale={DECOR_SCALE} rotation={[0, piece.rotation * Math.PI / 2, 0]}>
+  return <group scale={[widthScale, DECOR_SCALE, widthScale]} rotation={[0, piece.rotation * Math.PI / 2, 0]}>
     <VoxelBlocks blocks={model.blocks} shadows={!preview} />
     {model.lit && <VoxelBlocks blocks={model.lit} emission={model.emission} shadows={false} />}
+    {piece.item === "plaza" && animate && <FountainDroplets />}
   </group>;
 }

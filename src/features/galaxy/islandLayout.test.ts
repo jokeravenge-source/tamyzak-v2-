@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { GALAXY_PLOTS } from "./catalog";
 import { BRIDGE_ROW, DEFAULT_LANDING, islandCell, landingAt, riverCenter, walkOnIsland } from "./islandLayout";
-import { DECOR_SLOTS } from "./shop";
+import { DECOR, DECOR_SLOTS } from "./shop";
 
 describe("galaxy island layout", () => {
   it("keeps saved building and decor sites on dry ground", () => {
@@ -10,13 +10,14 @@ describe("galaxy island layout", () => {
     }
   });
 
-  it("connects every landing approach even when all of the building lots are occupied", () => {
+  it("connects every landing approach with all building and fountain sites occupied", () => {
+    const obstacles = [...GALAXY_PLOTS, ...DECOR_SLOTS.map(site => ({ ...site, radius: DECOR.plaza.radius }))];
     const path = [DEFAULT_LANDING];
     const visited = new Set([DEFAULT_LANDING.x + ":" + DEFAULT_LANDING.z]);
     for (let i = 0; i < path.length; i++) {
       const current = path[i];
-      for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const next = walkOnIsland(current, { x: current.x + x, z: current.z + z }, GALAXY_PLOTS);
+      for (const [x, z] of [[.5, 0], [-.5, 0], [0, .5], [0, -.5]]) {
+        const next = walkOnIsland(current, { x: current.x + x, z: current.z + z }, obstacles);
         const key = next.x + ":" + next.z;
         if (visited.has(key)) continue;
         visited.add(key);

@@ -12,12 +12,12 @@ import { DECOR, DECOR_SCALE, DECOR_SLOTS, type DecorItem, type DecorMap } from "
 import { PlanetAvatar, SurfaceExplorer } from "./SurfaceExplorer";
 import type { ColonyResources } from "./survival";
 import { VoxelBuilding } from "./VoxelStructures";
+import { buildingAppearance } from "./voxelBuildingModels";
 import { VoxelTerrain } from "./VoxelTerrain";
 
 const cameraSettings = { position: [21, 28, 35] as [number, number, number], fov: 38, near: .12, far: 225 };
 const overview = new Vector3(0, -1.65, .5);
 const viewDirection = new Vector3(.28, .58, .76).normalize();
-const tall: Record<GalaxyItem, number> = { beacon: .42, solar: .29, greenhouse: .39, telescope: .59, relay: .52, habitat: .43, shuttle: .57 };
 const markerLabelStyle = { top: 0, left: 0, pointerEvents: "none" } as const;
 
 type SceneProps = {
@@ -94,8 +94,11 @@ function Lots({ world, language, selectedPlot, previewItem, previewDecor, decor,
       const powered = item ? resources?.active[item] ?? true : false;
       const color = selected ? "#ffca74" : powered ? "#86ecae" : "#e7ac64";
       const width = 9.2;
-      const height = width + (item ? ((resources?.buildingLevels[item] ?? 1) - 1) * .29 + ((resources?.gearLevels[item] ?? 1) - 1) * .22 : 0);
-      const markerHeight = model ? tall[model] * height + .84 : .72;
+      const buildingLevel = item ? resources?.buildingLevels[item] ?? 1 : 1;
+      const gearLevel = item ? resources?.gearLevels[item] ?? 1 : 1;
+      const level = Math.max(buildingLevel, gearLevel);
+      const height = width + (buildingLevel - 1) * .29 + (gearLevel - 1) * .22;
+      const markerHeight = model ? buildingAppearance(model, level).height * height + .84 : .72;
       const choose = onPlot ? (event: ThreeEvent<MouseEvent>) => {
         event.stopPropagation();
         if (event.delta <= 5) onPlot(site.id);
@@ -110,7 +113,7 @@ function Lots({ world, language, selectedPlot, previewItem, previewDecor, decor,
         </mesh>))}
         {selected && <Footprint size={4.48} color={color} />}
         {model && <group position={[0, .062, 0]} scale={[width, height, width]}>
-          <VoxelBuilding item={model} powered={powered} preview={!!preview} animate={animate} />
+          <VoxelBuilding item={model} powered={powered} level={level} preview={!!preview} animate={animate} />
         </group>}
         {powered && item === "greenhouse" && <pointLight position={[0, 2.05, .46]} color="#ffc48d" intensity={37} distance={6.5} />}
         {powered && item === "beacon" && <pointLight position={[0, 2.5, 1]} color="#6ce7ff" intensity={17} distance={5.5} />}
@@ -136,8 +139,8 @@ function Lots({ world, language, selectedPlot, previewItem, previewDecor, decor,
         if (event.delta <= 5) onDecorSlot(site.id);
       } : undefined;
       return <group key={site.id} position={[site.x, groundHeight(site), site.z]} onClick={choose}>
-        {(selected || !model) && <Footprint size={1.88} color={selected ? "#ffca74" : "#b29adb"} />}
-        {model ? <VoxelDecoration piece={model} biome={world.biome} preview={!!preview} /> : <mesh position={[0, .037, 0]}>
+        {(selected || !model) && <Footprint size={selected ? site.widthScale * .52 : 1.88} color={selected ? "#ffca74" : "#b29adb"} />}
+        {model ? <VoxelDecoration piece={model} biome={world.biome} widthScale={site.widthScale} preview={!!preview} animate={animate} /> : <mesh position={[0, .037, 0]}>
           <boxGeometry args={[1.65, .075, 1.65]} /><meshStandardMaterial color="#615678" />
         </mesh>}
         {piece && <Marker color={selected ? "#ffca74" : DECOR[piece.item].color} height={height + .29} size={.15} />}
@@ -152,33 +155,39 @@ function Lots({ world, language, selectedPlot, previewItem, previewDecor, decor,
   </>;
 }
 
-function OverviewCamera({ selectedPlot, selectedDecorSlot, decorCloseUp, reduceMotion }: {
+function OverviewCamera({ selectedPlot, selectedDecorSlot, decorCloseUp, decorHeight, reduceMotion }: {
   selectedPlot: GalaxyPlot | null;
   selectedDecorSlot?: number | null;
   decorCloseUp?: boolean;
+  decorHeight: number;
   reduceMotion: boolean;
 }) {
   const { camera, size, invalidate } = useThree();
   const controls = useRef<ElementRef<typeof OrbitControls>>(null);
   const shift = useMemo(() => new Vector3(), []);
+  const decorSite = DECOR_SLOTS.find(site => site.id === selectedDecorSlot);
   const target = useMemo(() => {
-    const plot = DECOR_SLOTS.find(site => site.id === selectedDecorSlot) ?? GALAXY_PLOTS.find(site => site.id === selectedPlot);
+    const plot = decorSite ?? GALAXY_PLOTS.find(site => site.id === selectedPlot);
     if (!plot) return overview;
     return decorCloseUp
-      ? new Vector3(plot.x, groundHeight(plot) + .75, plot.z)
+      ? new Vector3(plot.x, groundHeight(plot) + Math.max(.66, decorHeight * .47), plot.z)
       : new Vector3(plot.x * .42, groundHeight(plot) * .32 - 1.1, plot.z * .42);
-  }, [selectedDecorSlot, selectedPlot, decorCloseUp]);
+  }, [decorSite, selectedPlot, decorCloseUp, decorHeight]);
+  const direction = useMemo(() => {
+    if (!decorCloseUp || !decorSite) return viewDirection;
+    return new Vector3(decorSite.x, 0, decorSite.z).normalize().multiplyScalar(.75).setY(.66);
+  }, [decorCloseUp, decorSite]);
   const aspect = size.width / Math.max(1, size.height);
-  const distance = decorCloseUp ? Math.max(7.8, 5.6 / Math.max(.32, aspect))
+  const distance = decorCloseUp ? Math.max(7.8, (decorHeight + 1.8) * 1.5, 5.9 / Math.max(.32, aspect))
     : Math.max(37, 51 / Math.max(.35, aspect)) / (2 * Math.tan(cameraSettings.fov * Math.PI / 360));
   const startingTarget = decorCloseUp ? target : overview;
   useLayoutEffect(() => {
     if (!controls.current) return;
-    camera.position.copy(startingTarget).addScaledVector(viewDirection, distance);
+    camera.position.copy(startingTarget).addScaledVector(direction, distance);
     controls.current.target.copy(startingTarget);
     controls.current.update();
     invalidate();
-  }, [camera, distance, startingTarget, invalidate]);
+  }, [camera, direction, distance, startingTarget, invalidate]);
   useFrame((_, delta) => {
     const orbit = controls.current;
     if (!orbit || orbit.target.distanceToSquared(target) < .0004) return;
@@ -194,8 +203,10 @@ function OverviewCamera({ selectedPlot, selectedDecorSlot, decorCloseUp, reduceM
 }
 
 export default function PlanetScene(props: SceneProps) {
-  const { world, location, heading, pitch, selectedPlot, reduceMotion, animate } = props;
+  const { world, location, heading, pitch, selectedPlot, selectedDecorSlot, decorCloseUp, reduceMotion, animate } = props;
   const accent = GALAXY_BIOMES[world.biome].glow;
+  const selectedDecoration = selectedDecorSlot == null ? null : props.decor?.[selectedDecorSlot]?.item ?? props.previewDecor;
+  const decorHeight = decorCloseUp && selectedDecoration ? DECOR[selectedDecoration].height * DECOR_SCALE : 0;
   const terrain = useRef<Group>(null);
   const occluders = useMemo(() => [terrain], []);
   return <Canvas aria-hidden="true" className="touch-none" fallback={props.fallback} shadows frameloop="demand"
@@ -214,6 +225,6 @@ export default function PlanetScene(props: SceneProps) {
     <PlanetAvatar location={location ?? landingAt(world.placements.beacon)} profile={props.avatar}
       heading={location ? heading : null} reduceMotion={reduceMotion} occluders={occluders} />
     {location ? <SurfaceExplorer location={location} heading={heading} pitch={pitch} placements={world.placements} reduceMotion={reduceMotion} />
-      : <OverviewCamera selectedPlot={selectedPlot} selectedDecorSlot={props.selectedDecorSlot} decorCloseUp={props.decorCloseUp} reduceMotion={reduceMotion} />}
+      : <OverviewCamera selectedPlot={selectedPlot} selectedDecorSlot={selectedDecorSlot} decorCloseUp={decorCloseUp} decorHeight={decorHeight} reduceMotion={reduceMotion} />}
   </Canvas>;
 }
