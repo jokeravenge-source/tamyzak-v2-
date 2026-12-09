@@ -138,11 +138,6 @@ export default function HomeHighlights({ language, onOpenPremium, pointsGuideTit
         role="group"
         aria-label={isRTL ? "عروض تميّزك" : "Tamayzak highlights"}
       >
-        {onOpenExcellenceLeague && (
-          <button type="button" data-home-tone="league" onClick={onOpenExcellenceLeague} className={promoClass} aria-label={isRTL ? "دوري المتميزين" : "Excellence League"}>
-            <PromoContent art={<FeatureIcon3D icon={Trophy} />} title={isRTL ? "دوري المتميزين" : "Excellence League"} description={isRTL ? "كل ساعة دراسة ترفع ترتيب مدرستك" : "Every study hour lifts your school"} />
-          </button>
-        )}
         <a href="https://t.me/Ahm_dd00" target="_blank" rel="noopener noreferrer"
           className="group flex items-center overflow-hidden rounded-[1.4rem] focus-visible:!outline-offset-[-3px]">
           <img
@@ -155,6 +150,11 @@ export default function HomeHighlights({ language, onOpenPremium, pointsGuideTit
             className="block h-auto w-full motion-safe:transition-[filter] motion-safe:group-hover:brightness-105"
           />
         </a>
+        {onOpenExcellenceLeague && (
+          <button type="button" data-home-tone="league" onClick={onOpenExcellenceLeague} className={promoClass} aria-label={isRTL ? "دوري المتميزين" : "Excellence League"}>
+            <PromoContent art={<FeatureIcon3D icon={Trophy} />} title={isRTL ? "دوري المتميزين" : "Excellence League"} description={isRTL ? "كل ساعة دراسة ترفع ترتيب مدرستك" : "Every study hour lifts your school"} />
+          </button>
+        )}
         <button type="button" data-home-tone="premium" onClick={onOpenPremium} className={promoClass} aria-label={premiumTitle}>
           <PromoContent art={<FeatureIcon3D icon={Crown} />} title={premiumTitle} description={premiumPrices} />
         </button>

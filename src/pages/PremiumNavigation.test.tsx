@@ -156,8 +156,8 @@ describe("simplified home navigation", () => {
     const mathReview = within(highlights).getByRole("link", { name: "Open Ahmad Haider’s midyear math review group on Telegram" });
     const premium = within(highlights).getByRole("button", { name: "Premium subscription" });
     const points = within(highlights).getByRole("button", { name: "What can you do with points?" });
-    expect(highlights.firstElementChild).toBe(league);
-    expect(league.nextElementSibling).toBe(mathReview);
+    expect(highlights.firstElementChild).toBe(mathReview);
+    expect(mathReview.nextElementSibling).toBe(league);
     expect(mathReview).toHaveAttribute("href", "https://t.me/Ahm_dd00");
     expect(mathReview).toHaveAttribute("target", "_blank");
     expect(within(mathReview).getByRole("img")).toHaveAttribute("src", expect.stringContaining("ahmad-haider-midyear-math.webp"));
@@ -186,9 +186,10 @@ describe("simplified home navigation", () => {
     await act(async () => { render(<Basics language="ar" onChangeLanguage={vi.fn()} onSelect={vi.fn()} onNav={onNav} />); });
     const highlights = screen.getByRole("group", { name: "عروض تميّزك" });
     const premium = within(highlights).getByRole("button", { name: "اشتراك بريميوم" });
-    expect(highlights.firstElementChild).toBe(within(highlights).getByRole("button", { name: "دوري المتميزين" }));
-    expect(within(highlights).getByRole("link", { name: "افتح كروب مراجعة نصف السنة بالرياضيات للأستاذ أحمد حيدر على تيليگرام" }))
-      .toHaveAttribute("href", "https://t.me/Ahm_dd00");
+    const mathReview = within(highlights).getByRole("link", { name: "افتح كروب مراجعة نصف السنة بالرياضيات للأستاذ أحمد حيدر على تيليگرام" });
+    expect(highlights.firstElementChild).toBe(mathReview);
+    expect(mathReview.nextElementSibling).toBe(within(highlights).getByRole("button", { name: "دوري المتميزين" }));
+    expect(mathReview).toHaveAttribute("href", "https://t.me/Ahm_dd00");
     expect(premium).toHaveTextContent("أسبوعي ٢٬٠٠٠ د.ع · شهري ٦٬٠٠٠ د.ع");
     expect(within(highlights).getByRole("button", { name: "عندي ١٥ دقيقة" })).toBeInTheDocument();
     expect(within(highlights).getByRole("button", { name: "تقريري اليومي" })).toBeInTheDocument();
