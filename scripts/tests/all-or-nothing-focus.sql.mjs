@@ -8,9 +8,11 @@ const migration = (name) => readFile(new URL("../../supabase/migrations/" + name
 const replacement = await migration("20261125161000_all_or_nothing_recorded_focus.sql");
 const durationMigration = await migration("20261127150000_all_or_nothing_duration_hours.sql");
 const liveMigration = await migration("20261127200000_all_or_nothing_live_standings.sql");
+const friendInvites = await migration("20261209120000_active_friend_challenge_invites.sql");
 assert.equal(replacement, await readFile(new URL("../../drizzle/migrations/0061_all_or_nothing_recorded_focus.sql", import.meta.url), "utf8"));
 assert.equal(durationMigration, await readFile(new URL("../../drizzle/migrations/0065_all_or_nothing_duration_hours.sql", import.meta.url), "utf8"));
 assert.equal(liveMigration, await readFile(new URL("../../drizzle/migrations/0072_all_or_nothing_live_standings.sql", import.meta.url), "utf8"));
+assert.equal(friendInvites, await readFile(new URL("../../drizzle/migrations/0128_active_friend_challenge_invites.sql", import.meta.url), "utf8"));
 try {
   await db.exec(`
     CREATE SCHEMA auth;
@@ -242,6 +244,65 @@ try {
   await db.query("UPDATE public.study_challenges SET room_state = 'settled' WHERE id = $1", [roomId]);
   assert.equal((await readRoom(1)).participants.some(row => "savedFocus" in row), false, "settled scores do not carry live metadata");
   console.log("All or Nothing live leaderboard receives private, window-clipped saved coverage without altering settlement totals.");
+
+  const { rows: [{ id: friendsId }] } = await asUser(1,
+    "SELECT public.create_study_challenge_v3('Friends sprint', 1, ARRAY[test_id(2)]) AS id");
+  const friendSnapshot = async () => (await db.query(
+    "SELECT starts_at, ends_at, status FROM public.study_challenges WHERE id = $1", [friendsId],
+  )).rows[0];
+  await db.query("UPDATE public.study_challenges SET starts_at = now() - interval '1 hour' WHERE id = $1", [friendsId]);
+  await asUser(2, "SELECT public.respond_study_challenge($1, true)", [friendsId]);
+  await db.exec("GRANT SELECT, INSERT, UPDATE ON public.study_challenge_members TO authenticated");
+  const originalWindow = await friendSnapshot();
+  const { rows: [{ total: originalScore }] } = await db.query(`
+    SELECT total_seconds::int AS total FROM public.study_challenge_totals($1) WHERE user_id = test_id(2)
+  `, [friendsId]);
+  await db.exec(friendInvites);
+  await db.exec(friendInvites);
+
+  const invite = async (user, room, users) => (await asUser(user, `
+    SELECT public.invite_friends_to_study_challenge($1, ARRAY(SELECT test_id(n) FROM unnest($2::int[]) n)) AS ids
+  `, [room, users])).rows[0].ids;
+  await assert.rejects(() => invite(2, friendsId, [3]), /study_challenge_invite_unavailable/);
+  await assert.rejects(() => invite(1, hourlyRoom, [3]), /study_challenge_invite_unavailable/);
+  await assert.rejects(() => asUser(3, "SELECT public.respond_study_challenge($1, true)", [friendsId]), /requires an invitation/);
+  assert.deepEqual((await db.query(`
+    SELECT has_table_privilege('authenticated', 'public.study_challenge_members', 'INSERT') AS can_insert,
+           has_table_privilege('authenticated', 'public.study_challenge_members', 'UPDATE') AS can_update,
+           has_table_privilege('authenticated', 'public.study_challenge_members', 'SELECT') AS can_view,
+           has_function_privilege('anon', 'public.invite_friends_to_study_challenge(uuid,uuid[])', 'EXECUTE') AS anon_can_invite
+  `)).rows[0], { can_insert: false, can_update: false, can_view: true, anon_can_invite: false });
+
+  assert.deepEqual(await invite(1, friendsId, [3, 3, 4, 1, 2, 99]), [3, 4].map(n => `00000000-0000-0000-0000-00000000000${n}`));
+  const readFriends = async (user) => (await asUser(user, "SELECT public.get_my_study_challenges() AS data")).rows[0].data.find(room => room.id === friendsId);
+  assert.equal((await readFriends(3)).myStatus, "pending");
+  await asUser(3, "SELECT public.respond_study_challenge($1, true)", [friendsId]);
+  await asUser(4, "SELECT public.respond_study_challenge($1, false)", [friendsId]);
+  assert.deepEqual(await invite(1, friendsId, [2, 3, 4]), [], "the same batch never sends a second invitation");
+  assert.deepEqual(await friendSnapshot(), originalWindow, "invitations never restart or extend a running challenge");
+
+  // Simulate elapsed study time after both participants accepted.
+  await db.query(`
+    UPDATE public.study_challenge_members SET joined_at = date_trunc('second', now()) - interval '5 minutes'
+    WHERE challenge_id = $1 AND user_id IN (test_id(2), test_id(3)) AND joined_at IS NOT NULL
+  `, [friendsId]);
+  await db.query(`
+    INSERT INTO public.study_sessions (user_id, duration_seconds, created_at)
+    SELECT user_id, 240, joined_at + interval '2 minutes' FROM public.study_challenge_members
+    WHERE challenge_id = $1 AND user_id IN (test_id(2), test_id(3))
+  `, [friendsId]);
+  const standings = (await readFriends(3)).participants;
+  assert.equal(standings.find(row => row.displayName === "Student 2").totalSeconds, originalScore + 240, "an original invitation keeps its score");
+  assert.equal(standings.find(row => row.displayName === "Student 3").totalSeconds, 120, "late invitees earn only time after accepting");
+  assert.ok(standings.every(row => row.displayName !== "Student 4"));
+
+  await db.exec("INSERT INTO public.profiles SELECT test_id(n), 'Student ' || n FROM generate_series(5, 23) n");
+  assert.equal((await invite(1, friendsId, Array.from({ length: 17 }, (_, i) => i + 5))).length, 17);
+  await assert.rejects(() => invite(1, friendsId, [22, 23]), /study_challenge_invite_limit/);
+  assert.equal((await readFriends(1)).participants.length, 20, "an oversized batch does not insert any invitations");
+  await db.query("UPDATE public.study_challenges SET ends_at = now() - interval '1 minute' WHERE id = $1", [friendsId]);
+  await assert.rejects(() => invite(1, friendsId, [22]), /study_challenge_invite_unavailable/);
+  console.log("Active private friend invitations enforce ownership, capacity, acceptance, deduplication and scoring windows.");
 } finally {
   await db.close();
 }

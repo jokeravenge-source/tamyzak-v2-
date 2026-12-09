@@ -13,6 +13,7 @@ export type StudyChallengeParticipant = {
 
 export const ALL_OR_NOTHING_MIN_PLAYERS = 3;
 export const ALL_OR_NOTHING_MAX_DAYS = 30;
+export const FRIEND_CHALLENGE_INVITE_LIMIT = 20;
 
 export function isValidAllOrNothingDuration(days: number, hours: number) {
   return Number.isInteger(days) && Number.isInteger(hours) && days >= 0 && hours >= 0 && hours < 24 &&
@@ -56,6 +57,13 @@ export function challengePhase(challenge: StudyChallenge, now = Date.now()) {
   if (challenge.myStatus === "open") return "open" as const;
   if (challenge.myStatus === "pending") return "invited" as const;
   return "active" as const;
+}
+
+export function canInviteToFriendChallenge(challenge: StudyChallenge, userId: string, now = Date.now()) {
+  return !!userId && challenge.creatorId === userId && challenge.myStatus === "accepted" &&
+    !challenge.isPublic && challenge.challengeType !== "all_or_nothing" &&
+    (!challenge.roomState || challenge.roomState === "running") &&
+    challenge.status === "active" && Date.parse(challenge.endsAt) > now;
 }
 
 export function acceptedStandings(challenge: StudyChallenge, now = Date.now()) {

@@ -13,6 +13,8 @@ const escapeHtml = (value: string) => value
   .replaceAll("<", "&lt;")
   .replaceAll(">", "&gt;");
 
+const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -32,7 +34,12 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => ({}));
     const challengeId = String(body.challengeId ?? "");
-    if (!/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(challengeId)) return json({ error: "Invalid challenge" }, 400);
+    if (!uuid.test(challengeId)) return json({ error: "Invalid challenge" }, 400);
+    const requestedInvitees = body.inviteeIds;
+    if (requestedInvitees !== undefined && (!Array.isArray(requestedInvitees) || requestedInvitees.length > 20 ||
+      requestedInvitees.some((id) => typeof id !== "string" || !uuid.test(id)))) {
+      return json({ error: "Invalid invitees" }, 400);
+    }
 
     const admin = createClient(supabaseUrl, serviceRoleKey);
     const { data: challenge, error: challengeError } = await admin.from("study_challenges")
@@ -41,9 +48,11 @@ Deno.serve(async (req) => {
     if (!challenge || challenge.creator_id !== auth.user.id) return json({ error: "Challenge not found" }, 404);
     if (challenge.status !== "active" || new Date(challenge.ends_at).getTime() <= Date.now()) return json({ error: "Challenge is not active" }, 409);
 
+    if (requestedInvitees?.length === 0) return json({ sent: 0, reason: "no_pending_invitees" });
+    const pending = admin.from("study_challenge_members").select("user_id").eq("challenge_id", challengeId).eq("status", "pending");
     const [{ data: creator }, { data: members, error: memberError }] = await Promise.all([
       admin.from("profiles").select("display_name").eq("user_id", auth.user.id).maybeSingle(),
-      admin.from("study_challenge_members").select("user_id").eq("challenge_id", challengeId).eq("status", "pending"),
+      requestedInvitees ? pending.in("user_id", requestedInvitees) : pending,
     ]);
     if (memberError) return json({ error: memberError.message }, 500);
     const inviteeIds = [...new Set((members ?? []).map((member) => String(member.user_id)).filter((id) => id !== auth.user.id))];

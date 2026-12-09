@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, CalendarDays, Check, ChevronDown, Clock3, Coins, Crown, DoorOpen, Flame, Loader2, LogOut, Play, Plus, Search, ShieldCheck, Sparkles, Swords, Trophy, UserPlus, UsersRound, X } from "lucide-react";
+import { ArrowLeft, CalendarDays, Check, ChevronDown, Clock3, Coins, Crown, DoorOpen, Flame, Loader2, LogOut, Play, Plus, ShieldCheck, Sparkles, Swords, Trophy, UserPlus, UsersRound, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { AppLanguage } from "@/components/LanguageGate";
+import { StudyChallengeFriendPicker, type ChallengeFriend } from "@/components/StudyChallengeFriendPicker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useStudyTimerPresence } from "@/hooks/useStudyTimerPresence";
 import { formatStudyTimer, type StudyTimerDisplay } from "@/lib/studyTimerDisplay";
+import { inviteToStudyChallenge, notifyStudyChallengeInvitees } from "@/lib/studyChallengeInvites";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   AlertDialog,
@@ -22,7 +24,9 @@ import {
   acceptedStandings,
   ALL_OR_NOTHING_MAX_DAYS,
   ALL_OR_NOTHING_MIN_PLAYERS,
+  canInviteToFriendChallenge,
   challengePhase,
+  FRIEND_CHALLENGE_INVITE_LIMIT,
   formatChallengeDuration,
   formatStudySeconds,
   isValidAllOrNothingDuration,
@@ -32,8 +36,6 @@ import {
   remainingLabel,
   type StudyChallenge,
 } from "@/lib/studyChallenges";
-
-type FriendResult = { user_id: string; display_name: string };
 
 const COPY = {
   en: {
@@ -58,8 +60,12 @@ const COPY = {
     empty: "No challenges yet. Create one and invite your study friends.",
     titleLabel: "Challenge name", titlePlaceholder: "e.g. Finals focus sprint",
     duration: "Duration", durationDays: "Days", durationHours: "Hours", durationLimit: "Choose a duration from 1 hour to 30 days.",
-    friends: "Invite friends", search: "Search by student name",
-    noResults: "No students found", selected: "Selected", days: "days", oneDay: "day",
+    friends: "Invite friends", inviteDescription: "Friends can join the running challenge. Their study time counts from when they accept.",
+    sendInvites: "Send invitations", sendingInvites: "Sending invitations…", invitesSent: "Invitations sent",
+    noNewInvites: "The selected students have already been invited or are unavailable.",
+    inviteLimit: `This challenge can have up to ${FRIEND_CHALLENGE_INVITE_LIMIT} invited students.`,
+    inviteUnavailable: "Invitations are unavailable for this challenge.", inviteError: "Could not send invitations. Try again.",
+    days: "days", oneDay: "day",
     startNow: "Classic challenges start immediately. All or Nothing rooms open as a lobby first.", creating: "Creating…",
     accept: "Accept", decline: "Decline", invitedBy: "invited you", pending: "waiting",
     timeLeft: "Time left", participants: "participants", studyNow: "Study now",
@@ -95,8 +101,12 @@ const COPY = {
     empty: "ما عندك تحديات بعد. أنشئ تحدي وادعُ أصدقاء الدراسة.",
     titleLabel: "اسم التحدي", titlePlaceholder: "مثلاً: سباق دراسة الفاينل",
     duration: "مدة التحدي", durationDays: "الأيام", durationHours: "الساعات", durationLimit: "اختار مدة من ساعة واحدة إلى ٣٠ يوم.",
-    friends: "ادعُ أصدقاء", search: "ابحث باسم الطالب",
-    noResults: "ما لقينا طلاب", selected: "تم اختيار", days: "أيام", oneDay: "يوم",
+    friends: "ادعُ أصدقاء", inviteDescription: "أصدقاؤك يگدرون ينضمون والتحدي شغّال. يبدأ ينحسب وقت دراستهم من يقبلون الدعوة.",
+    sendInvites: "أرسل الدعوات", sendingInvites: "جاري إرسال الدعوات…", invitesSent: "انرسلت الدعوات",
+    noNewInvites: "الطلاب اللي اخترتهم واصلتهم دعوة من قبل أو حساباتهم غير متاحة.",
+    inviteLimit: `التحدي يسمح بدعوة ${FRIEND_CHALLENGE_INVITE_LIMIT.toLocaleString("ar-IQ")} طالب كحد أقصى.`,
+    inviteUnavailable: "الدعوات مو متاحة لهالتحدي.", inviteError: "تعذّر إرسال الدعوات. جرّب مرة ثانية.",
+    days: "أيام", oneDay: "يوم",
     startNow: "التحدي العادي يبدي فوراً، وغرفة الكل أو لا شيء تبقى انتظار لحد ما الأونر يبديها.", creating: "جاري الإنشاء…",
     accept: "قبول", decline: "رفض", invitedBy: "دعاك", pending: "بانتظار الرد",
     timeLeft: "الوقت المتبقي", participants: "مشاركين", studyNow: "ابدأ الدراسة",
@@ -123,6 +133,7 @@ function ChallengeCard({
   onCancel,
   onStart,
   onLeave,
+  onInvite,
   busyId,
   liveTimers,
   savedRequestedAt = 0,
@@ -135,6 +146,7 @@ function ChallengeCard({
   onCancel: (challenge: StudyChallenge) => void;
   onStart: (challenge: StudyChallenge) => void;
   onLeave: (challenge: StudyChallenge) => void;
+  onInvite?: (challenge: StudyChallenge, trigger: HTMLButtonElement) => void;
   busyId: string | null;
   liveTimers?: Readonly<Record<string, StudyTimerDisplay>>;
   savedRequestedAt?: number;
@@ -231,6 +243,10 @@ function ChallengeCard({
           {pendingCount > 0 && <p className="mt-3 text-xs text-muted-foreground">{pendingCount} {t.pendingFriends}</p>}
           <div className="mt-4 flex flex-wrap gap-2">
             {!isClosed && <Button onClick={onStudy} className="gap-2 rounded-xl"><Clock3 className="h-4 w-4" />{t.studyNow}</Button>}
+            {onInvite && canInviteToFriendChallenge(challenge, userId, now) && <Button variant="outline" disabled={busyId === challenge.id}
+              onClick={event => onInvite(challenge, event.currentTarget)} className="min-h-11 gap-2 rounded-xl">
+              <UserPlus aria-hidden="true" className="size-4" />{t.friends}
+            </Button>}
             {isCreator && phase === "active" && <Button variant="ghost" onClick={() => onCancel(challenge)} className="text-destructive hover:bg-destructive/10 hover:text-destructive">{t.cancel}</Button>}
           </div>
           </>
@@ -302,11 +318,12 @@ export default function StudyChallengeHub({ language, view = "standard", onBack,
   const [challengeType, setChallengeType] = useState<"standard" | "all_or_nothing">("standard");
   const [wagerPoints, setWagerPoints] = useState(100);
   const [pointsBalance, setPointsBalance] = useState(0);
-  const [query, setQuery] = useState("");
-  const [results, setResults] = useState<FriendResult[]>([]);
-  const [selected, setSelected] = useState<FriendResult[]>([]);
-  const [searching, setSearching] = useState(false);
+  const [selected, setSelected] = useState<ChallengeFriend[]>([]);
   const [creating, setCreating] = useState(false);
+  const [inviteTargetId, setInviteTargetId] = useState<string | null>(null);
+  const [inviteSelection, setInviteSelection] = useState<ChallengeFriend[]>([]);
+  const [inviting, setInviting] = useState(false);
+  const inviteTrigger = useRef<HTMLButtonElement>(null);
   const [cancelTarget, setCancelTarget] = useState<StudyChallenge | null>(null);
   const [now, setNow] = useState(Date.now());
   const isAonCreation = challengeType === "all_or_nothing";
@@ -316,6 +333,10 @@ export default function StudyChallengeHub({ language, view = "standard", onBack,
   const canCreate = !!title.trim() && !creating && (isAonCreation
     ? validAonDuration && pointsBalance >= wagerPoints
     : selected.length > 0);
+  const inviteTarget = challenges.find(challenge => challenge.id === inviteTargetId);
+  const canInvite = !!inviteTarget && canInviteToFriendChallenge(inviteTarget, userId, now);
+  const existingInvitees = inviteTarget?.participants.filter(member => member.userId !== userId).map(member => member.userId) ?? [];
+  const inviteSlots = Math.max(0, FRIEND_CHALLENGE_INVITE_LIMIT - existingInvitees.length);
 
   const openCreate = (type: "standard" | "all_or_nothing" = "standard") => {
     setChallengeType(type);
@@ -358,20 +379,6 @@ export default function StudyChallengeHub({ language, view = "standard", onBack,
     return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", refresh); };
   }, [load]);
 
-  useEffect(() => {
-    const clean = query.trim().replace(/[%_]/g, "");
-    if (!createOpen || clean.length < 2 || !userId) { setResults([]); return; }
-    const timer = window.setTimeout(async () => {
-      setSearching(true);
-      const { data } = await supabase.from("profiles").select("user_id,display_name")
-        .neq("user_id", userId).ilike("display_name", `%${clean}%`).limit(8);
-      const selectedIds = new Set(selected.map((friend) => friend.user_id));
-      setResults(((data ?? []) as FriendResult[]).filter((friend) => !selectedIds.has(friend.user_id)));
-      setSearching(false);
-    }, 250);
-    return () => window.clearTimeout(timer);
-  }, [createOpen, query, selected, userId]);
-
   const visibleChallenges = useMemo(() => challenges.filter((challenge) => isAonView ? challenge.challengeType === "all_or_nothing" : challenge.challengeType !== "all_or_nothing"), [challenges, isAonView]);
   const openPublic = useMemo(() => visibleChallenges.filter((challenge) => challengePhase(challenge, now) === "open"), [visibleChallenges, now]);
   const openAllOrNothing = useMemo(() => visibleChallenges.filter((challenge) => challengePhase(challenge, now) === "open" && challenge.participants.filter((participant) => participant.status === "accepted").length < 10), [visibleChallenges, now]);
@@ -402,15 +409,45 @@ export default function StudyChallengeHub({ language, view = "standard", onBack,
         _wager_points: isAonCreation ? wagerPoints : null,
       });
     if (error) { setCreating(false); toast.error(error.message); return; }
-    if (challengeId) {
-      const { error: pushError } = await supabase.functions.invoke("study-challenge-notify", { body: { challengeId } });
-      if (pushError) console.warn("Challenge created, but push delivery could not be started", pushError);
-    }
+    if (challengeId) await notifyStudyChallengeInvitees(challengeId);
     setCreating(false);
     toast.success(t.created);
-    setCreateOpen(false); setTitle(""); setSelected([]); setQuery(""); setDuration(7); setChallengeType("standard"); setWagerPoints(100);
+    setCreateOpen(false); setTitle(""); setSelected([]); setDuration(7); setChallengeType("standard"); setWagerPoints(100);
     setAonDays("7"); setAonHours("0");
     await load();
+  };
+
+  const openInvite = (challenge: StudyChallenge, trigger: HTMLButtonElement) => {
+    inviteTrigger.current = trigger;
+    setInviteSelection([]);
+    setInviteTargetId(challenge.id);
+  };
+
+  const sendInvites = async () => {
+    if (!inviteTarget || inviting || !inviteSelection.length || inviteSelection.length > inviteSlots) return;
+    if (!canInviteToFriendChallenge(inviteTarget, userId)) { toast.error(t.inviteUnavailable); return; }
+    setInviting(true);
+    try {
+      const { data: invited, error } = await inviteToStudyChallenge(inviteTarget.id, inviteSelection.map(friend => friend.user_id));
+      if (error) {
+        toast.error(error.message === "study_challenge_invite_limit" ? t.inviteLimit
+          : error.message === "study_challenge_invite_unavailable" ? t.inviteUnavailable : t.inviteError);
+        return;
+      }
+      setInviteSelection([]);
+      if (invited?.length) {
+        setInviteTargetId(null);
+        toast.success(t.invitesSent);
+        void notifyStudyChallengeInvitees(inviteTarget.id, invited);
+      } else {
+        toast.info(t.noNewInvites);
+      }
+      await refreshStandings();
+    } catch {
+      toast.error(t.inviteError);
+    } finally {
+      setInviting(false);
+    }
   };
 
   const startChallenge = async (challenge: StudyChallenge) => {
@@ -566,7 +603,7 @@ export default function StudyChallengeHub({ language, view = "standard", onBack,
 
             {lobbies.length > 0 && <section><h2 className="mb-3 flex items-center gap-2 text-lg font-black"><UsersRound className="h-5 w-5 text-rose-600" />{t.waitingRooms}</h2><div className="grid min-w-0 grid-cols-1 gap-4">{lobbies.map((challenge) => <ChallengeCard key={challenge.id} challenge={challenge} language={language} userId={userId} now={now} onStudy={onStudy} onCancel={setCancelTarget} onStart={startChallenge} onLeave={leaveRoom} busyId={busyId} />)}</div></section>}
 
-            {active.length > 0 && <section><div className="mb-3 flex flex-wrap items-end justify-between gap-3"><h2 className="flex items-center gap-2 text-lg font-black"><Clock3 className="h-5 w-5 text-emerald-600" />{t.active}</h2><span className="text-xs font-semibold text-muted-foreground">{t.refresh}</span></div><ActiveChallengeCards challenges={active} isAonView={isAonView} refreshStandings={refreshStandings} savedRequestedAt={requestedAt} language={language} userId={userId} now={now} onStudy={onStudy} onCancel={setCancelTarget} onStart={startChallenge} onLeave={leaveRoom} busyId={busyId} /></section>}
+            {active.length > 0 && <section><div className="mb-3 flex flex-wrap items-end justify-between gap-3"><h2 className="flex items-center gap-2 text-lg font-black"><Clock3 className="h-5 w-5 text-emerald-600" />{t.active}</h2><span className="text-xs font-semibold text-muted-foreground">{t.refresh}</span></div><ActiveChallengeCards challenges={active} isAonView={isAonView} refreshStandings={refreshStandings} savedRequestedAt={requestedAt} language={language} userId={userId} now={now} onStudy={onStudy} onCancel={setCancelTarget} onStart={startChallenge} onLeave={leaveRoom} onInvite={openInvite} busyId={busyId} /></section>}
 
             {finished.length > 0 && <section><h2 className="mb-3 flex items-center gap-2 text-lg font-black"><Trophy className="h-5 w-5 text-amber-500" />{t.finished}</h2><div className="grid min-w-0 grid-cols-1 gap-4">{finished.map((challenge) => <ChallengeCard key={challenge.id} challenge={challenge} language={language} userId={userId} now={now} onStudy={onStudy} onCancel={setCancelTarget} onStart={startChallenge} onLeave={leaveRoom} busyId={busyId} />)}</div></section>}
 
@@ -599,12 +636,34 @@ export default function StudyChallengeHub({ language, view = "standard", onBack,
               <fieldset><legend className="mb-2 text-sm font-bold">{t.duration}</legend><div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{DURATIONS.map((days) => <button key={days} type="button" onClick={() => setDuration(days)} aria-pressed={duration === days} className={`rounded-xl border px-2 py-3 text-sm font-black transition ${duration === days ? "border-violet-600 bg-violet-600 text-white" : "border-border bg-card hover:border-violet-400"}`}>{days}<span className="ms-1 text-xs font-semibold">{days === 1 ? t.oneDay : t.days}</span></button>)}</div></fieldset>
             )}
             {challengeType === "all_or_nothing" && <fieldset className="rounded-2xl border border-rose-500/25 bg-rose-500/5 p-4"><legend className="px-1 text-sm font-black">{t.wager}</legend><div className="mt-2 flex items-center gap-3"><input type="range" min={100} max={1000} step={100} value={wagerPoints} onChange={(event) => setWagerPoints(Number(event.target.value))} className="h-2 min-w-0 flex-1 accent-rose-600" /><span className="min-w-24 rounded-xl bg-background px-3 py-2 text-center font-black text-rose-700 dark:text-rose-300">{wagerPoints} {t.points}</span></div><div className="mt-3 flex items-center justify-between text-xs text-muted-foreground"><span>100</span><span>{t.balance}: <b className={pointsBalance < wagerPoints ? "text-destructive" : "text-foreground"}>{pointsBalance} {t.points}</b></span><span>1000</span></div></fieldset>}
-            <div><p className="mb-2 text-sm font-bold">{t.friends}</p><div className="relative"><Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t.search} className="ps-9" />{searching && <Loader2 className="absolute end-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" />}</div>
-              {query.trim().length >= 2 && <div className="mt-2 overflow-hidden rounded-xl border border-border">{results.length ? results.map((friend) => <button key={friend.user_id} type="button" onClick={() => { if (selected.length < (challengeType === "all_or_nothing" ? 9 : 20)) { setSelected((current) => [...current, friend]); setQuery(""); } }} className="flex w-full items-center gap-3 border-b border-border px-3 py-2.5 text-start last:border-0 hover:bg-secondary"><span className="grid h-8 w-8 place-items-center rounded-full bg-violet-500/10 text-xs font-black text-violet-700">{friend.display_name.slice(0, 1).toUpperCase()}</span><span className="text-sm font-bold">{friend.display_name}</span><Plus className="ms-auto h-4 w-4 text-muted-foreground" /></button>) : !searching && <p className="px-3 py-4 text-center text-sm text-muted-foreground">{t.noResults}</p>}</div>}
-              {selected.length > 0 && <div className="mt-3"><p className="mb-2 text-xs font-semibold text-muted-foreground">{t.selected}: {selected.length}</p><div className="flex flex-wrap gap-2">{selected.map((friend) => <button key={friend.user_id} type="button" onClick={() => setSelected((current) => current.filter((item) => item.user_id !== friend.user_id))} className="inline-flex items-center gap-1.5 rounded-full bg-violet-500/10 px-3 py-1.5 text-xs font-bold text-violet-700 dark:text-violet-300">{friend.display_name}<X className="h-3.5 w-3.5" /></button>)}</div></div>}
-            </div>
+            <StudyChallengeFriendPicker language={language} userId={userId} selected={selected} onChange={setSelected}
+              limit={isAonCreation ? 9 : FRIEND_CHALLENGE_INVITE_LIMIT} disabled={creating} />
             <Button onClick={createChallenge} disabled={!canCreate} className="h-12 w-full gap-2 rounded-xl font-black">{creating ? <Loader2 className="h-4 w-4 animate-spin" /> : <CalendarDays className="h-4 w-4" />}{creating ? t.creating : t.create}</Button>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!inviteTarget} onOpenChange={open => { if (!open && !inviting) setInviteTargetId(null); }}>
+        <DialogContent dir={dir} className="max-h-[90dvh] overflow-y-auto rounded-2xl sm:max-w-md"
+          onCloseAutoFocus={event => {
+            if (!inviteTrigger.current?.isConnected) return;
+            event.preventDefault();
+            inviteTrigger.current.focus();
+          }}>
+          <DialogHeader className="pe-6 text-start sm:text-start">
+            <DialogTitle className="text-xl font-black">{t.friends}</DialogTitle>
+            <p className="min-w-0 text-sm font-bold [overflow-wrap:anywhere]"><bdi>{inviteTarget?.title}</bdi></p>
+            <DialogDescription>{t.inviteDescription}</DialogDescription>
+          </DialogHeader>
+          {canInvite && inviteSlots > 0 ? <>
+            <StudyChallengeFriendPicker language={language} userId={userId} selected={inviteSelection} onChange={setInviteSelection}
+              limit={inviteSlots} excludedIds={existingInvitees} disabled={inviting} />
+            <Button onClick={() => void sendInvites()} disabled={inviting || !inviteSelection.length || inviteSelection.length > inviteSlots}
+              className="min-h-12 w-full gap-2 rounded-xl font-black">
+              {inviting ? <Loader2 aria-hidden="true" className="size-4 motion-safe:animate-spin" /> : <UserPlus aria-hidden="true" className="size-4" />}
+              {inviting ? t.sendingInvites : t.sendInvites}
+            </Button>
+          </> : <p role="status" className="rounded-xl bg-secondary p-3 text-sm text-muted-foreground">{canInvite ? t.inviteLimit : t.inviteUnavailable}</p>}
         </DialogContent>
       </Dialog>
 
