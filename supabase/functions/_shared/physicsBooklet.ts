@@ -1,15 +1,18 @@
 import { PHYSICS_BOOKLET_QUESTIONS } from "./physicsBookletQuestions.ts";
-import { normalizeScienceQuestion, type PhysicsBookletEvidence, type PhysicsBookletQuestion } from "./scienceEvidence.ts";
+import { englishExamRounds, normalizeScienceQuestion, type PhysicsBookletEvidence, type PhysicsBookletQuestion } from "./scienceEvidence.ts";
 
 const title = "الأفضل في حلول الفيزياء — خالد الحيالي";
-const examRequest = /وزاري|دور\s+(?:ال)?(?:اول|ثاني|ثالث|تمهيدي)|سنه\s+(?:ورود|السوال|السؤال)|(?:بيا|باي|يا|اي)\s+(?:سنه|دور)/u;
+const examRequest = /وزاري|دور\s+(?:ال)?(?:اول|ثاني|ثالث|تمهيدي)/u;
+const datesRequest = /(?:^|[\s؟?،.])و?(?:ب?اي|ب?يا)\s*(?:سنه|عام|دور)|سنه\s+(?:ورود|السوال|السؤال|الوزاري|ودور)|السنه\s+والدور|شنو\s+(?:السنه|سنته|دوره)|(?:متي|يمته|شوكت)\s+(?:ورد|اجا|اجه|انطرح)|^(?:و\s*)?ال(?:سنه|دور)[؟?\s]*$|\b(?:what|which)\s+(?:exam\s+)?(?:year|round)\b/iu;
+const explanationRequest = /(?:^|[\s،؟?:])(?:و)?(?:اشرح(?:لي)?|حل(?:لي|ه|ها)?|جاوب(?:ني)?|وضح(?:لي)?|الشرح|الحل|الجواب)(?=[\s،؟?:]|$)|\b(?:explain|solve)\b/iu;
 const physicsWord = /فيزياء|متسع|مكثف|الكهرومغناطيس|حث (?:ذات|متبادل)|التيار المتناوب|ضوئي|ليزر|كوانتم|نووي|جهد كهرب|فرق جهد|فراداي|لنز|لورنتز|فوتون|راده|ترانزستور|دايود|كومبتن/u;
 const otherSubject = /كيمياء|احياء|رياضيات|الاسلاميه|الادب|قواعد العربي|انكليزي|فرنسي/u;
 const chapterOrdinals = ["اول", "ثاني", "ثالث", "رابع", "خامس", "سادس", "سابع", "ثامن", "تاسع", "عاشر"];
 const stopWords = new Set(`اريد اريدك شرح اشرح اشرحلي عطيني انطيني اعطيني نطيني اذكر علل عرف وضح اكتب اوجد احسب
 ما ماذا لماذا لماذاك شنو شلون هل وين من في على الى عن بين مع ثم او و اذا عند خلال كل اي هذا هذه هذي ذلك تلك
 السوال سؤال سوال الاساله اسيله اسئله اسالة الاسئلة الوزاري الوزاريات وزاريات وزاري وزاريه الاسئله سؤالين مثال امثله
-الدور دور السنه سنه عام الفصل فصل بالفصل للفصل بفصل لفصل اول ثاني ثالث تمهيدي رابع خامس سادس سابع ثامن تاسع عاشر الفيزياء فيزياء التالي الاتيه
+الدور دور والدور ودور دوره السنه سنه سنته عام ورود ورد اجا اجه ظهر انطرح متي يمته شوكت بيا باي وبيا وباي هالسوال هالسؤال بالوزاري ولهذا
+الفصل فصل بالفصل للفصل بفصل لفصل اول ثاني ثالث تمهيدي رابع خامس سادس سابع ثامن تاسع عاشر الفيزياء فيزياء التالي الاتيه
 التي التى الذي التيه يكون تكون يساوي مقدار نتيجه النتيجه السبب القانون العلاقه الفرق حالات الحاله حسب الملف الملزمه`.split(/\s+/u));
 
 const numbers = (value: string) => value.replace(/[٠-٩۰-۹]/gu, digit => (
@@ -21,7 +24,9 @@ const simpleArabic = (value: string) => numbers(value.normalize("NFKC"))
 const termsFor = (value: string) => new Set((simpleArabic(value).match(/[\u0621-\u064a]{3,}/gu) ?? [])
   .map(word => word.length > 4 && word.startsWith("ال") ? word.slice(2) : word)
   .filter(word => !stopWords.has(word) && !stopWords.has("ال" + word)));
-const exactQuestion = (value: string) => normalizeScienceQuestion(numbers(value)).replace(/[؟?]+$/u, "").trim();
+const exactQuestion = (value: string) => normalizeScienceQuestion(numbers(value))
+  .replace(/(?<=[\u0621-\u064a])\p{M}+|ـ/gu, "").replace(/[إأآ]/gu, "ا")
+  .replace(/[؟?.]+$/u, "").trim();
 
 const index = PHYSICS_BOOKLET_QUESTIONS.map(question => ({
   question,
@@ -32,6 +37,25 @@ const documentFrequency = new Map<string, number>();
 for (const item of index) for (const word of item.terms) documentFrequency.set(word, (documentFrequency.get(word) ?? 0) + 1);
 const weight = (word: string) => Math.log1p((index.length + 1) / ((documentFrequency.get(word) ?? 0) + 1));
 type Candidate = { row: PhysicsBookletQuestion; score: number; match: "exact" | "related" };
+type BookletContext = { subject?: unknown; previousQuestion?: string; previousAnswer?: string };
+
+export function previousBookletTurn(messages: readonly { role: string; content: string }[]) {
+  const newestFirst = [...messages].reverse();
+  const current = newestFirst.findIndex(message => message.role === "user");
+  const earlier = newestFirst.slice(current + 1);
+  const previous = earlier.findIndex(message => message.role === "user");
+  if (current === -1 || previous === -1) return {};
+  return {
+    previousQuestion: earlier[previous].content,
+    previousAnswer: earlier.slice(0, previous).find(message => message.role === "assistant")?.content,
+  };
+}
+
+function bookQuestionIn(text: string) {
+  const exact = exactQuestion(text);
+  return index.find(entry => exact === entry.exact)
+    ?? index.filter(entry => exact.includes(entry.exact)).sort((a, b) => b.exact.length - a.exact.length)[0];
+}
 
 function requestedChapter(normalized: string): number | null {
   const value = normalized.match(/(?:^|\s)(?:الفصل|بالفصل|للفصل|فصل|بفصل|لفصل)\s+(?:ال)?(\d{1,2}|اول|ثاني|ثالث|رابع|خامس|سادس|سابع|ثامن|تاسع|عاشر)(?=\s|[؟?،.]|$)/u)?.[1];
@@ -39,14 +63,11 @@ function requestedChapter(normalized: string): number | null {
   return /^\d+$/u.test(value) ? Number(value) : chapterOrdinals.indexOf(value) + 1;
 }
 
-export function lookupPhysicsBooklet(question: string, curriculum: string, context: {
-  subject?: unknown;
-  previousQuestion?: string;
-} = {}): PhysicsBookletEvidence | undefined {
+export function lookupPhysicsBooklet(question: string, curriculum: string, context: BookletContext = {}): PhysicsBookletEvidence | undefined {
   // This booklet contains the Arabic Sixth Scientific questions.
-  if (curriculum !== "ar" && !/[\u0621-\u064a]/u.test(question)) return;
   const normalized = simpleArabic(question);
-  const wantsExams = examRequest.test(normalized);
+  const wantsDates = datesRequest.test(normalized);
+  const wantsExams = wantsDates || examRequest.test(normalized);
   if (otherSubject.test(normalized) && !physicsWord.test(normalized)) return;
   if (/^(?:وين|منين)\s.*(?:البنك|اداه|الاداه|الكه|الكي)/u.test(normalized) || /شنو (?:ال)?اداه|اداه مناسبه/u.test(normalized)) return;
   const year = wantsExams ? Number(normalized.match(/\b(20\d{2})\b/u)?.[1]) || null : null;
@@ -54,14 +75,20 @@ export function lookupPhysicsBooklet(question: string, curriculum: string, conte
     ?? (wantsExams && /(?:^|\s)(?:ال)?تمهيدي(?=[\s،؟?]|$)/u.test(normalized) ? "تمهيدي" : null);
   const round = roundWord ? { اول: "الدور الأول", ثاني: "الدور الثاني", ثالث: "الدور الثالث", تمهيدي: "التمهيدي" }[roundWord] : null;
   const chapter = requestedChapter(normalized);
-  const stem = question.replace(/^.*?(?:هذا الس[ؤو]ال|هالس[ؤو]ال)\s*[:：]\s*/u, "")
-    .replace(/[؟?]\s*(?:بأي|باي|بيا|أي|يا)\s+(?:سن[ةه]|دور)(?=[\s،؟?]|$).*$/su, "؟");
-  const referential = wantsExams && stem === question && (/هذا الس[ؤو]ال|هالس[ؤو]ال|الس[ؤو]ال هذا|نفس الس[ؤو]ال/u.test(question) ||
-    /^(?:الس[ؤو]ال\s+)?(?:بيا|باي|يا|اي)\s+(?:سنه|دور)/u.test(normalized));
-  const query = referential && context.previousQuestion ? context.previousQuestion : stem;
+  const stem = question.replace(/^(?:اشرحلي|حللي|حلّلي|جاوبني)(?:\s+(?:هذا السؤال|هالسؤال))?[\s:]+/u, "");
+  const quoted = wantsDates ? bookQuestionIn(stem) : undefined;
+  const referential = wantsDates && !quoted && termsFor(question).size <= 1;
+  const earlierQuestion = referential && context.previousQuestion
+    ? bookQuestionIn(context.previousQuestion) ?? (context.previousAnswer ? bookQuestionIn(context.previousAnswer) : undefined)
+    : undefined;
+  const query = quoted?.question.question ?? earlierQuestion?.question.question
+    ?? (referential ? context.previousQuestion ?? stem : stem);
+  if (curriculum !== "ar" && !/[\u0621-\u064a]/u.test(query)) return;
+  const normalizedQuery = simpleArabic(query);
+  if (otherSubject.test(normalizedQuery) && !physicsWord.test(normalizedQuery)) return;
   const exact = exactQuestion(query);
   const terms = termsFor(query);
-  const hasPhysicsContext = context.subject === "physics" || physicsWord.test(simpleArabic(query));
+  const hasPhysicsContext = context.subject === "physics" || physicsWord.test(normalizedQuery);
   const isOverview = wantsExams && (hasPhysicsContext || (!context.subject && chapter !== null)) && terms.size === 0 && !referential;
 
   const candidates = index.flatMap<Candidate>(entry => {
@@ -80,6 +107,29 @@ export function lookupPhysicsBooklet(question: string, curriculum: string, conte
   if (!best) return;
   const selected = best.match === "exact" ? candidates.filter(item => item.match === "exact") : candidates;
   return { title, questions: selected.slice(0, wantsExams ? 3 : 2).map(({ row, match }) => ({ ...row, match })) };
+}
+
+export function physicsBookletDateReply(question: string, evidence: PhysicsBookletEvidence, ar: boolean) {
+  const asked = datesRequest.test(simpleArabic(question));
+  const exact = evidence.questions.filter(row => row.match === "exact");
+  if (!asked && !exact.length) return;
+  const rows = exact.length ? exact : evidence.questions;
+  const heading = exact.length
+    ? (ar ? "الورود الوزاري بحسب ملزمة خالد الحيالي" : "Exam appearances recorded in the Khalid Al-Hayali booklet")
+    : (ar ? "هاي أقرب صيغ مسجّلة بملزمة خالد الحيالي، وتواريخ الورود تخص الأسئلة المكتوبة أدناه." : "These are the closest questions in the Khalid Al-Hayali booklet, with the dates recorded for each one.");
+  const sections = rows.map(row => [
+    row.question,
+    ...row.occurrences.map(({ year, round, variant, pdfPage }) => (
+      "• " + [year, ar ? round : englishExamRounds[round] ?? round, variant, ar ? `صفحة الملف ${pdfPage}` : `PDF page ${pdfPage}`]
+        .filter(Boolean).join(ar ? "، " : ", ")
+    )),
+  ].join("\n"));
+  let request = exactQuestion(question);
+  for (const row of rows) request = request.replace(exactQuestion(row.question), " ");
+  return {
+    text: [heading, ...sections].join("\n\n"),
+    dateOnly: asked && !explanationRequest.test(simpleArabic(request)),
+  };
 }
 
 export function physicsBookletContext(evidence: PhysicsBookletEvidence) {

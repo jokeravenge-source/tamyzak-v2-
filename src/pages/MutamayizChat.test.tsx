@@ -179,6 +179,20 @@ describe('single Mutamayiz conversation',()=>{
   expect(await screen.findByText('المسافة بين اللوحين تأثر على السعة.')).toBeVisible();
   expect(screen.getByRole('textbox')).toHaveValue('نص باقي بالمحادثة');
  });
+ it('shows the year and round in the conversation even with an older deployed function', async () => {
+  backend.invoke.mockResolvedValueOnce({data:{reply:'طول موجة العتبة حدّ للانبعاث الكهروضوئي.'},error:null});
+  render(<MutamayizChat language="ar" />);
+  await send('ما المقصود بطول موجة العتبة؟');
+  expect(await screen.findByText(/2024، الدور الأول، صفحة الملف 208/)).toBeVisible();
+  expect(screen.getByRole('log')).toHaveTextContent('طول موجة العتبة حدّ للانبعاث الكهروضوئي.');
+  expect(backend.invoke).toHaveBeenCalledOnce();
+ });
+ it('answers an exam date request in the reply without invoking the model', async () => {
+  render(<MutamayizChat language="ar" />);
+  await send('ما الغرض من ربط المتسعات على التوازي وبيا سنة ورد؟');
+  expect(await screen.findByText(/2022، الدور الثاني، تطبيقي، صفحة الملف 20/)).toBeVisible();
+  expect(backend.invoke).not.toHaveBeenCalled();
+ });
  it('uses the attached PDF pages from the reply and asks for the source after the file is removed', async () => {
   const pages = [{page:7,text:'الزخم حاصل ضرب الكتلة بالسرعة.'}];
   backend.readFile.mockResolvedValue({name:'فيزياء.pdf',text:pages[0].text,pages});

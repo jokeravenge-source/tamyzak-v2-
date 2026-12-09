@@ -91,20 +91,25 @@ describe('unified assistant edge request',()=>{
   const body=await(await request({language:'ar',messages:[{role:'user',content:'عرّف السعة'}]})).json();
   expect(body.reply).toBe('شرح');expect(body.scienceEvidence.sources).toEqual([]);expect(backend.fetch).toHaveBeenCalledTimes(2);
  });
- it("adds the booklet's Physics question and source details to a follow-up without another model call", async () => {
+ it("answers a booklet year-and-round follow-up in the reply even without a citation card", async () => {
   const question = "ما الغرض من ربط المتسعات على التوازي؟";
   const body = await (await request({ language: "ar", messages: [
    { role: "user", content: question },
    { role: "assistant", content: "حتى تزداد السعة المكافئة." },
    { role: "user", content: "هالسؤال بأي سنة ودور؟" },
   ] })).json();
-  expect(body.scienceEvidence.sources).toEqual([]);
-  expect(body.scienceEvidence.physicsBooklet.questions[0]).toMatchObject({
-   question, match: "exact", occurrences: expect.arrayContaining([{ year: 2022, round: "الدور الثاني", variant: "تطبيقي", pdfPage: 20 }]),
-  });
-  expect(conversation().filter((message: { content: string }) => message.content.startsWith("PHYSICS BOOKLET QUESTIONS"))).toEqual([
-   expect.objectContaining({ content: expect.stringContaining(question) }),
-  ]);
+  expect(body).toMatchObject({ bookletDatesIncluded: true, reply: expect.stringContaining(question) });
+  expect(body.reply).toContain("2022، الدور الثاني، تطبيقي، صفحة الملف 20");
+  expect(body.reply).toContain("2018، الدور الأول");
+  expect(backend.fetch).not.toHaveBeenCalled();
+ });
+ it("appends recorded dates to a requested explanation and still calls the model once", async () => {
+  const body = await (await request({ language: "ar", messages: [
+    { role: "user", content: "اشرحلي ما المقصود بطول موجة العتبة؟ وبيا سنة ورد؟" },
+  ] })).json();
+  expect(body.reply).toContain("هلا بيك من متميز");
+  expect(body.reply).toContain("2024، الدور الأول، صفحة الملف 208");
+  expect(body.bookletDatesIncluded).toBe(true);
   expect(backend.fetch).toHaveBeenCalledOnce();
  });
  it('rejects malformed JSON and keeps a shared request-rate key',async()=>{

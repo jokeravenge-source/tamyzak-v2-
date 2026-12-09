@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lookupPhysicsBooklet } from "../../supabase/functions/_shared/physicsBooklet";
+import { lookupPhysicsBooklet, physicsBookletDateReply, previousBookletTurn } from "../../supabase/functions/_shared/physicsBooklet";
 import { PHYSICS_BOOKLET_QUESTIONS } from "../../supabase/functions/_shared/physicsBookletQuestions";
 
 const question = "ما الغرض من ربط المتسعات على التوازي؟";
@@ -21,6 +21,29 @@ describe("Physics booklet references", () => {
     const lookup = lookupPhysicsBooklet("هالسؤال بأي سنة ودور؟", "ar", { previousQuestion: question });
     expect(lookup?.questions[0]).toMatchObject({ match: "exact", question });
     expect(lookupPhysicsBooklet(`${question} بيا سنة إجا؟`, "ar")?.questions[0]).toMatchObject({ match: "exact", question });
+  });
+
+  it("resolves Iraqi date queries that include the full question without punctuation", () => {
+    const prompt = "عرّف الطيف الكهرومغناطيسي وبيا سنة اجا";
+    const result = lookupPhysicsBooklet(prompt, "ar")!;
+    expect(result.questions[0]).toMatchObject({ match: "exact", chapter: 4 });
+    expect(physicsBookletDateReply(prompt, result, true)).toMatchObject({
+      dateOnly: true, text: expect.stringContaining("2021، الدور الثاني، صفحة الملف 166"),
+    });
+  });
+
+  it("gets the actual dates for a question quoted in the previous assistant message", () => {
+    const prompt = "ياسنة اجا هالسؤال؟";
+    const messages = [
+      { role: "user", content: "انطيني سؤال فيزياء عن المتسعات" },
+      { role: "assistant", content: `هذا سؤال للتدريب: ${question} 2055 دور أول` },
+      { role: "user", content: prompt },
+    ];
+    const result = lookupPhysicsBooklet(prompt, "ar", previousBookletTurn(messages))!;
+    expect(result.questions[0]).toMatchObject({ match: "exact", question });
+    const reply = physicsBookletDateReply(prompt, result, true)?.text;
+    expect(reply).toContain("2022، الدور الثاني");
+    expect(reply).not.toContain("2055");
   });
 
   it("uses Arabic chapter and year filters for example requests", () => {

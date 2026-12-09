@@ -9,6 +9,10 @@ export type ScienceSource = {
   exams: ExamOccurrence[];
 };
 export type PhysicsBookletOccurrence = { year: number; round: string; variant?: string; pdfPage: number };
+export const englishExamRounds: Readonly<Record<string, string>> = {
+  "الدور الأول": "First round", "الدور الثاني": "Second round",
+  "الدور الثالث": "Third round", "التمهيدي": "Preliminary round",
+};
 export type PhysicsBookletQuestion = { id: string; question: string; chapter: number | null; occurrences: PhysicsBookletOccurrence[] };
 export type PhysicsBookletEvidence = {
   title: string;

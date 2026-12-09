@@ -1,6 +1,4 @@
-import type { PhysicsBookletEvidence, ScienceEvidence } from "../../supabase/functions/_shared/scienceEvidence";
-
-const roundsInEnglish: Record<string, string> = { "الدور الأول": "First round", "الدور الثاني": "Second round", "الدور الثالث": "Third round", "التمهيدي": "Preliminary round" };
+import { englishExamRounds, type PhysicsBookletEvidence, type ScienceEvidence } from "../../supabase/functions/_shared/scienceEvidence";
 
 function PhysicsBookletSources({ booklet, ar }: { booklet: PhysicsBookletEvidence; ar: boolean }) {
   const label = ar ? "وزاريات الفيزياء بحسب الملزمة" : "Physics exam questions from the booklet";
@@ -13,7 +11,7 @@ function PhysicsBookletSources({ booklet, ar }: { booklet: PhysicsBookletEvidenc
       <ul className="flex flex-wrap gap-x-2 gap-y-1" dir={ar ? "rtl" : "ltr"}>
         {question.occurrences.map(({ year, round, variant, pdfPage }) => <li key={`${year}-${round}-${variant ?? ""}-${pdfPage}`}
           className="rounded-lg bg-card px-2 py-0.5 text-muted-foreground">
-          <bdi>{year}</bdi> · {ar ? round : roundsInEnglish[round] ?? round}{variant ? <> · <bdi>{variant}</bdi></> : null}
+          <bdi>{year}</bdi> · {ar ? round : englishExamRounds[round] ?? round}{variant ? <> · <bdi>{variant}</bdi></> : null}
           {" · "}<span className="whitespace-nowrap">{ar ? "صفحة الملف" : "PDF page"} <bdi>{pdfPage}</bdi></span>
         </li>)}
       </ul>

@@ -18,6 +18,8 @@ import WhiteboardDialog from "@/components/whiteboard/WhiteboardDialog";
 import { MUTAMAYIZ_NAME, extractAssistantPlan, stripAssistantPlan, renderAssistantParts } from "../../supabase/functions/_shared/mutamayiz";
 import type { BoardInput } from "../../supabase/functions/_shared/whiteboard";
 import { isCapacitorApplicationsQuestion, isParallelPlateQuestion } from "../../supabase/functions/_shared/whiteboardCapacitors";
+import { lookupPhysicsBooklet, physicsBookletDateReply, previousBookletTurn } from "../../supabase/functions/_shared/physicsBooklet";
+import type { ScienceEvidence } from "../../supabase/functions/_shared/scienceEvidence";
 
 const copy = {
   ar: {
@@ -56,6 +58,14 @@ const copy = {
 
 type Props = { language: AppLanguage; onBack?: () => void; onOpenTool?: (key: string) => void; embedded?: boolean };
 type OpenBoard = { owner: string; epoch: number; input: BoardInput; missingAttachment: boolean };
+type CompanionReply = {
+  reply?: string;
+  error?: string;
+  temporary?: boolean;
+  studyTopic?: string;
+  scienceEvidence?: ScienceEvidence;
+  bookletDatesIncluded?: boolean;
+};
 export default function MutamayizChat({ language, onBack, onOpenTool, embedded = false }: Props) {
   const ar = language === "ar", t = copy[language];
   const conversation = useSyncExternalStore(subscribeAssistant, assistantSnapshot, assistantSnapshot);
@@ -138,17 +148,33 @@ export default function MutamayizChat({ language, onBack, onOpenTool, embedded =
     const epoch = state.epoch;
     const next = [...state.messages, { id: crypto.randomUUID(), role: "user" as const, content: text }].slice(-60);
     updateAssistant(owner, current => ({ ...current, messages: next, busy: true })); setInput(""); setStudyGuide(false); setNotice("");
+    const requestMessages = next.slice(-16).map(({ role, content }) => ({ role, content: content.slice(0, 6000) }));
+    const physicsBooklet = lookupPhysicsBooklet(text, language, {
+      subject: state.profile?.subject, ...previousBookletTurn(requestMessages),
+    });
+    const bookletDates = physicsBooklet && physicsBookletDateReply(text, physicsBooklet, ar);
     try {
-      const { data, error } = await supabase.functions.invoke("excellence-companion", { body: {
-        mode: "unified", language, messages: next.slice(-16).map(({ role, content }) => ({ role, content: content.slice(0, 6000) })),
-        ...(state.profile ? { learningProfile: state.profile } : {}), ...(state.file ? { clientContext: state.file.text, attachmentName: state.file.name } : {}),
-      } });
+      const localReply: CompanionReply | undefined = bookletDates?.dateOnly
+        ? { reply: bookletDates.text, bookletDatesIncluded: true }
+        : undefined;
+      const { data, error } = localReply
+        ? { data: localReply, error: null }
+        : await supabase.functions.invoke<CompanionReply>("excellence-companion", { body: {
+          mode: "unified", language, messages: requestMessages,
+          ...(state.profile ? { learningProfile: state.profile } : {}), ...(state.file ? { clientContext: state.file.text, attachmentName: state.file.name } : {}),
+        } });
       if (error) { const message = await edgeErrorMessage(error, t.error); throw new Error(aiErrorNotice({ message, status: error.context?.status }, language).message); }
       const hasReply = typeof data?.reply === "string" && Boolean(data.reply.trim());
-      const reply = hasReply ? data.reply : t.error;
+      const reply = [hasReply ? data.reply : t.error, data?.bookletDatesIncluded ? undefined : bookletDates?.text]
+        .filter(Boolean).join("\n\n");
       const replyId = crypto.randomUUID();
       const answered = hasReply && !data?.error && !data?.temporary;
-      const verifiedSources = data?.scienceEvidence?.sources;
+      let scienceEvidence = data?.scienceEvidence;
+      if (scienceEvidence && (bookletDates || data?.bookletDatesIncluded)) {
+        const { academicYear, sources } = scienceEvidence;
+        scienceEvidence = sources.length ? { academicYear, sources } : undefined;
+      }
+      const verifiedSources = scienceEvidence?.sources;
       const topic = typeof data?.studyTopic === "string" && data.studyTopic.trim()
         ? data.studyTopic.trim().slice(0, 180)
         : Array.isArray(verifiedSources) && typeof verifiedSources[0]?.question === "string"
@@ -156,21 +182,22 @@ export default function MutamayizChat({ language, onBack, onOpenTool, embedded =
           : undefined;
       const sourceIds = Array.isArray(verifiedSources) ? verifiedSources.slice(0, 8).flatMap(source =>
         typeof source?.id === "string" ? [source.id] : []) : [];
-      const whiteboard = answered && (topic || state.file || data?.scienceEvidence || isParallelPlateQuestion(text) || isCapacitorApplicationsQuestion(text))
+      const whiteboard = answered && !localReply && (topic || state.file || scienceEvidence || physicsBooklet || isParallelPlateQuestion(text) || isCapacitorApplicationsQuestion(text))
         ? { question: text, topic, attachmentId: state.file?.id, sourceIds }
         : undefined;
       updateAssistant(owner, current => current.epoch !== epoch ? current : ({
         ...current,
         messages: [...current.messages, {
           id: replyId, role: "assistant" as const, content: reply,
-          ...(data?.scienceEvidence ? { scienceEvidence: data.scienceEvidence } : {}),
+          ...(scienceEvidence ? { scienceEvidence } : {}),
           ...(whiteboard ? { whiteboard } : {}),
         }].slice(-60),
       }));
       const replyConversation = assistantSnapshot();
       if (answered && replyConversation.owner === owner && replyConversation.epoch === epoch) setReplyCue(replyId);
     } catch (error) {
-      updateAssistant(owner, current => current.epoch !== epoch ? current : ({ ...current, messages: [...current.messages, { id: crypto.randomUUID(), role: "assistant" as const, content: error instanceof Error ? error.message : t.error }].slice(-60) }));
+      const content = [error instanceof Error ? error.message : t.error, bookletDates?.text].filter(Boolean).join("\n\n");
+      updateAssistant(owner, current => current.epoch !== epoch ? current : ({ ...current, messages: [...current.messages, { id: crypto.randomUUID(), role: "assistant" as const, content }].slice(-60) }));
     } finally { updateAssistant(owner, current => current.epoch !== epoch ? current : ({ ...current, busy: false })); }
   };
   const lastAssistant = [...messages].reverse().find(message => message.role === "assistant");
