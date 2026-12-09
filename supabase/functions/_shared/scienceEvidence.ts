@@ -8,8 +8,15 @@ export type ScienceSource = {
   classification: ScienceClassification | null; classification_url: string | null;
   exams: ExamOccurrence[];
 };
+export type PhysicsBookletOccurrence = { year: number; round: string; variant?: string; pdfPage: number };
+export type PhysicsBookletQuestion = { id: string; question: string; chapter: number | null; occurrences: PhysicsBookletOccurrence[] };
+export type PhysicsBookletEvidence = {
+  title: string;
+  questions: Array<PhysicsBookletQuestion & { match: "exact" | "related" }>;
+};
 export type ScienceEvidence = {
   academicYear: string; sources: Array<ScienceSource & { match: "exact" | "related" }>;
+  physicsBooklet?: PhysicsBookletEvidence;
 };
 const validUrl = (value: unknown): value is string => {
   if (typeof value !== "string" || value.length > 2000) return false;

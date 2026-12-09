@@ -23,4 +23,16 @@ describe("science source card", () => {
     expect(screen.getByText("Exact ministerial occurrence: Unverified")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Related ministerial question/ })).toBeInTheDocument();
   });
+  it("shows a booklet question with the listed exam round and PDF page", () => {
+    render(<ScienceEvidenceCard ar evidence={{ academicYear: "2026-2027", sources: [], physicsBooklet: {
+      title: "الأفضل في حلول الفيزياء — خالد الحيالي", questions: [{
+        id: "booklet", question: "ما الغرض من ربط المتسعات على التوازي؟", chapter: 1, match: "related",
+        occurrences: [{ year: 2022, round: "الدور الثاني", variant: "تطبيقي", pdfPage: 20 }],
+      }],
+    } }} />);
+    expect(screen.getByRole("region", { name: "وزاريات الفيزياء بحسب الملزمة" })).toBeInTheDocument();
+    expect(screen.getByText("سؤال قريب بالفكرة")).toBeInTheDocument();
+    expect(screen.getByRole("listitem")).toHaveTextContent("2022 · الدور الثاني · تطبيقي · صفحة الملف 20");
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
 });

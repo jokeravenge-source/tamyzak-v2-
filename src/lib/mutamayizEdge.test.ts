@@ -91,6 +91,22 @@ describe('unified assistant edge request',()=>{
   const body=await(await request({language:'ar',messages:[{role:'user',content:'عرّف السعة'}]})).json();
   expect(body.reply).toBe('شرح');expect(body.scienceEvidence.sources).toEqual([]);expect(backend.fetch).toHaveBeenCalledTimes(2);
  });
+ it("adds the booklet's Physics question and source details to a follow-up without another model call", async () => {
+  const question = "ما الغرض من ربط المتسعات على التوازي؟";
+  const body = await (await request({ language: "ar", messages: [
+   { role: "user", content: question },
+   { role: "assistant", content: "حتى تزداد السعة المكافئة." },
+   { role: "user", content: "هالسؤال بأي سنة ودور؟" },
+  ] })).json();
+  expect(body.scienceEvidence.sources).toEqual([]);
+  expect(body.scienceEvidence.physicsBooklet.questions[0]).toMatchObject({
+   question, match: "exact", occurrences: expect.arrayContaining([{ year: 2022, round: "الدور الثاني", variant: "تطبيقي", pdfPage: 20 }]),
+  });
+  expect(conversation().filter((message: { content: string }) => message.content.startsWith("PHYSICS BOOKLET QUESTIONS"))).toEqual([
+   expect.objectContaining({ content: expect.stringContaining(question) }),
+  ]);
+  expect(backend.fetch).toHaveBeenCalledOnce();
+ });
  it('rejects malformed JSON and keeps a shared request-rate key',async()=>{
   const result=await backend.handler!(new Request('https://example.test',{method:'POST',body:'not json'}));expect(result.status).toBe(400);
   expect(backend.guard.mock.calls[0][1]).toBe('mutamayiz');
