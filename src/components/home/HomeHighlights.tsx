@@ -1,4 +1,5 @@
 import FeatureIcon3D from "@/components/ui/FeatureIcon3D";
+import midyearMathReview from "@/assets/ahmad-haider-midyear-math.webp";
 import HomeDailyReport from "./HomeDailyReport";
 import { useLayoutEffect, useRef, useState, type ReactElement } from "react";
 import { ChevronLeft, ChevronRight, Crown, Timer, Trophy, Zap } from "lucide-react";
@@ -48,7 +49,7 @@ export default function HomeHighlights({ language, onOpenPremium, pointsGuideTit
 }) {
   const isRTL = language === "ar";
   const trackRef = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState({ index: 0, count: onOpenExcellenceLeague ? 5 : 4 });
+  const [position, setPosition] = useState({ index: 0, count: onOpenExcellenceLeague ? 6 : 5 });
 
   useLayoutEffect(() => {
     const track = trackRef.current;
@@ -142,6 +143,18 @@ export default function HomeHighlights({ language, onOpenPremium, pointsGuideTit
             <PromoContent art={<FeatureIcon3D icon={Trophy} />} title={isRTL ? "دوري المتميزين" : "Excellence League"} description={isRTL ? "كل ساعة دراسة ترفع ترتيب مدرستك" : "Every study hour lifts your school"} />
           </button>
         )}
+        <a href="https://t.me/Ahm_dd00" target="_blank" rel="noopener noreferrer"
+          className="group flex items-center overflow-hidden rounded-[1.4rem] focus-visible:!outline-offset-[-3px]">
+          <img
+            src={midyearMathReview}
+            alt={isRTL ? "افتح كروب مراجعة نصف السنة بالرياضيات للأستاذ أحمد حيدر على تيليگرام" : "Open Ahmad Haider’s midyear math review group on Telegram"}
+            width={1440}
+            height={720}
+            loading="lazy"
+            decoding="async"
+            className="block h-auto w-full motion-safe:transition-[filter] motion-safe:group-hover:brightness-105"
+          />
+        </a>
         <button type="button" data-home-tone="premium" onClick={onOpenPremium} className={promoClass} aria-label={premiumTitle}>
           <PromoContent art={<FeatureIcon3D icon={Crown} />} title={premiumTitle} description={premiumPrices} />
         </button>

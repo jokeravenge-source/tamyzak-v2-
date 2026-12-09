@@ -152,9 +152,15 @@ describe("simplified home navigation", () => {
     expect(onSelect).toHaveBeenCalledWith("todo");
 
     const highlights = screen.getByRole("group", { name: "Tamayzak highlights" });
+    const league = within(highlights).getByRole("button", { name: "Excellence League" });
+    const mathReview = within(highlights).getByRole("link", { name: "Open Ahmad Haider’s midyear math review group on Telegram" });
     const premium = within(highlights).getByRole("button", { name: "Premium subscription" });
     const points = within(highlights).getByRole("button", { name: "What can you do with points?" });
-    expect(highlights.firstElementChild).toBe(premium);
+    expect(highlights.firstElementChild).toBe(league);
+    expect(league.nextElementSibling).toBe(mathReview);
+    expect(mathReview).toHaveAttribute("href", "https://t.me/Ahm_dd00");
+    expect(mathReview).toHaveAttribute("target", "_blank");
+    expect(within(mathReview).getByRole("img")).toHaveAttribute("src", expect.stringContaining("ahmad-haider-midyear-math.webp"));
     expect(highlights.lastElementChild).toBe(within(highlights).getByRole("button", { name: "My Daily Report" }));
     const social = screen.getByRole("link", { name: "Follow Tamayzak on Instagram" });
     expect(social).toHaveAttribute("href", "https://www.instagram.com/tamayzak/");
@@ -164,29 +170,31 @@ describe("simplified home navigation", () => {
     expect(premium).toHaveAttribute("data-home-tone", "premium");
     expect(premium).toHaveTextContent("Weekly 2,000 IQD · Monthly 6,000 IQD");
     expect(points).toHaveAttribute("data-home-tone", "points");
-    expect(within(highlights).getAllByRole("button")).toHaveLength(4);
+    expect(within(highlights).getAllByRole("button")).toHaveLength(5);
     expect(within(highlights).queryByRole("button", { name: "Join the challenge" })).not.toBeInTheDocument();
     expect(within(highlights).queryByRole("link", { name: "Buy from Houdini" })).not.toBeInTheDocument();
     expect(within(highlights).queryByRole("region", { name: "Connect Telegram" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Show card 1 of 4" })).toHaveAttribute("aria-current", "true");
-    expect(screen.getByRole("button", { name: "Show card 4 of 4" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Show card 1 of 6" })).toHaveAttribute("aria-current", "true");
+    expect(screen.getByRole("button", { name: "Show card 6 of 6" })).toBeInTheDocument();
     expect(plan.compareDocumentPosition(highlights) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(highlights.compareDocumentPosition(screen.getByRole("button", { name: "Continue studying" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "What will you finish today?" })).not.toBeInTheDocument();
   });
 
-  it("opens Premium from the first Arabic highlight and keeps the points and study cards", async () => {
+  it("opens Premium from the Arabic highlights alongside the math review", async () => {
     const onNav = vi.fn();
     await act(async () => { render(<Basics language="ar" onChangeLanguage={vi.fn()} onSelect={vi.fn()} onNav={onNav} />); });
     const highlights = screen.getByRole("group", { name: "عروض تميّزك" });
     const premium = within(highlights).getByRole("button", { name: "اشتراك بريميوم" });
-    expect(highlights.firstElementChild).toBe(premium);
+    expect(highlights.firstElementChild).toBe(within(highlights).getByRole("button", { name: "دوري المتميزين" }));
+    expect(within(highlights).getByRole("link", { name: "افتح كروب مراجعة نصف السنة بالرياضيات للأستاذ أحمد حيدر على تيليگرام" }))
+      .toHaveAttribute("href", "https://t.me/Ahm_dd00");
     expect(premium).toHaveTextContent("أسبوعي ٢٬٠٠٠ د.ع · شهري ٦٬٠٠٠ د.ع");
     expect(within(highlights).getByRole("button", { name: "عندي ١٥ دقيقة" })).toBeInTheDocument();
     expect(within(highlights).getByRole("button", { name: "تقريري اليومي" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "تابع تميّزك على إنستغرام" })).toHaveAttribute("href", "https://www.instagram.com/tamayzak/");
-    expect(within(highlights).getAllByRole("button")).toHaveLength(4);
-    expect(screen.getByRole("button", { name: "عرض البطاقة 1 من 4" })).toHaveAttribute("aria-current", "true");
+    expect(within(highlights).getAllByRole("button")).toHaveLength(5);
+    expect(screen.getByRole("button", { name: "عرض البطاقة 1 من 6" })).toHaveAttribute("aria-current", "true");
     fireEvent.click(premium);
     expect(onNav).toHaveBeenCalledExactlyOnceWith("premium");
   });
