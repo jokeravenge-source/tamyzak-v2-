@@ -4,7 +4,17 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import AccountCenter from "./AccountCenter";
 import type { CharacterTraits } from "@/components/CharacterAvatar";
 
-const api = vi.hoisted(() => ({ details: vi.fn(), pending: false, gender: null as string | null, update: vi.fn(), rpc: vi.fn(), saveError: false, character: {} as Partial<CharacterTraits> }));
+const api = vi.hoisted(() => ({
+  details: vi.fn(),
+  pending: false,
+  gender: null as string | null,
+  update: vi.fn(),
+  rpc: vi.fn(),
+  saveError: false,
+  character: {} as Partial<CharacterTraits>,
+  user: { id: "student", email: "student@example.test" } as { id: string; email: string } | null,
+  userError: false,
+}));
 vi.mock("@/hooks/useSubscription", () => ({ useSubscription: () => ({ isPremium: false }) }));
 vi.mock("@/components/ProfileDetailsCard", () => ({ default: (props: unknown) => {
   api.details(props); return <section aria-label="Profile editor"><button>Save profile</button></section>;
@@ -14,7 +24,12 @@ vi.mock("@/components/ReferralCard", () => ({ ReferralCard: () => null }));
 vi.mock("@/components/TelegramLinkCard", () => ({ TelegramLinkCard: () => null }));
 vi.mock("@/components/PushNotificationsCard", () => ({ PushNotificationsCard: () => null }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
-  auth: { getUser: async () => ({ data: { user: { id: "student", email: "student@example.test" } } }) },
+  auth: {
+    getUser: async () => {
+      if (api.userError) throw new Error("network failed");
+      return { data: { user: api.user } };
+    },
+  },
   rpc: (name: string) => api.rpc(name),
   from: (table: string) => {
     let updatedCharacter: Partial<CharacterTraits> | undefined;
@@ -34,7 +49,8 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   },
 } }));
 beforeEach(() => {
-  vi.clearAllMocks(); api.pending = false; api.gender = null; api.saveError = false; localStorage.clear();
+  vi.clearAllMocks(); api.pending = false; api.gender = null; api.saveError = false; api.userError = false;
+  api.user = { id: "student", email: "student@example.test" }; localStorage.clear();
   api.character = { variant: 1, pets: ["cat"] };
   api.rpc.mockImplementation(async (name: string) => ({ data: name === "character_unlock_status" ? { user_id: "student", unlocked: ["koki"] } : { lifetime_points: 0 }, error: null }));
 });
@@ -176,4 +192,31 @@ it("allows the student to hide and show their floating character from Account", 
   expect(restored).toHaveAttribute("aria-checked", "false");
   fireEvent.click(restored);
   expect(isStudentCharacterShown("student")).toBe(true);
+});
+
+it("stops loading and shows a sign-in prompt when no student is signed in", async () => {
+  api.user = null;
+  const onSignIn = vi.fn();
+  render(<AccountCenter language="ar" onBack={() => {}} onSignIn={onSignIn} />);
+  expect(await screen.findByText("سجّل دخولك لعرض حسابك وتعديل بياناتك.")).toBeVisible();
+  expect(screen.queryByRole("status", { name: "جارٍ تحميل الملف" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "تسجيل الدخول" }));
+  expect(onSignIn).toHaveBeenCalledOnce();
+});
+
+it("stops loading and still renders profile info when the stats RPC fails", async () => {
+  api.rpc.mockRejectedValueOnce(new Error("rpc timeout"));
+  render(<AccountCenter language="en" onBack={() => {}} />);
+  expect(await screen.findByRole("textbox", { name: "Username" })).toHaveValue("Student");
+  expect(screen.queryByRole("status", { name: "Loading account" })).not.toBeInTheDocument();
+});
+
+it("shows a retry button when loading the session fails and recovers on retry", async () => {
+  api.userError = true;
+  render(<AccountCenter language="en" onBack={() => {}} />);
+  const retry = await screen.findByRole("button", { name: "Try again" });
+  expect(screen.queryByRole("status", { name: "Loading account" })).not.toBeInTheDocument();
+  api.userError = false;
+  fireEvent.click(retry);
+  expect(await screen.findByRole("textbox", { name: "Username" })).toHaveValue("Student");
 });

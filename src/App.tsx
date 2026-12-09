@@ -1268,7 +1268,7 @@ const StudentApp = () => {
       ) : menuChoice === "communityCodeMarket" ? (
         <CommunityCodeMarket key={userId} language={language} userId={userId} canModerate={isAdmin} onBack={backToCommunity} />
       ) : menuChoice === "account" ? (
-        <AccountCenter language={language} onBack={resetMenu} onNav={chooseMenu} onChangeLanguage={resetLanguage} />
+        <AccountCenter language={language} onBack={resetMenu} onNav={chooseMenu} onChangeLanguage={resetLanguage} onSignIn={exitSpecialRoute} />
       ) : menuChoice === "essay" ? (
         <Essay language={language} onBack={resetMenu} />
       ) : menuChoice === "videoNotes" ? (

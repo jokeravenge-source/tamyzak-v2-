@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { getNavVisibilityMode, setNavVisibilityMode, type NavVisibilityMode } from "@/hooks/useNavVisibility";
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { getSignupSource } from "@/lib/analytics";
 import { notifyProfileCharacterChanged, saveProfileAccessoryFit } from "@/lib/profileCharacter";
 import { getWornAccessories } from "@/lib/characterAccessoryFit";
@@ -119,11 +119,13 @@ const AccountCenter = ({
   onBack,
   onNav,
   onChangeLanguage,
+  onSignIn,
 }: {
   language: AppLanguage;
   onBack: () => void;
   onNav?: (c: MainMenuChoice) => void;
   onChangeLanguage?: () => void;
+  onSignIn?: () => void;
 }) => {
   const text = t[language];
   const ux = uxText[language];
@@ -134,8 +136,15 @@ const AccountCenter = ({
   const [navMode, setNavMode] = useState<NavVisibilityMode>(getNavVisibilityMode);
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [saving, setSaving] = useState(false);
   const [userId, setUserId] = useState<string>("");
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
   const characterShown = useStudentCharacterShown(userId);
   const [gender, setGender] = useState<Gender | null>(null);
   const [traits, setTraits] = useState<CharacterTraits | null>(null);
@@ -155,35 +164,61 @@ const AccountCenter = ({
     apply();
   };
 
-  useEffect(() => {
-    (async () => {
+  const loadAccount = useCallback(async () => {
+    setLoading(true);
+    setLoadError(false);
+    try {
       const { data: u } = await supabase.auth.getUser();
-      if (!u.user) return;
+      if (!mountedRef.current) return;
+      if (!u.user) {
+        setUserId("");
+        setEmail("");
+        return;
+      }
       setEmail(u.user.email ?? "");
       setUserId(u.user.id);
-      const { data: p } = await supabase.from("profiles").select("display_name, gender, character").eq("user_id", u.user.id).maybeSingle();
-      setName(p?.display_name ?? "");
-      setSavedName(p?.display_name ?? "");
-      setGender((p?.gender as Gender) ?? null);
-      setTraits(((p as any)?.character as CharacterTraits) ?? null);
-      const { data: publicProfile } = await supabase.rpc("public_student_profile", { _user_id: u.user.id });
-      const stats = publicProfile as { lifetime_points?: number; current_streak?: number } | null;
-      if (typeof stats?.lifetime_points === "number" && Number.isFinite(stats.lifetime_points)) {
-        const streak = stats.current_streak;
-        setProgress({ lifetimePoints: stats.lifetime_points, currentStreak: typeof streak === "number" && Number.isFinite(streak) ? streak : null });
+
+      const [profileRes, statsRes, pendingRes] = await Promise.allSettled([
+        supabase.from("profiles").select("display_name, gender, character").eq("user_id", u.user.id).maybeSingle(),
+        supabase.rpc("public_student_profile", { _user_id: u.user.id }),
+        supabase
+          .from("username_requests")
+          .select("id, requested_name")
+          .eq("user_id", u.user.id)
+          .eq("status", "pending")
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+      ]);
+      if (!mountedRef.current) return;
+
+      if (profileRes.status === "fulfilled") {
+        const p = profileRes.value.data;
+        setName(p?.display_name ?? "");
+        setSavedName(p?.display_name ?? "");
+        setGender((p?.gender as Gender) ?? null);
+        setTraits(((p as any)?.character as CharacterTraits) ?? null);
       }
-      const { data: pend } = await supabase
-        .from("username_requests")
-        .select("id, requested_name")
-        .eq("user_id", u.user.id)
-        .eq("status", "pending")
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (pend) setPendingRequest(pend as any);
-      setLoading(false);
-    })();
+      if (statsRes.status === "fulfilled") {
+        const stats = statsRes.value.data as { lifetime_points?: number; current_streak?: number } | null;
+        if (typeof stats?.lifetime_points === "number" && Number.isFinite(stats.lifetime_points)) {
+          const streak = stats.current_streak;
+          setProgress({ lifetimePoints: stats.lifetime_points, currentStreak: typeof streak === "number" && Number.isFinite(streak) ? streak : null });
+        }
+      }
+      if (pendingRes.status === "fulfilled") {
+        setPendingRequest((pendingRes.value.data as { id: string; requested_name: string } | null) ?? null);
+      }
+    } catch {
+      if (mountedRef.current) setLoadError(true);
+    } finally {
+      if (mountedRef.current) setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    void loadAccount();
+  }, [loadAccount]);
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -386,6 +421,23 @@ const AccountCenter = ({
                 <div role="status" aria-label={language === "ar" ? "جارٍ تحميل الملف" : "Loading account"} className="flex justify-center py-6">
                   <Loader2 aria-hidden="true" className="size-5 animate-spin text-primary" />
                 </div>
+              ) : !userId ? (
+                <div className="space-y-3 rounded-xl border border-border bg-muted/35 p-4 text-center">
+                  <p className="text-sm text-muted-foreground">
+                    {loadError
+                      ? (language === "ar" ? "تعذّر تحميل بيانات الحساب. تأكد من الاتصال وحاول مرة أخرى." : "Could not load your account. Check your connection and try again.")
+                      : (language === "ar" ? "سجّل دخولك لعرض حسابك وتعديل بياناتك." : "Sign in to view and edit your account.")}
+                  </p>
+                  {loadError ? (
+                    <Button type="button" variant="outline" onClick={() => { void loadAccount(); }}>
+                      {language === "ar" ? "إعادة المحاولة" : "Try again"}
+                    </Button>
+                  ) : onSignIn ? (
+                    <Button type="button" onClick={onSignIn}>
+                      {language === "ar" ? "تسجيل الدخول" : "Sign in"}
+                    </Button>
+                  ) : null}
+                </div>
               ) : (
                 <form onSubmit={save} className="grid gap-3.5 sm:grid-cols-2">
                   <div className="min-w-0">
@@ -436,7 +488,7 @@ const AccountCenter = ({
             </button>
           </section>
         )}
-        {!loading && (
+        {!loading && userId && (
           <AccountPanel icon={Sparkles} title={ux.customize} description={ux.customizeDesc}>
             {gender ? (
               <div className="space-y-5">
