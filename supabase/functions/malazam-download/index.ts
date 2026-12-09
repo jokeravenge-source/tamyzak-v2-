@@ -2,6 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { requireUser } from "../_shared/auth.ts";
 import { corsHeaders } from "../_shared/cors.ts";
 import { protect } from "../_shared/guard.ts";
+import { verifyRequiredTelegram } from "../_shared/verify-required-telegram.ts";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
   status,
@@ -23,6 +24,13 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const malzamaId = String((body as { malzamaId?: unknown }).malzamaId ?? "");
     if (!/^[0-9a-f-]{36}$/i.test(malzamaId)) return json({ error: "invalid_malzama" }, 400);
+
+    const membership = await verifyRequiredTelegram(auth.userId);
+    if (!membership.joined) {
+      const missing = membership.ok || membership.error === "not_linked";
+      return json({ error: missing ? "telegram_membership_required" : "telegram_verification_unavailable" }, missing ? 403 : 503);
+    }
+
 
     const admin = createClient(
       Deno.env.get("SUPABASE_URL")!,

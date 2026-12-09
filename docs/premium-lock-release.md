@@ -14,21 +14,17 @@ Apply `supabase/migrations/20261124210000_premium_points_pass.sql` before publis
 the frontend. Verify 999 available points cannot be spent, 1,000 points activate
 Premium, and a second redemption extends a timed membership by another 72 hours.
 
-## Instagram contact and channel-requirement removal
+## Telegram channel requirement
 
-Publish the frontend with Instagram contact buttons and no Telegram channel gates.
-Deploy `malazam-download` and `telegram-channel-check` together with their shared
-dependencies. No new database migration is required for these changes.
+Deploy `telegram-channel-check` and `malazam-download` with their shared code
+before publishing the frontend. The gate uses the existing Telegram links in
+the database. It checks the student's linked account in `@Tamayuzak` and
+`@a6th_DHS` through `@sovforcejoin_bot`, which needs administrator access in
+both channels.
 
-The download function still authenticates users, checks that the requested PDF
-is published, rate-limits requests and creates a short-lived signed URL. It no
-longer reads Telegram verification records or checks channel membership. The
-legacy membership endpoint reports `required: false` to signed-in clients.
-The frontend release removes the site-wide gate, including on direct MCQ Bank links.
-
-Verify a signed-in student can read/download/save a published booklet without a
-linked Telegram account, and that Premium contact buttons open `@s_o_v_e0` on
-Instagram. Server entitlement checks still determine Premium access.
+Verify a signed-in student who is missing either membership sees the gate on
+Home and the direct MCQ Bank link and cannot receive a private booklet URL.
+Check that the same student can retry after joining both channels.
 
 ## Original Premium rollout
 

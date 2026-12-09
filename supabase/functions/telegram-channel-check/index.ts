@@ -1,6 +1,7 @@
 import { protect } from "../_shared/guard.ts";
 import { requireUser } from "../_shared/auth.ts";
 import { corsHeaders } from "../_shared/cors.ts";
+import { verifyRequiredTelegram } from "../_shared/verify-required-telegram.ts";
 const json = (body:unknown,status=200) => new Response(JSON.stringify(body),{status,headers:{...corsHeaders,"Content-Type":"application/json","Cache-Control":"no-store"}});
 Deno.serve(async req => {
   if(req.method==="OPTIONS") return new Response("ok",{headers:corsHeaders});
@@ -10,9 +11,7 @@ Deno.serve(async req => {
   try {
     const auth=await requireUser(req);
     if(!auth.ok) return json({ok:false,joined:false,error:"unauthenticated"},401);
-    const body = await req.json().catch(() => null);
-    const scope = typeof body?.scope === "string" ? body.scope : "default";
-    // Older clients use this response to tell whether any channel memberships are required.
-    return json({ ok: true, joined: true, required: false, scope, channels: [], missingChannels: [] });
+    // Mandatory verification always checks the same two channels for the linked account.
+    return json(await verifyRequiredTelegram(auth.userId));
   } catch {return json({ok:false,joined:false,error:"verification_unavailable"},503);}
 });
