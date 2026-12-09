@@ -1,6 +1,15 @@
-import { safeLocalStorage, safeSessionStorage } from "@/lib/safeStorage";
+import { safeLocalStorage } from "@/lib/safeStorage";
 import { useEffect, useState } from "react";
 import { Check, Palette, Moon, Sun } from "lucide-react";
+import CustomThemeEditor from "@/components/CustomThemeEditor";
+import {
+  createCustomSiteTheme,
+  CUSTOM_SITE_THEME_STORAGE_KEY,
+  DEFAULT_CUSTOM_SITE_THEME,
+  readCustomSiteTheme,
+  siteThemeTokens as base,
+  type SiteThemePalette,
+} from "@/lib/customSiteTheme";
 import {
   Popover,
   PopoverContent,
@@ -19,7 +28,8 @@ export type ThemeId =
   | "ocean-deep"
   | "noir-gold"
   | "nord"
-  | "obsidian";
+  | "obsidian"
+  | "custom";
 
 type ThemeDef = {
   id: ThemeId;
@@ -29,60 +39,6 @@ type ThemeDef = {
   mode: "light" | "dark";
   vars: Record<string, string>;
 };
-
-// Each theme defines the full set of HSL tokens and gradient strings.
-const base = (
-  background: string,
-  foreground: string,
-  card: string,
-  cardFg: string,
-  cardFrontFg: string,
-  cardBackFg: string,
-  primary: string,
-  primaryFg: string,
-  primaryGlow: string,
-  secondary: string,
-  secondaryFg: string,
-  muted: string,
-  mutedFg: string,
-  border: string,
-  ring: string,
-  gradBg: string,
-  gradCardFront: string,
-  gradCardBack: string,
-  shadowCard: string,
-  shadowGlow: string,
-): Record<string, string> => ({
-  "--background": background,
-  "--foreground": foreground,
-  "--card": card,
-  "--card-foreground": cardFg,
-  "--card-front-fg": cardFrontFg,
-  "--card-back-fg": cardBackFg,
-  "--popover": card,
-  "--popover-foreground": cardFg,
-  "--primary": primary,
-  "--primary-foreground": primaryFg,
-  "--primary-glow": primaryGlow,
-  "--secondary": secondary,
-  "--secondary-foreground": secondaryFg,
-  "--muted": muted,
-  "--muted-foreground": mutedFg,
-  "--accent": primary,
-  "--accent-foreground": primaryFg,
-  "--destructive": "0 72% 51%",
-  "--destructive-foreground": "0 0% 100%",
-  "--border": border,
-  "--input": border,
-  "--ring": ring,
-  "--radius": "0.625rem",
-  "--gradient-bg": gradBg,
-  "--gradient-card-front": gradCardFront,
-  "--gradient-card-back": gradCardBack,
-  "--gradient-primary": `linear-gradient(135deg, hsl(${primary}), hsl(${primaryGlow}))`,
-  "--shadow-card": shadowCard,
-  "--shadow-glow": shadowGlow,
-});
 
 export const THEMES: ThemeDef[] = [
   {
@@ -239,6 +195,11 @@ export const THEMES: ThemeDef[] = [
 ];
 
 const STYLE_TAG_ID = "app-theme-vars";
+const popoverClassName = "max-h-[min(75vh,var(--radix-popover-content-available-height))] w-[min(24rem,calc(100vw_-_1rem))] overflow-y-auto border-border bg-popover p-3 text-popover-foreground";
+
+function customTheme(palette: SiteThemePalette): ThemeDef {
+  return { id: "custom", name: "My custom theme", arName: "ثيمي الخاص", ...createCustomSiteTheme(palette) };
+}
 
 function ensureStyleTag(): HTMLStyleElement {
   let tag = document.getElementById(STYLE_TAG_ID) as HTMLStyleElement | null;
@@ -250,8 +211,10 @@ function ensureStyleTag(): HTMLStyleElement {
   return tag;
 }
 
-export function applyTheme(id: ThemeId) {
-  const def = THEMES.find((t) => t.id === id);
+export function applyTheme(id: ThemeId, palette?: SiteThemePalette) {
+  const colors = id === "custom" ? palette ?? readCustomSiteTheme() : null;
+  const def = colors ? customTheme(colors) : THEMES.find((t) => t.id === id)
+    ?? (id === "custom" ? THEMES[0] : undefined);
   if (!def) return;
   const tag = ensureStyleTag();
   const vars = { ...def.vars };
@@ -274,7 +237,7 @@ export function applyTheme(id: ThemeId) {
   const schemeMeta = document.getElementById("app-color-scheme") as HTMLMetaElement | null;
   if (schemeMeta) schemeMeta.content = colorScheme;
   const themeMeta = document.querySelector('meta[name="theme-color"]') as HTMLMetaElement | null;
-  if (themeMeta) themeMeta.content = def.mode === "dark" ? "#0b1020" : "#f8fafc";
+  if (themeMeta) themeMeta.content = colors?.background ?? (def.mode === "dark" ? "#0b1020" : "#f8fafc");
   // Also keep the tailwind `dark:` variant working by toggling .dark on both html and body.
   for (const el of [document.documentElement, document.body]) {
     if (!el) continue;
@@ -285,35 +248,44 @@ export function applyTheme(id: ThemeId) {
 
 export function getInitialTheme(): ThemeId {
   if (typeof window === "undefined") return "notion-light";
+  const stored = safeLocalStorage.getItem(THEME_STORAGE_KEY);
+  if (stored === "custom" && readCustomSiteTheme()) return "custom";
   // One-time switch: everyone moves to the light theme; they can still pick another afterwards.
   const MIGRATION_KEY = "app_theme_light_default_v1";
   if (!safeLocalStorage.getItem(MIGRATION_KEY)) {
     safeLocalStorage.setItem(MIGRATION_KEY, "1");
-    const prev = safeLocalStorage.getItem(THEME_STORAGE_KEY) as ThemeId | null;
-    const prevDef = THEMES.find((t) => t.id === prev);
+    const prevDef = THEMES.find((t) => t.id === stored);
     if (!prevDef || prevDef.mode === "dark") {
       safeLocalStorage.setItem(THEME_STORAGE_KEY, "notion-light");
       return "notion-light";
     }
   }
-  const stored = safeLocalStorage.getItem(THEME_STORAGE_KEY) as ThemeId | null;
-  if (stored && THEMES.some((t) => t.id === stored)) return stored;
-  return "notion-light";
+  return THEMES.find((t) => t.id === stored)?.id ?? "notion-light";
 }
 
 export const ThemePicker = ({ language = "en", variant = "floating" }: { language?: "en" | "ar"; variant?: "floating" | "inline" }) => {
   const [theme, setTheme] = useState<ThemeId>(() => getInitialTheme());
+  const [palette, setPalette] = useState(() => readCustomSiteTheme() ?? DEFAULT_CUSTOM_SITE_THEME);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const dir = language === "ar" ? "rtl" : "ltr";
 
   useEffect(() => {
-    applyTheme(theme);
+    applyTheme(theme, palette);
     safeLocalStorage.setItem(THEME_STORAGE_KEY, theme);
-  }, [theme]);
+  }, [theme, palette]);
 
-  const current = THEMES.find((t) => t.id === theme)!;
+  const current = theme === "custom" ? customTheme(palette) : THEMES.find((t) => t.id === theme) ?? THEMES[0];
   const isDark = current.mode === "dark";
 
   const toggleLightDark = () => {
     setTheme(isDark ? "notion-light" : "obsidian");
+  };
+
+  const savePalette = (colors: SiteThemePalette) => {
+    safeLocalStorage.setItem(CUSTOM_SITE_THEME_STORAGE_KEY, JSON.stringify(colors));
+    setPalette(colors);
+    setTheme("custom");
+    setPickerOpen(false);
   };
 
   const lightThemes = THEMES.filter((t) => t.mode === "light");
@@ -324,8 +296,10 @@ export const ThemePicker = ({ language = "en", variant = "floating" }: { languag
     return (
       <button
         key={t.id}
+        type="button"
+        aria-pressed={active}
         onClick={() => setTheme(t.id)}
-        className={`group relative flex flex-col gap-2 p-2.5 rounded-xl border text-left transition-all ${
+        className={`group relative flex flex-col gap-2 p-2.5 rounded-xl border text-start transition-colors ${
           active
             ? "border-primary bg-primary/5 shadow-[0_0_0_1px_hsl(var(--primary))]"
             : "border-border bg-card hover:border-primary/40 hover:bg-secondary/50"
@@ -350,6 +324,7 @@ export const ThemePicker = ({ language = "en", variant = "floating" }: { languag
 
   const themeGrid = (
     <div className="space-y-3">
+      <CustomThemeEditor language={language} saved={palette} active={theme === "custom"} onApply={savePalette} />
       <div>
         <p className="px-1 mb-2 text-[10px] uppercase tracking-wider text-muted-foreground font-semibold inline-flex items-center gap-1.5">
           <Sun className="w-3 h-3" /> {language === "ar" ? "فاتح" : "Light"}
@@ -367,7 +342,7 @@ export const ThemePicker = ({ language = "en", variant = "floating" }: { languag
 
   if (variant === "inline") {
     return (
-      <div className="flex items-center gap-2" dir={language === "ar" ? "rtl" : "ltr"}>
+      <div className="flex items-center gap-2" dir={dir}>
         <button
           onClick={toggleLightDark}
           aria-label={isDark ? "Switch to light" : "Switch to dark"}
@@ -375,7 +350,7 @@ export const ThemePicker = ({ language = "en", variant = "floating" }: { languag
         >
           {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
         </button>
-        <Popover>
+        <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
           <PopoverTrigger asChild>
             <button
               aria-label={language === "ar" ? "اختر الثيم" : "Choose theme"}
@@ -399,7 +374,8 @@ export const ThemePicker = ({ language = "en", variant = "floating" }: { languag
           </PopoverTrigger>
           <PopoverContent
             align="end"
-            className="w-80 p-3 bg-popover text-popover-foreground border-border max-h-[70vh] overflow-y-auto"
+            dir={dir}
+            className={popoverClassName}
           >
             <div className="px-2 py-1.5 text-xs uppercase tracking-wider text-muted-foreground">
               {language === "ar" ? "اختر الثيم" : "Choose theme"}
@@ -421,7 +397,7 @@ export const ThemePicker = ({ language = "en", variant = "floating" }: { languag
         {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
       </button>
 
-      <Popover>
+      <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
         <PopoverTrigger asChild>
           <button
             aria-label="Change theme"
@@ -434,7 +410,8 @@ export const ThemePicker = ({ language = "en", variant = "floating" }: { languag
         <PopoverContent
           align="end"
           side="top"
-          className="w-80 p-3 bg-popover text-popover-foreground border-border max-h-[70vh] overflow-y-auto"
+          dir={dir}
+          className={popoverClassName}
         >
           <div className="px-2 py-1.5 text-xs uppercase tracking-wider text-muted-foreground">
             {language === "ar" ? "اختر الثيم" : "Choose theme"}

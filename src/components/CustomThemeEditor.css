@@ -1,0 +1,44 @@
+.site-theme-range {
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.site-theme-range::-webkit-slider-runnable-track {
+  height: 12px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 999px;
+  background: var(--site-theme-range-track);
+}
+
+.site-theme-range::-moz-range-track {
+  height: 10px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 999px;
+  background: var(--site-theme-range-track);
+}
+
+.site-theme-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  margin-top: -6px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: hsl(var(--primary));
+  box-shadow: 0 0 0 1px #0008;
+}
+
+.site-theme-range::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: hsl(var(--primary));
+  box-shadow: 0 0 0 1px #0008;
+}
