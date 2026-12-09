@@ -21,7 +21,7 @@
 - Use safeStorage for startup preferences and lazy-loader bookkeeping; blocked browser storage must fall back to same-tab memory instead of unmounting the app.
 - Return personalized practice through study history rather than a forward menu choice, so Back cannot reopen a completed practice detour.
 - Keep curated lecture notes marked separately from database note sources; only database-backed notes may request source-ID language repair.
-- Free Mutamayiz requests compact only the tool catalog while preserving core instructions and authoritative credit reservation, so a first message fits without increasing the daily allowance.
+- Free Mutamayiz requests compact only the tool catalog, claim each incoming message atomically on the server before processing, and retain credit accounting without a second credit-based gate; continuations must not consume additional messages.
 - Home due-card actions open the existing saved-card review queue before weak-topic recommendations, so scheduled review cannot be replaced by a chapter deck.
 
 ## Mandatory Tamayzak design system

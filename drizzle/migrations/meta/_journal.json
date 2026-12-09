@@ -911,6 +911,13 @@
       "when": 1796830778013,
       "tag": "0129_apply_pending_friend_challenge_invites",
       "breakpoints": true
+    },
+    {
+      "idx": 130,
+      "version": "7",
+      "when": 1796833697216,
+      "tag": "0130_mutamayiz_five_daily_messages",
+      "breakpoints": true
     }
   ]
 }

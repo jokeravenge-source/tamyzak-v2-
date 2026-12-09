@@ -28,12 +28,23 @@ afterAll(()=>vi.unstubAllGlobals());
 const request=(body:unknown)=>backend.handler!(new Request('https://example.test/functions/v1/excellence-companion',{method:'POST',headers:{Authorization:'Bearer fixture-token','Content-Type':'application/json'},body:JSON.stringify(body)}));
 const conversation=()=>JSON.parse(backend.fetch.mock.calls[0][1].body).messages;
 describe('unified assistant edge request',()=>{
- it.each([["en", "0.8 credits"], ["ar", "0.8 كريدت"]])("reports the free allowance when a reservation is denied (%s)", async (language, label) => {
-  backend.rpc.mockImplementation(async (name: string) => ({ data: name === "can_use_premium_tools" ? false : null, error: null }));
+ it.each(["en", "ar"])("blocks a sixth free message before calling the model (%s)", async (language) => {
+  let count = 0;
+  backend.rpc.mockImplementation(async (name: string) => ({ data: name === "can_use_premium_tools" ? false : name === "claim_mutamayiz_message" ? ++count <= 5 : "reservation-id", error: null }));
+  backend.fetch.mockImplementation(async () => Response.json({ choices: [{ message: { content: "answer" }, finish_reason: "stop" }] }));
+  for (let index = 0; index < 5; index++) {
+    const response = await request({ language, messages: [{ role: "user", content: "هلا" }] });
+    expect(await response.json()).toMatchObject({ reply: "answer" });
+  }
   const result = await request({ language, messages: [{ role: "user", content: "هلا" }] });
-  expect(await result.json()).toMatchObject({ error: "free_credit_limit", reply: expect.stringContaining(label) });
-  expect(backend.rpc).toHaveBeenCalledWith("reserve_mutamayiz_credits", expect.objectContaining({ p_user: "student" }));
-  expect(backend.fetch).not.toHaveBeenCalled();
+  expect(await result.json()).toMatchObject({ error: "free_credit_limit" });
+  expect(backend.rpc).toHaveBeenCalledWith("claim_mutamayiz_message", { p_user: "student" });
+  expect(backend.fetch).toHaveBeenCalledTimes(5);
+ });
+ it("keeps Premium outside the free message counter", async () => {
+  await request({ messages: [{ role: "user", content: "هلا" }] });
+  expect(backend.rpc).not.toHaveBeenCalledWith("claim_mutamayiz_message", expect.anything());
+  expect(backend.fetch).toHaveBeenCalledOnce();
  });
 
  it.each(['unified','schedule','problem','psych','science','guide'])('routes %s requests through the same identity and capabilities',async mode=>{

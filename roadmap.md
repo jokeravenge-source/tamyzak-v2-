@@ -5,6 +5,7 @@
 - Real-video notes verification awaits a Premium-enabled test account; the available signed-in account is blocked by the Premium screen.
 
 ## Done
+- Set and deployed Mutamayiz's free five-message daily limit; 34 tests passed, database checks confirmed five allowed/sixth blocked and daily reset, and the signed-in chat displayed the live limit message.
 - Fixed MCQ bank rewards after earlier wrong attempts; signed-in wrong → correct → repeat returned 0 → 5 → 0, confirmed one saved award, and all 17 relevant tests passed. Existing answers and points preserved; no historical backfill.
 - Applied study-room cheering and owner-approved microphone migrations; verified tables, RPCs and authenticated-only microphone execution in the live database. Multi-user audio delivery has not been tested.
 - Diagnosed challenge publishing, restored channel support alongside groups, and added pre-publication permission checks; after the owner restored bot rights, signed-in readback confirmed a sent Telegram invitation and a started battle. All 23 regression tests passed; no records deleted.

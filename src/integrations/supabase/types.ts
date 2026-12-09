@@ -2482,17 +2482,23 @@ export type Database = {
       }
       mutamayiz_free_credit_usage: {
         Row: {
+          message_count: number
+          message_day: string | null
           used_micros: number
           user_id: string
           window_started_at: string | null
         }
         ComputedFields: never
         Insert: {
+          message_count?: number
+          message_day?: string | null
           used_micros?: number
           user_id: string
           window_started_at?: string | null
         }
         Update: {
+          message_count?: number
+          message_day?: string | null
           used_micros?: number
           user_id?: string
           window_started_at?: string | null
@@ -5862,6 +5868,7 @@ export type Database = {
           user_id: string
         }[]
       }
+      claim_mutamayiz_message: { Args: { p_user: string }; Returns: boolean }
       claim_scheduled_study_reminders: {
         Args: { _batch_id: string; _limit?: number }
         Returns: {

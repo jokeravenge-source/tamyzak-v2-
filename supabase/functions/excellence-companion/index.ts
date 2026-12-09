@@ -7,7 +7,7 @@ import { requireUser } from "../_shared/auth.ts";
 import { handleWhiteboard } from "../_shared/whiteboardTutor.ts";
 import { parseBoardJSON } from "../_shared/whiteboard.ts";
 import { generateChatCompletion, GatewayError } from "npm:@lovable.dev/ai-gateway@0.1.11";
-import { mutamayizBudget, MutamayizQuotaError, MUTAMAYIZ_FREE_DAILY_CREDITS, type MutamayizBudget } from "../_shared/mutamayizBudget.ts";
+import { mutamayizBudget, MutamayizQuotaError, MUTAMAYIZ_FREE_DAILY_MESSAGES, type MutamayizBudget } from "../_shared/mutamayizBudget.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -188,11 +188,17 @@ Deno.serve(async (req) => {
       if (isBoard) return json200({ error: "auth_required", whiteboard_version: "live-drawing-v1" });
       return json200({ error: "Sign in to use this feature.", reply: ar ? "يرجى تسجيل الدخول." : "Please sign in." });
     }
-    const budget = await mutamayizBudget(auth.userId, req.headers.get("Authorization") ?? "");
     const quotaReply = ar
-      ? `وصلت للحد اليومي المجاني من متميّز (${MUTAMAYIZ_FREE_DAILY_CREDITS} كريدت)، أو الرصيد المتبقي ما يكفي لهذا الطلب. ارجع جرّب بعد مرور يوم كامل (24 ساعة) من بداية استخدام رصيدك، أو اشترك بالبريميوم حتى تواصل.`
-      : `You have reached your free daily Mutamayiz limit (${MUTAMAYIZ_FREE_DAILY_CREDITS} credits), or your remaining allowance is insufficient for this request. Try again 24 hours after you started using your allowance, or upgrade to Premium to continue.`;
+      ? `وصلت للحد اليومي المجاني من متميّز (${MUTAMAYIZ_FREE_DAILY_MESSAGES} رسائل). يتجدد الحد عند منتصف الليل بتوقيت بغداد، أو اشترك بالبريميوم حتى تواصل.`
+      : `You have reached your free daily Mutamayiz limit (${MUTAMAYIZ_FREE_DAILY_MESSAGES} messages). Your limit resets at midnight Baghdad time, or upgrade to Premium to continue.`;
     const quotaResult = { error: "free_credit_limit", reply: quotaReply, upgrade: true };
+    let budget: MutamayizBudget;
+    try {
+      budget = await mutamayizBudget(auth.userId, req.headers.get("Authorization") ?? "");
+    } catch (error) {
+      if (error instanceof MutamayizQuotaError) return json200(quotaResult);
+      throw error;
+    }
     if (isBoard) {
       let blocked = false;
       const result = await handleWhiteboard(mode, body, req.headers.get("Authorization") ?? "", async (system, data, part) => {
