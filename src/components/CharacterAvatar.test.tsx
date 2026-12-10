@@ -2,6 +2,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import { CharacterAvatar, FEMALE_VARIANTS, MALE_VARIANTS } from "./CharacterAvatar";
 import koki from "@/assets/character-koki.png";
+import samar from "@/assets/character-samar.webp";
 
 afterEach(cleanup);
 
@@ -15,6 +16,19 @@ it("renders the saved Koki image across shared avatar consumers, outside the fre
 it("preserves existing female variants", () => {
   render(<CharacterAvatar gender="female" traits={{ variant: 15 }} />);
   expect(screen.getByRole("img")).toHaveAttribute("src", FEMALE_VARIANTS[14]);
+});
+
+it("uses the updated Samar artwork and aligns accessories to the saved variant", () => {
+  const traits = {
+    variant: 17,
+    accessory: "glasses",
+    accessoryFits: { "male:17": { glasses: { x: 2, y: -1, scale: 100, rotation: 0 } } },
+  } as const;
+  const { container } = render(<CharacterAvatar gender="male" traits={traits} reading />);
+  expect(screen.getByRole("img", { name: "Samar character avatar" })).toHaveAttribute("src", samar);
+  expect(MALE_VARIANTS).not.toContain(samar);
+  expect(container.querySelector('[data-avatar-accessory="glasses"]')).toHaveStyle({ left: "55%", top: "28%", width: "24%" });
+  expect(container.querySelector(".character-avatar__book")).toBeInTheDocument();
 });
 
 it("fits rectangular art, compact faces, and Koki independently at all display sizes", () => {

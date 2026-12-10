@@ -1,8 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Check, KeyRound, Loader2, LockKeyhole } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import asset from "@/assets/character-samar.webp.asset.json";
-const samar = asset.url;
+import samar from "@/assets/character-samar.webp";
 import type { AppLanguage } from "@/components/LanguageGate";
 
 export const SAMAR_VARIANT = 17 as const;
@@ -101,7 +100,9 @@ export default function SamarCharacterCard({ userId, language, selected, onSelec
   return (
     <section aria-label={tr("شخصية سمر", "Samar character")} className="mt-4 rounded-2xl border border-primary/25 bg-primary/5 p-4">
       <div className="flex items-center gap-3">
-        <img src={samar} alt={tr("شخصية سمر", "Samar character")} className="h-28 w-24 shrink-0 object-contain" draggable={false} />
+        <div className="size-28 shrink-0 rounded-2xl bg-gradient-to-b from-card to-primary/10 ring-1 ring-inset ring-border sm:size-32">
+          <img src={samar} alt={tr("شخصية سمر", "Samar character")} className="character-avatar__samar size-full object-contain" decoding="async" draggable={false} />
+        </div>
         <div className="min-w-0 space-y-2">
           <h3 className="font-bold">{tr("سمر", "Samar")}</h3>
           <p className="flex items-center gap-1.5 text-xs font-semibold text-primary">

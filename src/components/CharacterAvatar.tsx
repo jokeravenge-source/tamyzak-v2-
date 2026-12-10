@@ -26,7 +26,7 @@ import girl13 from "@/assets/character-girl-13.png";
 import girl14 from "@/assets/character-girl-14.png";
 import girl15 from "@/assets/character-girl-15.webp.asset.json";
 import koki from "@/assets/character-koki.png";
-import samar from "@/assets/character-samar.webp.asset.json";
+import samar from "@/assets/character-samar.webp";
 import strawHat from "@/assets/straw-hat.png.asset.json";
 import redCap from "@/assets/red-cap-front.png.asset.json";
 import pixelSunglasses from "@/assets/pixel-sunglasses.png.asset.json";
@@ -126,8 +126,9 @@ function CharacterAvatarComponent({
   const appearance = traits ?? {};
   const variant = getCharacterVariant(g, appearance.variant);
   const fallbackSrc = variants[0];
+  const isSamar = g === "male" && variant === 17;
   // Koki is a separate, code-unlocked choice; never add her to the free catalog.
-  const src = g === "female" && variant === 16 ? koki : g === "male" && variant === 17 ? samar.url : variants[variant - 1] ?? fallbackSrc;
+  const src = g === "female" && variant === 16 ? koki : isSamar ? samar : variants[variant - 1] ?? fallbackSrc;
   const skin = traits?.skin ?? SKIN_COLORS[0];
   const tinted = useSkinTinted(src, skin, size);
   return (
@@ -145,7 +146,8 @@ function CharacterAvatarComponent({
     >
       <img
         src={tinted ?? src}
-        alt={g === "female" ? "Female student character avatar" : "Male student character avatar"}
+        alt={isSamar ? "Samar character avatar" : g === "female" ? "Female student character avatar" : "Male student character avatar"}
+        className={isSamar ? "character-avatar__samar" : undefined}
         width={size}
         height={size}
         style={{
