@@ -2830,8 +2830,10 @@ export type Database = {
           deadline_at: string
           id: string
           participant_name: string
+          question_set: number
           questions: NonNullable<Json>
           score: number
+          seconds_per_question: number | null
           started_at: string
           telegram_username: string
           user_id: string
@@ -2844,8 +2846,10 @@ export type Database = {
           deadline_at: string
           id?: string
           participant_name: string
+          question_set?: number
           questions: NonNullable<Json>
           score?: number
+          seconds_per_question?: number | null
           started_at: string
           telegram_username: string
           user_id: string
@@ -2857,8 +2861,10 @@ export type Database = {
           deadline_at?: string
           id?: string
           participant_name?: string
+          question_set?: number
           questions?: NonNullable<Json>
           score?: number
+          seconds_per_question?: number | null
           started_at?: string
           telegram_username?: string
           user_id?: string
@@ -5741,6 +5747,26 @@ export type Database = {
           current_time_at_server: string
         }
         Returns: Json
+      }
+      _noura_contest_current_question: {
+        Args: {
+          attempt: Omit<
+            Database["public"]["Tables"]["noura_contest_attempts"]["Row"],
+            Database["public"]["Tables"]["noura_contest_attempts"]["ComputedFields"]
+          >
+          server_time: string
+        }
+        Returns: {
+          question_deadline_at: string
+          question_index: number
+        }[]
+      }
+      _noura_contest_round: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          closes_at: string
+          question_set: number
+        }[]
       }
       _royale_bank: {
         Args: { _chapter: number; _language: string; _subject: string }
