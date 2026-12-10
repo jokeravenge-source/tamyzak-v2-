@@ -204,6 +204,15 @@
   --home-gradient-end: #3D4D9A;
 }
 
+[data-home-tone="noura-contest"] {
+  --home-card-light: #A2F4CC;
+  --home-card-swatch: #166B53;
+  --home-card-base: #164D57;
+  --home-card-shadow: #164D5766;
+  --home-gradient-start: #14745B;
+  --home-gradient-end: #164D57;
+}
+
 [data-home-tone="french-offer"] {
   --home-card-light: #B5CAFF;
   --home-card-swatch: #404992;

@@ -21,6 +21,7 @@ import AdminMalazamTab from "@/components/AdminMalazamTab";
 import AdminBattleChannelTab from "@/components/AdminBattleChannelTab";
 import AdminCouponsTab from "@/components/AdminCouponsTab";
 import AdminPaidPremiumActivation from "@/components/AdminPaidPremiumActivation";
+import AdminNouraContestTab from "@/components/AdminNouraContestTab";
 import { Button } from "@/components/ui/button";
 import NadawiAdminTestButton from "@/components/NadawiAdminTestButton";
 import WhoIsBest from "./WhoIsBest";
@@ -28,6 +29,8 @@ import RegenerateDailyGamesButton from "@/components/RegenerateDailyGamesButton"
 import DailyGamesListButton from "@/components/DailyGamesListButton";
 import { flashcardsCh8 } from "@/data/flashcardsCh8";
 import { flashcardsCh8Ar } from "@/data/flashcardsCh8Ar";
+import type { AppLanguage } from "@/components/LanguageGate";
+import { NOURA_CONTEST_TITLE } from "@/lib/nouraContestApi";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
@@ -44,13 +47,14 @@ type Row = {
   created_at: string;
 };
 
-const AdminDashboard = ({ onLogout }: { onLogout: () => void }) => {
-  type Tab = "literatureCourse" | "pending" | "approved" | "flashcards" | "frenchFlashcards" | "malazam" | "notifications" | "news" | "users" | "usernames" | "aifiles" | "notes" | "bank" | "analytics" | "credits" | "points" | "announcements" | "mistakes" | "teachers" | "whoIsBest" | "coupons" | "battleChannel";
+const AdminDashboard = ({ onLogout, language = "ar" }: { onLogout: () => void; language?: AppLanguage }) => {
+  type Tab = "literatureCourse" | "pending" | "approved" | "flashcards" | "frenchFlashcards" | "malazam" | "notifications" | "news" | "users" | "usernames" | "aifiles" | "notes" | "bank" | "analytics" | "credits" | "points" | "announcements" | "mistakes" | "teachers" | "whoIsBest" | "coupons" | "battleChannel" | "nouraContest";
   const [tab, setTab] = useState<Tab>(() => {
     if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("section") === "french-flashcards") {
       return "frenchFlashcards";
     }
     if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("section") === "literature-course") return "literatureCourse";
+    if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("section") === "noura-contest") return "nouraContest";
     return "pending";
   });
   const sectionLabels: Record<Tab, string> = {
@@ -60,13 +64,15 @@ const AdminDashboard = ({ onLogout }: { onLogout: () => void }) => {
     aifiles: "AI Files", notes: "Notes & Enrichments", bank: "Question Bank", analytics: "Analytics",
     credits: "Credits", points: "Points", announcements: "Announcements", mistakes: "Common Mistakes",
     teachers: "Our Teachers", whoIsBest: "Who Is Best", coupons: "Premium Coupons / أكواد Premium",
+    nouraContest: NOURA_CONTEST_TITLE[language],
   };
   // Owner gate: only this email sees every tab. Other admins are moderators
   // and only see acceptance/review-related tabs (summaries pending, flashcards
   // approvals, username requests, AI files uploads).
   const OWNER_EMAIL = "majs11@gmail.com";
   const FLASHCARD_ADMIN_EMAILS = new Set(["dania28hanna@gmail.com"]);
-  const [isOwner, setIsOwner] = useState(false);
+  const [ownerId, setOwnerId] = useState<string | null>(null);
+  const isOwner = ownerId !== null;
   const [isFlashcardOnlyAdmin, setIsFlashcardOnlyAdmin] = useState(false);
   const [accessReady, setAccessReady] = useState(false);
   useEffect(() => {
@@ -74,7 +80,7 @@ const AdminDashboard = ({ onLogout }: { onLogout: () => void }) => {
       const { data } = await supabase.auth.getUser();
       const email = (data.user?.email ?? "").trim().toLowerCase();
       const flashcardOnly = FLASHCARD_ADMIN_EMAILS.has(email);
-      setIsOwner(email === OWNER_EMAIL);
+      setOwnerId(email === OWNER_EMAIL ? data.user?.id ?? null : null);
       setIsFlashcardOnlyAdmin(flashcardOnly);
       if (flashcardOnly) setTab("flashcards");
       setAccessReady(true);
@@ -91,7 +97,8 @@ const AdminDashboard = ({ onLogout }: { onLogout: () => void }) => {
     const url = new URL(window.location.href);
     if (tab === "literatureCourse") url.searchParams.set("section", "literature-course");
     else if (tab === "frenchFlashcards") url.searchParams.set("section", "french-flashcards");
-    else if (["french-flashcards", "literature-course"].includes(url.searchParams.get("section") ?? "")) url.searchParams.delete("section");
+    else if (tab === "nouraContest") url.searchParams.set("section", "noura-contest");
+    else if (["french-flashcards", "literature-course", "noura-contest"].includes(url.searchParams.get("section") ?? "")) url.searchParams.delete("section");
     window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
   }, [accessReady, tab]);
   const [rows, setRows] = useState<Row[]>([]);
@@ -851,6 +858,11 @@ const AdminDashboard = ({ onLogout }: { onLogout: () => void }) => {
               <UsersIcon className="w-4 h-4 inline mr-1.5" />Users
             </button>
           )}
+          {isOwner && (
+            <button type="button" onClick={() => setTab("nouraContest")} className={`whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium ${tab === "nouraContest" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
+              <Trophy aria-hidden="true" className="me-1.5 inline size-4" />{sectionLabels.nouraContest}
+            </button>
+          )}
           {canSee("usernames") && (
             <button onClick={() => setTab("usernames")} className={`px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors whitespace-nowrap ${tab === "usernames" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
               <UserCog className="w-4 h-4 inline mr-1.5" />Username Requests
@@ -908,7 +920,7 @@ const AdminDashboard = ({ onLogout }: { onLogout: () => void }) => {
           )}
         </div>
 
-        {tab === "battleChannel" ? (<AdminBattleChannelTab />) : tab === "coupons" ? (
+        {tab === "nouraContest" && ownerId ? (<AdminNouraContestTab language={language} ownerId={ownerId} />) : tab === "battleChannel" ? (<AdminBattleChannelTab />) : tab === "coupons" ? (
           <AdminCouponsTab />
         ) : tab === "whoIsBest" ? (
           <WhoIsBest language="en" isAdmin onBack={() => setTab("pending")} />

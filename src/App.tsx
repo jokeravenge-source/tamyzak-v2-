@@ -40,6 +40,7 @@ const Friends = lazy(() => import("./pages/Friends"));
 const CommunityChat = lazy(() => import("./pages/CommunityChat"));
 const CommunityCodeMarket = lazy(() => import("./pages/CommunityCodeMarket"));
 const ExcellenceLeague = lazy(() => import("./pages/ExcellenceLeague"));
+const NouraContest = lazy(() => import("./pages/NouraContest"));
 const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
 const AdminMalazamPortal = lazy(() => import("./pages/AdminMalazamPortal"));
 const AdminCouponsTab = lazy(() => import("./components/AdminCouponsTab"));
@@ -1168,7 +1169,7 @@ const StudentApp = () => {
       {authed && language && authRole === "student" && userId && (
         <Suspense fallback={null}>
           <StudentCharacter key={userId} userId={userId} language={language}
-            visible={!mutamayizOpen && !["studyRace", "galaxy", "mutamayiz", "companion", "psych", "subjectTutor", "paperReview"].includes(menuChoice ?? "")}
+            visible={!mutamayizOpen && !["studyRace", "galaxy", "mutamayiz", "companion", "psych", "subjectTutor", "paperReview", "nouraContest"].includes(menuChoice ?? "")}
             onNeedHelp={() => setMutamayizOpen(true)}
             onAction={action => {
               switch (action) {
@@ -1209,7 +1210,7 @@ const StudentApp = () => {
             previewDay={adminPreviewDay}
           />
         ) : (
-          <AdminDashboard onLogout={adminLogout} />
+          <AdminDashboard onLogout={adminLogout} language={language ?? "ar"} />
         )
       ) : authRole === "guest" && authed ? (
         menuChoice === "whoIsBest" ? (
@@ -1267,6 +1268,8 @@ const StudentApp = () => {
         <CommunityChat key={userId} language={language} userId={userId} canModerate={isAdmin} onBack={backToCommunity} />
       ) : menuChoice === "excellenceLeague" ? (
         <ExcellenceLeague key={userId} language={language} userId={userId} onBack={resetMenu} onStudy={() => chooseMenu("sessions")} />
+      ) : menuChoice === "nouraContest" ? (
+        <NouraContest key={userId} language={language} userId={userId} onBack={resetMenu} />
       ) : menuChoice === "communityCodeMarket" ? (
         <CommunityCodeMarket key={userId} language={language} userId={userId} canModerate={isAdmin} onBack={backToCommunity} />
       ) : menuChoice === "account" ? (
