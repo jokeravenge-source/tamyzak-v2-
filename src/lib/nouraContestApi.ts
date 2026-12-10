@@ -19,15 +19,16 @@ export const isValidNouraTelegramUsername = (value: string) => /^[A-Za-z0-9_]{4,
 const curriculum = z.enum(["ar", "en"]);
 const timestamp = z.string().refine(value => Number.isFinite(Date.parse(value)));
 const count = z.coerce.number().int().nonnegative();
+const questionTimeLimit = z.number().int().positive().nullish();
 const base = z.object({ server_now: timestamp, total_questions: z.number().int().positive() });
 const registered = base.extend({ attempt_id: z.string().min(1), curriculum });
 const stateSchema = z.discriminatedUnion("status", [
   base.extend({
     status: z.literal("registration"), display_name: z.string().nullable(),
-    telegram_username: z.string().nullable(), duration_seconds: z.number().int().positive(),
+    telegram_username: z.string().nullable(), duration_seconds: z.number().int().positive(), seconds_per_question: questionTimeLimit,
   }),
   registered.extend({
-    status: z.literal("active"), deadline_at: timestamp, question_index: count,
+    status: z.literal("active"), deadline_at: timestamp, question_index: count, seconds_per_question: questionTimeLimit,
     question: z.object({ prompt: z.string().min(1), choices: z.array(z.string()).length(4) }),
   }),
   registered.extend({ status: z.literal("completed"), score: count, elapsed_ms: count, timed_out: z.boolean() }),

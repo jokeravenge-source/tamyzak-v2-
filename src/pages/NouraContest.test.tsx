@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import NouraContest from "./NouraContest";
 
@@ -18,12 +18,12 @@ function renderContest() {
 beforeEach(() => {
   const server_now = new Date().toISOString();
   api.state.mockResolvedValue({ state: {
-    status: "registration", server_now, total_questions: 20, duration_seconds: 600, display_name: "Student name",
+    status: "registration", server_now, total_questions: 20, duration_seconds: 1200, seconds_per_question: 60, display_name: "Student name",
     telegram_username: null,
   }, clockOffset: 0 });
   api.start.mockResolvedValue({ state: {
-    status: "active", server_now, total_questions: 20, curriculum: "en", question_index: 0, attempt_id: "attempt",
-    deadline_at: new Date(Date.now() + 600000).toISOString(), question: { prompt: "What are cells?", choices: ["Tissues", "Units of life", "Organs", "Molecules"] },
+    status: "active", server_now, total_questions: 20, curriculum: "en", question_index: 0, attempt_id: "attempt", seconds_per_question: 60,
+    deadline_at: new Date(Date.now() + 60000).toISOString(), question: { prompt: "What are cells?", choices: ["Tissues", "Units of life", "Organs", "Molecules"] },
   }, clockOffset: 0 });
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
@@ -32,6 +32,8 @@ it("requires a valid Telegram handle and a curriculum before asking the server t
   renderContest();
   const handle = await screen.findByLabelText("Telegram username");
   expect(handle).toBeRequired();
+  expect(screen.getByText(/60 seconds per question/)).toBeVisible();
+  expect(screen.queryByText(/nadia al-nuaimi/i)).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("radio", { name: "English" }));
   fireEvent.change(handle, { target: { value: "t.me/student" } });
   fireEvent.click(screen.getByRole("button", { name: "Register and start" }));
@@ -52,6 +54,36 @@ it("requires a valid Telegram handle and a curriculum before asking the server t
   fireEvent.click(screen.getByRole("button", { name: "Submit answer" }));
   expect(await screen.findByText("Your result is saved")).toBeVisible();
   expect(api.answer).toHaveBeenCalledExactlyOnceWith("attempt", 0, 1);
+});
+
+it("loads the next question after its own minute expires without submitting a choice", async () => {
+  vi.useFakeTimers();
+  try {
+    const startTime = Date.now();
+    const state = { status: "active", total_questions: 20, curriculum: "en", attempt_id: "attempt", seconds_per_question: 60 };
+    api.state.mockResolvedValueOnce({ state: {
+      ...state, server_now: new Date(startTime).toISOString(), deadline_at: new Date(startTime + 60000).toISOString(),
+      question_index: 0, question: { prompt: "First question", choices: ["One", "Two", "Three", "Four"] },
+    }, clockOffset: 0 });
+    api.state.mockImplementationOnce(async () => ({ state: {
+      ...state, server_now: new Date().toISOString(), deadline_at: new Date(startTime + 120000).toISOString(),
+      question_index: 1, question: { prompt: "Second question", choices: ["A", "B", "C", "D"] },
+    }, clockOffset: 0 }));
+
+    renderContest();
+    await act(async () => { await vi.advanceTimersByTimeAsync(250); });
+    expect(screen.getByRole("timer")).toHaveTextContent("01:00");
+    expect(screen.getByText("First question")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "One" }));
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(60500); });
+    expect(screen.getByText("Second question")).toBeVisible();
+    expect(screen.getByRole("timer")).toHaveTextContent("01:00");
+    expect(screen.getByRole("button", { name: "Submit answer" })).toBeDisabled();
+    expect(api.answer).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it("shows both languages on a single leaderboard", async () => {

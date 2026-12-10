@@ -16,26 +16,30 @@ import "@/components/home/homeCards.css";
 
 const copy = {
   ar: {
-    back: "الرئيسية", source: "أحياء · من بنك نادية النعيمي", play: "المسابقة", ranking: "الترتيب الموحّد",
+    back: "الرئيسية", subject: "أحياء", play: "المسابقة", ranking: "الترتيب الموحّد",
     name: "اسمك", telegram: "معرّف تيليغرام", telegramHelp: "معرّفك يظهر لإدارة المسابقة فقط.",
     invalidTelegram: "اكتب معرّف تيليغرام صحيح مثل @student_01.", curriculum: "اختار المنهج",
     attempts: "محاولة واحدة لكل حساب. المؤقّت يستمر إذا غادرت أو حدّثت الصفحة.",
+    questionLimit: (seconds: number) => `${seconds} ثانية لكل سؤال`, totalTime: (minutes: number) => `${minutes} دقايق`,
+    autoAdvance: "إذا خلص وقت السؤال، ينتقل تلقائياً للسؤال التالي.", advancing: "جارٍ الانتقال للسؤال التالي…",
     start: "سجّل وابدأ المسابقة", saving: "جارٍ الحفظ…", loading: "جارٍ التحميل…",
     failed: "تعذّر الاتصال بالمسابقة. جرّب مرة ثانية.", retry: "إعادة المحاولة", signIn: "سجّل دخولك حتى تشارك.",
-    question: "السؤال", remaining: "الوقت المتبقي", submit: "ثبّت الإجابة", finish: "أنهِ المسابقة",
+    question: "السؤال", remaining: "الوقت المتبقي", questionTime: "وقت السؤال", submit: "ثبّت الإجابة", finish: "أنهِ المسابقة",
     result: "انحفظت نتيجتك", expired: "انتهى الوقت وانحفظت إجاباتك", showRank: "شوف ترتيبك",
     rankHint: "العربي والإنكليزي بنفس الترتيب. النقاط الأعلى أولاً، وعند التعادل يتقدّم الأسرع.",
     student: "الطالب", score: "النقاط", time: "الوقت", you: "أنت", empty: "بعد ماكو نتائج مكتملة.",
     top: "أفضل ٥٠ مركز، ويظهر مركزك حتى إذا كنت خارجهم.",
   },
   en: {
-    back: "Home", source: "Biology · From Nadia Al-Nuaimi’s bank", play: "Competition", ranking: "Combined standings",
+    back: "Home", subject: "Biology", play: "Competition", ranking: "Combined standings",
     name: "Your name", telegram: "Telegram username", telegramHelp: "Only competition administrators can see your handle.",
     invalidTelegram: "Enter a valid Telegram username such as @student_01.", curriculum: "Choose your curriculum",
     attempts: "One attempt per account. The timer keeps running if you leave or refresh.",
+    questionLimit: (seconds: number) => `${seconds} seconds per question`, totalTime: (minutes: number) => `${minutes} minutes`,
+    autoAdvance: "When time runs out, the next question opens automatically.", advancing: "Opening the next question…",
     start: "Register and start", saving: "Saving…", loading: "Loading…",
     failed: "Couldn’t reach the competition. Try again.", retry: "Try again", signIn: "Sign in to enter.",
-    question: "Question", remaining: "Time remaining", submit: "Submit answer", finish: "Finish competition",
+    question: "Question", remaining: "Time remaining", questionTime: "Question time", submit: "Submit answer", finish: "Finish competition",
     result: "Your result is saved", expired: "Time’s up. Your answers are saved.", showRank: "See your rank",
     rankHint: "Arabic and English share one leaderboard. Higher scores rank first, with faster time breaking ties.",
     student: "Student", score: "Score", time: "Time", you: "You", empty: "No completed results yet.",
@@ -74,10 +78,11 @@ function RegistrationForm({ language, state, busy, onStart }: {
     onStart({ name, telegram: handle, curriculum });
   };
 
+  const questionCount = language === "ar" ? `${state.total_questions} سؤال اختيار من متعدد` : `${state.total_questions} multiple-choice questions`;
+  const timeLimit = state.seconds_per_question ? t.questionLimit(state.seconds_per_question) : t.totalTime(state.duration_seconds / 60);
+
   return <form onSubmit={submit} className="space-y-4 rounded-3xl border border-border bg-card p-4 sm:p-6">
-    <p className="font-bold">{language === "ar"
-      ? `${state.total_questions} سؤال اختيار من متعدد · ${state.duration_seconds / 60} دقايق`
-      : `${state.total_questions} multiple-choice questions · ${state.duration_seconds / 60} minutes`}</p>
+    <p className="font-bold">{questionCount} · {timeLimit}</p>
     <fieldset disabled={busy} className="space-y-4">
       <label className="block space-y-1.5 text-sm font-semibold">
         <span>{t.name}</span><Input required maxLength={80} value={name} onChange={event => setName(event.target.value)} dir="auto" className="min-h-11 rounded-xl" />
@@ -104,7 +109,7 @@ function RegistrationForm({ language, state, busy, onStart }: {
         </div>
       </fieldset>
     </fieldset>
-    <p className="text-sm leading-relaxed text-muted-foreground">{t.attempts}</p>
+    <p className="text-sm leading-relaxed text-muted-foreground">{t.attempts}{state.seconds_per_question && ` ${t.autoAdvance}`}</p>
     <Button type="submit" disabled={busy} className="min-h-11 w-full rounded-xl font-bold">
       {busy ? t.saving : t.start}
     </Button>
@@ -178,7 +183,7 @@ export default function NouraContest({ language, userId, onBack }: { language: A
   const queryKey = ["noura-contest-state", userId] as const;
   const [tab, setTab] = useState("play");
   const [now, setNow] = useState(Date.now);
-  const { data, isPending, isError, refetch } = useQuery({
+  const { data, dataUpdatedAt, isPending, isError, refetch } = useQuery({
     queryKey, queryFn: getNouraContestState, enabled: !!userId, retry: false,
   });
   const state = data?.state;
@@ -205,7 +210,7 @@ export default function NouraContest({ language, userId, onBack }: { language: A
     const timer = window.setInterval(() => setNow(Date.now()), 250);
     const expiry = window.setTimeout(() => void refetch(), Math.max(0, deadline - offset - Date.now()) + 350);
     return () => { window.clearInterval(timer); window.clearTimeout(expiry); };
-  }, [deadline, offset, refetch]);
+  }, [dataUpdatedAt, deadline, offset, refetch]);
 
   const Back = language === "ar" ? ArrowRight : ArrowLeft;
   const submitError = action.error instanceof Error && action.error.message.includes("INVALID_TELEGRAM_USERNAME") ? t.invalidTelegram : t.failed;
@@ -216,7 +221,7 @@ export default function NouraContest({ language, userId, onBack }: { language: A
     <header data-home-tone="noura-contest" className="home-illustrated-card flex min-h-28 items-center justify-between gap-3 rounded-3xl border p-4 sm:p-6">
       <div className="min-w-0">
         <h1 className="text-2xl font-black leading-snug sm:text-3xl">{NOURA_CONTEST_TITLE[language]}</h1>
-        <p className="home-card-muted mt-1 text-sm font-medium">{t.source}</p>
+        <p className="home-card-muted mt-1 text-sm font-medium">{t.subject}</p>
       </div>
       <span className="w-16 shrink-0 sm:w-20"><FeatureIcon3D icon={Dna} /></span>
     </header>
@@ -227,7 +232,9 @@ export default function NouraContest({ language, userId, onBack }: { language: A
           <TabsTrigger value="ranking" className="min-h-11 whitespace-normal rounded-lg font-bold">{t.ranking}</TabsTrigger>
         </TabsList>
         {state?.status === "active" && <div role="timer" aria-live="off" className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2 text-sm font-bold">
-          <span className="flex items-center gap-2"><Clock3 aria-hidden="true" className="size-4 text-primary" />{t.remaining}</span>
+          <span className="flex items-center gap-2"><Clock3 aria-hidden="true" className="size-4 text-primary" />
+            {state.seconds_per_question ? t.questionTime : t.remaining}
+          </span>
           <bdi className="font-mono text-lg tabular-nums">{formatNadawiDuration(remaining * 1000)}</bdi>
         </div>}
         <TabsContent value="play" className="mt-3 space-y-3">
@@ -237,8 +244,11 @@ export default function NouraContest({ language, userId, onBack }: { language: A
           {action.isError && <p role="alert" className="rounded-xl border border-destructive/40 p-3 text-sm text-destructive">{submitError}</p>}
           {isPending && <Loading label={t.loading} />}
           {state?.status === "registration" && <RegistrationForm language={language} state={state} busy={action.isPending} onStart={registration => action.mutate({ type: "start", registration })} />}
-          {state?.status === "active" && <ContestQuestion key={`${state.attempt_id}:${state.question_index}`} language={language} state={state}
-            busy={action.isPending} disabled={action.isPending || remaining === 0} onAnswer={choice => action.mutate({ type: "answer", attempt: state, choice })} />}
+          {state?.status === "active" && <>
+            {remaining === 0 && !isError && !action.isPending && <Loading label={state.seconds_per_question && state.question_index + 1 < state.total_questions ? t.advancing : t.loading} />}
+            <ContestQuestion key={`${state.attempt_id}:${state.question_index}`} language={language} state={state}
+              busy={action.isPending} disabled={action.isPending || remaining === 0} onAnswer={choice => action.mutate({ type: "answer", attempt: state, choice })} />
+          </>}
           {state?.status === "completed" && <section className="space-y-3 rounded-3xl border border-primary/25 bg-card p-6 text-center">
             <Trophy aria-hidden="true" className="mx-auto size-9 text-primary" />
             <h2 className="text-xl font-black">{state.timed_out ? t.expired : t.result}</h2>
