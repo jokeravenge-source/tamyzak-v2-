@@ -3573,7 +3573,6 @@ export type Database = {
           source: string | null
           updated_at: string
           user_id: string
-          username: string | null
         }
         ComputedFields: never
         Insert: {
@@ -3588,7 +3587,6 @@ export type Database = {
           source?: string | null
           updated_at?: string
           user_id: string
-          username?: string | null
         }
         Update: {
           bio?: string | null
@@ -3602,7 +3600,6 @@ export type Database = {
           source?: string | null
           updated_at?: string
           user_id?: string
-          username?: string | null
         }
         Relationships: []
       }
