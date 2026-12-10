@@ -101,3 +101,31 @@ it("shows both languages on a single leaderboard", async () => {
   expect(within(table).getByText("English")).toBeVisible();
   await waitFor(() => expect(api.leaderboard).toHaveBeenCalledOnce());
 });
+
+it("shows the Chapter 2 closing time in Baghdad and refreshes an idle registration when the contest ends", async () => {
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(new Date("2026-12-11T17:29:50Z"));
+    const round = { closes_at: "2026-12-11T17:30:00Z", total_questions: 20 };
+    api.state.mockResolvedValueOnce({ state: {
+      ...round, status: "registration", server_now: new Date().toISOString(),
+      duration_seconds: 1200, seconds_per_question: 60, display_name: "Student name", telegram_username: null,
+    }, clockOffset: 0 });
+    api.state.mockImplementationOnce(async () => ({ state: {
+      ...round, status: "closed", server_now: new Date().toISOString(),
+    }, clockOffset: 0 }));
+
+    renderContest();
+    await act(async () => { await vi.advanceTimersByTimeAsync(250); });
+    expect(screen.getByText("Biology · Chapter 2 · Tissues")).toBeVisible();
+    expect(screen.getByText(/8:30\s*PM/)).toBeVisible();
+    expect(screen.getByLabelText("Telegram username")).toBeVisible();
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(11000); });
+    expect(screen.getByRole("heading", { name: "Competition closed" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Register and start" })).not.toBeInTheDocument();
+    expect(api.start).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
+});

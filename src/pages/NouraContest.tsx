@@ -17,6 +17,7 @@ import "@/components/home/homeCards.css";
 const copy = {
   ar: {
     back: "الرئيسية", subject: "أحياء", play: "المسابقة", ranking: "الترتيب الموحّد",
+    chapter: "الأحياء · الفصل الثاني · الأنسجة", closingTime: "موعد الإغلاق", baghdad: "بتوقيت بغداد", closed: "انتهت المسابقة",
     name: "اسمك", telegram: "معرّف تيليغرام", telegramHelp: "معرّفك يظهر لإدارة المسابقة فقط.",
     invalidTelegram: "اكتب معرّف تيليغرام صحيح مثل @student_01.", curriculum: "اختار المنهج",
     attempts: "محاولة واحدة لكل حساب. المؤقّت يستمر إذا غادرت أو حدّثت الصفحة.",
@@ -32,6 +33,7 @@ const copy = {
   },
   en: {
     back: "Home", subject: "Biology", play: "Competition", ranking: "Combined standings",
+    chapter: "Biology · Chapter 2 · Tissues", closingTime: "Closes", baghdad: "Baghdad time", closed: "Competition closed",
     name: "Your name", telegram: "Telegram username", telegramHelp: "Only competition administrators can see your handle.",
     invalidTelegram: "Enter a valid Telegram username such as @student_01.", curriculum: "Choose your curriculum",
     attempts: "One attempt per account. The timer keeps running if you leave or refresh.",
@@ -46,6 +48,12 @@ const copy = {
     top: "Top 50 places, plus your own place if it falls outside them.",
   },
 } as const;
+
+const closeTimeOptions = { dateStyle: "medium", timeStyle: "short", hour12: true, timeZone: "Asia/Baghdad" } as const;
+const closeTimeFormat = {
+  ar: new Intl.DateTimeFormat("ar-IQ", closeTimeOptions),
+  en: new Intl.DateTimeFormat("en-US", closeTimeOptions),
+};
 
 type Registration = Extract<NouraContestState, { status: "registration" }>;
 type Active = Extract<NouraContestState, { status: "active" }>;
@@ -189,6 +197,8 @@ export default function NouraContest({ language, userId, onBack }: { language: A
   const state = data?.state;
   const offset = data?.clockOffset ?? 0;
   const deadline = state?.status === "active" ? Date.parse(state.deadline_at) : null;
+  const closesAt = state?.closes_at ? Date.parse(state.closes_at) : null;
+  const refreshAt = state?.status === "registration" ? closesAt : deadline;
   const serverNow = state ? Math.max(now + offset, Date.parse(state.server_now)) : now;
   const remaining = deadline === null ? 0 : Math.max(0, Math.ceil((deadline - serverNow) / 1000));
 
@@ -205,12 +215,12 @@ export default function NouraContest({ language, userId, onBack }: { language: A
   });
 
   useEffect(() => {
-    if (deadline === null) return;
+    if (refreshAt === null) return;
     setNow(Date.now());
-    const timer = window.setInterval(() => setNow(Date.now()), 250);
-    const expiry = window.setTimeout(() => void refetch(), Math.max(0, deadline - offset - Date.now()) + 350);
+    const timer = deadline === null ? undefined : window.setInterval(() => setNow(Date.now()), 250);
+    const expiry = window.setTimeout(() => void refetch(), Math.max(0, refreshAt - offset - Date.now()) + 350);
     return () => { window.clearInterval(timer); window.clearTimeout(expiry); };
-  }, [dataUpdatedAt, deadline, offset, refetch]);
+  }, [dataUpdatedAt, deadline, offset, refetch, refreshAt]);
 
   const Back = language === "ar" ? ArrowRight : ArrowLeft;
   const submitError = action.error instanceof Error && action.error.message.includes("INVALID_TELEGRAM_USERNAME") ? t.invalidTelegram : t.failed;
@@ -221,7 +231,10 @@ export default function NouraContest({ language, userId, onBack }: { language: A
     <header data-home-tone="noura-contest" className="home-illustrated-card flex min-h-28 items-center justify-between gap-3 rounded-3xl border p-4 sm:p-6">
       <div className="min-w-0">
         <h1 className="text-2xl font-black leading-snug sm:text-3xl">{NOURA_CONTEST_TITLE[language]}</h1>
-        <p className="home-card-muted mt-1 text-sm font-medium">{t.subject}</p>
+        <p className="home-card-muted mt-1 text-sm font-medium">{closesAt === null ? t.subject : t.chapter}</p>
+        {closesAt !== null && <p className="home-card-muted mt-2 text-xs leading-relaxed">
+          {t.closingTime} <time dateTime={state?.closes_at}><bdi>{closeTimeFormat[language].format(closesAt)}</bdi></time> <span className="whitespace-nowrap">{t.baghdad}</span>
+        </p>}
       </div>
       <span className="w-16 shrink-0 sm:w-20"><FeatureIcon3D icon={Dna} /></span>
     </header>
@@ -245,10 +258,14 @@ export default function NouraContest({ language, userId, onBack }: { language: A
           {isPending && <Loading label={t.loading} />}
           {state?.status === "registration" && <RegistrationForm language={language} state={state} busy={action.isPending} onStart={registration => action.mutate({ type: "start", registration })} />}
           {state?.status === "active" && <>
-            {remaining === 0 && !isError && !action.isPending && <Loading label={state.seconds_per_question && state.question_index + 1 < state.total_questions ? t.advancing : t.loading} />}
+            {remaining === 0 && !isError && !action.isPending && <Loading label={deadline !== closesAt && state.seconds_per_question && state.question_index + 1 < state.total_questions ? t.advancing : t.loading} />}
             <ContestQuestion key={`${state.attempt_id}:${state.question_index}`} language={language} state={state}
               busy={action.isPending} disabled={action.isPending || remaining === 0} onAnswer={choice => action.mutate({ type: "answer", attempt: state, choice })} />
           </>}
+          {state?.status === "closed" && <section className="space-y-3 rounded-3xl border border-border bg-card p-6 text-center">
+            <h2 className="text-xl font-black">{t.closed}</h2>
+            <Button type="button" onClick={() => setTab("ranking")} className="min-h-11 rounded-xl font-bold">{t.ranking}</Button>
+          </section>}
           {state?.status === "completed" && <section className="space-y-3 rounded-3xl border border-primary/25 bg-card p-6 text-center">
             <Trophy aria-hidden="true" className="mx-auto size-9 text-primary" />
             <h2 className="text-xl font-black">{state.timed_out ? t.expired : t.result}</h2>
