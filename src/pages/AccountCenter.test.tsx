@@ -71,7 +71,7 @@ it("keeps profile editing and general settings in separate tabs without losing e
 
   expect(profileTab).toHaveAttribute("aria-selected", "true");
   const profile = within(screen.getByRole("tabpanel", { name: "Character & profile" }));
-  const input = await profile.findByRole("textbox", { name: "Username" });
+  const input = await profile.findByRole("textbox", { name: "Display name" });
   const editor = profile.getByRole("region", { name: "Profile editor" });
   expect(profile.getByText("Customize your character")).toBeVisible();
   expect(screen.queryByRole("tabpanel", { name: "General settings" })).not.toBeInTheDocument();
@@ -80,7 +80,7 @@ it("keeps profile editing and general settings in separate tabs without losing e
   fireEvent.mouseDown(generalTab, { button: 0, ctrlKey: false });
   const general = within(screen.getByRole("tabpanel", { name: "General settings" }));
   expect(generalTab).toHaveAttribute("aria-selected", "true");
-  expect(screen.queryByRole("textbox", { name: "Username" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("textbox", { name: "Display name" })).not.toBeInTheDocument();
   fireEvent.click(general.getByText("App & study settings"));
   fireEvent.click(general.getByRole("button", { name: /Change language/ }));
   expect(onChangeLanguage).toHaveBeenCalledOnce();
@@ -107,7 +107,7 @@ it("shows the student's actual points, streak, and progress to the next rank", a
   expect(onNav).toHaveBeenCalledWith("leaderboard");
 });
 
-it("keeps bio editing available while a username change awaits approval", async () => {
+it("keeps bio editing available while a display name change awaits approval", async () => {
   api.pending = true;
   render(<AccountCenter language="ar" onBack={() => {}} />);
   expect(screen.getByRole("tab", { name: "الشخصية والملف الشخصي" })).toHaveAttribute("aria-selected", "true");
@@ -207,7 +207,7 @@ it("stops loading and shows a sign-in prompt when no student is signed in", asyn
 it("stops loading and still renders profile info when the stats RPC fails", async () => {
   api.rpc.mockRejectedValueOnce(new Error("rpc timeout"));
   render(<AccountCenter language="en" onBack={() => {}} />);
-  expect(await screen.findByRole("textbox", { name: "Username" })).toHaveValue("Student");
+  expect(await screen.findByRole("textbox", { name: "Display name" })).toHaveValue("Student");
   expect(screen.queryByRole("status", { name: "Loading account" })).not.toBeInTheDocument();
 });
 
@@ -218,5 +218,5 @@ it("shows a retry button when loading the session fails and recovers on retry", 
   expect(screen.queryByRole("status", { name: "Loading account" })).not.toBeInTheDocument();
   api.userError = false;
   fireEvent.click(retry);
-  expect(await screen.findByRole("textbox", { name: "Username" })).toHaveValue("Student");
+  expect(await screen.findByRole("textbox", { name: "Display name" })).toHaveValue("Student");
 });

@@ -37,9 +37,9 @@ it.each([
   expect(openMarket).toHaveBeenCalledOnce();
 });
 
-it("loads the account's friends, adds a name match once, and supports undoing a saved friend", async () => {
-  const ali = { user_id: "ali", display_name: "Ali Hassan" };
-  let saved = [{ user_id: "noor", display_name: "Noor Karim" }];
+it("loads the account's friends, adds a username match once, and supports undoing a saved friend", async () => {
+  const ali = { user_id: "ali", display_name: "Ali Hassan", username: "ali_07" };
+  let saved: Array<{ user_id: string; display_name: string; username?: string }> = [{ user_id: "noor", display_name: "Noor Karim" }];
   data.list.mockImplementation(async () => [...saved]);
   data.search.mockResolvedValue([ali]);
   data.add.mockImplementation(async () => { saved.push(ali); });
@@ -49,10 +49,11 @@ it("loads the account's friends, adds a name match once, and supports undoing a 
   render(<QueryClientProvider client={client}><Friends language="en" userId="student" onBack={vi.fn()} /></QueryClientProvider>);
   const list = within(screen.getByRole("region", { name: "Your friends" }));
   expect(await list.findByText("Noor Karim")).toBeVisible();
-  fireEvent.change(screen.getByRole("searchbox", { name: "Search by name" }), { target: { value: "Ali" } });
+  fireEvent.change(screen.getByRole("searchbox", { name: "Search by name or @username" }), { target: { value: "@Ali_07" } });
+  expect(await screen.findByText("@ali_07")).toBeVisible();
   fireEvent.click(await screen.findByRole("button", { name: "Add Ali Hassan" }));
   expect(await list.findByText("Ali Hassan")).toBeVisible();
-  expect(data.search).toHaveBeenCalledWith("Ali", expect.any(AbortSignal));
+  expect(data.search).toHaveBeenCalledWith("@Ali_07", expect.any(AbortSignal));
   expect(data.add).toHaveBeenCalledExactlyOnceWith("student", "ali");
   expect(screen.queryByRole("button", { name: "Add Ali Hassan" })).toBeNull();
   expect(screen.getByText("Added")).toBeVisible();

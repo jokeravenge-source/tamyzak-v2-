@@ -12,19 +12,19 @@ import { searchStudentDirectory, type DirectoryStudent } from "@/lib/studentDire
 
 const copy = {
   en: {
-    back: "Community", title: "Friends", addTitle: "Find friends", search: "Search by name",
-    placeholder: "Type a student's name", searching: "Searching…", noMatches: "No students match that name.",
+    back: "Community", title: "Friends", addTitle: "Find friends", search: "Search by name or @username",
+    placeholder: "Student name or @username", searching: "Searching…", noMatches: "No students found.",
     add: "Add", remove: "Remove", saved: "Added", added: "Added to your friends", removed: "Removed from your friends",
-    yours: "Your friends", empty: "Your list is empty. Search by name to add your first friend.",
+    yours: "Your friends", empty: "Search by name or @username to add your first friend.",
     loading: "Loading friends…", signIn: "Sign in to save and view your friends.",
     listError: "Couldn't load your friends.", searchError: "Couldn't search for students.",
     saveError: "Couldn't update your friends. Try again.", retry: "Try again", profile: "View profile for",
   },
   ar: {
-    back: "المجتمع", title: "الأصدقاء", addTitle: "دوّر على أصدقاء", search: "ابحث بالاسم",
-    placeholder: "اكتب اسم الطالب", searching: "جاري البحث…", noMatches: "ما لقينا طالب بهالاسم.",
+    back: "المجتمع", title: "الأصدقاء", addTitle: "دوّر على أصدقاء", search: "ابحث بالاسم أو المعرّف مع @",
+    placeholder: "اسم الطالب أو معرّفه مع @", searching: "جاري البحث…", noMatches: "ما لقينا طالب يطابق بحثك.",
     add: "إضافة", remove: "إزالة", saved: "تمت الإضافة", added: "انضاف لقائمة أصدقائك", removed: "انحذف من قائمة أصدقائك",
-    yours: "أصدقاؤك", empty: "قائمتك فارغة. ابحث بالاسم حتى تضيف أول صديق.",
+    yours: "أصدقاؤك", empty: "ابحث بالاسم أو المعرّف مع @ حتى تضيف أول صديق.",
     loading: "جاري تحميل الأصدقاء…", signIn: "سجّل دخولك حتى تحفظ وتشوف قائمة أصدقائك.",
     listError: "ما قدرنا نحمّل أصدقاءك.", searchError: "ما قدرنا نبحث عن الطلاب.",
     saveError: "ما قدرنا نحدّث قائمة أصدقائك. جرّب مرة ثانية.", retry: "جرّب مرة ثانية", profile: "عرض ملف",
@@ -34,12 +34,15 @@ const copy = {
 function FriendName({ student, label, onOpen }: { student: DirectoryStudent; label: string; onOpen: () => void }) {
   const name = censorText(student.display_name);
   return (
-    <button type="button" aria-label={`${label} ${name}`} onClick={onOpen}
+    <button type="button" aria-label={`${label} ${name}${student.username ? ` @${student.username}` : ""}`} onClick={onOpen}
       className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg text-start font-semibold hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
       <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-bold text-primary" aria-hidden="true">
         {Array.from(name)[0]?.toLocaleUpperCase() || <UsersRound className="size-4" />}
       </span>
-      <bdi className="min-w-0 [overflow-wrap:anywhere]">{name}</bdi>
+      <span className="min-w-0 [overflow-wrap:anywhere]">
+        <bdi className="block">{name}</bdi>
+        {student.username && <bdi dir="ltr" className="block text-xs font-medium text-muted-foreground">@{student.username}</bdi>}
+      </span>
     </button>
   );
 }
@@ -71,7 +74,7 @@ export default function Friends({ language, userId, onBack }: {
     retry: false,
   });
   const matches = useQuery({
-    queryKey: ["community-name-search", userId, searchTerm],
+    queryKey: ["community-student-search", userId, searchTerm],
     queryFn: ({ signal }) => searchStudentDirectory(searchTerm, signal),
     enabled: !!userId && searching && term === searchTerm,
     retry: false,

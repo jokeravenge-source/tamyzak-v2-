@@ -11,10 +11,10 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
 } }));
 vi.mock("sonner", () => ({ toast: { success: api.success, error: api.error } }));
 
-let profile: { bio: string | null; socials: Record<string, string>; show_study_hours: boolean };
+let profile: { username: string | null; bio: string | null; socials: Record<string, string>; show_study_hours: boolean };
 beforeEach(() => {
   vi.clearAllMocks();
-  profile = { bio: "My saved bio", socials: { instagram: "@student" }, show_study_hours: true };
+  profile = { username: null, bio: "My saved bio", socials: { instagram: "@student" }, show_study_hours: true };
   api.getUser.mockResolvedValue({ data: { user: { id: "student" } }, error: null });
   api.read.mockImplementation(async () => ({ data: { ...profile }, error: null }));
   api.write.mockImplementation(async (patch, owner) => { Object.assign(profile, patch); return { data: { user_id: owner }, error: null }; });
@@ -36,7 +36,9 @@ const save = async () => { await act(async () => fireEvent.click(screen.getByRol
 
 describe("profile bio editing", () => {
   it("loads existing details and saves a trimmed bio without changing the username", async () => {
+    profile.username = "my_handle";
     const initial = view();
+    expect(await screen.findByLabelText("Tamayzak username")).toHaveValue("my_handle");
     fireEvent.change(await screen.findByLabelText("Bio"), { target: { value: "  A new bio\nfor my profile  " } });
     fireEvent.change(screen.getByRole("textbox", { name: "Instagram" }), { target: { value: " @new_name " } });
     await save();
@@ -44,6 +46,51 @@ describe("profile bio editing", () => {
     expect(api.success).toHaveBeenCalledWith("Profile saved");
     initial.unmount(); view();
     expect(await screen.findByLabelText("Bio")).toHaveValue("A new bio\nfor my profile");
+  });
+
+  it("claims a username directly and shows the saved spelling when reopening the editor", async () => {
+    const initial = view();
+    const field = await screen.findByLabelText("Tamayzak username");
+    fireEvent.change(field, { target: { value: "  @Ali_07 " } });
+    await save();
+    expect(api.write).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ username: "ali_07" }), "student");
+    expect(field).toHaveValue("ali_07");
+    initial.unmount();
+    view();
+    expect(await screen.findByLabelText("Tamayzak username")).toHaveValue("ali_07");
+  });
+
+  it("keeps the draft when a username is taken and lets the student choose another", async () => {
+    api.write.mockResolvedValueOnce({ data: null, error: { code: "23505" } });
+    view();
+    const field = await screen.findByLabelText("Tamayzak username");
+    fireEvent.change(field, { target: { value: "Ali_07" } });
+    await save();
+    expect(screen.getByRole("alert")).toHaveTextContent("That username is taken");
+    expect(field).toHaveValue("Ali_07");
+    expect(api.success).not.toHaveBeenCalled();
+    fireEvent.change(field, { target: { value: "Ali_08" } });
+    await save();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(profile.username).toBe("ali_08");
+  });
+
+  it.each(["al", "@@ali", "Ali 07", "علي_07", "a".repeat(25)])("rejects invalid username %s before saving", async (value) => {
+    view();
+    const field = await screen.findByLabelText("Tamayzak username");
+    fireEvent.change(field, { target: { value } });
+    await save();
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByRole("alert")).toHaveTextContent("Use 3 to 24 English letters");
+    expect(api.write).not.toHaveBeenCalled();
+  });
+
+  it("allows a student to remove a username from their profile", async () => {
+    profile.username = "my_handle";
+    view();
+    fireEvent.change(await screen.findByLabelText("Tamayzak username"), { target: { value: "" } });
+    await save();
+    expect(profile.username).toBeNull();
   });
 
   it("lets the student remove an existing bio", async () => {

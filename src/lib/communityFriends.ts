@@ -3,7 +3,7 @@ import type { DirectoryStudent } from "./studentDirectory";
 
 export async function listCommunityFriends(ownerId: string, signal: AbortSignal): Promise<DirectoryStudent[]> {
   const { data, error } = await supabase.from("community_friends")
-    .select("friend:profiles!community_friends_friend_id_fkey(user_id,display_name)")
+    .select("friend:profiles!community_friends_friend_id_fkey(user_id,display_name,username)")
     .eq("owner_id", ownerId)
     .order("friend_id")
     .abortSignal(signal);

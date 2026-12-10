@@ -20,7 +20,13 @@ beforeEach(() => {
 it("searches only public names, excludes self and strips wildcard characters", async () => {
   const rows = await searchBattleStudents("Al%_i\\", new AbortController().signal);
   expect(rows[0].display_name).toBe("Ali");
-  expect(api.select).toHaveBeenCalledWith("user_id,display_name"); expect(api.neq).toHaveBeenCalledWith("user_id", "me"); expect(api.ilike).toHaveBeenCalledWith("display_name", "%Ali%");
+  expect(api.select).toHaveBeenCalledWith("user_id,display_name,username"); expect(api.neq).toHaveBeenCalledWith("user_id", "me"); expect(api.ilike).toHaveBeenCalledWith("display_name", "%Ali%");
+});
+it("looks up an @username exactly regardless of case and preserves underscores", async () => {
+  await searchBattleStudents(" @Ali_07 ", new AbortController().signal);
+  expect(api.eq).toHaveBeenCalledWith("username", "ali_07");
+  expect(api.neq).toHaveBeenCalledWith("user_id", "me");
+  expect(api.ilike).not.toHaveBeenCalled();
 });
 it("does not send self-invites and sends the actual bank settings using the saved sender name", async () => {
   const settings = { code: "123456", subject: "english", chapter: 0, language: "en" as const, count: 3 };

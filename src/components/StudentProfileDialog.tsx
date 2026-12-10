@@ -16,6 +16,7 @@ type Socials = { telegram?: string; instagram?: string; tiktok?: string; faceboo
 
 type Profile = {
   display_name: string;
+  username: string | null;
   gender: Gender | null;
   character: Partial<CharacterTraits> | null;
   bio: string | null;
@@ -129,6 +130,7 @@ export default function StudentProfileDialog({
               <CharacterAvatar gender={data.gender ?? "male"} traits={data.character ?? undefined} size={72} />
               <div className="min-w-0">
                 <p className="truncate text-lg font-bold text-foreground">{data.display_name}</p>
+                {data.username && <bdi className="block break-all text-sm text-muted-foreground" dir="ltr">@{data.username}</bdi>}
                 <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
                   {rank.label[language]}
                 </p>

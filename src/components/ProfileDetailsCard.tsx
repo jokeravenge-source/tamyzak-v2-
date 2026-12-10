@@ -6,8 +6,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { Eye, EyeOff, Instagram, Send, Loader2, Music2, Facebook, PencilLine } from "lucide-react";
 import type { AppLanguage } from "@/components/LanguageGate";
+import { parseProfileUsername } from "@/lib/profileUsername";
+import type { Database } from "@/integrations/supabase/types";
 
 type Socials = { telegram?: string; instagram?: string; tiktok?: string; facebook?: string };
+type ProfileEdits = Pick<Database["public"]["Tables"]["profiles"]["Update"], "bio" | "socials" | "show_study_hours" | "username">;
 
 const FIELDS: { key: keyof Socials; icon: typeof Instagram; label: string; ph: string }[] = [
   { key: "telegram", icon: Send, label: "Telegram", ph: "@username" },
@@ -21,12 +24,15 @@ export default function ProfileDetailsCard({ language, userId }: { language: App
   const t = (en: string, ar: string) => (isAr ? ar : en);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [username, setUsername] = useState("");
+  const [savedUsername, setSavedUsername] = useState<string | null>(null);
+  const [usernameError, setUsernameError] = useState<"invalid" | "taken" | null>(null);
   const [bio, setBio] = useState("");
   const [socials, setSocials] = useState<Socials>({});
   const [showHours, setShowHours] = useState(true);
   const [hoursSaving, setHoursSaving] = useState(false);
   const [ready, setReady] = useState(false);
-  const [error, setError] = useState<"load" | "save" | "session" | null>(null);
+  const [error, setError] = useState<"load" | "missing" | "save" | "session" | null>(null);
   const [retry, setRetry] = useState(0);
   const revision = useRef(0);
   const id = useId();
@@ -35,12 +41,18 @@ export default function ProfileDetailsCard({ language, userId }: { language: App
     ? t("Your session changed. Reopen your account to edit your profile.", "تغيّر حسابك. افتح مركز الحساب من جديد لتعديل ملفك.")
     : error === "load"
       ? t("Could not load your profile. Try again before editing.", "تعذّر تحميل ملفك. حاول مرة ثانية قبل التعديل.")
-      : t("Could not save your profile. Your changes are still here; try again.", "تعذّر حفظ ملفك. تعديلاتك باقية، حاول مرة ثانية.");
+      : error === "missing"
+        ? t("Save your display name above to create your profile.", "احفظ اسم العرض بالأعلى حتى تنشئ ملفك الشخصي.")
+        : t("Could not save your profile. Your changes are still here. Try again.", "تعذّر حفظ ملفك. تعديلاتك باقية، حاول مرة ثانية.");
+  const usernameErrorText = usernameError === "taken"
+    ? t("That username is taken. Choose another one.", "هذا المعرّف مستخدَم. اختار معرّف ثاني.")
+    : t("Use 3 to 24 English letters, numbers, or underscores.", "استخدم من ٣ إلى ٢٤ حرف إنجليزي أو رقم أو شرطة سفلية (_).");
 
   useEffect(() => {
     const request = ++revision.current;
     const current = () => revision.current === request;
     setLoading(true); setReady(false); setError(null); setSaving(false); setHoursSaving(false);
+    setUsername(""); setSavedUsername(null); setUsernameError(null);
     setBio(""); setSocials({}); setShowHours(true);
     (async () => {
       try {
@@ -48,12 +60,14 @@ export default function ProfileDetailsCard({ language, userId }: { language: App
         if (!current()) return;
         if (authError || !userId || u.user?.id !== userId) { setError("session"); return; }
         const { data, error: readError } = await supabase.from("profiles")
-          .select("bio, socials, show_study_hours").eq("user_id", userId).maybeSingle();
+          .select("username, bio, socials, show_study_hours").eq("user_id", userId).maybeSingle();
         if (!current()) return;
-        if (readError || !data) throw new Error("profile_unavailable");
+        if (readError) throw readError;
+        if (!data) { setError("missing"); return; }
         const clean: Socials = {};
         const stored = data.socials as Socials | null;
         FIELDS.forEach(({ key }) => { if (typeof stored?.[key] === "string") clean[key] = stored[key]; });
+        setUsername(data.username ?? ""); setSavedUsername(data.username ?? null);
         setBio(data.bio ?? ""); setSocials(clean); setShowHours(data.show_study_hours ?? true); setReady(true);
       } catch { if (current()) setError("load"); }
       finally { if (current()) setLoading(false); }
@@ -61,17 +75,19 @@ export default function ProfileDetailsCard({ language, userId }: { language: App
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
       if (session?.user.id === userId) return;
       revision.current++; setLoading(false); setReady(false); setSaving(false); setHoursSaving(false);
+      setUsername(""); setSavedUsername(null); setUsernameError(null);
       setBio(""); setSocials({}); setShowHours(true); setError("session");
     });
     return () => { revision.current++; listener.subscription.unsubscribe(); };
   }, [userId, retry]);
 
-  const persist = async (patch: { bio?: string | null; socials?: Socials; show_study_hours?: boolean }, request: number) => {
+  const persist = async (patch: ProfileEdits, request: number) => {
     const { data: u } = await supabase.auth.getUser();
     if (u.user?.id !== userId || revision.current !== request) throw new Error("session_changed");
     const { data, error } = await supabase.from("profiles").update(patch)
       .eq("user_id", userId).select("user_id").single();
-    if (error || data?.user_id !== userId) throw new Error("profile_not_saved");
+    if (error) throw error;
+    if (data?.user_id !== userId) throw new Error("profile_not_saved");
   };
 
   const toggleHours = async () => {
@@ -94,8 +110,14 @@ export default function ProfileDetailsCard({ language, userId }: { language: App
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!ready || busy) return;
+    const nextUsername = parseProfileUsername(username);
+    if (username.trim() && nextUsername === null) {
+      setUsernameError("invalid");
+      return;
+    }
+    const usernameChanged = nextUsername !== savedUsername;
     const request = revision.current;
-    setSaving(true); setError(null);
+    setSaving(true); setError(null); setUsernameError(null);
     try {
       const clean: Socials = {};
       (Object.keys(socials) as (keyof Socials)[]).forEach((k) => {
@@ -103,12 +125,17 @@ export default function ProfileDetailsCard({ language, userId }: { language: App
         if (v) clean[k] = v;
       });
       const nextBio = bio.trim().slice(0, 280);
-      await persist({ bio: nextBio || null, socials: clean }, request);
+      await persist({ bio: nextBio || null, socials: clean, ...(usernameChanged ? { username: nextUsername } : {}) }, request);
       if (revision.current !== request) return;
+      setUsername(nextUsername ?? ""); setSavedUsername(nextUsername);
       setBio(nextBio); setSocials(clean);
       toast.success(t("Profile saved", "تم حفظ الملف"));
-    } catch {
+    } catch (saveError) {
       if (revision.current !== request) return;
+      if (usernameChanged && saveError && typeof saveError === "object" && "code" in saveError && saveError.code === "23505") {
+        setUsernameError("taken");
+        return;
+      }
       setError("save");
       toast.error(t("Could not save", "تعذّر الحفظ"));
     } finally {
@@ -130,12 +157,35 @@ export default function ProfileDetailsCard({ language, userId }: { language: App
         <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><PencilLine aria-hidden="true" className="size-5" /></span>
         <div className="min-w-0">
           <h2 id={`${id}-heading`} className="text-lg font-black leading-snug">{t("Edit profile", "تعديل الملف الشخصي")}</h2>
-          <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{t("Your bio and social links appear on your student profile.", "نبذتك وحساباتك الاجتماعية تظهر بملفك للطلاب.")}</p>
+          <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{t("Your username, bio, and social links appear on your student profile.", "معرّفك ونبذتك وحساباتك الاجتماعية تظهر بملفك للطلاب.")}</p>
         </div>
       </header>
       {error && <p role="alert" className="mt-3 text-sm text-destructive">{errorText}</p>}
       {!ready ? <Button type="button" onClick={() => setRetry(value => value + 1)} className="mt-4">{t("Try again", "حاول مرة ثانية")}</Button> : (
         <form onSubmit={save} className="mt-4 space-y-4">
+          <div className="space-y-1.5">
+            <label htmlFor={`${id}-username`} className="text-sm font-bold text-foreground">{t("Tamayzak username", "معرّف تميّزك")}</label>
+            <div dir="ltr" className="relative">
+              <span aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">@</span>
+              <Input
+                id={`${id}-username`}
+                value={username}
+                onChange={event => { setUsername(event.target.value); setUsernameError(null); }}
+                aria-invalid={!!usernameError}
+                aria-describedby={`${id}-username-help${usernameError ? ` ${id}-username-error` : ""}`}
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                disabled={busy}
+                placeholder="ali_07"
+                className="min-h-11 rounded-xl border-border bg-background/70 ps-8"
+              />
+            </div>
+            <p id={`${id}-username-help`} className="text-xs leading-relaxed text-muted-foreground">
+              {t("3–24 English letters, numbers, or underscores. Friends can find you by this username.", "من ٣ إلى ٢٤ حرف إنجليزي أو رقم أو شرطة سفلية (_). أصدقاؤك يكدرون يلقوك بالمعرّف.")}
+            </p>
+            {usernameError && <p id={`${id}-username-error`} role="alert" className="text-sm text-destructive">{usernameErrorText}</p>}
+          </div>
           <button
             type="button"
             role="switch"
