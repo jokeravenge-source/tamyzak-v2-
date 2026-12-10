@@ -2822,6 +2822,68 @@ export type Database = {
         }
         Relationships: []
       }
+      noura_contest_attempts: {
+        Row: {
+          answered_count: number
+          completed_at: string | null
+          curriculum: string
+          deadline_at: string
+          id: string
+          participant_name: string
+          questions: NonNullable<Json>
+          score: number
+          started_at: string
+          telegram_username: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          answered_count?: number
+          completed_at?: string | null
+          curriculum: string
+          deadline_at: string
+          id?: string
+          participant_name: string
+          questions: NonNullable<Json>
+          score?: number
+          started_at: string
+          telegram_username: string
+          user_id: string
+        }
+        Update: {
+          answered_count?: number
+          completed_at?: string | null
+          curriculum?: string
+          deadline_at?: string
+          id?: string
+          participant_name?: string
+          questions?: NonNullable<Json>
+          score?: number
+          started_at?: string
+          telegram_username?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      noura_contest_questions: {
+        Row: {
+          ar: NonNullable<Json>
+          en: NonNullable<Json>
+          position: number
+        }
+        ComputedFields: never
+        Insert: {
+          ar: NonNullable<Json>
+          en: NonNullable<Json>
+          position: number
+        }
+        Update: {
+          ar?: NonNullable<Json>
+          en?: NonNullable<Json>
+          position?: number
+        }
+        Relationships: []
+      }
       paper_review_exercises: {
         Row: {
           chapter_key: string
@@ -5670,6 +5732,16 @@ export type Database = {
         }
         Returns: Json
       }
+      _noura_contest_attempt_state: {
+        Args: {
+          attempt: Omit<
+            Database["public"]["Tables"]["noura_contest_attempts"]["Row"],
+            Database["public"]["Tables"]["noura_contest_attempts"]["ComputedFields"]
+          >
+          current_time_at_server: string
+        }
+        Returns: Json
+      }
       _royale_bank: {
         Args: { _chapter: number; _language: string; _subject: string }
         Returns: Json
@@ -5755,6 +5827,10 @@ export type Database = {
         Args: { _points: number; _reason?: string; _user_id: string }
         Returns: Json
       }
+      admin_noura_contest_participants: {
+        Args: { _offset?: number; _search?: string }
+        Returns: Json
+      }
       admin_points_overview: { Args: { _limit?: number }; Returns: Json }
       admin_points_user_detail: {
         Args: { _limit?: number; _user_id: string }
@@ -5773,6 +5849,10 @@ export type Database = {
       }
       answer_mcq_bank: {
         Args: { _choice_index: number; _question_id: string }
+        Returns: Json
+      }
+      answer_noura_contest: {
+        Args: { _attempt_id: string; _choice: number; _question_index: number }
         Returns: Json
       }
       answer_paper_review: {
@@ -6105,6 +6185,21 @@ export type Database = {
         Returns: Json
       }
       get_nadawi_contest_state: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      get_noura_contest_leaderboard: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          curriculum: string
+          display_name: string
+          elapsed_ms: number
+          is_me: boolean
+          place: number
+          score: number
+        }[]
+      }
+      get_noura_contest_state: {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
@@ -6483,6 +6578,14 @@ export type Database = {
       }
       start_nadawi_admin_test: { Args: { _restart?: boolean }; Returns: Json }
       start_nadawi_contest: { Args: Record<PropertyKey, never>; Returns: Json }
+      start_noura_contest: {
+        Args: {
+          _curriculum: string
+          _participant_name: string
+          _telegram_username: string
+        }
+        Returns: Json
+      }
       start_study_timer: { Args: { _timer_id: string }; Returns: string }
       study_account_has_flight: { Args: { _user_id: string }; Returns: boolean }
       study_account_room: { Args: { _user_id: string }; Returns: string }

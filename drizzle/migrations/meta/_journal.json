@@ -939,6 +939,13 @@
       "when": 1796915776015,
       "tag": "0133_noura_contest",
       "breakpoints": true
+    },
+    {
+      "idx": 134,
+      "version": "7",
+      "when": 1796922391250,
+      "tag": "0134_apply_pending_noura_contest",
+      "breakpoints": true
     }
   ]
 }
