@@ -925,6 +925,13 @@
       "when": 1796890006681,
       "tag": "0131_profile_usernames",
       "breakpoints": true
+    },
+    {
+      "idx": 132,
+      "version": "7",
+      "when": 1796891387219,
+      "tag": "0132_apply_pending_profile_usernames",
+      "breakpoints": true
     }
   ]
 }
