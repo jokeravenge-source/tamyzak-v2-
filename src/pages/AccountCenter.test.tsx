@@ -143,6 +143,37 @@ it("does not display Koki as saved when the profile update is rejected", async (
   expect(screen.getByRole("button", { name: "Use Koki" })).toBeEnabled();
 });
 
+it("lets a free student equip, adjust, and remove the Christmas hats", async () => {
+  api.gender = "male";
+  api.character = { variant: 17, chain: "gold", pets: ["cat"] };
+  const { container } = render(<AccountCenter language="en" onBack={() => {}} />);
+  fireEvent.click(await screen.findByText("Customize your character"));
+  fireEvent.click(screen.getByRole("button", { name: "Hats" }));
+
+  const santa = screen.getByRole("button", { name: "Santa hat" });
+  fireEvent.click(santa);
+  expect(santa).toHaveAttribute("aria-pressed", "true");
+  expect(container.querySelector('[data-avatar-accessory="santa"]')).toBeInTheDocument();
+  expect(api.update).toHaveBeenLastCalledWith({ character: expect.objectContaining({ variant: 17, hat: "santa", chain: "gold", pets: ["cat"] }) });
+
+  const elf = screen.getByRole("button", { name: "Christmas elf hat" });
+  fireEvent.click(elf);
+  expect(elf).toHaveAttribute("aria-pressed", "true");
+  expect(santa).toHaveAttribute("aria-pressed", "false");
+  expect(container.querySelector('[data-avatar-accessory="elf"]')).toBeInTheDocument();
+  expect(api.update).toHaveBeenLastCalledWith({ character: expect.objectContaining({ variant: 17, hat: "elf" }) });
+
+  fireEvent.click(screen.getByRole("button", { name: "Adjust accessories" }));
+  const dialog = within(screen.getByRole("dialog", { name: "Adjust accessories" }));
+  expect(dialog.getByRole("combobox", { name: "Accessory" })).toHaveValue("elf");
+  expect(dialog.getByRole("option", { name: "Christmas elf hat" })).toBeInTheDocument();
+  fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+
+  fireEvent.click(screen.getByRole("button", { name: "None" }));
+  expect(container.querySelector('[data-avatar-accessory="elf"]')).not.toBeInTheDocument();
+  expect(api.update).toHaveBeenLastCalledWith({ character: expect.objectContaining({ variant: 17, hat: null, chain: "gold" }) });
+});
+
 it("previews adjustments locally and saves or resets them for only the selected accessory and character", async () => {
   api.gender = "female";
   const otherFit = { x: 2, y: 3, scale: 90, rotation: 4 };

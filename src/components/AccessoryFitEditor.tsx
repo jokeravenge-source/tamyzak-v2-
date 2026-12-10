@@ -8,6 +8,7 @@ import {
   ACCESSORY_ADJUSTMENTS, getAccessoryAdjustment, getCharacterFitKey, mergeAccessoryFitEdits,
   type AccessoryAdjustment, type AccessoryFitEdits, type AvatarAccessory,
 } from "@/lib/characterAccessoryFit";
+import { characterHats, hasTallHat, isCharacterHat } from "@/lib/characterHats";
 
 const copy = {
   en: {
@@ -15,7 +16,6 @@ const copy = {
     item: "Accessory", preview: "Character preview", reset: "Reset fit", cancel: "Cancel",
     save: "Save fit", saving: "Saving…", error: "Could not save the fit. Please try again.",
     x: "Horizontal", y: "Vertical", scale: "Size", rotation: "Rotation",
-    straw: "Straw hat", "red-cap": "Red cap", "kitty-ears": "Kitty ears",
     crown: "Crown", glasses: "Glasses", "gold-chain": "Gold chain",
   },
   ar: {
@@ -23,7 +23,6 @@ const copy = {
     item: "الإكسسوار", preview: "معاينة الشخصية", reset: "استعادة الضبط", cancel: "إلغاء",
     save: "حفظ الضبط", saving: "جارٍ الحفظ…", error: "تعذّر حفظ الضبط. جرّب مرة ثانية.",
     x: "أفقي", y: "عمودي", scale: "الحجم", rotation: "الدوران",
-    straw: "قبعة القش", "red-cap": "القبعة الحمراء", "kitty-ears": "آذان القطة",
     crown: "التاج", glasses: "النظارات", "gold-chain": "السلسلة الذهبية",
   },
 } as const;
@@ -47,6 +46,7 @@ export default function AccessoryFitEditor({ gender, traits, accessories, langua
   const [error, setError] = useState(false);
   const fits = mergeAccessoryFitEdits(traits.accessoryFits, character, edits);
   const adjustment = getAccessoryAdjustment(fits[character]?.[item]);
+  const labelFor = (accessory: AvatarAccessory) => isCharacterHat(accessory) ? characterHats[accessory][language] : t[accessory];
 
   const changeOpen = (next: boolean) => {
     if (saving) return;
@@ -89,7 +89,7 @@ export default function AccessoryFitEditor({ gender, traits, accessories, langua
         </DialogHeader>
 
         <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-          <div className="grid min-h-44 place-items-center overflow-hidden rounded-2xl border border-border bg-gradient-to-b from-primary/10 to-muted/40" role="group" aria-label={t.preview}>
+          <div className={`grid min-h-44 place-items-center overflow-hidden rounded-2xl border border-border bg-gradient-to-b from-primary/10 to-muted/40 ${hasTallHat(traits.hat) ? "pb-3 pt-9" : ""}`} role="group" aria-label={t.preview}>
             <CharacterAvatar gender={gender} traits={{ ...traits, accessoryFits: fits }} size={152} />
           </div>
 
@@ -97,7 +97,7 @@ export default function AccessoryFitEditor({ gender, traits, accessories, langua
             <div>
               <div className="flex min-h-9 items-center justify-between gap-2">
                 {accessories.length > 1 ? <label htmlFor={`${id}-item`} className="text-sm font-semibold">{t.item}</label>
-                  : <p className="text-sm font-semibold">{t[item]}</p>}
+                  : <p className="text-sm font-semibold">{labelFor(item)}</p>}
                 <Button type="button" variant="ghost" size="sm" className="shrink-0 gap-1.5 text-muted-foreground" disabled={saving}
                   onClick={() => setEdits(previous => ({ ...previous, [item]: null }))}>
                   <RotateCcw aria-hidden className="size-4" />{t.reset}
@@ -106,7 +106,7 @@ export default function AccessoryFitEditor({ gender, traits, accessories, langua
               {accessories.length > 1 && (
                 <select id={`${id}-item`} value={item} disabled={saving} onChange={event => setItem(event.target.value as AvatarAccessory)}
                   className="mt-1 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm">
-                  {accessories.map(accessory => <option key={accessory} value={accessory}>{t[accessory]}</option>)}
+                  {accessories.map(accessory => <option key={accessory} value={accessory}>{labelFor(accessory)}</option>)}
                 </select>
               )}
             </div>

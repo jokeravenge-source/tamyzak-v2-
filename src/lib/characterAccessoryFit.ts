@@ -1,6 +1,7 @@
 import type { CharacterTraits, Gender } from "@/components/CharacterAvatar";
+import { isCharacterHat, type CharacterHat } from "@/lib/characterHats";
 
-export type AvatarAccessory = "straw" | "red-cap" | "kitty-ears" | "crown" | "glasses" | "gold-chain";
+export type AvatarAccessory = CharacterHat | "crown" | "glasses" | "gold-chain";
 export type AccessoryAdjustment = { x: number; y: number; scale: number; rotation: number };
 export type AccessoryFitEdits = Partial<Record<AvatarAccessory, AccessoryAdjustment | null>>;
 export type CharacterAccessoryFits = Record<string, Partial<Record<AvatarAccessory, AccessoryAdjustment>>>;
@@ -58,10 +59,17 @@ const fit = {
   straw: { landmark: 0, yOffset: 0, widthFactor: 1.08, pivotY: 75 },
   "red-cap": { landmark: 0, yOffset: 1, widthFactor: 1.12, pivotY: 64 },
   "kitty-ears": { landmark: 0, yOffset: -4, widthFactor: 1.04, pivotY: 42 },
+  santa: { landmark: 0, yOffset: -1, widthFactor: 1.1, pivotY: 79 },
+  elf: { landmark: 0, yOffset: -2, widthFactor: 1.04, pivotY: 81 },
   crown: { landmark: 0, yOffset: -4, widthFactor: .54, pivotY: 94 },
   glasses: { landmark: 1, yOffset: 0, widthFactor: 1, pivotY: 60 },
   "gold-chain": { landmark: 2, yOffset: 0, widthFactor: 1, pivotY: 6 },
-} as const;
+} as const satisfies Record<AvatarAccessory, {
+  landmark: 0 | 1 | 2;
+  yOffset: number;
+  widthFactor: number;
+  pivotY: number;
+}>;
 
 export function getCharacterVariant(gender: Gender, requested: CharacterTraits["variant"]): number {
   const variant = Math.trunc(Number(requested ?? 1));
@@ -77,7 +85,7 @@ export function getCharacterFitKey(gender: Gender, variant: CharacterTraits["var
 
 export function getWornAccessories(traits: Partial<CharacterTraits>): AvatarAccessory[] {
   const worn: AvatarAccessory[] = [];
-  if (traits.hat === "straw" || traits.hat === "red-cap" || traits.hat === "kitty-ears") worn.push(traits.hat);
+  if (isCharacterHat(traits.hat)) worn.push(traits.hat);
   else if (traits.accessory === "crown") worn.push("crown");
   if (traits.accessory === "glasses") worn.push("glasses");
   if (traits.chain === "gold") worn.push("gold-chain");

@@ -27,11 +27,9 @@ import girl14 from "@/assets/character-girl-14.png";
 import girl15 from "@/assets/character-girl-15.webp.asset.json";
 import koki from "@/assets/character-koki.png";
 import samar from "@/assets/character-samar.webp";
-import strawHat from "@/assets/straw-hat.png.asset.json";
-import redCap from "@/assets/red-cap-front.png.asset.json";
 import pixelSunglasses from "@/assets/pixel-sunglasses.png.asset.json";
-import kittyEars from "@/assets/kitty-ears.png.asset.json";
 import goldChain from "@/assets/gold-chain.png.asset.json";
+import { characterHats, type CharacterHat } from "@/lib/characterHats";
 import type { PetKind } from "@/lib/pets";
 import { getAccessoryPlacement, getCharacterBookPlacement, getCharacterVariant, getWornAccessories, type CharacterAccessoryFits } from "@/lib/characterAccessoryFit";
 import "./CharacterAvatar.css";
@@ -52,7 +50,7 @@ export const LIPSTICK_COLORS = ["#dc2626", "#e11d48", "#be185d", "#9d174d", "#f4
 export const EYESHADOW_COLORS = ["#a855f7", "#ec4899", "#06b6d4", "#10b981", "#f59e0b", "#6366f1"] as const;
 export const HEADBAND_COLORS = ["#ef4444", "#3b82f6", "#10b981", "#1a1a1a", "#ffffff", "#f59e0b"] as const;
 export type NecklaceKind = "gold" | "pearl" | null;
-export type HatKind = "straw" | "red-cap" | "kitty-ears" | null;
+export type HatKind = CharacterHat | null;
 export type ChainKind = "gold" | null;
 
 export type CharacterTraits = {
@@ -100,9 +98,6 @@ export function getAvatarStyle(_seed: string, gender: Gender): CharacterTraits {
 }
 
 const accessoryArt = {
-  straw: { src: strawHat.url, layer: 3 },
-  "red-cap": { src: redCap.url, layer: 3 },
-  "kitty-ears": { src: kittyEars.url, layer: 3 },
   glasses: { src: pixelSunglasses.url, layer: 4 },
   "gold-chain": { src: goldChain.url, layer: 5 },
 } as const;
@@ -182,7 +177,9 @@ function CharacterAvatarComponent({
           </span>;
         }
 
-        const art = accessoryArt[accessory];
+        const art = accessory === "glasses" || accessory === "gold-chain"
+          ? accessoryArt[accessory]
+          : { src: characterHats[accessory].src, layer: 3 };
         return <img key={accessory} data-avatar-accessory={accessory} src={art.src} alt="" aria-hidden draggable={false}
           style={{ ...style, zIndex: art.layer, width: `${width}%`, height: "auto", maxWidth: "none", imageRendering: "pixelated",
             filter: `drop-shadow(0 ${size / 100}px ${size / 100}px rgb(0 0 0 / 28%))` }} />;

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { getSignupSource } from "@/lib/analytics";
 import { notifyProfileCharacterChanged, saveProfileAccessoryFit } from "@/lib/profileCharacter";
 import { getWornAccessories } from "@/lib/characterAccessoryFit";
+import { characterHats, hasTallHat, selectableCharacterHats } from "@/lib/characterHats";
 import { supabase } from "@/integrations/supabase/client";
 import { User, Loader2, Save, Palette, MessageCircle, Settings, Lock, LogOut, Globe, ArrowLeft, ChevronDown, Sparkles, Eye, EyeOff, RotateCcw, SlidersHorizontal, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -21,8 +22,6 @@ import AccountOverview, { type AccountProgress } from "@/components/AccountOverv
 import AccessoryFitEditor from "@/components/AccessoryFitEditor";
 import KokiCharacterCard, { KOKI_VARIANT } from "@/components/KokiCharacterCard";
 import SamarCharacterCard, { SAMAR_VARIANT } from "@/components/SamarCharacterCard";
-import strawHat from "@/assets/straw-hat.png.asset.json";
-import redCap from "@/assets/red-cap-front.png.asset.json";
 import pixelSunglasses from "@/assets/pixel-sunglasses.png.asset.json";
 import goldChain from "@/assets/gold-chain.png.asset.json";
 import { PET_DEFINITIONS, getSelectedPets, isPetUnlocked, type PetDefinition } from "@/lib/pets";
@@ -496,7 +495,7 @@ const AccountCenter = ({
             {gender ? (
               <div className="space-y-5">
                 <div className="flex flex-col items-center gap-4">
-                  <div className="flex max-w-full justify-center overflow-hidden rounded-3xl border border-border bg-gradient-to-b from-primary/10 to-muted/25 p-3">
+                  <div className={`flex max-w-full justify-center overflow-hidden rounded-3xl border border-border bg-gradient-to-b from-primary/10 to-muted/25 px-3 pb-3 ${characterTab === "hats" || hasTallHat(effective?.hat) ? "pt-12" : "pt-3"}`}>
                     <CharacterAvatar seed={userId} gender={gender} traits={effective} size={218} />
                   </div>
                   {firstAccessory && effective && (
@@ -624,36 +623,25 @@ const AccountCenter = ({
                     <p className="mb-3 text-[11px] uppercase tracking-wider text-muted-foreground">
                       {language === "ar" ? "اختر قبعتك" : "Choose your hat"}
                     </p>
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                      <button
-                        type="button"
-                        onClick={() => updateTraits({ hat: null })}
-                        className={`aspect-square rounded-2xl border-2 bg-background/40 p-3 text-xs font-bold transition ${!effective?.hat ? "border-primary bg-primary/10 text-primary" : "border-white/10 text-muted-foreground hover:border-white/30"}`}
-                      >
-                        {text.none}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => updateTraits({ hat: "straw", accessory: null })}
-                        className={`relative aspect-square overflow-hidden rounded-2xl border-2 bg-background/40 p-2 transition ${effective?.hat === "straw" ? "border-primary bg-primary/10 scale-[1.03]" : "border-white/10 hover:border-white/30"}`}
-                        aria-label={language === "ar" ? "قبعة القش" : "Straw hat"}
-                      >
-                        <img src={strawHat.url} alt="" className="h-full w-full object-contain [image-rendering:pixelated]" draggable={false} />
-                        <span className="absolute inset-x-1 bottom-1 rounded-lg bg-background/80 px-1 py-1 text-[10px] font-bold text-foreground backdrop-blur-sm">
-                          {language === "ar" ? "قبعة القش" : "Straw hat"}
-                        </span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => updateTraits({ hat: "red-cap", accessory: null })}
-                        className={`relative aspect-square overflow-hidden rounded-2xl border-2 bg-background/40 p-2 transition ${effective?.hat === "red-cap" ? "border-primary bg-primary/10 scale-[1.03]" : "border-white/10 hover:border-white/30"}`}
-                        aria-label={language === "ar" ? "القبعة الحمراء" : "Red cap"}
-                      >
-                        <img src={redCap.url} alt="" className="h-full w-full object-contain [image-rendering:pixelated]" draggable={false} />
-                        <span className="absolute inset-x-1 bottom-1 rounded-lg bg-background/80 px-1 py-1 text-[10px] font-bold text-foreground backdrop-blur-sm">
-                          {language === "ar" ? "القبعة الحمراء" : "Red cap"}
-                        </span>
-                      </button>
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                      {[null, ...selectableCharacterHats].map(hat => {
+                        const option = hat ? characterHats[hat] : null;
+                        const selected = (effective?.hat ?? null) === hat;
+                        return (
+                          <button
+                            key={hat ?? "none"}
+                            type="button"
+                            aria-pressed={selected}
+                            onClick={() => void updateTraits(hat ? { hat, accessory: null } : { hat: null })}
+                            className={`flex min-h-24 min-w-0 flex-col items-center justify-center gap-2 rounded-2xl border px-2 py-2.5 text-center text-xs font-bold leading-tight text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-safe:transition-colors ${
+                              selected ? "border-primary bg-primary/10" : "border-border bg-background/60 hover:border-primary/50"
+                            }`}
+                          >
+                            {option && <img src={option.src} alt="" className="h-12 w-full max-w-20 object-contain [image-rendering:pixelated]" decoding="async" draggable={false} />}
+                            <span>{option?.[language] ?? text.none}</span>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 ) : characterTab === "accessories" ? (
