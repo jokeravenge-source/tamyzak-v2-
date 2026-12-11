@@ -6,6 +6,8 @@ import SubjectsHub from "@/pages/SubjectsHub";
 import { getStudyWeek } from "@/lib/todoSchedule";
 import { takeMutamayizLaunch } from "@/lib/mutamayizLaunch";
 
+const haiderReviewPost = "https://youtube.com/post/UgkxlK9ziV-OVQKvNBn4gs2ul4fca9QClu3b?si=R8XUQh8HJvca_KaX";
+
 const state = vi.hoisted(() => ({
   isPremium: false, loading: false, openInstagram: vi.fn(),
   todos: [] as { id: string; text: string; day?: string; done: boolean }[],
@@ -152,13 +154,15 @@ describe("simplified home navigation", () => {
     expect(onSelect).toHaveBeenCalledWith("todo");
 
     const highlights = screen.getByRole("group", { name: "Tamayzak highlights" });
+    const contest = within(highlights).getByRole("button", { name: "Noura Al-Daini’s competition" });
     const league = within(highlights).getByRole("button", { name: "Excellence League" });
-    const mathReview = within(highlights).getByRole("link", { name: "Open Ahmad Haider’s midyear math review group on Telegram" });
+    const mathReview = within(highlights).getByRole("link", { name: "Open Ahmad Haider’s midyear math review post on YouTube" });
     const premium = within(highlights).getByRole("button", { name: "Premium subscription" });
     const points = within(highlights).getByRole("button", { name: "What can you do with points?" });
     expect(highlights.firstElementChild).toBe(mathReview);
-    expect(mathReview.nextElementSibling).toBe(league);
-    expect(mathReview).toHaveAttribute("href", "https://t.me/Ahm_dd00");
+    expect(mathReview.nextElementSibling).toBe(contest);
+    expect(contest.nextElementSibling).toBe(league);
+    expect(mathReview).toHaveAttribute("href", haiderReviewPost);
     expect(mathReview).toHaveAttribute("target", "_blank");
     expect(within(mathReview).getByRole("img")).toHaveAttribute("src", expect.stringContaining("ahmad-haider-midyear-math.webp"));
     expect(highlights.lastElementChild).toBe(within(highlights).getByRole("button", { name: "My Daily Report" }));
@@ -170,12 +174,12 @@ describe("simplified home navigation", () => {
     expect(premium).toHaveAttribute("data-home-tone", "premium");
     expect(premium).toHaveTextContent("Weekly 2,000 IQD · Monthly 6,000 IQD");
     expect(points).toHaveAttribute("data-home-tone", "points");
-    expect(within(highlights).getAllByRole("button")).toHaveLength(5);
+    expect(within(highlights).getAllByRole("button")).toHaveLength(6);
     expect(within(highlights).queryByRole("button", { name: "Join the challenge" })).not.toBeInTheDocument();
     expect(within(highlights).queryByRole("link", { name: "Buy from Houdini" })).not.toBeInTheDocument();
     expect(within(highlights).queryByRole("region", { name: "Connect Telegram" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Show card 1 of 6" })).toHaveAttribute("aria-current", "true");
-    expect(screen.getByRole("button", { name: "Show card 6 of 6" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Show card 1 of 7" })).toHaveAttribute("aria-current", "true");
+    expect(screen.getByRole("button", { name: "Show card 7 of 7" })).toBeInTheDocument();
     expect(plan.compareDocumentPosition(highlights) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(highlights.compareDocumentPosition(screen.getByRole("button", { name: "Continue studying" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "What will you finish today?" })).not.toBeInTheDocument();
@@ -186,16 +190,16 @@ describe("simplified home navigation", () => {
     await act(async () => { render(<Basics language="ar" onChangeLanguage={vi.fn()} onSelect={vi.fn()} onNav={onNav} />); });
     const highlights = screen.getByRole("group", { name: "عروض تميّزك" });
     const premium = within(highlights).getByRole("button", { name: "اشتراك بريميوم" });
-    const mathReview = within(highlights).getByRole("link", { name: "افتح كروب مراجعة نصف السنة بالرياضيات للأستاذ أحمد حيدر على تيليگرام" });
+    const mathReview = within(highlights).getByRole("link", { name: "افتح منشور الأستاذ أحمد حيدر عن مراجعة نصف السنة بالرياضيات على يوتيوب" });
     expect(highlights.firstElementChild).toBe(mathReview);
-    expect(mathReview.nextElementSibling).toBe(within(highlights).getByRole("button", { name: "دوري المتميزين" }));
-    expect(mathReview).toHaveAttribute("href", "https://t.me/Ahm_dd00");
+    expect(mathReview.nextElementSibling).toBe(within(highlights).getByRole("button", { name: "مسابقة نورا الدايني" }));
+    expect(mathReview).toHaveAttribute("href", haiderReviewPost);
     expect(premium).toHaveTextContent("أسبوعي ٢٬٠٠٠ د.ع · شهري ٦٬٠٠٠ د.ع");
     expect(within(highlights).getByRole("button", { name: "عندي ١٥ دقيقة" })).toBeInTheDocument();
     expect(within(highlights).getByRole("button", { name: "تقريري اليومي" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "تابع تميّزك على إنستغرام" })).toHaveAttribute("href", "https://www.instagram.com/tamayzak/");
-    expect(within(highlights).getAllByRole("button")).toHaveLength(5);
-    expect(screen.getByRole("button", { name: "عرض البطاقة 1 من 6" })).toHaveAttribute("aria-current", "true");
+    expect(within(highlights).getAllByRole("button")).toHaveLength(6);
+    expect(screen.getByRole("button", { name: "عرض البطاقة 1 من 7" })).toHaveAttribute("aria-current", "true");
     fireEvent.click(premium);
     expect(onNav).toHaveBeenCalledExactlyOnceWith("premium");
   });

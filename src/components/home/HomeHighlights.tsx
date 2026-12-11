@@ -140,11 +140,11 @@ export default function HomeHighlights({ language, onOpenPremium, pointsGuideTit
         role="group"
         aria-label={isRTL ? "عروض تميّزك" : "Tamayzak highlights"}
       >
-        <a href="https://t.me/Ahm_dd00" target="_blank" rel="noopener noreferrer"
+        <a href="https://youtube.com/post/UgkxlK9ziV-OVQKvNBn4gs2ul4fca9QClu3b?si=R8XUQh8HJvca_KaX" target="_blank" rel="noopener noreferrer"
           className="group flex items-center overflow-hidden rounded-[1.4rem] focus-visible:!outline-offset-[-3px]">
           <img
             src={midyearMathReview}
-            alt={isRTL ? "افتح كروب مراجعة نصف السنة بالرياضيات للأستاذ أحمد حيدر على تيليگرام" : "Open Ahmad Haider’s midyear math review group on Telegram"}
+            alt={isRTL ? "افتح منشور الأستاذ أحمد حيدر عن مراجعة نصف السنة بالرياضيات على يوتيوب" : "Open Ahmad Haider’s midyear math review post on YouTube"}
             width={1440}
             height={720}
             loading="lazy"
