@@ -184,14 +184,14 @@
   color: color-mix(in srgb, var(--home-rank-tone) 48%, white);
 }
 
-/* Social media: saturated analogous rose and violet, matching Home artwork. */
-[data-home-tone="social"] {
-  --home-card-light: #FFD0C7;
-  --home-card-swatch: #A63F79;
-  --home-card-base: #743B94;
-  --home-card-shadow: #743B9466;
-  --home-gradient-start: #B74D68;
-  --home-gradient-end: #743B94;
+/* Tesla Store retains its red brand tone on each app theme. */
+[data-home-tone="tesla"] {
+  --home-card-light: #FFA9AF;
+  --home-card-swatch: #A21122;
+  --home-card-base: #590F20;
+  --home-card-shadow: #590F2066;
+  --home-gradient-start: #B41927;
+  --home-gradient-end: #590F20;
 }
 
 /* Excellence League uses the same illustrated-card palette and artwork system. */
@@ -229,4 +229,16 @@
   --home-card-shadow: #252a6e9e;
   --home-gradient-start: #233f79;
   --home-gradient-end: #503579;
+}
+
+/* A white campaign surface lets the red Tesla box be the focal point. */
+.home-surface-card.home-tesla-preview,
+[dir="rtl"] .home-surface-card.home-tesla-preview {
+  color: #231E20;
+  border-color: #E3D3CF;
+  background: #fff;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.85), 0 8px 18px -13px #590F2055;
+}
+.home-surface-card.home-tesla-preview:hover {
+  border-color: #B95A62;
 }

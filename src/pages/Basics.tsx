@@ -35,7 +35,7 @@ import MutamayizMascot from "@/components/MutamayizMascot";
 import { openMutamayizStudyGuide } from "@/lib/mutamayizLaunch";
 import { resetStudySubjectFocus } from "@/lib/studySubjectFocus";
 import HomeHighlights from "@/components/home/HomeHighlights";
-import HomeSocialCard from "@/components/home/HomeSocialCard";
+import HomeTeslaCard from "@/components/home/HomeTeslaCard";
 import PointsGuideCards from "@/components/home/PointsGuideCards";
 import QuickStudy from "@/components/home/QuickStudy";
 import { OPEN_COMPANION_REVIEW, type CompanionReviewMode } from "@/lib/studyCompanion";
@@ -1494,7 +1494,7 @@ const Basics = ({
             </div>
           </section>
 
-          <div className="mb-4"><HomeSocialCard language={language} /></div>
+          <div className="mb-4"><HomeTeslaCard language={language} /></div>
 
           <HomeHighlights
             language={language}
