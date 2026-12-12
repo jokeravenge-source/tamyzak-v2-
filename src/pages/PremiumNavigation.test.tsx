@@ -166,7 +166,9 @@ describe("simplified home navigation", () => {
     expect(mathReview).toHaveAttribute("target", "_blank");
     expect(within(mathReview).getByRole("img")).toHaveAttribute("src", expect.stringContaining("ahmad-haider-midyear-math.webp"));
     expect(highlights.lastElementChild).toBe(within(highlights).getByRole("button", { name: "My Daily Report" }));
-    const store = screen.getByRole("link", { name: "Tesla Store" });
+    const store = screen.getByRole("link", { name: "Tesla Store Student Bundle" });
+    expect(store).toHaveTextContent("30,000 IQD");
+    expect(store).toHaveTextContent("rotating stand, Joker stylus");
     expect(screen.queryByRole("link", { name: "Follow Tamayzak on Instagram" })).not.toBeInTheDocument();
     expect(store).toHaveAttribute("href", "https://www.instagram.com/p/Dg2Q4TElgHs/");
     expect(store).toHaveAttribute("target", "_blank");
@@ -200,7 +202,9 @@ describe("simplified home navigation", () => {
     expect(premium).toHaveTextContent("أسبوعي ٢٬٠٠٠ د.ع · شهري ٦٬٠٠٠ د.ع");
     expect(within(highlights).getByRole("button", { name: "عندي ١٥ دقيقة" })).toBeInTheDocument();
     expect(within(highlights).getByRole("button", { name: "تقريري اليومي" })).toBeInTheDocument();
-    const store = screen.getByRole("link", { name: "تيسلا ستور" });
+    const store = screen.getByRole("link", { name: "تيسلا ستور بكج الطلاب" });
+    expect(store).toHaveTextContent("٣٠٬٠٠٠ د.ع");
+    expect(store).toHaveTextContent("سماعة واحدة");
     expect(store).toHaveAttribute("href", "https://www.instagram.com/p/Dg2Q4TElgHs/");
     expect(screen.queryByRole("link", { name: "تابع تميّزك على إنستغرام" })).not.toBeInTheDocument();
     expect(store.compareDocumentPosition(highlights) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
