@@ -31,8 +31,8 @@ export default function HomeTeslaCard({ language }: { language: AppLanguage }) {
         </bdi>
       </span>
       <span className="grid min-w-0 grid-cols-1 gap-3 min-[360px]:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] sm:gap-4">
-        <span className="block aspect-[4/3] overflow-hidden rounded-[1rem] bg-[#292629] sm:aspect-[16/10]">
-          <img src={bundlePhoto} alt="" width={544} height={470} className="size-full object-cover object-center" loading="lazy" decoding="async" />
+        <span className="block aspect-square overflow-hidden rounded-[1rem] bg-white">
+          <img src={bundlePhoto} alt="" width={540} height={540} className="size-full object-cover object-center" loading="lazy" decoding="async" />
         </span>
         <span className="flex min-w-0 flex-col items-start justify-center gap-2 py-0.5">
           <span id="home-tesla-title" className="text-base font-black leading-snug sm:text-xl">
