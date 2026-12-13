@@ -126,7 +126,7 @@ Deno.serve(async (req) => {
             disable_web_page_preview: true,
             reply_markup: { inline_keyboard: [[{
               text: "Open Tamayzak | افتح تميزك",
-              url: "https://tamyazak.site/?menu=sessions",
+              url: "https://tamyzak.lovable.app/?menu=sessions",
             }]] },
           });
           const messageId = Number((telegram.data?.result as { message_id?: unknown } | undefined)?.message_id);

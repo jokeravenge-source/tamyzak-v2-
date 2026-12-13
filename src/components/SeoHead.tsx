@@ -1,6 +1,5 @@
 import { Helmet } from "react-helmet-async";
-
-const SITE_URL = "https://tamyazak.site";
+import { SITE_URL } from "@/lib/siteUrl";
 
 type SeoHeadProps = {
   title: string;

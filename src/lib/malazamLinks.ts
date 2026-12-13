@@ -1,3 +1,5 @@
+import { SITE_URL } from "./siteUrl";
+
 type MalzamaLinkSource = {
   id: string;
   name: string;
@@ -20,7 +22,7 @@ export function malzamaPath(item: MalzamaLinkSource) {
 }
 
 export function malzamaUrl(item: MalzamaLinkSource) {
-  return `https://tamyazak.site${malzamaPath(item)}`;
+  return `${SITE_URL}${malzamaPath(item)}`;
 }
 
 export function parseMalzamaId(pathname: string) {

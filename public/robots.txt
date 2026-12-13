@@ -13,4 +13,4 @@ Allow: /
 User-agent: *
 Allow: /
 
-Sitemap: https://tamyazak.site/sitemap.xml
+Sitemap: https://tamyzak.lovable.app/sitemap.xml

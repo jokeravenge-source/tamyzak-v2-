@@ -11,8 +11,7 @@ import { ministerialIslamicUnit1 } from "@/data/ministerialIslamicUnit1";
 import { ministerialIslamicUnit2 } from "@/data/ministerialIslamicUnit2";
 import { ministerialArabicIstifham } from "@/data/ministerialArabicIstifham";
 import { ministerialArabicNida } from "@/data/ministerialArabicNida";
-
-const SITE_URL = "https://tamyazak.site";
+import { SITE_URL } from "@/lib/siteUrl";
 
 const sections: { id: string; title: string; items: readonly MinisterialQuestion[] }[] = [
   { id: "physics", title: "الفيزياء — الفصل الأول", items: ministerialPhysicsCh1Ar.slice(0, 12) },

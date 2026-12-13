@@ -44,7 +44,7 @@ Questions/answer keys, emails and the private realtime room key are never posted
 3. Keep the existing Lovable Telegram connector bound to `sovforcejoin_bot`, using
    the existing server secrets `LOVABLE_API_KEY` and `TELEGRAM_API_KEY`. Do not put
    these in frontend variables or the channel settings form. `PUBLIC_SITE_URL` is
-   optional, defaults to `https://tamyazak.site`, and must be the canonical HTTPS
+   optional, defaults to `https://tamyzak.lovable.app`, and must be the canonical HTTPS
    site used for login. This feature does not replace the bot's webhook.
 4. Create the Telegram group and add the bot as an administrator with
    permission to send messages (administrators can also send). Use its public group link / @username, or the numeric group ID for a private group.

@@ -7,7 +7,7 @@ const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "
 const distDir = path.join(projectRoot, "dist");
 const catalog = JSON.parse(await readFile(path.join(projectRoot, "src/data/malazamSeo.json"), "utf8"));
 const template = await readFile(path.join(distDir, "malazam/index.html"), "utf8");
-const siteUrl = "https://tamyazak.site";
+const siteUrl = "https://tamyzak.lovable.app";
 
 // Admin-published booklets must be discoverable too, not just the legacy list.
 // Use the public API and public metadata only; PDF objects stay private.

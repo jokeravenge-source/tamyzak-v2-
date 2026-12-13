@@ -8,6 +8,7 @@ import { downloadMalzamaPdf, fetchMalzamaPdf, startMalzamaDownload, validateMalz
 import { getSavedMalzama, listSavedMalazam, removeSavedMalzama, saveMalzama, saveMalzamaPage, type MalzamaMetadata, type SavedMalzama } from "@/lib/savedMalazam";
 import SeoHead from "@/components/SeoHead";
 import { malzamaPath, parseMalzamaId } from "@/lib/malazamLinks";
+import { SITE_URL } from "@/lib/siteUrl";
 import {
   MALAZAM_SEO_CATEGORIES,
   getMalazamSeoCategory,
@@ -270,14 +271,14 @@ export default function MalazamLibrary({ onBack }: { onBack?: () => void } = {})
           "@type": detailItem ? "LearningResource" : "CollectionPage",
           name: visibleHeading,
           description,
-          url: `https://tamyazak.site${canonicalPath}`,
+          url: `${SITE_URL}${canonicalPath}`,
           inLanguage: "ar",
           educationalLevel: "السادس العلمي",
           ...(detailItem ? {
             learningResourceType: "ملزمة دراسية PDF",
             about: subjectName(detailItem.subject),
             image: coverUrl(detailItem.cover_path),
-            provider: { "@type": "Organization", name: "تميزك", url: "https://tamyazak.site/" },
+            provider: { "@type": "Organization", name: "تميزك", url: `${SITE_URL}/` },
           } : {}),
         })}</script>
       </Helmet>

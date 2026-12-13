@@ -11,7 +11,7 @@ export function forwardedChannelId(message: unknown): string | null {
   return origin?.type === "channel" && origin.chat?.type === "channel" && typeof id === "number" && Number.isSafeInteger(id) && /^-100\d+$/.test(String(id)) ? String(id) : null;
 }
 
-export function battleChannelMessage(room: BattleChannelPost, origin = "https://tamyazak.site") {
+export function battleChannelMessage(room: BattleChannelPost, origin = "https://tamyzak.lovable.app") {
   const link = new URL("/", origin);
   if (link.protocol !== "https:" || link.username || link.password) throw new Error("INVALID_SITE_URL");
   link.searchParams.set("menu", "liveBattle");

@@ -37,6 +37,13 @@ test("redirects both custom hosts and preserves a bookmarked page, query and fra
   assert.deepEqual(visit("https://tamyzak.lovable.app/"), []);
 });
 
+test("loads the redirect on every public HTML entry page", async () => {
+  for (const path of ["index.html", "malazam/index.html", "public/physics-lab-3d/index.html"]) {
+    const html = await readFile(new URL(`../${path}`, import.meta.url), "utf8");
+    assert.ok(html.includes('src="/tamayzak-domain-redirect.js"'), path);
+  }
+});
+
 test("stops if the host redirects back and skips navigation when storage cannot guard it", () => {
   const session = new Map();
   assert.deepEqual(visit("https://tamyazak.site/tools/", { session }), ["https://tamyzak.lovable.app/tools/"]);

@@ -6,7 +6,7 @@ it("posts the selected round details with an escaped name and a direct invite, n
   expect(post.text).toContain("Ali &lt;script&gt;&amp;");
   expect(post.text).toContain("الفيزياء"); expect(post.text).toContain("الفصل 2"); expect(post.text).toContain("10 سؤال MCQ");
   const url = new URL(post.reply_markup.inline_keyboard[0][0].url);
-  expect(url.origin).toBe("https://tamyazak.site"); expect(url.searchParams.get("battle")).toBe(room.id); expect(url.searchParams.get("menu")).toBe("liveBattle");
+  expect(url.origin).toBe("https://tamyzak.lovable.app"); expect(url.searchParams.get("battle")).toBe(room.id); expect(url.searchParams.get("menu")).toBe("liveBattle");
   expect(JSON.stringify(post)).not.toContain("room_key"); expect(JSON.stringify(post)).not.toContain("answer_key");
 });
 it("removes the join button for full, cancelled, expired and started rooms", () => {

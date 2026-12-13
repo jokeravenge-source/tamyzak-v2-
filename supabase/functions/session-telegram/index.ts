@@ -83,7 +83,7 @@ Deno.serve(async (req) => {
       studentCount = count.data;
     }
 
-    const origin = Deno.env.get("PUBLIC_SITE_URL") || "https://tamyazak.site";
+    const origin = Deno.env.get("PUBLIC_SITE_URL") || "https://tamyzak.lovable.app";
     const notices: SessionNotice[] = winner
       ? [{ kind: "battle", winner }]
       : pending.flatMap((kind) => kind === "battle" ? [] : [{ kind, studentCount }]);

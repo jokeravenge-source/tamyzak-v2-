@@ -5,8 +5,7 @@ import SeoHead from "@/components/SeoHead";
 import { PUBLIC_TOOLS } from "@/data/publicTools";
 import { applyTheme, getInitialTheme } from "@/components/ThemePicker";
 import { normalizeStudySearch } from "@/lib/studySearch";
-
-const SITE_URL = "https://tamyazak.site";
+import { SITE_URL } from "@/lib/siteUrl";
 const GROUPS = [
   { id: "all", label: "كل الأدوات" },
   { id: "study", label: "مراجعة وحفظ" },

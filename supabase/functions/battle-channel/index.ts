@@ -22,7 +22,7 @@ Deno.serve(async (req) => {
   if (!url || !serviceKey || !anonKey || !authorization) return json({ error: "CHANNEL_UNAVAILABLE" }, 503);
   const admin = createClient(url, serviceKey);
   const caller = createClient(url, anonKey, { global: { headers: { Authorization: authorization } } });
-  const origin = Deno.env.get("PUBLIC_SITE_URL") || "https://tamyazak.site";
+  const origin = Deno.env.get("PUBLIC_SITE_URL") || "https://tamyzak.lovable.app";
   const syncPost = async (id: string) => {
     const { data: room } = await admin.from("channel_battles").select("*").eq("id", id).maybeSingle();
     if (!room || room.telegram_state !== "sent" || !room.telegram_message_id || room.status === "waiting" || room.telegram_synced_status === room.status) return;

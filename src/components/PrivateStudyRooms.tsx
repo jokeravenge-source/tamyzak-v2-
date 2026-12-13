@@ -16,6 +16,7 @@ import { JoinedLounge, LoungeDesk, LoungeStatus, type LoungeState } from "./Stud
 import StudyRoomActivity, { EncourageStudyRoomMember } from "./StudyRoomActivity";
 import { Button } from "@/components/ui/button";
 import { PINNED_STUDY_ROOMS } from "@/lib/pinnedStudyRooms";
+import { SITE_URL } from "@/lib/siteUrl";
 import { clearSessionRoomLink, hasSessionRoomLink, SESSION_ROOM_CODE } from "@/lib/sessionRoyale";
 import { studyActivityMessage, studyActivityRpc } from "@/lib/studyActivityRpc";
 
@@ -469,12 +470,11 @@ export default function PrivateStudyRooms({
 
   const shareLink = () => {
     if (!room) return;
-    // Always share the canonical domain so recipients land where their
-    // session (localStorage) already lives and are not asked to sign in again.
+    // Keep production invitations on the canonical origin.
     const host = window.location.hostname;
     const origin =
       host.endsWith("tamyazak.site") || host.endsWith(".lovable.app")
-        ? "https://tamyazak.site"
+        ? SITE_URL
         : window.location.origin;
     const url = `${origin}/room?code=${room.code}`;
     if (navigator.share) {

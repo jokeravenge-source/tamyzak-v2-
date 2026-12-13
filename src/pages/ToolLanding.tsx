@@ -3,8 +3,7 @@ import { useEffect } from "react";
 import { applyTheme, getInitialTheme } from "@/components/ThemePicker";
 import SeoHead from "@/components/SeoHead";
 import { PUBLIC_TOOLS, getPublicTool } from "@/data/publicTools";
-
-const SITE_URL = "https://tamyazak.site";
+import { SITE_URL } from "@/lib/siteUrl";
 
 const APP_MENU_BY_TOOL_SLUG: Record<string, string> = {
   flashcards: "flashcards",

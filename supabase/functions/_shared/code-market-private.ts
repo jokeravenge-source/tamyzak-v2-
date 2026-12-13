@@ -10,7 +10,7 @@ export async function deliverMarketPrivateBatch(admin: SupabaseClient) {
   if (count.error || !count.count) return "no_available_offers";
   const bot = await verifyTamayzakBotConnection();
   if (!bot.ok) return bot.error;
-  const origin = Deno.env.get("PUBLIC_SITE_URL") || "https://tamyazak.site";
+  const origin = Deno.env.get("PUBLIC_SITE_URL") || "https://tamyzak.lovable.app";
   const link = new URL("/", origin);
   if (link.protocol !== "https:") return "invalid_site_url";
   const number = new Intl.NumberFormat("ar-IQ").format(count.count);

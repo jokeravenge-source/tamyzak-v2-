@@ -3,6 +3,7 @@ import { Lock, ArrowLeft, ArrowRight, Sparkles, Atom, FlaskConical, Leaf, BookOp
 import { LANGUAGE_STORAGE_KEY, type AppLanguage } from "@/components/LanguageGate";
 import { Helmet } from "react-helmet-async";
 import SeoHead from "@/components/SeoHead";
+import { SITE_URL } from "@/lib/siteUrl";
 import {
   MALAZAM_SEO_CATEGORIES,
   MALAZAM_SEO_ITEMS,
@@ -87,13 +88,13 @@ const SubjectsBySubject = ({
     "@type": "LearningResource",
     name: seoItem?.title ?? requestedCategory?.title ?? "ملازم السادس العلمي 2027",
     description: seoDescription,
-    url: `https://tamyazak.site${resolvedSeoPath}`,
+    url: `${SITE_URL}${resolvedSeoPath}`,
     inLanguage: "ar",
     educationalLevel: "السادس العلمي",
     provider: {
       "@type": "Organization",
       name: "تميزك",
-      url: "https://tamyazak.site/",
+      url: `${SITE_URL}/`,
     },
   };
 
