@@ -1,9 +1,10 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Helmet } from "react-helmet-async";
 import { AlertCircle, ArrowLeft, BookMarked, Bookmark, BookOpen, CheckCircle2, Download, FileText, FolderOpen, Loader2, LockKeyhole, RefreshCw, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { invokeMalazamDownload } from "@/lib/malazamDownload";
-import { downloadMalzamaPdf, fetchMalzamaPdf, validateMalzamaPdf } from "@/lib/malazamPdf";
+import { downloadMalzamaPdf, fetchMalzamaPdf, startMalzamaDownload, validateMalzamaPdf } from "@/lib/malazamPdf";
 import { getSavedMalzama, listSavedMalazam, removeSavedMalzama, saveMalzama, saveMalzamaPage, type MalzamaMetadata, type SavedMalzama } from "@/lib/savedMalazam";
 import SeoHead from "@/components/SeoHead";
 import { malzamaPath, parseMalzamaId } from "@/lib/malazamLinks";
@@ -13,21 +14,14 @@ import {
   getMalazamSeoItem,
 } from "@/data/malazamSeo";
 
-const MalzamaReader = lazy(() => import("@/components/MalzamaReader"));
+const loadReader = () => import("@/components/MalzamaReader");
+const MalzamaReader = lazy(loadReader);
+const CATALOG_PAGE_SIZE = 18;
+const CATALOG_STALE_MS = 60_000;
+const CATALOG_COLUMNS = "id, subject, topic, name, cover_path, library_section";
 type FileAction = "open" | "download" | "save";
 type LibrarySection = "malazam" | "marked_book";
-
-type Malzama = {
-  id: string;
-  subject: string;
-  topic: string;
-  name: string;
-  cover_path: string;
-  is_published: boolean;
-  sort_order: number;
-  created_at: string;
-  library_section: LibrarySection;
-};
+type Malzama = MalzamaMetadata & { library_section: LibrarySection };
 
 type DownloadGate =
   | { type: "auth" }
@@ -46,18 +40,17 @@ async function responsePayload(data: unknown, error: unknown) {
 }
 
 export default function MalazamLibrary({ onBack }: { onBack?: () => void } = {}) {
-  const pathname = typeof window === "undefined" ? "/malazam/" : window.location.pathname;
+  const queryClient = useQueryClient();
+  const [location, setLocation] = useState(() => onBack || typeof window === "undefined"
+    ? "/malazam/"
+    : window.location.pathname + window.location.search);
+  const [pathname, search] = location.split("?");
   const dynamicItemId = parseMalzamaId(pathname);
-  const slug = typeof window === "undefined" ? "" : decodeURIComponent(pathname.replace(/\/+$/, "").split("/")[2] ?? "");
+  const slug = pathname.replace(/\/+$/, "").split("/")[2] ?? "";
   const requestedCategory = getMalazamSeoCategory(slug);
   const legacyItem = getMalazamSeoItem(slug);
   const activeSubject = requestedCategory?.slug ?? legacyItem?.subject ?? null;
-  const initialSection: LibrarySection = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("section") === "marked-books" ? "marked_book" : "malazam";
-  const [items, setItems] = useState<Malzama[]>([]);
-  const [librarySection, setLibrarySection] = useState<LibrarySection>(initialSection);
-  const [detailItem, setDetailItem] = useState<Malzama | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
+  const requestedSection: LibrarySection = new URLSearchParams(search).get("section") === "marked-books" ? "marked_book" : "malazam";
   const [downloadId, setDownloadId] = useState<string | null>(null);
   const [gate, setGate] = useState<DownloadGate | null>(null);
   const [pendingItem, setPendingItem] = useState<MalzamaMetadata | null>(null);
@@ -70,6 +63,79 @@ export default function MalazamLibrary({ onBack }: { onBack?: () => void } = {})
   const [actionError, setActionError] = useState("");
   const [reader, setReader] = useState<{ item: MalzamaMetadata; blob: Blob; page: number } | null>(null);
   const currentOwner = useRef<string | null | undefined>(undefined);
+
+  const catalog = useInfiniteQuery({
+    queryKey: ["malazam", "catalog", requestedSection, activeSubject],
+    enabled: !dynamicItemId && !savedOnly,
+    initialPageParam: 0,
+    staleTime: CATALOG_STALE_MS,
+    retry: false,
+    queryFn: async ({ pageParam, signal }) => {
+      let query = supabase.from("malazam").select(CATALOG_COLUMNS)
+        .eq("is_published", true).eq("library_section", requestedSection)
+        .order("sort_order").order("created_at", { ascending: false }).order("id")
+        .range(pageParam, pageParam + CATALOG_PAGE_SIZE).abortSignal(signal);
+      if (activeSubject) query = query.eq("subject", activeSubject);
+      const { data, error } = await query;
+      if (error) throw error;
+      return (data ?? []) as Malzama[];
+    },
+    getNextPageParam: (lastPage, _pages, offset) => lastPage.length > CATALOG_PAGE_SIZE ? offset + CATALOG_PAGE_SIZE : undefined,
+  });
+  const detail = useQuery({
+    queryKey: ["malazam", "file", dynamicItemId],
+    enabled: !!dynamicItemId,
+    staleTime: CATALOG_STALE_MS,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      if (!dynamicItemId) return null;
+      const { data, error } = await supabase.from("malazam").select(CATALOG_COLUMNS)
+        .eq("id", dynamicItemId).eq("is_published", true).abortSignal(signal).maybeSingle();
+      if (error) throw error;
+      return (data ?? null) as Malzama | null;
+    },
+  });
+  const detailItem = detail.data ?? null;
+  const librarySection = detailItem?.library_section ?? requestedSection;
+  const currentQuery = dynamicItemId ? detail : catalog;
+  const items = useMemo(() => {
+    const byId = new Map<string, Malzama>();
+    for (const page of catalog.data?.pages ?? []) {
+      for (const item of page.slice(0, CATALOG_PAGE_SIZE)) byId.set(item.id, item);
+    }
+    return [...byId.values()];
+  }, [catalog.data]);
+
+  useEffect(() => {
+    if (onBack) return;
+    const syncLocation = () => {
+      setLocation(window.location.pathname + window.location.search);
+      setSavedOnly(false);
+    };
+    window.addEventListener("popstate", syncLocation);
+    return () => window.removeEventListener("popstate", syncLocation);
+  }, [onBack]);
+
+  const navigate = (href: string, scroll = true) => {
+    if (href !== location) {
+      if (!onBack) window.history.pushState(null, "", href);
+      setLocation(href);
+      setGate(null);
+      setActionError("");
+    }
+    setSavedOnly(false);
+    if (scroll) window.scrollTo({ top: 0 });
+  };
+
+  const follow = (event: MouseEvent<HTMLAnchorElement>, item?: MalzamaMetadata) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    event.preventDefault();
+    const listed = item && items.find((row) => row.id === item.id);
+    if (listed) {
+      queryClient.setQueryData(["malazam", "file", listed.id], listed, { updatedAt: catalog.dataUpdatedAt });
+    }
+    navigate(event.currentTarget.pathname + event.currentTarget.search);
+  };
 
   const refreshSaved = useCallback(async (owner: string) => {
     if (currentOwner.current !== owner) return;
@@ -108,48 +174,6 @@ export default function MalazamLibrary({ onBack }: { onBack?: () => void } = {})
     : legacyItem?.description ?? catalogDescription;
   const canonicalPath = detailItem ? malzamaPath(detailItem) : dynamicItemId ? pathname : slug ? `/malazam/${slug}/` : "/malazam/";
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setLoadError(false);
-    try {
-      if (dynamicItemId) {
-        const { data, error } = await supabase
-          .from("malazam")
-          .select("id, subject, topic, name, cover_path, is_published, sort_order, created_at, library_section")
-          .eq("id", dynamicItemId)
-          .eq("is_published", true)
-          .maybeSingle();
-        if (error) throw error;
-        const item = (data ?? null) as Malzama | null;
-        if (item?.library_section) setLibrarySection(item.library_section);
-        setDetailItem(item);
-        setItems(item ? [item] : []);
-        return;
-      }
-
-      setDetailItem(null);
-      let query = supabase
-        .from("malazam")
-        .select("id, subject, topic, name, cover_path, is_published, sort_order, created_at, library_section")
-        .eq("is_published", true)
-        .eq("library_section", librarySection)
-        .order("sort_order")
-        .order("created_at", { ascending: false });
-      if (activeSubject) query = query.eq("subject", activeSubject);
-      const { data, error } = await query;
-      if (error) throw error;
-      setItems((data ?? []) as Malzama[]);
-    } catch {
-      setItems([]);
-      setDetailItem(null);
-      setLoadError(true);
-    } finally {
-      setLoading(false);
-    }
-  }, [activeSubject, dynamicItemId, librarySection]);
-
-  useEffect(() => { void load(); }, [load]);
-
   const coverUrl = (path: string) => supabase.storage.from("malazam-covers").getPublicUrl(path).data.publicUrl;
 
   const startAction = async (item: MalzamaMetadata, action: FileAction) => {
@@ -157,6 +181,7 @@ export default function MalazamLibrary({ onBack }: { onBack?: () => void } = {})
     setPendingAction(action);
     setDownloadId(item.id);
     setActionError("");
+    if (action === "open") void loadReader().catch(() => undefined);
     try {
       const saved = savedItems.find((entry) => entry.id === item.id);
       if (userId && saved) {
@@ -169,33 +194,32 @@ export default function MalazamLibrary({ onBack }: { onBack?: () => void } = {})
         if (currentOwner.current !== userId) return;
         if (blob) {
           if (action === "download") downloadMalzamaPdf(blob, item.name);
-          setReader({ item, blob, page: saved.page });
+          else setReader({ item, blob, page: saved.page });
           return;
         }
       }
-      const { data: sessionData } = await supabase.auth.getSession();
-      if (!sessionData.session) {
-        setGate({ type: "auth" });
-        return;
-      }
-
       const result = await invokeMalazamDownload(item.id);
       if (result.signedOut) {
         setGate({ type: "auth" });
         return;
       }
+      if (currentOwner.current !== result.userId) return;
       const payload = await responsePayload(result.data, result.error);
+      if (currentOwner.current !== result.userId) return;
       const downloadUrl = typeof payload.downloadUrl === "string" ? payload.downloadUrl : null;
       if (downloadUrl) {
         setGate(null);
-        const blob = await fetchMalzamaPdf(downloadUrl);
-        if (currentOwner.current !== sessionData.session.user.id) return;
-        if (action === "save") {
-          await saveMalzama(sessionData.session.user.id, item, blob);
-          await refreshSaved(sessionData.session.user.id);
+        if (action === "download") {
+          startMalzamaDownload(downloadUrl);
+          return;
         }
-        if (currentOwner.current !== sessionData.session.user.id) return;
-        if (action === "download") downloadMalzamaPdf(blob, item.name);
+        const blob = await fetchMalzamaPdf(downloadUrl);
+        if (currentOwner.current !== result.userId) return;
+        if (action === "save") {
+          await saveMalzama(result.userId, item, blob);
+          await refreshSaved(result.userId);
+        }
+        if (currentOwner.current !== result.userId) return;
         setReader({ item, blob, page: 1 });
         return;
       }
@@ -221,7 +245,9 @@ export default function MalazamLibrary({ onBack }: { onBack?: () => void } = {})
 
   const visibleHeading = detailItem?.name ?? legacyItem?.title ?? catalogTitle;
   const categoryLinks = useMemo(() => MALAZAM_SEO_CATEGORIES.filter((category) => category.slug !== "revision"), []);
-  const displayedItems = savedOnly ? savedItems.filter((item) => (item.library_section ?? "malazam") === librarySection && (!activeSubject || item.subject === activeSubject)) : items;
+  const displayedItems = savedOnly ? savedItems.filter((item) => (item.library_section ?? "malazam") === librarySection && (!activeSubject || item.subject === activeSubject)) : detailItem ? [detailItem] : items;
+  const catalogHref = (subject?: string, section = librarySection) =>
+    `/malazam/${subject ? `${subject}/` : ""}${section === "marked_book" ? "?section=marked-books" : ""}`;
   const actions = (item: MalzamaMetadata) => {
     const saved = savedItems.some((entry) => entry.id === item.id);
     const markedBook = item.library_section === "marked_book";
@@ -274,11 +300,11 @@ export default function MalazamLibrary({ onBack }: { onBack?: () => void } = {})
         </header>
 
         {!dynamicItemId && <div className="mt-7 grid gap-3 sm:grid-cols-2" role="tablist" aria-label="أقسام بنك تميّزك">
-          <button type="button" role="tab" aria-selected={librarySection === "malazam"} onClick={() => { setLibrarySection("malazam"); setSavedOnly(false); }} className={`flex min-h-24 items-center gap-4 rounded-3xl border p-5 text-start transition ${librarySection === "malazam" ? "border-primary bg-primary text-primary-foreground shadow-lg shadow-primary/20" : "border-border bg-card hover:border-primary/40"}`}>
+          <button type="button" role="tab" aria-selected={librarySection === "malazam"} onClick={() => navigate(catalogHref(slug, "malazam"), false)} className={`flex min-h-24 items-center gap-4 rounded-3xl border p-5 text-start transition ${librarySection === "malazam" ? "border-primary bg-primary text-primary-foreground shadow-lg shadow-primary/20" : "border-border bg-card hover:border-primary/40"}`}>
             <span className={`grid size-12 shrink-0 place-items-center rounded-2xl ${librarySection === "malazam" ? "bg-white/15" : "bg-primary/10 text-primary"}`}><BookMarked className="size-6" /></span>
             <span><span className="block text-lg font-black">الملازم</span><span className={`mt-1 block text-sm ${librarySection === "malazam" ? "text-primary-foreground/75" : "text-muted-foreground"}`}>جميع الملازم المرفوعة حالياً</span></span>
           </button>
-          <button type="button" role="tab" aria-selected={librarySection === "marked_book"} onClick={() => { setLibrarySection("marked_book"); setSavedOnly(false); }} className={`flex min-h-24 items-center gap-4 rounded-3xl border p-5 text-start transition ${librarySection === "marked_book" ? "border-sky-600 bg-sky-700 text-white shadow-lg shadow-sky-700/20" : "border-border bg-card hover:border-sky-500/50"}`}>
+          <button type="button" role="tab" aria-selected={librarySection === "marked_book"} onClick={() => navigate(catalogHref(slug, "marked_book"), false)} className={`flex min-h-24 items-center gap-4 rounded-3xl border p-5 text-start transition ${librarySection === "marked_book" ? "border-sky-600 bg-sky-700 text-white shadow-lg shadow-sky-700/20" : "border-border bg-card hover:border-sky-500/50"}`}>
             <span className={`grid size-12 shrink-0 place-items-center rounded-2xl ${librarySection === "marked_book" ? "bg-white/15" : "bg-sky-500/10 text-sky-700"}`}><BookOpen className="size-6" /></span>
             <span><span className="block text-lg font-black">الكتب المؤشّرة بتميّزك</span><span className={`mt-1 block text-sm ${librarySection === "marked_book" ? "text-white/75" : "text-muted-foreground"}`}>كتب مؤشّرة وجاهزة للدراسة</span></span>
           </button>
@@ -302,21 +328,21 @@ export default function MalazamLibrary({ onBack }: { onBack?: () => void } = {})
         {actionError && <p role="alert" className="mt-4 rounded-xl bg-destructive/10 p-4 text-destructive">{actionError}</p>}
 
         {!dynamicItemId && <nav className="mt-7 flex gap-2 overflow-x-auto pb-2" aria-label="مواد الملازم">
-          <a href={isMarkedBooks ? "/malazam/?section=marked-books" : "/malazam/"} className={`shrink-0 rounded-full border px-4 py-2 text-sm font-bold ${!activeSubject ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card"}`}>الكل</a>
+          <a href={catalogHref()} onClick={follow} className={`shrink-0 rounded-full border px-4 py-2 text-sm font-bold ${!activeSubject ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card"}`}>الكل</a>
           {categoryLinks.map((category) => (
-            <a key={category.slug} href={`/malazam/${category.slug}/${isMarkedBooks ? "?section=marked-books" : ""}`} className={`shrink-0 rounded-full border px-4 py-2 text-sm font-bold ${activeSubject === category.slug ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:border-primary/40"}`}>{category.name}</a>
+            <a key={category.slug} href={catalogHref(category.slug)} onClick={follow} className={`shrink-0 rounded-full border px-4 py-2 text-sm font-bold ${activeSubject === category.slug ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:border-primary/40"}`}>{category.name}</a>
           ))}
         </nav>}
 
         <section className="mt-8" aria-live="polite">
-          {(savedOnly ? savedLoading : loading) ? (
+          {(savedOnly ? savedLoading : currentQuery.isPending) ? (
             <div className="grid min-h-72 place-items-center"><Loader2 className="size-8 animate-spin text-primary" /></div>
-          ) : !savedOnly && loadError ? (
+          ) : !savedOnly && currentQuery.isError && currentQuery.data === undefined ? (
             <div role="alert" className="rounded-3xl border border-amber-500/40 bg-card p-10 text-center">
               <AlertCircle className="mx-auto size-10 text-amber-600" />
               <h2 className="mt-4 text-xl font-black">تعذّر تحميل الملازم من الخادم</h2>
               <p className="mt-2 text-sm leading-7 text-muted-foreground">صار خطأ بجلب القائمة. هذا لا يعني أن الملازم غير موجودة.</p>
-              <button type="button" onClick={() => void load()} className="mx-auto mt-5 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-5 font-bold text-primary-foreground"><RefreshCw className="size-4" />إعادة المحاولة</button>
+              <button type="button" onClick={() => void currentQuery.refetch()} className="mx-auto mt-5 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-5 font-bold text-primary-foreground"><RefreshCw className="size-4" />إعادة المحاولة</button>
             </div>
           ) : savedOnly && savedError ? (
             <div role="alert" className="rounded-xl border p-4"><p>{savedError}</p><button onClick={() => { if (userId) void refreshSaved(userId); }} className="mt-2 min-h-11 font-bold text-primary">إعادة تحميل المحفوظات</button></div>
@@ -325,7 +351,7 @@ export default function MalazamLibrary({ onBack }: { onBack?: () => void } = {})
               <FileText className="mx-auto size-10 text-muted-foreground" />
               <h2 className="mt-4 text-xl font-black">الملزمة غير متاحة حالياً</h2>
               <p className="mt-2 text-sm text-muted-foreground">تگدر ترجع للمكتبة وتختار ملزمة منشورة.</p>
-              <a href="/malazam/" className="mt-5 inline-flex min-h-12 items-center rounded-xl bg-primary px-5 font-bold text-primary-foreground">الرجوع للمكتبة</a>
+              <a href="/malazam/" onClick={follow} className="mt-5 inline-flex min-h-12 items-center rounded-xl bg-primary px-5 font-bold text-primary-foreground">الرجوع للمكتبة</a>
             </div>
           ) : savedOnly && !userId ? (
             <div className="rounded-3xl border p-8 text-center"><h2 className="text-xl font-black">سجّل دخولك لعرض محفوظاتك</h2><a href="/" onClick={() => sessionStorage.setItem("tamayzak_return_after_auth", window.location.pathname)} className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-primary px-4 text-primary-foreground">تسجيل الدخول</a></div>
@@ -338,9 +364,9 @@ export default function MalazamLibrary({ onBack }: { onBack?: () => void } = {})
           ) : detailItem ? (
             <article className="overflow-hidden rounded-[2rem] border border-border bg-card shadow-lg">
               <div className="grid md:grid-cols-[minmax(280px,420px)_1fr]">
-                <img src={coverUrl(detailItem.cover_path)} alt={`غلاف ${detailItem.name}`} className="h-full min-h-80 w-full bg-secondary object-cover" />
+                <img src={coverUrl(detailItem.cover_path)} alt={`غلاف ${detailItem.name}`} decoding="async" className="h-full min-h-80 w-full bg-secondary object-cover" />
                 <div className="flex flex-col justify-center p-6 md:p-10">
-                  <a href={`/malazam/${detailItem.subject}/${detailItem.library_section === "marked_book" ? "?section=marked-books" : ""}`} className="w-fit rounded-full bg-primary/10 px-3 py-1 text-xs font-black text-primary">{subjectName(detailItem.subject)}</a>
+                  <a href={catalogHref(detailItem.subject)} onClick={follow} className="w-fit rounded-full bg-primary/10 px-3 py-1 text-xs font-black text-primary">{subjectName(detailItem.subject)}</a>
                   <p className="mt-5 text-sm font-black text-primary">{detailItem.topic}</p>
                   <h2 className="mt-2 text-3xl font-black leading-tight md:text-4xl">{detailItem.name}</h2>
                   <p className="mt-4 leading-8 text-muted-foreground">{detailItem.library_section === "marked_book" ? "كتاب مؤشّر من تميّزك لطلاب السادس العلمي." : "ملزمة دراسية لطلاب السادس العلمي."} سجّل دخولك بحساب تميّزك لقراءة الملف وتحميله وحفظه.</p>
@@ -353,17 +379,23 @@ export default function MalazamLibrary({ onBack }: { onBack?: () => void } = {})
               {displayedItems.map((item) => (
                 <article key={item.id} className="group overflow-hidden rounded-3xl border border-border bg-card shadow-sm transition hover:-translate-y-1 hover:shadow-xl">
                   <div className="relative aspect-[4/3] overflow-hidden bg-secondary">
-                    <a href={malzamaPath(item)} aria-label={`فتح صفحة ${item.name}`}><img src={coverUrl(item.cover_path)} alt={`غلاف ${item.name}`} className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]" loading="lazy" /></a>
+                    <a href={malzamaPath(item)} onClick={(event) => follow(event, item)} aria-label={`فتح صفحة ${item.name}`}><img src={coverUrl(item.cover_path)} alt={`غلاف ${item.name}`} className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]" loading="lazy" decoding="async" /></a>
                     <span className="absolute right-3 top-3 rounded-full bg-background/90 px-3 py-1 text-xs font-black text-foreground backdrop-blur">{subjectName(item.subject)}</span>
                   </div>
                   <div className="p-5">
                     <p className="text-xs font-black text-primary">{item.topic}</p>
-                    <h2 className="mt-2 min-h-14 text-lg font-black leading-7"><a href={malzamaPath(item)} className="hover:text-primary">{item.name}</a></h2>
+                    <h2 className="mt-2 min-h-14 text-lg font-black leading-7"><a href={malzamaPath(item)} onClick={(event) => follow(event, item)} className="hover:text-primary">{item.name}</a></h2>
                     {actions(item)}
                   </div>
                 </article>
               ))}
             </div>
+          )}
+          {!dynamicItemId && !savedOnly && catalog.hasNextPage && (
+            <button type="button" disabled={catalog.isFetching} onClick={() => void catalog.fetchNextPage()} className="mx-auto mt-6 flex min-h-12 items-center gap-2 rounded-xl border border-border bg-card px-5 font-bold text-primary hover:bg-accent disabled:opacity-60">
+              {catalog.isFetchingNextPage && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
+              {catalog.isFetchingNextPage ? "جاري جلب المزيد…" : catalog.isFetchNextPageError ? "إعادة محاولة جلب المزيد" : "عرض المزيد"}
+            </button>
           )}
         </section>
       </div>

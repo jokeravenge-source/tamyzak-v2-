@@ -59,6 +59,10 @@ export default defineConfig(({ mode }) => ({
   plugins: [react(), mcpPlugin(), mode === "development" && componentTagger()].filter(Boolean),
   build: {
     rollupOptions: {
+      input: {
+        app: path.resolve(__dirname, "index.html"),
+        malazam: path.resolve(__dirname, "malazam/index.html"),
+      },
       output: {
         manualChunks(id: string) {
           if (!id.includes("node_modules")) return undefined;

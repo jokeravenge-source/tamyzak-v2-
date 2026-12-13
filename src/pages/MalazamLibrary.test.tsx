@@ -1,14 +1,21 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render as renderPage, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import MalazamLibrary from "./MalazamLibrary";
 
-const mocks = vi.hoisted(() => ({ result: vi.fn(), session: vi.fn(), authChange: vi.fn(), invoke: vi.fn(), fetchPdf: vi.fn(), download: vi.fn(), validate: vi.fn(), list: vi.fn(), save: vi.fn(), read: vi.fn(), remove: vi.fn() }));
+const mocks = vi.hoisted(() => ({ result: vi.fn(), range: vi.fn(), session: vi.fn(), authChange: vi.fn(), invoke: vi.fn(), fetchPdf: vi.fn(), directDownload: vi.fn(), download: vi.fn(), validate: vi.fn(), list: vi.fn(), save: vi.fn(), read: vi.fn(), remove: vi.fn() }));
+const render = (page: ReactElement) => renderPage(page, {
+  wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+});
+let client: QueryClient;
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     auth: { getSession: mocks.session, onAuthStateChange: (callback: unknown) => { mocks.authChange(callback); return { data: { subscription: { unsubscribe: vi.fn() } } }; } },
     from: () => {
       const query = {
-        select: () => query, eq: () => query, order: () => query,
+        select: () => query, eq: () => query, order: () => query, abortSignal: () => query,
+        range: (from: number, to: number) => { mocks.range(from, to); return query; },
         maybeSingle: () => mocks.result(),
         then: (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) => mocks.result().then(resolve, reject),
       };
@@ -20,8 +27,8 @@ vi.mock("@/integrations/supabase/client", () => ({
 vi.mock("@/components/SeoHead", () => ({ default: () => null }));
 vi.mock("react-helmet-async", () => ({ Helmet: () => null }));
 vi.mock("@/lib/telegramStart", () => ({ invokeTelegramStart: vi.fn() }));
-vi.mock("@/lib/malazamDownload", () => ({ invokeMalazamDownload: mocks.invoke }));
-vi.mock("@/lib/malazamPdf", () => ({ fetchMalzamaPdf: mocks.fetchPdf, downloadMalzamaPdf: mocks.download, validateMalzamaPdf: mocks.validate }));
+vi.mock("@/lib/malazamDownload", () => ({ invokeMalazamDownload: async (id: string) => ({ userId: "student-1", ...await mocks.invoke(id) }) }));
+vi.mock("@/lib/malazamPdf", () => ({ fetchMalzamaPdf: mocks.fetchPdf, startMalzamaDownload: mocks.directDownload, downloadMalzamaPdf: mocks.download, validateMalzamaPdf: mocks.validate }));
 vi.mock("@/lib/savedMalazam", () => ({ listSavedMalazam: mocks.list, saveMalzama: mocks.save, getSavedMalzama: mocks.read, removeSavedMalzama: mocks.remove, saveMalzamaPage: vi.fn() }));
 vi.mock("@/components/MalzamaReader", () => ({ default: ({ name, initialPage }: { name: string; initialPage: number }) => <div role="dialog" aria-label={`قارئ ${name}`}>PDF reader — صفحة {initialPage}</div> }));
 
@@ -33,11 +40,12 @@ const book = {
 };
 
 beforeEach(() => {
+  client = new QueryClient();
   window.history.replaceState({}, "", "/malazam/");
-  mocks.result.mockReset();
+  mocks.result.mockReset(); mocks.range.mockClear();
   mocks.session.mockReset().mockResolvedValue({ data: { session: null } });
   mocks.list.mockReset().mockResolvedValue([]);
-  mocks.invoke.mockReset(); mocks.fetchPdf.mockReset(); mocks.download.mockReset(); mocks.save.mockReset(); mocks.read.mockReset(); mocks.remove.mockReset();
+  mocks.invoke.mockReset().mockResolvedValue({ signedOut: true }); mocks.fetchPdf.mockReset(); mocks.directDownload.mockReset(); mocks.download.mockReset(); mocks.save.mockReset(); mocks.read.mockReset(); mocks.remove.mockReset();
   mocks.authChange.mockClear(); mocks.validate.mockReset();
 });
 
@@ -50,16 +58,15 @@ describe("Malazam reader and saved copies", () => {
     expect(await screen.findByRole("heading", { name: "سجّل دخولك أولاً" })).toBeInTheDocument();
     expect(mocks.fetchPdf).not.toHaveBeenCalled(); expect(mocks.save).not.toHaveBeenCalled();
   });
-  it("opens the reader after downloading the verified PDF", async () => {
+  it("starts the protected browser download as soon as the link arrives", async () => {
     signedIn();
-    const blob = new Blob(["%PDF-1.7"]);
     mocks.result.mockResolvedValue({ data: [book], error: null });
     mocks.invoke.mockResolvedValue({ data: { downloadUrl: "https://example.test/signed" } });
-    mocks.fetchPdf.mockResolvedValue(blob);
     render(<MalazamLibrary />);
     fireEvent.click(await screen.findByRole("button", { name: "تحميل الملزمة" }));
-    expect(await screen.findByRole("dialog", { name: `قارئ ${book.name}` })).toBeInTheDocument();
-    expect(mocks.download).toHaveBeenCalledWith(blob, book.name);
+    await waitFor(() => expect(mocks.directDownload).toHaveBeenCalledWith("https://example.test/signed"));
+    expect(mocks.fetchPdf).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog", { name: `قارئ ${book.name}` })).not.toBeInTheDocument();
     expect(mocks.save).not.toHaveBeenCalled();
     expect(screen.queryByText(/تيليجرام|تلغرام|Telegram/i)).not.toBeInTheDocument();
   });
@@ -132,7 +139,7 @@ describe("Malazam reader and saved copies", () => {
     expect(screen.queryByRole("button", { name: "إزالة الحفظ" })).not.toBeInTheDocument();
   });
 });
-afterEach(cleanup);
+afterEach(() => { cleanup(); client.clear(); vi.restoreAllMocks(); });
 
 describe("Malazam library loading", () => {
   it("does not describe an actual permission error as an empty library", async () => {
@@ -173,5 +180,31 @@ describe("Malazam library loading", () => {
     render(<MalazamLibrary />);
     expect(await screen.findByText("الملزمة غير متاحة حالياً")).toBeInTheDocument();
     expect(screen.queryByText(/ماكو ملازم/)).not.toBeInTheDocument();
+  });
+
+  it("loads additional catalog pages on demand and keeps the first page visible", async () => {
+    const rows = Array.from({ length: 20 }, (_, index) => ({ ...book, id: `${book.id.slice(0, -2)}${index}`, name: `ملزمة رقم ${index + 1}` }));
+    mocks.result.mockResolvedValueOnce({ data: rows.slice(0, 19), error: null }).mockResolvedValue({ data: rows.slice(18), error: null });
+    render(<MalazamLibrary />);
+    expect(await screen.findByRole("link", { name: "ملزمة رقم 18" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "ملزمة رقم 19" })).not.toBeInTheDocument();
+    expect(mocks.range).toHaveBeenCalledWith(0, 18);
+    fireEvent.click(screen.getByRole("button", { name: "عرض المزيد" }));
+    expect(await screen.findByRole("link", { name: "ملزمة رقم 20" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "ملزمة رقم 1" })).toBeInTheDocument();
+    expect(mocks.range).toHaveBeenLastCalledWith(18, 36);
+  });
+
+  it("switches subjects in place and reuses a recently loaded catalog", async () => {
+    vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
+    mocks.result.mockResolvedValueOnce({ data: [book], error: null }).mockResolvedValue({ data: [], error: null });
+    render(<MalazamLibrary />);
+    await screen.findByRole("link", { name: book.name });
+    fireEvent.click(screen.getByRole("link", { name: "الفيزياء" }));
+    await screen.findByText("ماكو ملازم منشورة بهذا القسم حالياً");
+    expect(window.location.pathname).toBe("/malazam/physics/");
+    fireEvent.click(screen.getByRole("link", { name: "الكل" }));
+    expect(await screen.findByRole("link", { name: book.name })).toBeInTheDocument();
+    expect(mocks.result).toHaveBeenCalledTimes(2);
   });
 });

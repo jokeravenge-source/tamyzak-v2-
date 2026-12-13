@@ -6,7 +6,7 @@ import { loadEnv } from "vite";
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const distDir = path.join(projectRoot, "dist");
 const catalog = JSON.parse(await readFile(path.join(projectRoot, "src/data/malazamSeo.json"), "utf8"));
-const template = await readFile(path.join(distDir, "index.html"), "utf8");
+const template = await readFile(path.join(distDir, "malazam/index.html"), "utf8");
 const siteUrl = "https://tamyazak.site";
 
 // Admin-published booklets must be discoverable too, not just the legacy list.
@@ -105,7 +105,6 @@ function buildHtml(data) {
   };
 
   let html = template
-    .replace('<html lang="en">', '<html lang="ar" dir="rtl">')
     .replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(data.title)}</title>`)
     .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${escapeHtml(data.description)}">`)
     .replace("</head>", `<link rel="canonical" href="${canonical}"><meta property="og:title" content="${escapeHtml(data.title)}"><meta property="og:description" content="${escapeHtml(data.description)}"><meta property="og:url" content="${canonical}">${staticStyles}<script type="application/ld+json">${JSON.stringify(schema).replaceAll("<", "\\u003c")}</script></head>`)

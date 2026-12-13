@@ -13,6 +13,18 @@ export async function fetchMalzamaPdf(signedUrl: string) {
   return validateMalzamaPdf(await response.blob());
 }
 
+export function startMalzamaDownload(signedUrl: string) {
+  const url = new URL(signedUrl);
+  if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error("رابط تحميل الملزمة غير صالح.");
+  const anchor = document.createElement("a");
+  anchor.href = url.href;
+  anchor.download = "";
+  anchor.rel = "noreferrer";
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+}
+
 export function downloadMalzamaPdf(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");

@@ -1440,7 +1440,9 @@ const StudentApp = () => {
       ) : menuChoice === "leaderboard" ? (
         <Leaderboard language={language} onBack={resetMenu} onNav={chooseMenu} />
       ) : menuChoice === "malazam" ? (
-        <Subjects language={language} onChangeLanguage={resetMenu} onSelectSubject={() => {}} mode="malazam" />
+        <Suspense fallback={<div role="status" className="grid min-h-60 place-items-center">{language === "ar" ? "جاري فتح بنك الملازم…" : "Opening Al Malazam…"}</div>}>
+          <MalazamLibrary onBack={resetMenu} />
+        </Suspense>
       ) : !subject ? (
         <Subjects language={language} onChangeLanguage={resetMenu} onSelectSubject={setSubject} />
       ) : subject === "english" && !englishCategory ? (
