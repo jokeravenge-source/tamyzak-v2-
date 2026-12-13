@@ -1,5 +1,9 @@
 import { supabase } from "@/integrations/supabase/client";
 import { trackPointsEarned } from "@/lib/analytics";
+import { showAward } from "./pointAwards";
+import { safeLocalStorage } from "./safeStorage";
+
+export { showAward };
 
 export type PointSource = "summary" | "flashcard" | "mcq" | "essay";
 
@@ -13,17 +17,11 @@ export const POINT_VALUES: Record<PointSource, number> = {
 const SEEN_KEY = "points_seen_ids_v1";
 
 function getSeen(): string[] {
-  try { return JSON.parse(localStorage.getItem(SEEN_KEY) || "[]"); } catch { return []; }
+  try { return JSON.parse(safeLocalStorage.getItem(SEEN_KEY) || "[]"); } catch { return []; }
 }
 function markSeen(ids: string[]) {
   const next = Array.from(new Set([...getSeen(), ...ids]));
-  localStorage.setItem(SEEN_KEY, JSON.stringify(next));
-}
-
-export function showAward(source: PointSource, points: number) {
-  window.dispatchEvent(
-    new CustomEvent("app:point-award", { detail: { source, points } })
-  );
+  safeLocalStorage.setItem(SEEN_KEY, JSON.stringify(next));
 }
 
 /** Insert a point row and show the congratulation card. Safe to call repeatedly — unique constraint dedupes when refId is given. */
@@ -43,7 +41,7 @@ export async function awardPoints(source: PointSource, refId?: string): Promise<
   if (!data) return 0;
   markSeen([data as string]);
   trackPointsEarned(source, points);
-  showAward(source, points);
+  showAward(source, points, { userId: u.user.id });
   return points;
 }
 
@@ -63,7 +61,7 @@ export async function checkUnseenAwards() {
   markSeen(fresh.map((r) => r.id));
   // Stagger so multiple awards don't collide
   fresh.forEach((r, i) =>
-    setTimeout(() => showAward(r.source as PointSource, r.points), i * 1400)
+    setTimeout(() => showAward(r.source as PointSource, r.points, { userId: u.user.id }), i * 1400)
   );
 }
 

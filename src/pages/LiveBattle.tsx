@@ -6,6 +6,7 @@ import { Progress } from "@/components/ui/progress";
 import type { AppLanguage } from "@/components/LanguageGate";
 import { useFeatureUsed } from "@/hooks/useFeatureUsed";
 import { BATTLE_QUESTION_SECONDS, useLiveBattle } from "@/hooks/useLiveBattle";
+import { showAward } from "@/lib/pointAwards";
 import { supabase } from "@/integrations/supabase/client";
 import { consumePendingBattle, isGroupBattleCode, newRoomCode } from "@/lib/battleInvite";
 import { loadRaceQuestionBank, type RaceQuestion } from "@/lib/raceQuestionBank";
@@ -159,7 +160,11 @@ export default function LiveBattle({ language, onBack }: { language: AppLanguage
     try {
       const { data } = await supabase.auth.getUser();
       if (data.user) {
-        const { error } = await supabase.rpc("award_points_safe", { _source: source, _points: points, _ref_id: key });
+        const { data: receipt, error } = await supabase.rpc("award_points_safe", { _source: source, _points: points, _ref_id: key });
+        if (!error && receipt) {
+          const live = source === "live_battle";
+          showAward(live ? "live_battle" : "mcq", Math.min(points, live ? 100 : 5), { userId: data.user.id });
+        }
         if (!error) window.dispatchEvent(new CustomEvent("app:progress-updated"));
       }
     } catch { /* The battle result is still available if the points service is offline. */ }

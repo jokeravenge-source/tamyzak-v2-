@@ -22,6 +22,7 @@ const RankStone = ({
   fillProgress = 0,
   className = "",
   glow = false,
+  still = false,
 }: {
   rank?: StoneRank;
   size?: number;
@@ -29,6 +30,8 @@ const RankStone = ({
   fillProgress?: number;
   className?: string;
   glow?: boolean;
+  /** The surrounding animation controls the stone's movement. */
+  still?: boolean;
 }) => {
   const uniqueId = useId().replace(/:/g, "");
   const id = `stone-${rank}-${uniqueId}`;
@@ -56,7 +59,7 @@ const RankStone = ({
     <motion.div
       className={`relative inline-block ${className}`}
       style={{ width: size, height: size }}
-      initial={{ opacity: 0, y: 6, scale: 0.96 }}
+      initial={still ? false : { opacity: 0, y: 6, scale: 0.96 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
     >
@@ -119,7 +122,7 @@ const RankStone = ({
         {/* Royal inner glow pulse */}
         {rank === "royal" && (
           <circle cx="50" cy="56" r="14" fill="hsl(35 92% 68%)" opacity="0.6">
-            <animate attributeName="opacity" values="0.35;0.7;0.35" dur="2.6s" repeatCount="indefinite" />
+            {!still && <animate attributeName="opacity" values="0.35;0.7;0.35" dur="2.6s" repeatCount="indefinite" />}
           </circle>
         )}
 

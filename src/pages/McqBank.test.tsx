@@ -16,7 +16,6 @@ vi.mock("@/lib/physicsChapter2Mcqs", () => ({ getBuiltInPhysicsCh2: () => [] }))
 vi.mock("@/lib/englishLiteratureSection1Mcqs", () => ({ getBuiltInEnglishLiteratureSection1: () => [] }));
 vi.mock("@/lib/englishLiteratureSection2Mcqs", () => ({ getBuiltInEnglishLiteratureSection2: () => [] }));
 vi.mock("@/lib/englishLiteratureSection3Mcqs", () => ({ getBuiltInEnglishLiteratureSection3: () => [] }));
-vi.mock("canvas-confetti", () => ({ default: vi.fn() }));
 vi.mock("@/lib/points", () => ({ awardPoints: vi.fn(), showAward: mocks.showAward }));
 vi.mock("@/lib/mistakes", () => ({ recordMistake: vi.fn() }));
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
@@ -39,12 +38,12 @@ describe("MCQ bank flashcard divisions", () => {
     mocks.rpc.mockImplementation(async (method: string) => method === "answer_mcq_bank"
       ? { data: { correct: true, answer_index: 0, points: attempts++ === 0 ? 5 : 0, first_attempt: false }, error: null }
       : { data: [], error: null });
-    render(<McqBank language="en" onBack={vi.fn()} />);
+    render(<McqBank language="en" userId="student" onBack={vi.fn()} />);
     fireEvent.click(await screen.findByRole("button", { name: /Physics/ }));
     fireEvent.click(screen.getByRole("button", { name: /Capacitors/ }));
     fireEvent.click(screen.getByRole("button", { name: /^All chapter questions/ }));
     fireEvent.click(screen.getByRole("button", { name: "A A" }));
-    await waitFor(() => expect(mocks.showAward).toHaveBeenCalledWith("mcq", 5));
+    await waitFor(() => expect(mocks.showAward).toHaveBeenCalledWith("mcq", 5, { userId: "student" }));
     fireEvent.click(screen.getByRole("button", { name: /Restart/ }));
     fireEvent.click(screen.getByRole("button", { name: "A A" }));
     await waitFor(() => expect(attempts).toBe(2));

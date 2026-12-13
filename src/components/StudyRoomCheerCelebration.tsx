@@ -3,9 +3,9 @@ import { createPortal } from "react-dom";
 import { Heart } from "lucide-react";
 import { STUDY_ROOM_CHEER_RECEIVED, type RoomCheer, type StudyRoomCheerEvent } from "@/hooks/useStudyRoomActivity";
 import { censorText } from "@/lib/censor";
+import { CHEER_MS, showAward } from "@/lib/pointAwards";
 import "./StudyRoomCheerCelebration.css";
 
-const DURATION_MS = 3800;
 const numberFormats = { ar: new Intl.NumberFormat("ar-IQ"), en: new Intl.NumberFormat("en") };
 const colors = ["#66ddff", "#e3fbff", "#ffd27f", "#ff8dc8", "#ab9fff"];
 const particles = Array.from({ length: 40 }, (_, index) => {
@@ -45,9 +45,10 @@ export default function StudyRoomCheerCelebration({ user, language }: {
     let timeout: number | undefined;
     let pending: Celebration | null = null;
     const show = (incoming: Celebration) => {
+      showAward("cheer", incoming.points, { userId: user });
       setCelebration(current => combine(current, incoming));
       window.clearTimeout(timeout);
-      timeout = window.setTimeout(() => setCelebration(null), DURATION_MS);
+      timeout = window.setTimeout(() => setCelebration(null), CHEER_MS);
     };
     const receive = (event: Event) => {
       const cheer = (event as StudyRoomCheerEvent).detail;
@@ -81,7 +82,7 @@ export default function StudyRoomCheerCelebration({ user, language }: {
     <div className="room-cheer" role="status" aria-live="polite" aria-atomic="true" dir={isArabic ? "rtl" : "ltr"}>
       {celebration && (
         <div className="room-cheer__scene" key={`${celebration.latest.created_at}:${celebration.count}`}
-          style={{ "--cheer-duration": `${DURATION_MS}ms` } as CSSProperties}>
+          style={{ "--cheer-duration": `${CHEER_MS}ms` } as CSSProperties}>
           <div className="room-cheer__halo" aria-hidden="true" />
           <div className="room-cheer__wave" aria-hidden="true" />
           <div className="room-cheer__burst" aria-hidden="true">

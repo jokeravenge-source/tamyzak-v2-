@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { showAward } from "@/lib/pointAwards";
 import type { FlightInvitation, FlightStudent, Journey, JourneyRepository } from "./journeys";
 
 /** Server-owned clocks and city ledger. Never fall back to local points. */
@@ -12,6 +13,7 @@ export function createCloudRepository(): JourneyRepository {
     const state = await action<{ userId: string; serverNow: number; journeys: Journey[]; accountChanges?: { pointsAdded: number; studySecondsAdded: number } }>("state");
     if (state.userId !== studentId) throw new Error("authentication_required");
     if (state.accountChanges && (state.accountChanges.pointsAdded > 0 || state.accountChanges.studySecondsAdded > 0)) {
+      showAward("flight", state.accountChanges.pointsAdded, { userId: studentId });
       window.dispatchEvent(new Event("app:progress-updated"));
     }
     const clockOffsetMs = Number(state.serverNow) - Date.now();

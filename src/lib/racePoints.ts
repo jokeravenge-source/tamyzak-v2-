@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { RaceQuestion } from "./raceQuestionBank";
+import { showAward } from "./pointAwards";
 
 export type RaceReward = {
   attemptId: string;
@@ -30,6 +31,7 @@ export async function saveRaceReward(reward: RaceReward): Promise<void> {
     const result = data as { correct?: boolean; points?: number } | null;
     if (error || !result?.correct)
       throw new Error("Race points could not be saved");
+    showAward("race", result.points ?? 0);
     window.dispatchEvent(new CustomEvent("app:progress-updated"));
   } finally {
     window.clearTimeout(timeout);

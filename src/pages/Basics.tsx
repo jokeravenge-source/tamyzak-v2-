@@ -29,6 +29,7 @@ import ChapterProgressCircles from "@/components/ChapterProgressCircles";
 import { RETURN_TO_PROGRESS_KEY, type TopicPracticeTarget } from "@/lib/topicPracticeQuiz";
 import RankStone from "@/components/RankStone";
 import { rankFor, RANKS } from "@/lib/points";
+import { POINTS_TOTAL } from "@/lib/pointAwards";
 import { totalDueCount, dueBreakdown, type DueGroup } from "@/lib/srs";
 import GiftMcqButton from "@/components/GiftMcqButton";
 import MutamayizMascot from "@/components/MutamayizMascot";
@@ -643,7 +644,13 @@ const Basics = ({
   }, []);
 
   const [username, setUsername] = useState<string>(() => safeLocalStorage.getItem("app_display_name_v1") || "");
-  const [totalPoints, setTotalPoints] = useState<number>(0);
+  const [dashboardPoints, setDashboardPoints] = useState<number | null>(null);
+  const totalPoints = dashboardPoints ?? 0;
+  useEffect(() => {
+    if (userId && dashboardPoints !== null) {
+      window.dispatchEvent(new CustomEvent(POINTS_TOTAL, { detail: { userId, total: dashboardPoints } }));
+    }
+  }, [dashboardPoints, userId]);
   const [boardRank, setBoardRank] = useState<number | null>(null);
   const [boardTotal, setBoardTotal] = useState<number>(0);
   useEffect(() => {
@@ -657,7 +664,7 @@ const Basics = ({
       const { data, error } = await supabase.rpc("get_home_dashboard_stats");
       if (!active || error || !data) return;
       const stats = data as { total_points?: number; board_rank?: number | null; board_total?: number };
-      setTotalPoints(stats.total_points ?? 0);
+      setDashboardPoints(stats.total_points ?? null);
       setBoardRank(stats.board_rank ?? null);
       setBoardTotal(stats.board_total ?? 0);
     };

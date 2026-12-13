@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { showAward } from "./pointAwards";
 
 export type UnlockAction =
   | "daily_login"
@@ -160,6 +161,7 @@ export async function awardAction(
   });
   if (error || !data) return null;
   const res = data as unknown as AwardResult;
+  showAward(action, res.awarded + (res.streak_bonus ?? 0), { userId: u.user.id, total: res.lifetime_points });
 
   if (res.streak_bonus > 0) {
     window.dispatchEvent(

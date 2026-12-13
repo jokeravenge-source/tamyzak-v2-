@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { showAward } from "@/lib/pointAwards";
 
 /** Server verifies arrival and elapsed study time; tabs never supply point amounts. */
 export function useFlightStudySync(enabled: boolean) {
@@ -13,6 +14,7 @@ export function useFlightStudySync(enabled: boolean) {
       try {
         const { data, error } = await supabase.rpc("sync_my_study_flights");
         if (!stopped && !error && data && typeof data === "object" && !Array.isArray(data) && (Number(data.pointsAdded) > 0 || Number(data.studySecondsAdded) > 0)) {
+          showAward("flight", Number(data.pointsAdded));
           window.dispatchEvent(new Event("app:progress-updated"));
         }
         if (error && !stopped) console.warn("Flight study sync:", error.message);

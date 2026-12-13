@@ -3,6 +3,7 @@ import type { AppLanguage } from "@/components/LanguageGate";
 import type { recommendQuickStudy } from "@/lib/quickStudy";
 import type { QuickStudySelection } from "@/lib/quickStudySources";
 import type { StudyTimerReceipt } from "@/lib/studyActivityRpc";
+import { showAward } from "./pointAwards";
 
 export type CompanionReviewMode = "resume" | "five";
 export type QuickStudyRound = NonNullable<ReturnType<typeof recommendQuickStudy>>;
@@ -116,5 +117,6 @@ export function notifyCompanionSessionSaved(userId: string, durationSeconds: num
     detail.reason = receipt.endReason;
     pendingAutoSave = detail;
   }
+  if (receipt) showAward("session", receipt.points, { userId });
   window.dispatchEvent(new CustomEvent(COMPANION_SESSION_SAVED, { detail }));
 }

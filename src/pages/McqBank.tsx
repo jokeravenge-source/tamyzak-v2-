@@ -3,7 +3,6 @@ import CompanionReviewCard from "@/components/CompanionReviewCard";
 import { getQuickStudySelectionForChapter } from "@/lib/quickStudySources";
 import { rememberStudyChapter } from "@/lib/studyCompanion";
 import { notifyCharacterAnswer, useCharacterPractice } from "@/hooks/useCharacterPractice";
-import confetti from "canvas-confetti";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowLeft,
@@ -108,11 +107,6 @@ const subjectLabel = (s: string, isAr: boolean) => {
   const m = SUBJECT_LABELS[s?.toLowerCase?.() ?? ""];
   return m ? (isAr ? m.ar : m.en) : s;
 };
-
-function celebrate() {
-  confetti({ particleCount: 90, spread: 80, startVelocity: 45, origin: { y: 0.4 } });
-  setTimeout(() => confetti({ particleCount: 60, spread: 110, origin: { y: 0.5 } }), 220);
-}
 
 export default function McqBank({ language, onBack, userId }: { language: AppLanguage; onBack: () => void; userId?: string | null }) {
   const isAr = language === "ar";
@@ -351,7 +345,6 @@ export default function McqBank({ language, onBack, userId }: { language: AppLan
       setScore((s) => ({ right: s.right + (ok ? 1 : 0), wrong: s.wrong + (ok ? 0 : 1) }));
       if (!ok) setMissedQuestions((old) => [...old, current.question]);
       if (ok) {
-        celebrate();
         if (current.id.startsWith("builtin-")) {
           // Drop the language segment so the same question can't pay twice.
           const refId = `mcq-bank:${current.id.replace(/-(?:en|ar)-/g, "-")}`;
@@ -370,13 +363,12 @@ export default function McqBank({ language, onBack, userId }: { language: AppLan
     setScore((s) => ({ right: s.right + (res.correct ? 1 : 0), wrong: s.wrong + (res.correct ? 0 : 1) }));
     if (!res.correct) setMissedQuestions((old) => [...old, current.question]);
     if (res.correct) {
-      celebrate();
-      if (res.points > 0) showAward("mcq", res.points);
+      if (res.points > 0) showAward("mcq", res.points, { userId });
     } else {
       saveMistake(res.answer_index);
       if (navigator.vibrate) navigator.vibrate([40, 60, 40]);
     }
-  }, [current, picked, submitting, choices, lang]);
+  }, [current, picked, submitting, choices, lang, userId]);
 
   const next = () => { resetQ(); setIndex((i) => Math.min(i + 1, quiz.length - 1)); };
   const restart = () => { resetQ(); setIndex(0); setScore({ right: 0, wrong: 0 }); setMissedQuestions([]); };
@@ -764,13 +756,9 @@ export default function McqBank({ language, onBack, userId }: { language: AppLan
                       : (isAr ? "إجابة خاطئة 😕" : "Wrong answer 😕")}
                   </p>
                   {delta !== 0 && (
-                    <motion.p
-                      initial={{ y: 8, opacity: 0 }}
-                      animate={{ y: 0, opacity: 1 }}
-                      className={`mt-1 font-extrabold text-2xl ${delta > 0 ? "text-emerald-500" : "text-rose-500"}`}
-                    >
-                      {delta > 0 ? `+${delta}` : delta} {isAr ? "نقطة" : "pts"}
-                    </motion.p>
+                    <p className={`mt-1 text-sm font-bold ${delta > 0 ? "text-emerald-700 dark:text-emerald-300" : "text-rose-700 dark:text-rose-300"}`}>
+                      <bdi dir="ltr">{delta > 0 ? `+${delta}` : delta}</bdi> {isAr ? "نقطة" : "pts"}
+                    </p>
                   )}
                   {explanation && <p className="mt-2 text-sm text-muted-foreground">{explanation}</p>}
                   {answerIndex !== null && answerIndex !== picked && choices[answerIndex] && <CompanionReviewCard

@@ -81,6 +81,7 @@ import { isPremiumTool } from "@/lib/premium";
 import PremiumToolLock from "@/components/PremiumToolLock";
 import StudyRoomActivityProvider from "@/components/StudyRoomActivityProvider";
 import FloatingStudyTimer from "@/components/FloatingStudyTimer";
+import RewardCelebration from "@/components/RewardCelebration";
 import { PAPER_REVIEW_PATH } from "../supabase/functions/_shared/paperReview";
 const BiologyDrawings = lazy(() => import("./pages/BiologyDrawings"));
 const BiologySketchpad = lazy(() => import("./pages/BiologySketchpad"));
@@ -250,7 +251,9 @@ const McqBankDeepLink = () => {
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => updateUser(session?.user.id ?? null));
     return () => { active = false; listener.subscription.unsubscribe(); };
   }, []);
-  const content = <QueryClientProvider client={queryClient}><StudyRoomActivityProvider user={!checking && authed ? userId : null} language={language}><TooltipProvider><Suspense fallback={null}>
+  const content = <QueryClientProvider client={queryClient}><StudyRoomActivityProvider user={!checking && authed ? userId : null} language={language}><TooltipProvider>
+    {!checking && authed && userId && <RewardCelebration key={userId} userId={userId} language={language} />}
+    <Suspense fallback={null}>
     {checking ? null : authed ? <McqBank language={language} userId={userId} onBack={() => { window.location.href = "/"; }} /> : <Auth onAuthed={() => setAuthed(true)} />}
     {!checking && authed && userId && <StudentCharacter key={userId} userId={userId} language={language} visible />}
   </Suspense></TooltipProvider></StudyRoomActivityProvider></QueryClientProvider>;
@@ -1115,6 +1118,9 @@ const StudentApp = () => {
       <Toaster />
       <Sonner />
       <ZombieGuard />
+      {authed && language && authRole === "student" && userId && (
+        <RewardCelebration key={userId} userId={userId} language={language} />
+      )}
       {authed && language && <PremiumActivationCelebration language={language} userId={userId} isPremium={isPremium} confirmed={activationConfirmed} loading={subscriptionLoading} expiresAt={premiumExpiresAt ?? subscription?.current_period_end ?? null} subscriptionId={subscription?.id ?? null} />}
       <FloatingStudyTimer user={authed && language ? userId : null} language={language ?? "ar"} inSessions={menuChoice === "sessions"} onReturn={() => { if (menuChoice !== "sessions") chooseMenu("sessions"); }} />
       <SpotifyAuthCallback />

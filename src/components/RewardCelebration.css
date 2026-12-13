@@ -1,0 +1,204 @@
+/* Short, non-interactive overlays. All motion is opt-in and finite. */
+.reward-scene {
+  position: fixed;
+  inset: 0;
+  z-index: 184;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  padding-top: max(calc(env(safe-area-inset-top) + .75rem), 6dvh);
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.reward-burst, .reward-rank {
+  --reward-ink: color-mix(in srgb, var(--tone) 43%, hsl(var(--foreground)));
+  position: relative;
+  isolation: isolate;
+  color: hsl(var(--foreground));
+  background-color: hsl(var(--card));
+  background-image: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--tone) 21%, transparent), transparent 80%);
+  border: 1px solid color-mix(in srgb, var(--tone) 50%, hsl(var(--border)));
+  box-shadow: inset 0 1px 1px #ffffff59, 0 10px 36px -10px #08163250,
+    0 4px 14px -6px color-mix(in srgb, var(--tone) 44%, transparent);
+}
+
+.reward-burst {
+  --tone: var(--home-card-light);
+  --delay: 160ms;
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  padding-block: .68rem;
+  padding-inline: .75rem 1.3rem;
+  border-radius: 2rem;
+}
+
+.reward-burst:dir(rtl) .reward-sparks { transform: scaleX(-1); }
+.reward-burst__bolt { position: relative; width: 2.3rem; margin-inline-end: .35rem; }
+.reward-burst__bolt .home-card-art { border-radius: .78rem; }
+.reward-burst__bolt svg { fill: currentColor; }
+.reward-burst__amount {
+  font-size: 1.85rem;
+  line-height: 1.2;
+  font-weight: 900;
+  letter-spacing: -.04em;
+  font-variant-numeric: tabular-nums;
+  color: var(--home-card-base);
+}
+.dark .reward-burst__amount { color: var(--tone); }
+
+.reward-rank {
+  --delay: 525ms;
+  width: min(16rem, 87vw);
+  margin-top: min(11dvh, 6rem);
+  border-radius: 1.8rem;
+  padding: 0 1rem 1.15rem;
+  text-align: center;
+}
+
+.reward-rank__crest {
+  position: relative;
+  height: 8.4rem;
+  margin: -2rem auto .3rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--tone), transparent);
+}
+
+.reward-rank__crest > * { position: absolute; }
+.reward-rank__rays {
+  width: 10.3rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: repeating-conic-gradient(from 8deg, var(--tone) 0 5deg, transparent 6deg 18deg);
+  mask-image: radial-gradient(circle, transparent 22%, #0009 38%, transparent 61%);
+}
+.reward-rank__orbit {
+  width: 7.2rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid var(--tone);
+  box-shadow: inset 0 0 14px color-mix(in srgb, var(--tone) 42%, transparent), 0 0 0 5px #fff2;
+}
+.reward-rank__orbit::before, .reward-rank__orbit::after {
+  content: "";
+  position: absolute;
+  width: .55rem;
+  aspect-ratio: 1;
+  background: white;
+  border: 2px solid var(--tone);
+  box-shadow: 0 0 6px var(--tone);
+  border-radius: 50%;
+  top: 46%;
+}
+.reward-rank__orbit::before { left: -.3rem; }
+.reward-rank__orbit::after { right: -.3rem; }
+.reward-rank__old, .reward-sparks { display: none; }
+.reward-rank__gem, .reward-rank__old { line-height: 0; }
+.reward-rank__gem::after, .reward-burst::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.reward-rank__gem::after {
+  clip-path: polygon(50% 4%,85% 22%,94% 54%,77% 88%,50% 96%,23% 88%,6% 54%,15% 22%);
+}
+.reward-rank__title {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: .6rem;
+  font-size: .85rem;
+  margin-bottom: .15rem;
+  font-weight: 850;
+  color: var(--reward-ink);
+}
+.reward-rank__title::before, .reward-rank__title::after {
+  content: "";
+  width: 1.75rem;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--tone);
+}
+.reward-rank:dir(ltr) .reward-rank__title { text-transform: uppercase; letter-spacing: .16em; }
+@media (max-height: 430px) {
+  .reward-rank { margin-top: 2rem; display: flex; align-items: center; width: min(20rem, 90vw); padding: .5rem; }
+  .reward-rank__crest { width: 46%; margin: 0; }
+  .reward-rank__caption { flex: 1; }
+  .reward-rank__title::before, .reward-rank__title::after { display: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .reward-burst, .reward-rank { animation: reward-arrive var(--duration) both; }
+  .reward-burst__bolt { animation: reward-flip .56s both; }
+  .reward-burst__amount { animation: reward-tally .46s .12s both; }
+  .reward-rank__old { display: block; animation: reward-charge .56s both; }
+  .reward-rank__gem { animation: reward-flip .72s .5s both; }
+  .reward-rank__caption { animation: reward-tally .46s .57s both; }
+  .reward-rank__orbit { animation: reward-orbit 2.5s .3s both; }
+  .reward-rank__rays { animation: reward-rays 2.6s .41s both; }
+  .reward-burst::after, .reward-rank__gem::after {
+    background: linear-gradient(110deg, transparent 38%, #ffffff9c 48%, transparent 58%) 110% 0 / 300% 100% no-repeat;
+    animation: reward-shine .7s calc(var(--delay) + .42s) both;
+  }
+  .reward-sparks { display: block; position: absolute; top: 50%; left: 50%; }
+  .reward-sparks i {
+    position: absolute;
+    width: .36rem;
+    aspect-ratio: 1;
+    border-radius: 30%;
+    background: var(--tone);
+    animation: reward-spark 1s calc(var(--delay) + var(--lag)) both;
+  }
+  .reward-burst .reward-sparks i { background: var(--home-card-swatch); }
+  .reward-sparks i:nth-child(3n + 1) {
+    width: .8rem;
+    background: color-mix(in srgb, var(--tone) 65%, white);
+    clip-path: polygon(50% 0, 62% 35%, 100% 50%, 62% 64%, 50% 100%, 36% 64%, 0 50%, 36% 35%);
+  }
+  .reward-sparks i:nth-child(3n) { background: var(--reward-ink); width: .22rem; aspect-ratio: .4; }
+}
+
+@keyframes reward-arrive {
+  0% { transform: translateY(-22px) scale(.75); opacity: 0; }
+  11% { transform: translateY(3px) scale(1.04); opacity: 1; }
+  19%, 86% { transform: none; opacity: 1; }
+  100% { transform: translateY(-24px) scale(.9); opacity: 0; }
+}
+@keyframes reward-flip {
+  0% { transform: perspective(320px) rotateY(-95deg) rotate(-18deg) scale(.15); opacity: 0; }
+  55% { transform: perspective(320px) rotateY(22deg) rotate(7deg) scale(1.2); opacity: 1; }
+  100% { transform: perspective(320px) rotateY(0deg) rotate(0) scale(1); }
+}
+@keyframes reward-tally {
+  0% { transform: translateY(10px) scale(.65); opacity: 0; }
+  65% { transform: translateY(-2px) scale(1.08); opacity: 1; }
+  100% { transform: none; }
+}
+@keyframes reward-charge {
+  0%, 50% { transform: scale(1); opacity: 1; }
+  72% { transform: scale(1.15) rotate(-9deg); }
+  100% { transform: scale(.1) rotate(70deg); opacity: 0; }
+}
+@keyframes reward-orbit {
+  from { transform: scale(.4) rotate(-155deg); opacity: 0; }
+  26% { transform: scale(1.08) rotate(-32deg); opacity: 1; }
+  to { transform: scale(1) rotate(40deg); }
+}
+@keyframes reward-rays {
+  from { opacity: 0; transform: scale(.55) rotate(-25deg); }
+  22% { opacity: 1; transform: scale(1.17) rotate(0); }
+  to { opacity: .32; transform: scale(1) rotate(42deg); }
+}
+@keyframes reward-spark {
+  0% { transform: rotate(var(--angle)) translateY(-1rem) scale(0); opacity: 0; }
+  35% { opacity: 1; }
+  54% { transform: rotate(var(--angle)) translateY(calc(-1 * var(--travel))) scale(1) rotate(90deg); }
+  100% { transform: rotate(var(--angle)) translateY(calc(-1.27 * var(--travel))) scale(.4) rotate(160deg); opacity: 0; }
+}
+@keyframes reward-shine { to { background-position: -10% 0; } }
