@@ -1,0 +1,122 @@
+<!doctype html>
+<!-- Imported from the Physics Lab 3D Site source at revision 04797f3. -->
+<html lang="ar-IQ" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b111d">
+  <meta name="description" content="مختبر الفيزياء ثلاثي الأبعاد للسادس العلمي. 17 نشاطًا تفاعليًا مع الأدوات والخطوات والاستنتاجات.">
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="stylesheet" href="styles.css">
+  <title>مختبر الفيزياء 3D | الأستاذ عماري الربيعي</title>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#activities">تخطَّ إلى النشاطات</a>
+  <header class="site-header">
+    <div class="wrap topbar">
+      <a href="#" class="brand" aria-label="مختبر الفيزياء، الصفحة الرئيسية">
+        <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>مختبر الفيزياء <bdi>3D</bdi></span>
+      </a>
+      <nav class="top-nav" aria-label="التنقل الرئيسي">
+        <a href="#activities">النشاطات</a>
+      </nav>
+      <button type="button" class="progress-button" id="progress-button" aria-pressed="false" title="اعرض النشاطات التي راجعتها">
+        <span class="progress-ring" id="progress-ring" aria-hidden="true"></span>
+        <span><b><bdi id="progress-text" dir="ltr">٠ / ١٧</bdi></b> <span class="progress-caption">تمت مراجعتها</span></span>
+      </button>
+    </div>
+  </header>
+
+  <main id="home">
+    <section class="wrap hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="curriculum"><span class="curriculum-rule" aria-hidden="true"></span>السادس العلمي <span class="separator" aria-hidden="true">·</span> المنهج العراقي</p>
+        <h1 id="hero-title">نشاطات الفيزياء<br><span>بثلاثة أبعاد</span></h1>
+        <p class="hero-teacher" id="teacher-name">الأستاذ عماري الربيعي</p>
+        <p class="hero-description">حرّك أدوات التجربة بإيدك وشوف القياسات تتغيّر مباشرة. كل نشاط ويّه أدواته وخطواته واستنتاجه.</p>
+        <div class="hero-actions">
+          <a href="#lab/dielectric" class="button primary"><span class="icon play" aria-hidden="true"></span>ابدأ أول تجربة</a>
+          <a href="#activities" class="button quiet">استعرض النشاطات</a>
+        </div>
+      </div>
+      <figure class="hero-stage stage">
+        <canvas id="hero-canvas" tabindex="0" aria-label="مجسّم تجربة فاراداي. اسحب المجسّم أو استخدم مفاتيح الأسهم لتدويره."></canvas>
+        <figcaption class="stage-caption">
+          <span class="stage-caption-rule"></span>
+          <span>تجربة فاراداي<small>متسعة ذات صفيحتين</small></span>
+        </figcaption>
+        <output class="hero-voltage" aria-label="فرق الجهد" dir="ltr" id="hero-voltage">4 V</output>
+        <div class="apparatus-pins" id="hero-pins" role="group" aria-label="أجزاء التجربة"></div>
+        <button class="stage-try" id="hero-try" type="button">اسحب العازل</button>
+        <button type="button" class="icon-button hero-reset" data-camera="reset" data-view="hero" aria-label="إعادة زاوية عرض التجربة" title="إعادة زاوية العرض"><span class="icon reset" aria-hidden="true"></span></button>
+      </figure>
+    </section>
+
+    <section class="wrap catalog" id="activities" tabindex="-1" aria-labelledby="catalog-title">
+      <div class="catalog-heading">
+        <div><h2 id="catalog-title">النشاطات</h2><p id="result-count" role="status">١٧ نشاطًا في ٦ فصول</p></div>
+        <label class="search"><span class="icon search-icon" aria-hidden="true"></span><span class="sr-only">ابحث عن نشاط</span><input id="search" type="search" inputmode="search" autocomplete="off" placeholder="ابحث عن نشاط…"></label>
+      </div>
+      <div class="chapter-filters" id="chapter-filters" aria-label="تصفية النشاطات حسب الفصل"></div>
+      <div id="activity-grid"></div>
+      <noscript><p>فعّل JavaScript في متصفحك لتشغيل المجسّمات وعرض النشاطات.</p></noscript>
+    </section>
+  </main>
+
+  <main id="experiment" hidden>
+    <div class="wrap lab">
+      <div id="lab-top"></div>
+      <div class="lab-layout">
+        <section class="lab-main" aria-label="محاكاة النشاط">
+          <div class="lab-stage stage">
+            <canvas id="lab-canvas" tabindex="0" aria-label="مجسّم ثلاثي الأبعاد للتجربة. استخدم الأسهم للتدوير ومفتاحي الزائد والناقص للتكبير والتصغير."></canvas>
+            <span class="model-label" aria-hidden="true"><i></i> محاكاة <bdi>3D</bdi></span>
+            <div class="apparatus-pins" id="lab-pins" role="group" aria-label="أجزاء التجربة"></div>
+            <p class="model-prompt" id="lab-prompt">المس النقاط المضيئة</p>
+            <div class="stage-hint lab-hint"><span class="icon orbit" aria-hidden="true"></span> اسحب الفراغ للتدوير</div>
+            <div class="camera-tools" aria-label="أدوات العرض">
+              <button id="pause" class="icon-button" type="button" data-camera="pause" aria-pressed="false" aria-label="إيقاف الحركة مؤقتًا" title="إيقاف الحركة مؤقتًا"><span class="icon pause" aria-hidden="true"></span></button>
+              <button class="icon-button glyph-button" type="button" data-camera="zoom-in" aria-label="تكبير المجسّم" title="تكبير المجسّم">+</button>
+              <button class="icon-button glyph-button" type="button" data-camera="zoom-out" aria-label="تصغير المجسّم" title="تصغير المجسّم">−</button>
+              <button class="icon-button" type="button" data-camera="reset" aria-label="إعادة زاوية العرض" title="إعادة زاوية العرض"><span class="icon reset" aria-hidden="true"></span></button>
+            </div>
+          </div>
+          <div class="readouts" id="readouts" aria-label="قراءات المحاكاة"></div>
+          <div id="graph-panel" class="graph-panel" hidden>
+            <div><strong>التيار مع الزمن</strong><small>مقدار التيار <bdi>|I| (µA)</bdi></small></div>
+            <canvas id="graph" role="img" aria-label="منحنى مقدار التيار مع الزمن، يتناقص إلى الصفر"></canvas>
+          </div>
+          <section class="variable-panel" aria-labelledby="control-title">
+            <h2 id="control-title">تحكّم بالتجربة</h2>
+            <div class="controls" id="controls"></div>
+            <p class="model-hint" id="model-hint"></p>
+          </section>
+        </section>
+        <aside class="lab-sidebar" aria-label="دليل التجربة">
+          <section class="guide" aria-labelledby="steps-title">
+            <div class="guide-top"><h2 id="steps-title">خطوات النشاط</h2><bdi id="step-position" dir="ltr"></bdi></div>
+            <ol class="steps" id="steps"></ol>
+          </section>
+          <section class="guide guide-tools" aria-labelledby="tools-title">
+            <h2 id="tools-title">الأدوات</h2>
+            <ul id="tools"></ul>
+          </section>
+        </aside>
+      </div>
+      <section class="conclusion" aria-labelledby="conclusion-title">
+        <div><h2 id="conclusion-title">الاستنتاج</h2><p id="conclusion"></p></div>
+        <bdi class="formula" id="formula" dir="ltr"></bdi>
+      </section>
+      <div id="lab-bottom" class="lab-bottom"></div>
+    </div>
+  </main>
+
+  <footer class="wrap site-footer">
+    <a class="footer-brand" href="#">مختبر الفيزياء <bdi>3D</bdi></a>
+    <span class="footer-teacher">الأستاذ عماري الربيعي</span>
+  </footer>
+
+</body>
+</html>
