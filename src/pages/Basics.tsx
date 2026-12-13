@@ -1506,8 +1506,6 @@ const Basics = ({
             userId={userId}
             authLoading={subscriptionLoading}
             onOpenReport={() => navigate("report")}
-            onOpenExcellenceLeague={() => navigate("excellenceLeague")}
-            onOpenNouraContest={() => navigate("nouraContest")}
           />
 
           <section aria-label={isRTL ? "الخطوات الرئيسية" : "Main study actions"} className="grid gap-2.5 sm:gap-3">

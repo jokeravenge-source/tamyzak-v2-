@@ -2,10 +2,9 @@ import FeatureIcon3D from "@/components/ui/FeatureIcon3D";
 import midyearMathReview from "@/assets/ahmad-haider-midyear-math.webp";
 import HomeDailyReport from "./HomeDailyReport";
 import { useLayoutEffect, useRef, useState, type ReactElement } from "react";
-import { ChevronLeft, ChevronRight, Crown, Dna, Timer, Trophy, Zap } from "lucide-react";
+import { ChevronLeft, ChevronRight, Crown, Timer, Zap } from "lucide-react";
 import type { AppLanguage } from "@/components/LanguageGate";
 import { STUDENT_PREMIUM_PLANS } from "../../../supabase/functions/_shared/student-premium-plans";
-import { NOURA_CONTEST_TITLE } from "@/lib/nouraContestApi";
 import "./homeCards.css";
 
 function getCardOffset(card: Element, start: number, rtl: boolean) {
@@ -36,7 +35,7 @@ function PromoContent({ art, title, description }: { art: ReactElement; title: s
   );
 }
 
-export default function HomeHighlights({ language, onOpenPremium, pointsGuideTitle, onOpenPointsGuide, quickStudyTitle, onOpenQuickStudy, userId, authLoading, onOpenReport, onOpenExcellenceLeague, onOpenNouraContest }: {
+export default function HomeHighlights({ language, onOpenPremium, pointsGuideTitle, onOpenPointsGuide, quickStudyTitle, onOpenQuickStudy, userId, authLoading, onOpenReport }: {
   language: AppLanguage;
   onOpenPremium: () => void;
   pointsGuideTitle: string;
@@ -46,12 +45,10 @@ export default function HomeHighlights({ language, onOpenPremium, pointsGuideTit
   userId?: string | null;
   authLoading?: boolean;
   onOpenReport: () => void;
-  onOpenExcellenceLeague?: () => void;
-  onOpenNouraContest?: () => void;
 }) {
   const isRTL = language === "ar";
   const trackRef = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState({ index: 0, count: 5 + Number(!!onOpenExcellenceLeague) + Number(!!onOpenNouraContest) });
+  const [position, setPosition] = useState({ index: 0, count: 5 });
 
   useLayoutEffect(() => {
     const track = trackRef.current;
@@ -105,7 +102,7 @@ export default function HomeHighlights({ language, onOpenPremium, pointsGuideTit
       window.removeEventListener("resize", schedule);
       window.cancelAnimationFrame(frame);
     };
-  }, [language, Boolean(onOpenExcellenceLeague), Boolean(onOpenNouraContest)]);
+  }, [language]);
 
   const showCard = (index: number) => {
     const track = trackRef.current;
@@ -152,17 +149,6 @@ export default function HomeHighlights({ language, onOpenPremium, pointsGuideTit
             className="block h-auto w-full motion-safe:transition-[filter] motion-safe:group-hover:brightness-105"
           />
         </a>
-        {onOpenNouraContest && (
-          <button type="button" data-home-tone="noura-contest" onClick={onOpenNouraContest} className={promoClass} aria-label={NOURA_CONTEST_TITLE[language]}>
-            <PromoContent art={<FeatureIcon3D icon={Dna} />} title={NOURA_CONTEST_TITLE[language]}
-              description={isRTL ? "أسئلة أحياء بالعربي والإنكليزي · ترتيب موحّد" : "Arabic and English biology · One leaderboard"} />
-          </button>
-        )}
-        {onOpenExcellenceLeague && (
-          <button type="button" data-home-tone="league" onClick={onOpenExcellenceLeague} className={promoClass} aria-label={isRTL ? "دوري المتميزين" : "Excellence League"}>
-            <PromoContent art={<FeatureIcon3D icon={Trophy} />} title={isRTL ? "دوري المتميزين" : "Excellence League"} description={isRTL ? "كل ساعة دراسة ترفع ترتيب مدرستك" : "Every study hour lifts your school"} />
-          </button>
-        )}
         <button type="button" data-home-tone="premium" onClick={onOpenPremium} className={promoClass} aria-label={premiumTitle}>
           <PromoContent art={<FeatureIcon3D icon={Crown} />} title={premiumTitle} description={premiumPrices} />
         </button>
