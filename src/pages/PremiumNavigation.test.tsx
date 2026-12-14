@@ -6,8 +6,6 @@ import SubjectsHub from "@/pages/SubjectsHub";
 import { getStudyWeek } from "@/lib/todoSchedule";
 import { takeMutamayizLaunch } from "@/lib/mutamayizLaunch";
 
-const haiderReviewPost = "https://youtube.com/post/UgkxlK9ziV-OVQKvNBn4gs2ul4fca9QClu3b?si=R8XUQh8HJvca_KaX";
-
 const state = vi.hoisted(() => ({
   isPremium: false, loading: false, openInstagram: vi.fn(),
   todos: [] as { id: string; text: string; day?: string; done: boolean }[],
@@ -154,16 +152,12 @@ describe("simplified home navigation", () => {
     expect(onSelect).toHaveBeenCalledWith("todo");
 
     const highlights = screen.getByRole("group", { name: "Tamayzak highlights" });
-    const mathReview = within(highlights).getByRole("link", { name: "Open Ahmad Haider’s midyear math review post on YouTube" });
     const premium = within(highlights).getByRole("button", { name: "Premium subscription" });
     const points = within(highlights).getByRole("button", { name: "What can you do with points?" });
-    expect(highlights.firstElementChild).toBe(mathReview);
-    expect(mathReview.nextElementSibling).toBe(premium);
+    expect(highlights.firstElementChild).toBe(premium);
+    expect(within(highlights).queryByRole("link", { name: /Ahmad Haider/ })).not.toBeInTheDocument();
     expect(within(highlights).queryByRole("button", { name: "Noura Al-Daini’s competition" })).not.toBeInTheDocument();
     expect(within(highlights).queryByRole("button", { name: "Excellence League" })).not.toBeInTheDocument();
-    expect(mathReview).toHaveAttribute("href", haiderReviewPost);
-    expect(mathReview).toHaveAttribute("target", "_blank");
-    expect(within(mathReview).getByRole("img")).toHaveAttribute("src", expect.stringContaining("ahmad-haider-midyear-math.webp"));
     expect(highlights.lastElementChild).toBe(within(highlights).getByRole("button", { name: "My Daily Report" }));
     const store = screen.getByRole("link", { name: "Tesla Store Student Bundle" });
     expect(store).toHaveTextContent("30,000 IQD");
@@ -183,25 +177,23 @@ describe("simplified home navigation", () => {
     expect(within(highlights).queryByRole("link", { name: "Buy from Houdini" })).not.toBeInTheDocument();
     expect(within(highlights).queryByRole("region", { name: "Connect Telegram" })).not.toBeInTheDocument();
     const cardPicker = screen.getByRole("group", { name: "Choose a highlight card" });
-    expect(within(cardPicker).getAllByRole("button")).toHaveLength(5);
-    expect(within(cardPicker).getByRole("button", { name: "Show card 1 of 5" })).toHaveAttribute("aria-current", "true");
-    expect(within(cardPicker).getByRole("button", { name: "Show card 5 of 5" })).toBeInTheDocument();
+    expect(within(cardPicker).getAllByRole("button")).toHaveLength(4);
+    expect(within(cardPicker).getByRole("button", { name: "Show card 1 of 4" })).toHaveAttribute("aria-current", "true");
+    expect(within(cardPicker).getByRole("button", { name: "Show card 4 of 4" })).toBeInTheDocument();
     expect(plan.compareDocumentPosition(highlights) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(highlights.compareDocumentPosition(screen.getByRole("button", { name: "Continue studying" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "What will you finish today?" })).not.toBeInTheDocument();
   });
 
-  it("opens Premium from the Arabic highlights alongside the math review", async () => {
+  it("opens Premium from the Arabic highlights", async () => {
     const onNav = vi.fn();
     await act(async () => { render(<Basics language="ar" onChangeLanguage={vi.fn()} onSelect={vi.fn()} onNav={onNav} />); });
     const highlights = screen.getByRole("group", { name: "عروض تميّزك" });
     const premium = within(highlights).getByRole("button", { name: "اشتراك بريميوم" });
-    const mathReview = within(highlights).getByRole("link", { name: "افتح منشور الأستاذ أحمد حيدر عن مراجعة نصف السنة بالرياضيات على يوتيوب" });
-    expect(highlights.firstElementChild).toBe(mathReview);
-    expect(mathReview.nextElementSibling).toBe(premium);
+    expect(highlights.firstElementChild).toBe(premium);
+    expect(within(highlights).queryByRole("link", { name: /أحمد حيدر/ })).not.toBeInTheDocument();
     expect(within(highlights).queryByRole("button", { name: "مسابقة نورا الدايني" })).not.toBeInTheDocument();
     expect(within(highlights).queryByRole("button", { name: "دوري المتميزين" })).not.toBeInTheDocument();
-    expect(mathReview).toHaveAttribute("href", haiderReviewPost);
     expect(premium).toHaveTextContent("أسبوعي ٢٬٠٠٠ د.ع · شهري ٦٬٠٠٠ د.ع");
     expect(within(highlights).getByRole("button", { name: "عندي ١٥ دقيقة" })).toBeInTheDocument();
     expect(within(highlights).getByRole("button", { name: "تقريري اليومي" })).toBeInTheDocument();
@@ -213,8 +205,8 @@ describe("simplified home navigation", () => {
     expect(store.compareDocumentPosition(highlights) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(highlights).getAllByRole("button")).toHaveLength(4);
     const cardPicker = screen.getByRole("group", { name: "اختيار بطاقة" });
-    expect(within(cardPicker).getAllByRole("button")).toHaveLength(5);
-    expect(within(cardPicker).getByRole("button", { name: "عرض البطاقة 1 من 5" })).toHaveAttribute("aria-current", "true");
+    expect(within(cardPicker).getAllByRole("button")).toHaveLength(4);
+    expect(within(cardPicker).getByRole("button", { name: "عرض البطاقة 1 من 4" })).toHaveAttribute("aria-current", "true");
     fireEvent.click(premium);
     expect(onNav).toHaveBeenCalledExactlyOnceWith("premium");
   });
