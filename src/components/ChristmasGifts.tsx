@@ -1,5 +1,5 @@
 import { type CSSProperties, useContext, useEffect, useRef, useState } from "react";
-import { Crown, Heart, Moon, Timer, TreePine } from "lucide-react";
+import { Crown, Flame, Gift, Heart, Moon, Timer, TreePine } from "lucide-react";
 import { christmasGifts, giftCopy, isCup, WinterAccount, type ChristmasGift } from "@/lib/christmasGifts";
 import { PREMIUM_ACCESS_CHANGED_EVENT } from "@/lib/premium";
 import { claimPremiumCelebration } from "@/lib/premiumCelebration";
@@ -10,13 +10,9 @@ import FeatureIcon3D from "./ui/FeatureIcon3D";
 import WinterCup from "./WinterCup";
 import ChristmasTree from "./ChristmasTree";
 import { christmasCountdown, useOrnaments } from "@/lib/christmasTree";
-import WinterVillage from "./WinterVillage";
+import Present from "./WinterPresent";
 
 type Props = { userId: string; days?: number; language: "ar" | "en"; onTimer: () => void; onLaws: () => void };
-function Present() {
-  return <span className="winter-gift" aria-hidden="true"><span><i/><i/></span></span>;
-}
-
 const PRIOR_THEME = "tmz:before-christmas-theme";
 
 export default function ChristmasGifts(props: Props) {
@@ -119,23 +115,23 @@ function GiftCard({ userId, days, language, onTimer, onLaws }: Props) {
   const Icon = result?.reward === "premium" ? Crown : result?.reward === "bundle" ? Timer : Heart;
   const openButton = next && <button type="button" disabled={busy} onClick={openGift} className="winter-present">
     <Present />
-    <span>{openLabel}{sealed.length > 1 && ` (${sealed.length})`}</span>
+    <span className="winter-gold"><Gift size={18} aria-hidden="true"/>{openLabel}{sealed.length > 1 && ` (${sealed.length})`}</span>
   </button>;
-  const pastButton = opened.length > 0 && <button type="button" className="min-h-11 rounded-xl px-2 text-sm font-bold text-amber-100 underline underline-offset-4" disabled={busy}
+  const pastButton = opened.length > 0 && <button type="button" className="winter-link" disabled={busy}
     onClick={() => { setPanel("history"); setResult(null); setDialog(true); }}>{history} ({opened.length})</button>;
   const decorate = ar ? "زيّن شجرتك" : "Decorate your tree";
   const showTree = () => { setPanel("tree"); setDialog(true); };
   return (
-    <section className="winter-card mx-auto max-w-xl p-3 text-center sm:p-5" dir={ar ? "rtl" : "ltr"} aria-label={title}>
+    <section className="winter-card winter-streak mx-auto max-w-xl text-center" dir={ar ? "rtl" : "ltr"} aria-label={title}>
       <div className="winter-snow" aria-hidden="true" />
-      <div className="flex flex-wrap items-center justify-between gap-1">
-        <p className="px-2 text-sm font-bold text-amber-100">{streak}</p>
-        <button type="button" onClick={toggleTheme} aria-pressed={night} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-amber-100/30 bg-[#091632]/75 px-3 text-xs font-bold text-[#ffe6a3]">
+      <div className="winter-tools">
+        <p><Flame size={17} fill="currentColor" aria-hidden="true"/>{streak}</p>
+        <button type="button" onClick={toggleTheme} aria-pressed={night} className="winter-theme">
           <Moon size={16} aria-hidden="true" />{night ? (ar ? "رجّع ثيمي" : "Restore theme") : (ar ? "فعّل ليلة الكريسميس" : "Try Christmas Night")}
         </button>
       </div>
-      <h2 className="mt-2 text-xl font-black sm:text-2xl">{treeTitle}</h2>
-      <p className="mt-1 text-sm text-blue-100" role="status">
+      <h2 className="winter-heading">{treeTitle}</h2>
+      <p className="winter-status" role="status">
         {readFailed && !next ? <button type="button" onClick={refresh} className="min-h-11 font-bold underline">{ar ? "تعذّر تحميل الهدايا، أعد المحاولة" : "Gifts unavailable. Retry"}</button>
           : status === undefined ? (ar ? "نتحقّق من هداياك…" : "Checking your gifts…")
           : next ? (ar ? `هدية دراستك ليوم ${date(next.day)} تنتظرك!` : `Your ${date(next.day)} study gift is ready!`)
@@ -144,35 +140,34 @@ function GiftCard({ userId, days, language, onTimer, onLaws }: Props) {
           : (ar ? "احفظ جلسة أو اكسب نقاط دراسة حتى تطلع هدية اليوم." : "Save a session or earn study points for today’s gift.")}
       </p>
       <div className="xmas-scene">
-        <WinterVillage />
         <button type="button" aria-label={treeTitle} disabled={busy} className="xmas-preview" onClick={showTree}>
           <ChristmasTree colors={colors} ar={ar} />
         </button>
         {openButton}
       </div>
-      <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-        {!next && !claimed && <button type="button" onClick={onTimer} className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-[#a2f3de] px-4 text-sm font-black text-[#092b37]">
+      <div className="winter-actions">
+        {!next && !claimed && <button type="button" onClick={onTimer} className="winter-gold">
           <Timer size={17} aria-hidden="true" />{ar ? "ابدأ دراسة" : "Start studying"}
         </button>}
         <button type="button" disabled={busy} onClick={showTree}
-          className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-2xl border border-blue-100/40 bg-[#0e2046] px-3 text-sm font-bold">
+          className="winter-link">
           <TreePine size={18} aria-hidden="true" />{decorate}
         </button>
         {pastButton}
       </div>
-      {ready && <p className="mt-2 text-xs text-blue-100">{ar ? "هدية لكل يوم دراسة لغاية ٣١ كانون الأول بتوقيت بغداد." : "One gift per study day through December 31, Baghdad time."}</p>}
+      {ready && <p className="winter-note">{ar ? "هدية لكل يوم دراسة لغاية ٣١ كانون الأول بتوقيت بغداد." : "One gift per study day through December 31, Baghdad time."}</p>}
       <Dialog open={dialog} onOpenChange={setDialog}>
-        <DialogContent dir={ar ? "rtl" : "ltr"} className="winter-dialog max-w-sm rounded-3xl border-amber-200/30 bg-[#0e2046] p-6 text-center text-white [&>button:last-child]:hover:bg-white/10">
-          <DialogTitle className="px-6 text-xl font-black">{panel === "tree" ? treeTitle : panel === "history" ? history : title}</DialogTitle>
+        <DialogContent dir={ar ? "rtl" : "ltr"} className="winter-dialog max-w-sm rounded-3xl p-5 text-center text-white">
+          {panel === "gift" && <div className="winter-snow" aria-hidden="true" />}
+          <DialogTitle className="winter-heading mx-7">{panel === "tree" ? treeTitle : panel === "history" ? history : title}</DialogTitle>
           <DialogDescription className="sr-only">{panel === "tree" ? decorate : ar ? "هداياك لغاية رأس السنة بتوقيت بغداد" : "Your rewards until New Year in Baghdad"}</DialogDescription>
           {panel === "tree" ? <div>
             <p className="text-sm font-bold text-[#ffde91]">{christmasCountdown(ar, now)}</p>
             <div className="xmas-scene">
-              <WinterVillage />
               <div className="winter-snow" aria-hidden="true" />
               <ChristmasTree colors={colors} ar={ar} change={change} />
               {openButton}
-              {opened.filter(isCup).map(g => <div key={g.day} className={`pointer-events-none absolute bottom-2 w-12 ${g.reward === "coffee" ? "left-1" : "right-1"}`}
+              {opened.filter(isCup).map(g => <div key={g.day} className={`pointer-events-none absolute ${next ? "bottom-16" : "bottom-2"} w-12 ${g.reward === "coffee" ? "left-1" : "right-1"}`}
                 role="img" aria-label={g.reward === "coffee" ? (ar ? "قهوة" : "Coffee") : (ar ? "هوت چوكليت" : "Hot chocolate")}>
                 <WinterCup cocoa={g.reward === "cocoa"} />
               </div>)}
@@ -182,7 +177,7 @@ function GiftCard({ userId, days, language, onTimer, onLaws }: Props) {
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
               {pastButton}
               <button type="button" onClick={() => { setDialog(false); onTimer(); }}
-                className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-[#a2f3de] px-4 text-sm font-black text-[#092b37]">
+                className="winter-gold">
                 <Timer size={17} aria-hidden="true" />{ar ? "ابدأ دراسة" : "Start studying"}
               </button>
             </div>
@@ -195,13 +190,15 @@ function GiftCard({ userId, days, language, onTimer, onLaws }: Props) {
                 <i key={i} style={{ "--angle": `${i * 22.5}deg`, "--radius": `${4.8 + i % 3}rem` } as CSSProperties} />
               ))}
             </div>
-            <div className="winter-reveal space-y-4">
-              {isCup(result) ? <div className="mx-auto w-28"><WinterCup cocoa={result.reward === "cocoa"} /></div>
-                : <div className="mx-auto w-20" data-home-tone={result.reward === "premium" ? "points" : "challenge"}><FeatureIcon3D icon={Icon} /></div>}
+            <div className="winter-reveal">
+              <div className="winter-medallion">
+                {isCup(result) ? <div className="w-28"><WinterCup cocoa={result.reward === "cocoa"} /></div>
+                  : <div className="w-20" data-home-tone={result.reward === "premium" ? "points" : "challenge"}><FeatureIcon3D icon={Icon} /></div>}
+              </div>
               <p className="text-lg font-bold leading-relaxed text-[#ffe4a2]">{giftCopy(result, ar)}</p>
               {rewardDetail(result) && <p className="text-sm leading-relaxed">{rewardDetail(result)}</p>}
               {result.reward === "bundle" && <button type="button" className="mx-auto block min-h-11 rounded-xl border border-amber-200 px-4 text-sm font-bold" onClick={onLaws}>{ar ? "افتح قوانين الفيزياء" : "Open Physics Laws"}</button>}
-              {(result.reward === "bundle" || isCup(result)) && <button type="button" className="min-h-11 rounded-xl bg-[#ffdc8f] px-5 font-bold text-[#0e2046]" onClick={onTimer}>{ar ? "روح للمؤقت" : "Go to timer"}</button>}
+              {(result.reward === "bundle" || isCup(result)) && <button type="button" className="winter-gold" onClick={onTimer}>{ar ? "روح للمؤقت" : "Go to timer"}</button>}
               {next && <button type="button" className="mx-auto block min-h-11 px-3 text-sm font-bold text-amber-100 underline" onClick={openGift}>
                 {ar ? "افتح الهدية التالية" : "Open next gift"}
               </button>}
@@ -209,7 +206,7 @@ function GiftCard({ userId, days, language, onTimer, onLaws }: Props) {
             </div> : panel === "gift" && failed && next ? <div role="alert">
               <p>{ar ? "ما وصلنا تأكيد الفتح. جرّب مرة ثانية." : "We couldn’t confirm the gift. Try again."}</p>
               <button type="button" className="mt-3 min-h-11 rounded-xl bg-[#ffdc8f] px-5 font-bold text-[#0e2046]" onClick={openGift}>{openLabel}</button>
-            </div> : <ul className="space-y-3 text-start">{opened.map(g => <li key={g.day} className="rounded-2xl bg-white/10 p-3">
+            </div> : <ul className="space-y-3 text-start">{opened.map(g => <li key={g.day} className="rounded-2xl border border-amber-100/20 bg-white/5 p-3">
               <p className="text-xs text-[#ffe4a2]">{date(g.day)}</p>
               <p className="mt-1 font-bold">{giftCopy(g, ar)}</p>
               <p className="text-sm">{rewardDetail(g)}</p>

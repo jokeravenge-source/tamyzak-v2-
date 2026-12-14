@@ -106,15 +106,15 @@ export const THEMES: ThemeDef[] = [
   // ───────────── Dark themes ─────────────
   {
     id: "christmas-night", name: "Christmas Night", arName: "ليلة الكريسميس", mode: "dark",
-    swatch: ["#080f27", "#183564", "#ffda84"],
+    swatch: ["#041020", "#0e3549", "#ffdb91"],
     vars: base(
-      "225 66% 9%", "219 65% 97%", "222 53% 16%", "219 65% 97%", "220 60% 98%", "224 62% 10%",
+      "214 75% 7%", "209 65% 97%", "210 60% 13%", "209 65% 97%", "220 60% 98%", "224 62% 10%",
       "42 100% 76%", "225 68% 11%", "32 96% 66%",
       "219 48% 22%", "214 69% 96%", "221 44% 21%", "215 43% 80%",
       "216 39% 33%", "42 100% 76%",
-      "radial-gradient(ellipse at 85% 0%, #224779 0%, transparent 35rem), linear-gradient(165deg,#101f44,#080f27 55%,#0d2147)",
-      "linear-gradient(145deg,#183564,#13264b)",
-      "linear-gradient(135deg,#ffdf91,#f7ac58)",
+      "radial-gradient(ellipse at 85% 0%, #125060 0%, transparent 32rem), linear-gradient(155deg,#0f2644,#041020 54%,#0b2139)",
+      "linear-gradient(145deg,#173954,#0a1b33)",
+      "linear-gradient(130deg,#edb75e,#fff1c3,#e4a349)",
       "0 12px 32px -15px #010618ad", "0 0 24px -6px #ffda8466",
     ),
   },

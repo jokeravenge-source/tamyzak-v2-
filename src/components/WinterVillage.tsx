@@ -3,7 +3,7 @@ import { useId } from "react";
 /** Shared winter illustration. Unique fragment references allow a second scene in the gift dialog. */
 export default function WinterVillage() {
   const id = useId().replace(/:/g, "");
-  return <svg className="winter-village" viewBox="0 0 320 190" aria-hidden="true">
+  return <svg x="8" y="48" width="224" height="133" opacity=".65" viewBox="0 0 320 190" aria-hidden="true">
     <defs>
       <radialGradient id={id+"light"}>
         <stop stopColor="#ffe6a1" stopOpacity=".5" /><stop offset="1" stopColor="#ffd268" stopOpacity="0" />
@@ -30,8 +30,8 @@ export default function WinterVillage() {
         <circle cx="23" cy="-22" r="39" fill={`url(#${id}light)`}/>
       </g>
     </defs>
-    <circle cx="207" cy="47" r="47" fill={`url(#${id}light)`}/>
-    <path d="M216 26a23 23 0 1 0 14 37 21 21 0 0 1-14-37" fill="#ffe6a3" />
+    <circle cx="254" cy="35" r="47" fill={`url(#${id}light)`}/>
+    <path d="M263 14a23 23 0 1 0 14 37 21 21 0 0 1-14-37" fill="#ffe6a3" />
     {[42,74,120,159,185,247,270,302,100,152,85,258,179,280].map((x,i) =>
       <path key={i} className="winter-star" transform={`translate(${x} ${10+(i*37)%85}) scale(${i%3===0?1:.55})`} fill="#ffe4a1" d="M0-5 1-1 5 0 1 1 0 5-1 1-5 0-1-1Z" />)}
     <path d="M0 167 88 87l24 18 35-33 56 50 51-43 66 42v69H0Z" fill="#355d9a"/>

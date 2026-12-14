@@ -1,55 +1,104 @@
 import { useId } from "react";
 import { palettes } from "@/lib/christmasTree";
+import WinterVillage from "./WinterVillage";
 
-const spots = [[120,79], [92,125], [148,125], [66,172], [120,178], [174,172]];
+const spots = [[120, 78], [96, 119], [144, 119], [74, 159], [120, 165], [166, 159]];
+const brass = ["#865025", "#ffdda0", "#bb782e", "#ffe8a4", "#fffbdd", "#cf8736", "#855122", "#ffe7a4", "#a36b32"];
+const tiers = [[181, 1], [157, .87], [133, .73], [110, .6], [89, .46], [72, .31]];
 
-/** The card and the interactive tree use the same ornament positions. */
+/** The preview, editor and read-only streak all share one glass globe. */
 export default function ChristmasTree({ colors, ar, change }: {
   colors: string; ar: boolean; change?: (index: number) => void;
 }) {
   const id = useId().replace(/:/g, "");
   const ref = (part: string) => "url(#" + id + part + ")";
   return <div className={change ? "xmas-tree xmas-editor" : "xmas-tree xmas-mini"} dir="ltr">
-    <svg viewBox="0 0 240 240" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+    <svg viewBox="0 0 240 240" aria-hidden="true">
       <defs>
-        <linearGradient id={id+"fir"} x2=".25" y2="1">
-          <stop stopColor="#94ffe5"/><stop offset=".3" stopColor="#2dc7a6"/>
-          <stop offset=".72" stopColor="#087573"/><stop offset="1" stopColor="#063652"/>
+        <clipPath id={id+"sphere"}><circle cx="120" cy="110" r="105"/></clipPath>
+        <radialGradient id={id+"sky"} cx=".48" cy=".75" r=".73">
+          <stop stopColor="#95fff0"/><stop offset=".44" stopColor="#147b98"/>
+          <stop offset=".73" stopColor="#104365"/><stop offset="1" stopColor="#061328"/>
+        </radialGradient>
+        <radialGradient id={id+"glass"}>
+          <stop offset=".72" stopColor="#00142b" stopOpacity="0"/><stop offset=".92" stopColor="#031929" stopOpacity=".32"/>
+          <stop offset=".982" stopColor="#a5f5ff" stopOpacity=".31"/><stop offset="1" stopColor="#f2faff" stopOpacity=".72"/>
+        </radialGradient>
+        <linearGradient id={id+"fir"} x1=".15" x2=".82" y2=".9">
+          <stop stopColor="#052437"/><stop offset=".42" stopColor="#0b7a6c"/>
+          <stop offset=".7" stopColor="#00544e"/><stop offset="1" stopColor="#02192e"/>
         </linearGradient>
-        <linearGradient id={id+"gold"} x2=".3" y2="1">
-          <stop stopColor="#fffde0"/><stop offset=".55" stopColor="#ffda69"/><stop offset="1" stopColor="#ff932b"/>
+        <linearGradient id={id+"gold"}>
+          {brass.map((color, i) => <stop key={i} offset={i/(brass.length-1)} stopColor={color}/>)}
         </linearGradient>
-        <radialGradient id={id+"glow"}><stop stopColor="#ffcc60" stopOpacity=".8"/><stop offset="1" stopColor="#fbb948" stopOpacity="0"/></radialGradient>
-        {palettes.map(([light, mid, dark], i) => <radialGradient key={i} id={id+"ball"+i} cx=".34" cy=".25" r=".78">
-          <stop stopColor={light}/><stop offset=".57" stopColor={mid}/><stop offset="1" stopColor={dark}/>
+        <linearGradient id={id+"snow"} x2="0" y2="1">
+          <stop stopColor="#ecffff"/><stop offset="1" stopColor="#77b4da"/>
+        </linearGradient>
+        <radialGradient id={id+"glow"}>
+          <stop stopColor="#fffeda"/><stop offset=".21" stopColor="#ffcb53" stopOpacity=".85"/>
+          <stop offset="1" stopColor="#ffb733" stopOpacity="0"/>
+        </radialGradient>
+        {palettes.map(([light, mid, dark], i) => <radialGradient key={i} id={id+"ball"+i} cx=".32" cy=".22" r=".8">
+          <stop stopColor="#fffce0"/><stop offset=".18" stopColor={light}/><stop offset=".54" stopColor={mid}/>
+          <stop offset=".87" stopColor={dark}/><stop offset="1" stopColor={mid}/>
         </radialGradient>)}
         <g id={id+"bough"}>
-          <path d="M0 -78 Q-18 -42 -89 -8 Q-83 0 -62 1 L-72 9 Q-46 17 -28 11 L-36 19 Q0 32 36 19 L28 11 Q46 17 72 9 L62 1 Q83 0 89 -8 Q18 -42 0 -78Z" fill={ref("fir")} stroke="#103c55" strokeWidth="2"/>
-          <path d="M-89 -8Q-56 -22 -35 -42Q-56 -16 -49 -16Q-44 -15 -39 -8Q-48 -10 -63 -6Q-79 1 -89 -8M89 -8Q56 -22 35 -42Q46 -23 42 -19Q54 -12 59 -6Q66 -11 74 -4Z" fill="#d1fafa"/>
-          <path d="M-68 -21Q-2 12 68 -21" fill="none" stroke="#ffbd56" strokeWidth="2"/>
-          <g className="winter-lights">{[-60,-39,-15,15,39,60].map(x => <circle key={x} cx={x} cy={-4.5 - x*x/280} r="2.6" fill="#fff6bd"/>)}</g>
+          <path d="M0-65Q-31-28-78-10L-69-8L-82-2Q-70 1-56-1L-61 4L-40 4L-45 8Q-25 8-11 5L-15 10Q-1 14 14 10L11 6L44 9L39 4L62 5L57-1L81-2L70-9L76-10Q32-29 0-65" fill={ref("fir")} stroke="#012534" strokeWidth="1"/>
+          {Array.from({length: 13}, (_, i) => {
+            const x = (i-6)*12;
+            const y = 10 - Math.abs(x)*.17;
+            return <path key={i} d={`M${x*.48} -35 Q${x*.76-3} ${y-9} ${x-6} ${y} l7 -3 6 2 Q${x*.63} ${y-14} ${x*.48} -35`}
+              fill={i%2 ? "#60e4bb" : "#031d36"} opacity={i%2 ? .18 : .27}/>;
+          })}
+          <path d="M-78-10Q-56-20-34-34L-48-20L-43-19L-61-14L-59-12L-72-8ZM76-10Q52-22 41-28L54-17L51-16L68-10Z" fill={ref("snow")}/>
+          <path d="M-70-7Q-28 7 66-16" stroke="#f6bb59" strokeWidth="1.1" fill="none"/>
+          {Array.from({length: 14}, (_, i) => {
+            const t = i / 13;
+            const x = -70 + 84*t + 52*t*t;
+            const y = -7 + 28*t - 37*t*t;
+            return <g key={i} transform={`translate(${x} ${y})`}>
+              <circle r="7" fill={ref("glow")}/><circle r="1.65" fill="#ffffea"/>
+            </g>;
+          })}
         </g>
       </defs>
-      <ellipse fill="#a6cfff" cx="120" cy="217" rx="110" ry="14" opacity=".6"/>
-      <ellipse fill="#e5f6ff" cx="120" cy="214" rx="105" ry="12"/>
-      <ellipse fill="#628ab9" cx="120" cy="215" rx="58" ry="6" opacity=".6"/>
-      <rect x="110" y="169" width="20" height="48" rx="4" fill="#78422e"/>
-      <use href={"#"+id+"bough"} transform="translate(120 181) scale(1.12 1)"/>
-      <use href={"#"+id+"bough"} transform="translate(120 136) scale(.87 .94)"/>
-      <use href={"#"+id+"bough"} transform="translate(120 91) scale(.61 .83)"/>
-      <circle cx="120" cy="27" r="32" fill={ref("glow")}/>
-      <path fill={ref("gold")} stroke="#fff2af" strokeLinejoin="round" strokeWidth="2" d="M120 5l6 14 16 2-12 11 4 15-14-8-14 8 4-15-12-11 16-2Z"/>
-      <path fill="#fff7cd" d="M120 5v22l-22-6 16-2Z"/>
-      {spots.map(([x,y],i) => <g key={i+"-"+colors[i]} transform={`translate(${x} ${y})`}>
-        <g className="xmas-ball">
-          <path d="M0-13v-9" stroke="#ffe6a4" strokeWidth="1.4"/>
-          <rect x="-5" y="-17" width="10" height="6" rx="2" fill={ref("gold")}/>
-          <circle cy="3" r="14" fill="#081732" opacity=".4"/>
-          <circle r="14" fill={ref("ball"+colors[i])} stroke="#fff6dd" strokeWidth=".85"/>
-          <ellipse cx="-5" cy="-6" rx="3.7" ry="2.4" fill="#fff" opacity=".9" transform="rotate(-25 -5 -6)"/>
-          <path d="M-11 4q11 7 22 0" fill="none" stroke="#ffffff91" strokeWidth="1.3"/>
+      <g clipPath={ref("sphere")}>
+        <circle cx="120" cy="110" r="105" fill={ref("sky")}/>
+        <WinterVillage/>
+        {Array.from({length: 76}, (_, i) => <circle key={i} cx={(i*83)%213+14} cy={(i*i*7+43*i)%163+13}
+          r={.38+(i%4)*.21} fill="#fcffff" opacity={.35+(i%5)*.13}/>)}
+        <path d="M14 174 Q51 162 116 180T227 167V222H14Z" fill={ref("snow")}/>
+        <ellipse cx="120" cy="186" rx="68" ry="7" fill="#143557" opacity=".42"/>
+        {tiers.map(([y, width], i) => <use key={i} href={"#"+id+"bough"}
+          transform={`translate(120 ${y}) scale(${width} ${.72-i*.055})`}/>)}
+        {spots.map(([x,y],i) => <g key={i+"-"+colors[i]} transform={`translate(${x} ${y})`}>
+          <g className="xmas-ball">
+            <path d="M0-9v-6" stroke="#ffe6a4" strokeWidth="1"/>
+            <rect x="-3" y="-12" width="6" height="4" rx="1" fill={ref("gold")}/>
+            <circle cy="2" r="9.9" fill="#041225" opacity=".48"/>
+            <circle r="9.4" fill={ref("ball"+colors[i])} stroke="#ffe3a2" strokeWidth=".55"/>
+            <ellipse cx="-3" cy="-4" rx="2.6" ry="1.5" fill="white" opacity=".9" transform="rotate(-25 -3 -4)"/>
+            <path d="M-8 2Q0 7 8 2" fill="none" stroke="#fff3cc" strokeDasharray="1 1.25" strokeWidth="1.2"/>
+          </g>
+        </g>)}
+        <g transform="translate(120 43)">
+          <circle className="winter-star" r="36" fill={ref("glow")}/>
+          {[0,72,144,216,288].map(angle => <g key={angle} transform={`rotate(${angle})`}>
+            <path d="M0 0L-4.6-6.35 0-19Z" fill="#fffbd6"/>
+            <path d="M0 0L4.6-6.35 0-19Z" fill="#fcb643"/>
+          </g>)}
         </g>
-      </g>)}
+        <circle cx="120" cy="110" r="105" fill={ref("glass")}/>
+        <path d="M26 80Q42 18 108 13Q57 26 26 80M211 137Q218 87 193 47Q228 92 211 137" fill="#e1fbff" opacity=".26"/>
+        <path d="M33 67Q45 39 82 22M218 99Q223 130 205 157" fill="none" stroke="#f7ffff" strokeWidth="2" strokeLinecap="round" opacity=".74"/>
+      </g>
+      <circle cx="120" cy="110" r="105" fill="none" stroke="#c3e4f5" strokeWidth=".75"/>
+      <g fill={ref("gold")}>
+        <path d="M50 189Q120 201 190 189L194 194L198 217Q120 238 42 217L46 194Z"/>
+        <path d="M47 197Q120 210 193 197L196 214Q120 232 44 214Z" fill="#081e33"/>
+        <path d="M46 194Q120 208 194 194M44 216Q120 234 196 216" fill="none" stroke="#fff1bd"/>
+        {Array.from({length: 17},(_,i) => <path key={i} d="M0-3 1.75 0 0 3-1.75 0Z" transform={`translate(${56+i*8} ${212-(8-i)**2/10})`}/>)}
+      </g>
     </svg>
     {change && spots.map(([x,y],i) => {
       const shade = palettes[Number(colors[i])];
