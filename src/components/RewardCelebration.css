@@ -12,7 +12,7 @@
   user-select: none;
 }
 
-.reward-burst, .reward-rank {
+.reward-burst, .reward-rank, .reward-moment {
   --reward-ink: color-mix(in srgb, var(--tone) 43%, hsl(var(--foreground)));
   position: relative;
   isolation: isolate;
@@ -126,6 +126,62 @@
   background: var(--tone);
 }
 .reward-rank:dir(ltr) .reward-rank__title { text-transform: uppercase; letter-spacing: .16em; }
+.reward-star, .reward-moment {
+  --tone: var(--home-card-light);
+  --delay: 380ms;
+}
+.reward-star__gold {
+  width: 5.6rem;
+  aspect-ratio: 1;
+  filter: drop-shadow(0 4px 0 #b96b15) drop-shadow(0 6px 9px #9b56144d);
+}
+.reward-moment {
+  display: flex;
+  align-items: center;
+  gap: 1.4rem;
+  padding: 1rem 1.45rem;
+  max-width: 94vw;
+  border-radius: 1.65rem;
+}
+.reward-moment__icon {
+  position: relative;
+  width: 3.85rem;
+  flex-shrink: 0;
+}
+.reward-moment__icon .home-card-art { border-radius: 1.15rem; }
+.reward-moment__badge {
+  position: absolute;
+  inset-inline-end: -.55rem;
+  bottom: -.45rem;
+  width: 1.9rem;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: white;
+  background: var(--home-card-swatch);
+  border: 2px solid hsl(var(--card));
+  box-shadow: 0 3px 8px var(--home-card-shadow);
+  font-size: .88rem;
+  font-weight: 900;
+}
+.reward-moment__copy { text-align: start; }
+.reward-moment__steps {
+  display: flex;
+  align-items: center;
+  gap: .24rem;
+  margin-top: .2rem;
+  color: var(--home-card-swatch);
+}
+.dark .reward-moment__steps { color: var(--tone); }
+.reward-moment__steps i {
+  height: .37rem;
+  flex: 1;
+  border-radius: 1rem;
+  background: color-mix(in srgb, currentColor 17%, transparent);
+}
+.reward-moment__steps i[data-filled="true"] { background: currentColor; }
+
 @media (max-height: 430px) {
   .reward-rank { margin-top: 2rem; display: flex; align-items: center; width: min(20rem, 90vw); padding: .5rem; }
   .reward-rank__crest { width: 46%; margin: 0; }
@@ -134,7 +190,18 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .reward-burst, .reward-rank { animation: reward-arrive var(--duration) both; }
+  .reward-burst, .reward-rank, .reward-moment { animation: reward-arrive var(--duration) both; }
+  .reward-star__gold { animation: reward-star-spin .94s cubic-bezier(.22,.75,.32,1) both; }
+  .reward-moment__icon .home-card-art { animation: reward-tally .5s both; }
+  .reward-moment__badge { animation: reward-tally .48s .35s both; }
+  .reward-moment__badge path { stroke-dasharray: 26; animation: reward-check .45s .57s both; }
+  .reward-moment__copy { animation: reward-tally .4s .1s both; }
+  .reward-moment__steps i[data-new="true"] {
+    transform-origin: left;
+    animation: reward-step .56s .48s both;
+  }
+  .reward-moment:dir(rtl) .reward-moment__steps i { transform-origin: right; }
+  .reward-moment:dir(rtl) .reward-sparks { transform: scaleX(-1); }
   .reward-burst__bolt { animation: reward-flip .56s both; }
   .reward-burst__amount { animation: reward-tally .46s .12s both; }
   .reward-rank__old { display: block; animation: reward-charge .56s both; }
@@ -202,3 +269,16 @@
   100% { transform: rotate(var(--angle)) translateY(calc(-1.27 * var(--travel))) scale(.4) rotate(160deg); opacity: 0; }
 }
 @keyframes reward-shine { to { background-position: -10% 0; } }
+
+@keyframes reward-star-spin {
+  0% { transform: translateY(25px) rotate(-80deg) scale(0); opacity: 0; }
+  58% { transform: translateY(-6px) rotate(12deg) scale(1.25); opacity: 1; }
+  78% { transform: rotate(-6deg) scale(.93); }
+  100% { transform: none; }
+}
+@keyframes reward-step {
+  0% { transform: scaleX(0); }
+  70% { transform: scale(1, 1.7); }
+  100% { transform: none; }
+}
+@keyframes reward-check { from { stroke-dashoffset: 26; } to { stroke-dashoffset: 0; } }

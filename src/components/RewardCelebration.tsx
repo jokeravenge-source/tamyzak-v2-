@@ -1,16 +1,22 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import { Zap } from "lucide-react";
+import { Check, Flame, Star, Timer, Zap } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { CHEER_MS, POINT_AWARD, POINTS_TOTAL, type PointAward } from "@/lib/pointAwards";
 import { rankFor, type Rank } from "@/lib/points";
+import { DAYS_PER_STAR, earnedStars, listenForStreak, MAX_STARS } from "@/lib/streakRewards";
+import { COMPANION_SESSION_SAVED, type CompanionSessionSave } from "@/lib/studyCompanion";
+import { formatStudyTimer } from "@/lib/studyTimerDisplay";
+import StreakStar from "./StreakStar";
 import RankStone from "./RankStone";
 import FeatureIcon3D from "./ui/FeatureIcon3D";
 import "./RewardCelebration.css";
 
 type Language = "ar" | "en";
 type Promotion = { from: Rank; to: Rank; total: number };
-type Notice = { points: number } | Promotion;
+type Milestone = { kind: "day"; days: number } | { kind: "star"; stars: number } | { kind: "timer"; seconds: number };
+type Notice = { points: number } | Promotion | Milestone;
+const MILESTONE_MS = { day: 2250, star: 3000, timer: 2700 };
 const POINTS_MS = 1750;
 const PROMOTION_MS = 3200;
 
@@ -42,7 +48,7 @@ function useRewards(userId: string) {
         timer = undefined;
         setNotice(null);
         play();
-      }, "points" in next ? POINTS_MS : PROMOTION_MS);
+      }, "kind" in next ? MILESTONE_MS[next.kind] : "points" in next ? POINTS_MS : PROMOTION_MS);
     }
 
     function enqueue(next: Notice) {
@@ -94,17 +100,29 @@ function useRewards(userId: string) {
       // One quiz can credit completion, accuracy and a streak in quick succession.
       batchTimer ??= window.setTimeout(flush, 180);
     }
+    function onSave(event: Event) {
+      const save = (event as CustomEvent<CompanionSessionSave>).detail;
+      if (save?.userId !== userId || save.reason || !Number.isSafeInteger(save.durationSeconds) || save.durationSeconds <= 0) return;
+      enqueue({ kind: "timer", seconds: save.durationSeconds });
+    }
     function onTotal(event: Event) {
       const snapshot = (event as CustomEvent<{ userId: string; total: number }>).detail;
       if (snapshot?.userId === userId && !batch.length) observe(snapshot.total);
     }
+    const stopStreak = listenForStreak(userId, ({ days, previous }) => {
+      if (days === previous + 1) enqueue({ kind: "day", days });
+      if (earnedStars(days) > earnedStars(previous)) enqueue({ kind: "star", stars: earnedStars(days) });
+    });
+    window.addEventListener(COMPANION_SESSION_SAVED, onSave);
     window.addEventListener(POINT_AWARD, onAward);
     window.addEventListener(POINTS_TOTAL, onTotal);
     document.addEventListener("visibilitychange", play);
     return () => {
       stopped = true;
+      stopStreak();
       window.clearTimeout(timer);
       window.clearTimeout(batchTimer);
+      window.removeEventListener(COMPANION_SESSION_SAVED, onSave);
       window.removeEventListener(POINT_AWARD, onAward);
       window.removeEventListener(POINTS_TOTAL, onTotal);
       document.removeEventListener("visibilitychange", play);
@@ -169,11 +187,69 @@ function RankReveal({ promotion, language }: { promotion: Promotion; language: L
   );
 }
 
+function MilestoneReveal({ milestone, language }: { milestone: Milestone; language: Language }) {
+  const ar = language === "ar";
+  const style = { "--duration": `${MILESTONE_MS[milestone.kind]}ms` } as CSSProperties;
+  if (milestone.kind === "star") {
+    const complete = milestone.stars === MAX_STARS;
+    return (
+      <div className="reward-rank reward-star" data-home-tone="points" style={style}>
+        <div className="reward-rank__crest" aria-hidden="true">
+          <span className="reward-rank__rays" />
+          <span className="reward-rank__orbit" />
+          <Sparks rank />
+          <span className="reward-star__gold"><StreakStar /></span>
+        </div>
+        <div className="reward-rank__caption">
+          <p className="text-xl font-black">{complete
+            ? (ar ? "اكتملت سماء المثابرة!" : "Your streak sky is full!")
+            : (ar ? "كسبت نجمة جديدة!" : "You earned a star!")}</p>
+          <p className="mt-1 text-sm font-bold">
+            {ar ? "نجوم المثابرة" : "Streak stars"} <bdi dir="ltr">{milestone.stars} / {MAX_STARS}</bdi>
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  const isDay = milestone.kind === "day";
+  const step = isDay ? (milestone.days - 1) % DAYS_PER_STAR + 1 : 0;
+  return (
+    <div className="reward-moment" data-home-tone={isDay ? "malazam" : "quick-study"} style={style}>
+      <span className="reward-moment__icon" aria-hidden="true">
+        <FeatureIcon3D icon={isDay ? Flame : Timer} />
+        <Sparks />
+        <span className="reward-moment__badge">{isDay ? <bdi dir="ltr">+1</bdi> : <Check size={18} strokeWidth={3.5} />}</span>
+      </span>
+      <div className="reward-moment__copy">
+        {isDay ? <>
+          <p className="text-sm font-bold">{ar ? "يوم جديد من المثابرة!" : "Another day added!"}</p>
+          <p className="text-xl font-black">
+            {ar ? `أيام المثابرة · ${milestone.days}` : `${milestone.days}-day streak`}
+          </p>
+          <div className="reward-moment__steps" aria-hidden="true">
+            {Array.from({ length: DAYS_PER_STAR }, (_, i) => (
+              <i key={i} data-filled={i < step} data-new={i === step - 1} />
+            ))}
+            <Star size={15} fill={step === DAYS_PER_STAR ? "currentColor" : "none"} />
+          </div>
+        </> : <>
+          <p className="text-lg font-black">{ar ? "عاشت إيدك!" : "Great work!"}</p>
+          <p className="text-sm font-bold">{ar ? "انحفظ وقت دراستك" : "Study time saved"}</p>
+          <bdi dir="ltr" className="text-2xl font-black tabular-nums">{formatStudyTimer(milestone.seconds)}</bdi>
+        </>}
+      </div>
+    </div>
+  );
+}
+
 export default function RewardCelebration({ userId, language }: { userId: string; language: Language }) {
   const notice = useRewards(userId);
   return createPortal(
     <div className="reward-scene" role="status" aria-live="polite" aria-atomic="true" dir={language === "ar" ? "rtl" : "ltr"}>
-      {notice && ("points" in notice
+      {notice && ("kind" in notice
+        ? <MilestoneReveal key={notice.id} milestone={notice} language={language} />
+        : "points" in notice
         ? <PointsBurst key={notice.id} points={notice.points} language={language} />
         : <RankReveal key={notice.id} promotion={notice} language={language} />)}
     </div>,

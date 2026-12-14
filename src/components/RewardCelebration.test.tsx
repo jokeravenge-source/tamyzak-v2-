@@ -2,6 +2,8 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { POINTS_TOTAL, showAward } from "@/lib/pointAwards";
 import { awardAction } from "@/lib/unlocks";
+import { notifyCompanionSessionSaved } from "@/lib/studyCompanion";
+import { celebrateStreak } from "@/lib/streakRewards";
 import RewardCelebration from "./RewardCelebration";
 
 const db = vi.hoisted(() => ({ read: vi.fn(), rpc: vi.fn() }));
@@ -23,6 +25,7 @@ async function tick(ms: number) {
 
 beforeEach(() => {
   vi.useFakeTimers();
+  localStorage.clear();
   db.read.mockReset();
   db.rpc.mockReset();
 });
@@ -110,5 +113,91 @@ it("waits for the existing cheer effect and drops pending work on account change
   rerender(<RewardCelebration key="other" userId="other" language="en" />);
   await tick(4000);
   expect(db.read).not.toHaveBeenCalled();
+  expect(screen.getByRole("status")).toBeEmptyDOMElement();
+});
+
+it.each([1, 4, 5, 10, 60])("celebrates day %i once, with a star every fifth day before points", async days => {
+  render(<RewardCelebration userId="student" language="en" />);
+  db.rpc.mockResolvedValueOnce({ data: { awarded: 10, current_streak: days, lifetime_points: 180 } })
+    .mockResolvedValueOnce({ data: { awarded: 0, current_streak: days, lifetime_points: 180 } });
+  await act(async () => { await awardAction("daily_login"); });
+  const status = screen.getByRole("status");
+  expect(status).toHaveTextContent(`${days}-day streak`);
+  expect(status.querySelectorAll('[data-filled="true"]')).toHaveLength(days % 5 || 5);
+  await act(async () => { await awardAction("daily_login"); });
+  await tick(2300);
+  if (days % 5 === 0) {
+    expect(status).toHaveTextContent(days === 60 ? "Your streak sky is full!" : "You earned a star!");
+    expect(status).toHaveTextContent(`${days / 5} / 12`);
+    await tick(3000);
+  }
+  expect(status).toHaveTextContent("+10");
+  await tick(1800);
+  expect(status).toBeEmptyDOMElement();
+});
+
+it("celebrates a new Baghdad day earned in an open quiz only once when login follows", async () => {
+  render(<RewardCelebration userId="student" language="ar" />);
+  vi.setSystemTime(new Date("2026-12-14T21:01:00Z"));
+  localStorage.setItem("daily_login_awarded_v2:student", "2026-12-14");
+  db.rpc.mockResolvedValue({ data: { awarded: 10, current_streak: 5, lifetime_points: 110 } });
+  await act(async () => {
+    await awardAction("mcq_quiz");
+    await awardAction("daily_login");
+  });
+  const status = screen.getByRole("status");
+  expect(status).toHaveTextContent("يوم جديد من المثابرة!");
+  await tick(2300);
+  expect(status).toHaveTextContent("كسبت نجمة جديدة!");
+  await tick(3000);
+  expect(status).toHaveTextContent("+20");
+  await tick(1800);
+  expect(status).toBeEmptyDOMElement();
+});
+
+it("ignores capped login attempts and stale streak totals on unrelated rewards", async () => {
+  render(<RewardCelebration userId="student" language="en" />);
+  db.rpc.mockResolvedValueOnce({ data: { awarded: 0, current_streak: 5, lifetime_points: 50 } })
+    .mockResolvedValueOnce({ data: { awarded: 10, current_streak: 5, lifetime_points: 60 } })
+    .mockResolvedValueOnce({ data: { awarded: 10, current_streak: 61, lifetime_points: 70 } });
+  await act(async () => {
+    await awardAction("daily_login");
+    await awardAction("mcq_quiz");
+    await awardAction("daily_login");
+  });
+  await tick(300);
+  expect(screen.getByRole("status")).toHaveTextContent("+20");
+});
+
+it("congratulates a manual timer save for its confirmed duration even without points", async () => {
+  render(<RewardCelebration userId="student" language="ar" />);
+  act(() => {
+    notifyCompanionSessionSaved("other", 3600);
+    notifyCompanionSessionSaved("student", 0);
+    notifyCompanionSessionSaved("student", 350, { id: "auto", endReason: "midnight", durationSeconds: 350, points: 0 });
+  });
+  const status = screen.getByRole("status");
+  expect(status).toBeEmptyDOMElement();
+  act(() => notifyCompanionSessionSaved("student", 140, { id: "first", durationSeconds: 140, points: 0 }));
+  expect(status).toHaveTextContent("عاشت إيدك!");
+  expect(status).toHaveTextContent("00:02:20");
+  await tick(2750);
+  expect(status).toBeEmptyDOMElement();
+  act(() => notifyCompanionSessionSaved("student", 3661, { id: "second", durationSeconds: 3661, points: 10 }));
+  expect(status).toHaveTextContent("01:01:01");
+  await tick(2750);
+  expect(status).toHaveTextContent("+10");
+});
+
+it("delivers an early login only to its owner, and handles a confirmed multi-day adjustment without a false +1", async () => {
+  celebrateStreak("student", 4);
+  const { rerender } = render(<RewardCelebration key="other" userId="other" language="en" />);
+  expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  rerender(<RewardCelebration key="student" userId="student" language="en" />);
+  expect(screen.getByRole("status")).toHaveTextContent("4-day streak");
+  await tick(2400);
+  act(() => celebrateStreak("student", 11, 4));
+  expect(screen.getByRole("status")).toHaveTextContent("Streak stars 2 / 12");
+  await tick(3100);
   expect(screen.getByRole("status")).toBeEmptyDOMElement();
 });

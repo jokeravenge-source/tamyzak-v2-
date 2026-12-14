@@ -1,4 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
+import { safeLocalStorage } from "./safeStorage";
+import { celebrateStreak } from "./streakRewards";
 import { showAward } from "./pointAwards";
 
 export type UnlockAction =
@@ -161,7 +163,19 @@ export async function awardAction(
   });
   if (error || !data) return null;
   const res = data as unknown as AwardResult;
-  showAward(action, res.awarded + (res.streak_bonus ?? 0), { userId: u.user.id, total: res.lifetime_points });
+  const userId = u.user.id;
+  // A tab left open across midnight may earn today's streak through a quiz
+  // before the daily login runs. Never infer a new day from a profile read.
+  if (res.awarded > 0 && Number.isSafeInteger(res.current_streak) && res.current_streak > 0) {
+    const today = baghdadToday();
+    const lastLogin = safeLocalStorage.getItem(`${LOGIN_KEY}:${userId}`);
+    const key = `streak_celebrated_day:${userId}`;
+    if ((action === "daily_login" || (lastLogin && lastLogin < today)) && safeLocalStorage.getItem(key) !== today) {
+      safeLocalStorage.setItem(key, today);
+      celebrateStreak(userId, res.current_streak);
+    }
+  }
+  showAward(action, res.awarded + (res.streak_bonus ?? 0), { userId, total: res.lifetime_points });
 
   if (res.streak_bonus > 0) {
     window.dispatchEvent(
@@ -193,17 +207,11 @@ export async function ensureDailyLogin() {
   const today = baghdadToday();
   const key = `${LOGIN_KEY}:${auth.user.id}`;
   const attempt = `${key}:${today}`;
-  try {
-    if (localStorage.getItem(key) === today) return;
-  } catch {
-    /* storage unavailable — the server cap still protects us */
-  }
+  if (safeLocalStorage.getItem(key) === today) return;
   if (pendingLogins.has(attempt)) return pendingLogins.get(attempt);
   const pending = (async () => {
     const res = await awardAction("daily_login", { day: today });
-    if (res) {
-      try { localStorage.setItem(key, today); } catch { /* ignore */ }
-    }
+    if (res) safeLocalStorage.setItem(key, today);
   })();
   pendingLogins.set(attempt, pending);
   try { await pending; } finally { pendingLogins.delete(attempt); }

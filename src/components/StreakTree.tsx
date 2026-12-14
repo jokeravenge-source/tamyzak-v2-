@@ -1,19 +1,16 @@
-import { useEffect, useRef, useState } from "react";
-import confetti from "canvas-confetti";
+import { useEffect, useState } from "react";
+import { celebrateStreak, DAYS_PER_STAR, MAX_STREAK_DAYS, MAX_STARS, earnedStars as countStars } from "@/lib/streakRewards";
 import { ensureDailyLogin, fetchProgress } from "@/lib/unlocks";
 import { supabase } from "@/integrations/supabase/client";
+import StreakStar from "./StreakStar";
 import { toast } from "sonner";
 
-const KEY = "streak_sky_celebrated_v2";
-const FULL_DAYS = 5;
-const MAX_STREAK_DAYS = 60;
-
-type StreakState = { userId: string | null; days: number; celebrated: boolean; loaded: boolean };
+type StreakState = { userId: string | null; days: number; loaded: boolean };
 
 // The server stores the account's streak, so it survives deployments, browser
 // storage cleanup, and moves between the Lovable and custom-domain addresses.
 function useStreak(enabled = true) {
-  const [state, setState] = useState<StreakState>({ userId: null, days: 0, celebrated: false, loaded: false });
+  const [state, setState] = useState<StreakState>({ userId: null, days: 0, loaded: false });
 
   useEffect(() => {
     if (!enabled) return;
@@ -24,7 +21,7 @@ function useStreak(enabled = true) {
       if (!active) return;
       const userId = auth.user?.id ?? null;
       if (!userId) {
-        setState({ userId: null, days: 0, celebrated: false, loaded: true });
+        setState({ userId: null, days: 0, loaded: true });
         return;
       }
       // Safe to call repeatedly: the server awards a daily login only once.
@@ -33,12 +30,7 @@ function useStreak(enabled = true) {
       if (!active) return;
       const { data: currentAuth } = await supabase.auth.getUser();
       if (!active || currentAuth.user?.id !== userId) return;
-      setState((prev) => {
-        const days = progress.current_streak;
-        let celebrated = false;
-        try { celebrated = localStorage.getItem(`${KEY}:${userId}`) === "true"; } catch {}
-        return { userId, days, celebrated: days >= MAX_STREAK_DAYS && (celebrated || (prev.userId === userId && prev.celebrated)), loaded: true };
-      });
+      setState({ userId, days: progress.current_streak, loaded: true });
     };
 
     const onRefresh = () => { void refresh().catch(() => {}); };
@@ -48,7 +40,7 @@ function useStreak(enabled = true) {
       if (!active) return;
       setState((prev) => prev.userId === (session?.user.id ?? null)
         ? prev
-        : { userId: null, days: 0, celebrated: false, loaded: false });
+        : { userId: null, days: 0, loaded: false });
       // Supabase auth callbacks must not await another auth request.
       window.setTimeout(() => { if (active) onRefresh(); }, 0);
     });
@@ -64,17 +56,7 @@ function useStreak(enabled = true) {
     };
   }, [enabled]);
 
-  const markCelebrated = () => {
-    setState((p) => {
-      const n = { ...p, celebrated: true };
-      if (p.userId) {
-        try { localStorage.setItem(`${KEY}:${p.userId}`, "true"); } catch {}
-      }
-      return n;
-    });
-  };
-
-  return { state, markCelebrated };
+  return state;
 }
 
 const STAR_POSITIONS = [
@@ -91,13 +73,10 @@ function RewardStar({ index, compact }: { index: number; compact: boolean }) {
   const size = compact ? Math.round(star.size * 0.72) : star.size;
   return (
     <span
-      className="streak-star absolute z-20 -translate-x-1/2 -translate-y-1/2"
-      style={{ left: `${star.left}%`, top: `${star.top}%`, width: size, height: size, animationDelay: `${260 + index * 90}ms` }}
+      className="drop-shadow-[0_0_6px_rgba(255,220,120,.70)] absolute z-20 -translate-x-1/2 -translate-y-1/2"
+      style={{ left: `${star.left}%`, top: `${star.top}%`, width: size, height: size }}
     >
-      <svg viewBox="0 0 48 48" className="h-full w-full overflow-visible" aria-hidden="true">
-        <path d="M24 3.5 30.1 16l13.8 2-10 9.7 2.4 13.8L24 35l-12.3 6.5 2.4-13.8-10-9.7 13.8-2z" fill="#FFE796" stroke="#F5B94C" strokeWidth="2.5" strokeLinejoin="round" />
-        <path d="M17 18.5c2.4-5.1 5.8-7.3 10.2-7.1" fill="none" stroke="#FFF9D9" strokeWidth="3" strokeLinecap="round" opacity=".9" />
-      </svg>
+      <StreakStar />
     </span>
   );
 }
@@ -111,15 +90,13 @@ const StreakTree = ({
   daysOverride?: number;
   compact?: boolean;
 }) => {
-  const { state, markCelebrated } = useStreak(daysOverride === undefined);
+  const state = useStreak(daysOverride === undefined);
   const days = Math.max(0, daysOverride ?? state.days);
-  const earnedStars = Math.min(12, Math.floor(days / FULL_DAYS));
-  const daysIntoNextStar = days >= MAX_STREAK_DAYS ? FULL_DAYS : days % FULL_DAYS;
-  const daysToNextStar = days >= MAX_STREAK_DAYS ? 0 : FULL_DAYS - daysIntoNextStar;
-  const nextStarPct = days >= MAX_STREAK_DAYS ? 100 : Math.round((daysIntoNextStar / FULL_DAYS) * 100);
+  const earnedStars = countStars(days);
+  const daysIntoNextStar = days >= MAX_STREAK_DAYS ? DAYS_PER_STAR : days % DAYS_PER_STAR;
+  const daysToNextStar = days >= MAX_STREAK_DAYS ? 0 : DAYS_PER_STAR - daysIntoNextStar;
+  const nextStarPct = days >= MAX_STREAK_DAYS ? 100 : Math.round((daysIntoNextStar / DAYS_PER_STAR) * 100);
 
-  const skyBoxRef = useRef<HTMLDivElement | null>(null);
-  const prevStarCountRef = useRef<number>(-1);
   const [isAdmin, setIsAdmin] = useState(false);
   const [streakDraft, setStreakDraft] = useState(days);
   const [savingStreak, setSavingStreak] = useState(false);
@@ -155,10 +132,11 @@ const StreakTree = ({
     try {
       const { data: auth } = await supabase.auth.getUser();
       if (!auth.user?.id) throw new Error("Not signed in");
-      const { data, error } = await supabase.functions.invoke("admin-manage-users", {
+      const { data, error } = await supabase.functions.invoke<{ current_streak: number; error?: string }>("admin-manage-users", {
         body: { action: "set_streak", user_id: auth.user.id, days: streakDraft },
       });
-      if (error || (data as any)?.error) throw error ?? new Error((data as any).error);
+      if (error || !data || data.error) throw error ?? new Error(data?.error ?? "No streak receipt");
+      celebrateStreak(auth.user.id, data.current_streak, days);
       window.dispatchEvent(new CustomEvent("app:progress-updated"));
       toast.success(language === "ar" ? `تم تحديث المثابرة إلى ${streakDraft} يوم` : `Streak updated to ${streakDraft} days`);
     } catch (error) {
@@ -168,53 +146,6 @@ const StreakTree = ({
       setSavingStreak(false);
     }
   };
-
-  // Celebrate only when another five-day reward star is earned.
-  useEffect(() => {
-    const prev = prevStarCountRef.current;
-    if (prev === -1) {
-      prevStarCountRef.current = earnedStars;
-      return;
-    }
-    if (earnedStars > prev) {
-      const bursts = earnedStars - prev;
-      const box = skyBoxRef.current?.getBoundingClientRect();
-      for (let i = 0; i < bursts; i++) {
-        setTimeout(() => {
-          if (box) {
-            const x = (box.left + box.width * (0.25 + Math.random() * 0.5)) / window.innerWidth;
-            const y = (box.top + box.height * (0.2 + Math.random() * 0.4)) / window.innerHeight;
-            confetti({
-              particleCount: 18,
-              spread: 60,
-              startVelocity: 22,
-              scalar: 0.7,
-              ticks: 80,
-              gravity: 0.6,
-              origin: { x, y },
-              colors: ["#FFD700", "#FFFFFF", "#FFE680", "#FFB347"],
-              shapes: ["star", "circle"],
-            });
-          }
-        }, i * 220);
-      }
-    }
-    prevStarCountRef.current = earnedStars;
-  }, [earnedStars]);
-
-  useEffect(() => {
-    if (daysOverride === undefined && days >= MAX_STREAK_DAYS && !state.celebrated) {
-      const end = Date.now() + 4000;
-      const burst = () => {
-        confetti({ particleCount: 80, spread: 80, origin: { y: 0.7 } });
-        confetti({ particleCount: 60, spread: 100, angle: 60, origin: { x: 0, y: 0.8 } });
-        confetti({ particleCount: 60, spread: 100, angle: 120, origin: { x: 1, y: 0.8 } });
-        if (Date.now() < end) setTimeout(burst, 700);
-      };
-      burst();
-      markCelebrated();
-    }
-  }, [days, daysOverride, state.celebrated, markCelebrated]);
 
   const T = language === "ar"
     ? { days: days === 1 ? "يوم" : "يوماً", label: "سماء المثابرة", stars: earnedStars === 1 ? "نجمة" : "نجوم", next: "للنجمة القادمة", complete: "اكتملت سماء المثابرة" }
@@ -241,26 +172,19 @@ const StreakTree = ({
                   : `${daysToNextStar} ${daysToNextStar === 1 ? "day" : "days"} until your next star`}
             </p>
             <div className="mt-2 flex gap-1" aria-hidden="true">
-              {Array.from({ length: FULL_DAYS }, (_, index) => (
+              {Array.from({ length: DAYS_PER_STAR }, (_, index) => (
                 <span key={index} className={`h-1.5 w-5 rounded-full transition-colors ${index < daysIntoNextStar ? "bg-amber-300" : "bg-indigo-300/25"}`} />
               ))}
             </div>
           </div>
           <div className="shrink-0 text-center">
-            <p className={`${compact ? "text-lg" : "text-2xl"} font-black tabular-nums text-amber-500`}>{earnedStars}<span className="text-xs text-muted-foreground">/12</span></p>
+            <p className={`${compact ? "text-lg" : "text-2xl"} font-black tabular-nums text-amber-500`}>{earnedStars}<span className="text-xs text-muted-foreground">/{MAX_STARS}</span></p>
             <p className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">{T.stars}</p>
           </div>
         </div>
         <div
-          ref={skyBoxRef}
           className={`relative overflow-hidden rounded-xl border border-indigo-300/20 bg-[radial-gradient(circle_at_50%_48%,rgba(159,122,234,0.55),transparent_48%),linear-gradient(180deg,#5578d8_0%,#6465c9_48%,#313b8d_100%)] ${compact ? "h-44" : "h-72"}`}
         >
-          <style>{`
-            @keyframes streak-star-reveal { 0% { opacity: 0; transform: translate(-50%,-50%) scale(.15) rotate(-28deg); } 70% { opacity: 1; transform: translate(-50%,-50%) scale(1.18) rotate(5deg); } 100% { opacity: 1; transform: translate(-50%,-50%) scale(1) rotate(0); } }
-            @keyframes streak-star-glow { 0%,100% { filter: drop-shadow(0 0 5px rgba(255,220,120,.65)); } 50% { filter: drop-shadow(0 0 14px rgba(255,229,145,.95)); } }
-            .streak-star { opacity: 0; animation: streak-star-reveal .7s cubic-bezier(.22,1,.36,1) forwards, streak-star-glow 2.8s ease-in-out 1.1s infinite; }
-            @media (prefers-reduced-motion: reduce) { .streak-star { opacity: 1; animation: none; } }
-          `}</style>
           <div aria-hidden="true" className="absolute end-[7%] top-[8%] h-14 w-14 rounded-full bg-amber-100 shadow-[0_0_28px_rgba(255,232,161,.65)] after:absolute after:-start-2 after:-top-2 after:h-14 after:w-14 after:rounded-full after:bg-[#5873d2]" />
           <div aria-hidden="true" className="absolute start-[8%] top-[15%] h-5 w-20 rounded-full bg-indigo-200/25 before:absolute before:-top-3 before:start-4 before:h-8 before:w-9 before:rounded-full before:bg-indigo-200/25 after:absolute after:-top-2 after:end-3 after:h-7 after:w-10 after:rounded-full after:bg-indigo-200/25" />
           <div aria-hidden="true" className="absolute end-[25%] top-[30%] h-3 w-14 rounded-full bg-violet-200/20" />
@@ -277,7 +201,7 @@ const StreakTree = ({
           <p className={`${compact ? "text-xl" : "text-3xl"} font-semibold text-foreground mt-1`}>
             {days} <span className={`${compact ? "text-xs" : "text-base"} font-normal text-muted-foreground`}>{T.days}</span>
             <span className="mx-2 text-muted-foreground/40">·</span>
-            <span className={`${compact ? "text-xs" : "text-sm"} font-medium text-amber-500`}>{earnedStars}/12 {T.stars}</span>
+            <span className={`${compact ? "text-xs" : "text-sm"} font-medium text-amber-500`}>{earnedStars}/{MAX_STARS} {T.stars}</span>
           </p>
           <div className={`${compact ? "mt-2" : "mt-4"} h-1.5 w-full rounded-full bg-muted overflow-hidden`}>
             <div
