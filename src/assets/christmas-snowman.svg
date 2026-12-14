@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 126">
+  <defs>
+    <radialGradient id="ice" cx=".35" cy=".24" r=".8">
+      <stop stop-color="#fff"/><stop offset=".56" stop-color="#edfbff"/><stop offset=".88" stop-color="#bad8f7"/><stop offset="1" stop-color="#6b9fd4"/>
+    </radialGradient>
+    <linearGradient id="wool" x2="1" y2=".25"><stop stop-color="#811032"/><stop offset=".4" stop-color="#ff5445"/><stop offset="1" stop-color="#9d1033"/></linearGradient>
+  </defs>
+  <ellipse cx="56" cy="117" rx="41" ry="6" fill="#456dad" opacity=".55"/>
+  <g stroke="#763b27" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M35 88Q17 75 10 54M15 65 5 63M75 90 101 74M94 78 96 68"/>
+  </g>
+  <ellipse cx="56" cy="90" rx="32" ry="29" fill="url(#ice)" stroke="#94bfed"/>
+  <circle cx="55" cy="46" r="25" fill="url(#ice)" stroke="#a7d5ff"/>
+  <g transform="rotate(-10 54 29)">
+    <path d="M32 34Q36 4 57 8Q77 12 79 34" fill="url(#wool)"/>
+    <path d="M39 23q12-9 34-2" fill="none" stroke="#ffdb87" stroke-width="4"/>
+    <circle cx="60" cy="8" r="8" fill="url(#ice)"/>
+    <path d="M30 35Q49 26 80 35" stroke="#992045" stroke-width="13" fill="none" stroke-linecap="round"/>
+    <path d="M30 33Q49 24 80 33" stroke="#f73442" stroke-width="10" fill="none" stroke-linecap="round"/>
+  </g>
+  <g fill="#122849">
+    <circle cx="44" cy="44" r="3.2"/><circle cx="63" cy="44" r="3.2"/>
+    <circle cx="54" cy="89" r="3.2"/><circle cx="54" cy="101" r="3.2"/>
+  </g>
+  <path d="M57 50q-1-4-5-3l-17 5 17 3q5 0 5-5" fill="#ff881c"/>
+  <path d="M47 58q7 7 15-1" fill="none" stroke="#123256" stroke-linecap="round" stroke-width="2.7"/>
+  <circle cx="70" cy="52" r="4.7" fill="#ff958f" opacity=".8"/>
+  <path d="M71 72q-2 14 10 26" stroke="#96142d" fill="none" stroke-width="13"/>
+  <path d="M71 74q-2 12 9 22" stroke="#ff4548" fill="none" stroke-width="10"/>
+  <path d="M34 66Q53 77 76 66" fill="none" stroke="url(#wool)" stroke-width="13" stroke-linecap="round"/>
+  <path d="M41 62l-4 12m13-9-2 12m12-11 1 12m8-14 4 10m-2 18 10-6" fill="none" stroke="#ffda73" stroke-width="4"/>
+</svg>

@@ -57,7 +57,7 @@
   50% { opacity: .85; }
 }
 
-/* Warm brass on the utility bar and navigation, with a bow above Mutamayiz. */
+/* Warm brass on the utility bar and navigation, with a Santa hat for Mutamayiz. */
 .christmas-night .tmz-home > .sticky {
   background: #123556f5;
   border-color: var(--gilt-edge);
@@ -87,16 +87,70 @@
   background: radial-gradient(circle 3px,#fff9d0 36%, #ecaa46 65%, transparent 98%) center / 8% 7px repeat-x;
   filter: drop-shadow(0 1px 4px #ffad28);
 }
-.christmas-night .mutamayiz-mascot-trigger::after {
+/* Share the mascot's transform so the hat follows speech, gestures and greetings. */
+.christmas-night .mutamayiz-mascot-art::after {
   content: "";
   position: absolute;
   pointer-events: none;
+  top: -27%;
+  left: 5%;
+  width: 103%;
+  aspect-ratio: 326 / 198;
+  transform: rotate(-8deg);
+  background: url("../assets/santa-hat.webp") center / contain no-repeat;
+  filter: drop-shadow(0 1px 1px #08182f66);
+}
+
+/* Give the lights their own space so they scroll away with the page. */
+.christmas-night .tmz-home > main {
+  position: relative;
+  padding-top: clamp(1.875rem, 3vw, 2.5rem);
+}
+.christmas-night .tmz-home > main::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 24px;
+  pointer-events: none;
+  background: url("../assets/christmas-lights.svg") center top / 192px 24px repeat-x;
+}
+.christmas-night .snowy-plan-scene::before {
+  content: "";
+  position: absolute;
   z-index: 1;
-  top: -5px;
-  width: 3.4rem;
-  height: 1.28rem;
-  background: var(--pine-trim) center top / 142px auto no-repeat;
-  mask-image: linear-gradient(90deg, transparent, black 20% 80%, transparent);
+  inset-inline-end: min(40%, calc(var(--art-height) * .99));
+  bottom: 9%;
+  width: min(16%, calc(var(--art-height) * .39));
+  aspect-ratio: 108 / 126;
+  background: url("../assets/christmas-snowman.svg") center / contain no-repeat;
+}
+.christmas-night .snowy-plan-scene:dir(ltr)::before { transform: scaleX(-1); }
+
+.christmas-night .home-dashboard :is([data-home-tone="premium"], [data-home-tone="points"], [data-home-tone="galaxy"]) {
+  position: relative;
+}
+.christmas-night .home-dashboard :is([data-home-tone="premium"], [data-home-tone="points"], [data-home-tone="galaxy"])::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 30%;
+  width: clamp(1.65rem, 8vw, 2.3rem);
+  aspect-ratio: 62 / 74;
+  background: url("../assets/christmas-baubles.svg") center / contain no-repeat;
+  pointer-events: none;
+}
+.christmas-night .home-dashboard [data-home-tone="galaxy"]::after { inset-inline-end: max(5.5rem, 18%); }
+.christmas-night .home-dashboard [data-home-tone="continue"]::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: .62rem;
+  background: repeating-linear-gradient(130deg, #fff7ec 0 7px, #d52042 7px 14px, #fff7ec 14px 17px, #14845d 17px 21px);
+  box-shadow: 0 1px 4px #03193155;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .christmas-night .tmz-home > main::before { animation: christmas-candles 1.7s ease-in-out 3; }
 }
 
 /* Decorate the plan, keeping the daily task and progress accessible at all sizes. */
