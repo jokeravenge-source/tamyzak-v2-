@@ -2,6 +2,14 @@ import { supabase } from "@/integrations/supabase/client";
 
 type Session = { access_token: string; expires_at?: number; user: { id: string } };
 
+/**
+ * One explicit shape for every outcome, so callers can narrow on `signedOut`
+ * and then read `userId` as a real string instead of an optional value.
+ */
+export type MalazamDownloadResult =
+  | { signedOut: true; userId: null; data: unknown; error: unknown }
+  | { signedOut: false; userId: string; data: unknown; error: unknown };
+
 async function invokeWith(session: Session, malzamaId: string) {
   return supabase.functions.invoke("malazam-download", {
     body: { malzamaId },
@@ -18,10 +26,15 @@ function responseStatus(error: unknown) {
  * A tab can stay open long enough for its cached JWT to expire, so retry one
  * time after refreshing instead of showing a misleading download error.
  */
-export async function invokeMalazamDownload(malzamaId: string) {
+export async function invokeMalazamDownload(malzamaId: string): Promise<MalazamDownloadResult> {
   let { data: { session } } = await supabase.auth.getSession();
   const userId = session?.user.id;
-  const signedOut = { data: { error: "unauthenticated" }, error: null, signedOut: true as const };
+  const signedOut: MalazamDownloadResult = {
+    data: { error: "unauthenticated" },
+    error: null,
+    signedOut: true,
+    userId: null,
+  };
   if (!session || !userId) return signedOut;
 
   if (session.expires_at && session.expires_at * 1000 < Date.now() + 30_000) {
@@ -40,5 +53,5 @@ export async function invokeMalazamDownload(malzamaId: string) {
     }
   }
 
-  return { ...result, signedOut: false as const, userId };
+  return { data: result.data, error: result.error, signedOut: false, userId };
 }
