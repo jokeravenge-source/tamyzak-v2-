@@ -25,6 +25,7 @@ async function tick(ms: number) {
 
 beforeEach(() => {
   vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-12-10T12:00:00Z"));
   localStorage.clear();
   db.read.mockReset();
   db.rpc.mockReset();
@@ -148,8 +149,7 @@ it("celebrates a new Baghdad day earned in an open quiz only once when login fol
   const status = screen.getByRole("status");
   expect(status).toHaveTextContent("يوم جديد من المثابرة!");
   await tick(2300);
-  expect(status).toHaveTextContent("كسبت نجمة جديدة!");
-  await tick(3000);
+  expect(status).not.toHaveTextContent("كسبت نجمة جديدة!");
   expect(status).toHaveTextContent("+20");
   await tick(1800);
   expect(status).toBeEmptyDOMElement();

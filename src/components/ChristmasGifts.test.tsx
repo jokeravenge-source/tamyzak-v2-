@@ -2,6 +2,9 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { GIFT_END, GIFT_START, isGiftSeason, useWinterAccount, WinterAccount, winterToolFree } from "@/lib/christmasGifts";
 import { PREMIUM_ACCESS_CHANGED_EVENT } from "@/lib/premium";
+import { showAward } from "@/lib/pointAwards";
+import { notifyCompanionSessionSaved } from "@/lib/studyCompanion";
+import StreakTree from "./StreakTree";
 import ChristmasGifts from "./ChristmasGifts";
 import { christmasCountdown } from "@/lib/christmasTree";
 import AuroraTimer from "./AuroraTimer";
@@ -15,7 +18,7 @@ function WithGifts({ children }: { children: React.ReactNode }) {
   return <WinterAccount.Provider value={account}>{children}</WinterAccount.Provider>;
 }
 const sealed = { day: "2026-12-17", reward: null, variant: null, expiresAt: null };
-const response = (gifts: unknown[], progress = 0) => ({ data: { userId: "owner", active: true, progress, gifts }, error: null });
+const response = (gifts: unknown[], progress = 0) => ({ data: { userId: "owner", active: true, today: sealed.day, progress, gifts }, error: null });
 beforeEach(() => {
   localStorage.clear();
   vi.useFakeTimers();
@@ -33,7 +36,7 @@ it("restores the previous theme and keeps an unearned box closed", async () => {
   localStorage.setItem(THEME_STORAGE_KEY, "forest");
   rpc.mockResolvedValue(response([], 2));
   await act(async () => { render(<ChristmasGifts {...props} language="ar" />, { wrapper: WithGifts }); });
-  expect(screen.getByText("باقي يوم")).toBeVisible();
+  expect(screen.getByText(/احفظ جلسة/)).toBeVisible();
   expect(screen.queryByText("افتح هديتك")).toBeNull();
   fireEvent.click(screen.getByText("فعّل ليلة الكريسميس"));
   expect(document.documentElement).toHaveClass("christmas-night", "dark");
@@ -59,7 +62,7 @@ it("requests only a date on explicit opening, then refreshes Premium after the r
     expect(rpc).toHaveBeenLastCalledWith("christmas_streak_gifts_2026", { _open: sealed.day });
     expect(updated).toHaveBeenCalledTimes(1);
     expect(screen.getByText(/You won 24/)).toBeVisible();
-    expect(screen.getByText(/Baghdad time/)).toHaveTextContent("14:00");
+    expect(screen.getByText(/Your Premium lasts until/)).toHaveTextContent("14:00");
   } finally {
     window.removeEventListener(PREMIUM_ACCESS_CHANGED_EVENT, updated);
   }
@@ -157,4 +160,67 @@ it("switches the countdown at Christmas in Baghdad and closes the section at New
   await act(async () => { await vi.advanceTimersByTimeAsync(1200); });
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(screen.queryByText("Decorate your tree")).toBeNull();
+});
+
+it("replaces the sky in the streak slot and never shows private boxes on another profile", async () => {
+  rpc.mockResolvedValue(response([sealed]));
+  const view = render(<StreakTree ownerId="owner" daysOverride={8} onNavigate={vi.fn()} />, { wrapper: WithGifts });
+  await act(async () => {});
+  expect(screen.getByText("8-day streak")).toBeVisible();
+  expect(screen.queryByText("Streak sky")).toBeNull();
+  expect(view.container.querySelector(".xmas-scene .winter-present")).toHaveTextContent("Open your gift");
+  view.rerender(<StreakTree daysOverride={7} compact />);
+  expect(screen.getByText("7-day streak")).toBeVisible();
+  expect(screen.queryByText("Open your gift")).toBeNull();
+  vi.setSystemTime(GIFT_END);
+  await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+  expect(screen.getByText("Streak sky")).toBeVisible();
+});
+
+it("refreshes after a saved timer or study points, ignores login and other accounts", async () => {
+  rpc.mockResolvedValueOnce(response([])).mockResolvedValueOnce(response([sealed]));
+  await act(async () => { render(<ChristmasGifts {...props} />, { wrapper: WithGifts }); });
+  showAward("daily_login", 10, { userId: "owner" });
+  notifyCompanionSessionSaved("other", 30);
+  await act(async () => { await vi.advanceTimersByTimeAsync(400); });
+  expect(rpc).toHaveBeenCalledTimes(1);
+  notifyCompanionSessionSaved("owner", 30);
+  await act(async () => { await vi.advanceTimersByTimeAsync(400); });
+  expect(screen.getByText("Open your gift")).toBeVisible();
+  expect(rpc).toHaveBeenCalledTimes(2);
+  expect(rpc.mock.calls[1][1]).toEqual({ _open: null });
+});
+
+it("queues study days, opening each date once and keeping the receipts", async () => {
+  const first = { ...sealed, day: "2026-12-15" };
+  const coffee = { ...first, reward: "coffee" };
+  rpc.mockResolvedValueOnce(response([])).mockResolvedValueOnce(response([first, sealed]))
+    .mockResolvedValueOnce(response([coffee, sealed])).mockResolvedValueOnce(response([coffee, { ...sealed, reward: "cocoa" }]));
+  await act(async () => { render(<ChristmasGifts {...props} />, { wrapper: WithGifts }); });
+  showAward("mcq", 5, { userId: "owner" });
+  showAward("mcq", 5, { userId: "owner" });
+  await act(async () => { await vi.advanceTimersByTimeAsync(400); });
+  fireEvent.click(screen.getByText("Open your gift (2)"));
+  expect(screen.getByText("Unwrapping…")).toBeVisible();
+  await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+  fireEvent.click(screen.getByText("Open next gift"));
+  await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+  expect(rpc.mock.calls.map(([, args]) => args._open)).toEqual([null, null, first.day, sealed.day]);
+  expect(screen.getByText("You opened today’s gift!")).toBeInTheDocument();
+  expect(screen.getByText("My gifts (2)")).toBeInTheDocument();
+});
+
+it("rechecks at Baghdad midnight without reloading on every answer once earned", async () => {
+  vi.setSystemTime(new Date("2026-12-17T20:59:59Z"));
+  const tomorrow = response([{ ...sealed, reward: "coffee" }]);
+  tomorrow.data.today = "2026-12-18";
+  rpc.mockResolvedValueOnce(response([{ ...sealed, reward: "coffee" }])).mockResolvedValueOnce(tomorrow);
+  await act(async () => { render(<ChristmasGifts {...props} />, { wrapper: WithGifts }); });
+  expect(screen.getByText("You opened today’s gift!")).toBeVisible();
+  showAward("mcq", 5, { userId: "owner" });
+  await act(async () => { await vi.advanceTimersByTimeAsync(500); });
+  expect(rpc).toHaveBeenCalledTimes(1);
+  await act(async () => { await vi.advanceTimersByTimeAsync(600); });
+  expect(screen.getByText(/Save a session/)).toBeVisible();
+  expect(rpc).toHaveBeenCalledTimes(2);
 });

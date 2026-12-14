@@ -974,6 +974,13 @@
       "when": 1797267223533,
       "tag": "0138_christmas_streak_gifts",
       "breakpoints": true
+    },
+    {
+      "idx": 139,
+      "version": "7",
+      "when": 1797269400000,
+      "tag": "0139_daily_study_gifts",
+      "breakpoints": true
     }
   ]
 }

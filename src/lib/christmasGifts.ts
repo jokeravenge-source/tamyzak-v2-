@@ -1,4 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { POINT_AWARD, type PointAward } from "./pointAwards";
+import { COMPANION_SESSION_SAVED, type CompanionSessionSave } from "./studyCompanion";
 import { supabase } from "@/integrations/supabase/client";
 
 export const GIFT_START = Date.parse("2026-12-14T00:00:00+03:00");
@@ -26,7 +28,7 @@ export type ChristmasGift = {
   variant: number | null;
   expiresAt: string | null;
 };
-export type GiftStatus = { active: true; userId: string; gifts: ChristmasGift[]; progress: number };
+export type GiftStatus = { active: true; userId: string; gifts: ChristmasGift[]; today?: string; progress?: number };
 
 type Request = (name: "christmas_streak_gifts_2026", args: { _open: string | null }) =>
   PromiseLike<{ data: GiftStatus | { active: false } | null; error: { code?: string } | null }>;
@@ -45,7 +47,7 @@ const messages = [
   ["كل يوم ترجع بيه لكتابك، تقرّب خطوة من هدفك.", "Every day you come back to your books is a step closer to your goal."],
   ["الصفحة اللي صعبت عليك أمس، جرّب تشرحها اليوم بصوتك.", "Try explaining yesterday’s tricky page out loud today."],
   ["حتى لو وقتك قليل، حلّ سؤال واحد وخلي البداية سهلة.", "Short on time? Start with just one question."],
-  ["ثلاثة أيام ورا بعض! تذكّر شنو تعلّمت بأول يوم.", "Three days in a row! See what you can recall from day one."],
+  ["جرّب تشرح اللي تعلّمته اليوم لصديقك.", "Try explaining what you learned today to a friend."],
   ["الغلط اللي فهمته اليوم، باچر يصير نقطة قوّة إلك.", "A mistake you understand today becomes a strength tomorrow."],
   ["افتخر بالتزامك، وخذ استراحة تستاهلها.", "Be proud of showing up. Take a well-earned break."],
 ];
@@ -73,10 +75,12 @@ export function useWinterAccount(userId: string | null) {
   const [snapshot, setSnapshot] = useState<{ owner: string; data?: GiftStatus | null; failed?: boolean }>();
   const sequence = useRef(0);
   const owner = useRef(userId);
+  const earnedDay = useRef<string>();
   useEffect(() => { owner.current = userId; }, [userId]);
   const accept = useCallback((data: GiftStatus | null) => {
     if (!userId || owner.current !== userId || (data && data.userId !== userId)) return;
     ++sequence.current;
+    earnedDay.current = data?.gifts.some(g => g.day === data.today) ? data.today : undefined;
     setSnapshot({ owner: userId, data });
   }, [userId]);
   const refresh = useCallback(async () => {
@@ -87,22 +91,49 @@ export function useWinterAccount(userId: string | null) {
       if (id === sequence.current) accept(data);
     } catch {
       if (id === sequence.current) setSnapshot(prev => prev?.owner === userId && prev.data
-        ? prev : { owner: userId, failed: true });
+        ? { ...prev, failed: true } : { owner: userId, failed: true });
     }
   }, [userId, season, accept]);
   useEffect(() => {
     if (!userId || !season) return;
+    earnedDay.current = undefined;
     void refresh();
-    const syncCap = (event: Event) => {
-      if ((event as CustomEvent).detail?.current_streak >= 60) void refresh();
+    // The campaign starts at Baghdad midnight and has no clock changes.
+    const dayMs = 86_400_000;
+    const dayKey = () => new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10);
+    let midnight: number;
+    const schedule = () => {
+      midnight = window.setTimeout(() => {
+        if (!isGiftSeason()) return;
+        void refresh();
+        schedule();
+      }, dayMs - (Date.now() - GIFT_START) % dayMs + 50);
     };
+    schedule();
+    let pending: number | undefined;
+    const onActivity = (event: Event) => {
+      const receipt = (event as CustomEvent<PointAward | CompanionSessionSave>).detail;
+      if (earnedDay.current === dayKey() && !(receipt && "reason" in receipt)) return;
+      if (receipt?.userId && receipt.userId !== userId) return;
+      if (receipt && "source" in receipt && ["daily_login", "cheer", "session"].includes(receipt.source)) return;
+      // A saved timer and a quiz can each dispatch multiple events.
+      if (pending === undefined) pending = window.setTimeout(() => {
+        pending = undefined;
+        void refresh();
+      }, 250);
+    };
+    const onVisible = () => { if (!document.hidden) void refresh(); };
     window.addEventListener("focus", refresh);
-    window.addEventListener("app:streak-gain", refresh);
-    window.addEventListener("app:progress-updated", syncCap);
+    window.addEventListener(POINT_AWARD, onActivity);
+    window.addEventListener(COMPANION_SESSION_SAVED, onActivity);
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
+      window.clearTimeout(midnight);
+      window.clearTimeout(pending);
       window.removeEventListener("focus", refresh);
-      window.removeEventListener("app:streak-gain", refresh);
-      window.removeEventListener("app:progress-updated", syncCap);
+      window.removeEventListener(POINT_AWARD, onActivity);
+      window.removeEventListener(COMPANION_SESSION_SAVED, onActivity);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [userId, season, refresh]);
   const current = userId && snapshot?.owner === userId ? snapshot : undefined;

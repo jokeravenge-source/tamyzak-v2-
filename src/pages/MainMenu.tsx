@@ -176,7 +176,7 @@ const MainMenu = ({
           );
         })}
       </motion.section>
-      <StreakTree language={language} />
+      <StreakTree language={language} onNavigate={onSelect} />
     </main>
   );
 };

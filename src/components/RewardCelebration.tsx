@@ -1,9 +1,10 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import { Check, Flame, Star, Timer, Zap } from "lucide-react";
+import { Check, Flame, Star, Timer, TreePine, Zap } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { CHEER_MS, POINT_AWARD, POINTS_TOTAL, type PointAward } from "@/lib/pointAwards";
 import { rankFor, type Rank } from "@/lib/points";
+import { isGiftSeason } from "@/lib/christmasGifts";
 import { DAYS_PER_STAR, earnedStars, listenForStreak, MAX_STARS } from "@/lib/streakRewards";
 import { COMPANION_SESSION_SAVED, type CompanionSessionSave } from "@/lib/studyCompanion";
 import { formatStudyTimer } from "@/lib/studyTimerDisplay";
@@ -111,7 +112,7 @@ function useRewards(userId: string) {
     }
     const stopStreak = listenForStreak(userId, ({ days, previous }) => {
       if (days === previous + 1) enqueue({ kind: "day", days });
-      if (earnedStars(days) > earnedStars(previous)) enqueue({ kind: "star", stars: earnedStars(days) });
+      if (!isGiftSeason() && earnedStars(days) > earnedStars(previous)) enqueue({ kind: "star", stars: earnedStars(days) });
     });
     window.addEventListener(COMPANION_SESSION_SAVED, onSave);
     window.addEventListener(POINT_AWARD, onAward);
@@ -213,11 +214,12 @@ function MilestoneReveal({ milestone, language }: { milestone: Milestone; langua
   }
 
   const isDay = milestone.kind === "day";
+  const winter = isDay && isGiftSeason();
   const step = isDay ? (milestone.days - 1) % DAYS_PER_STAR + 1 : 0;
   return (
     <div className="reward-moment" data-home-tone={isDay ? "malazam" : "quick-study"} style={style}>
       <span className="reward-moment__icon" aria-hidden="true">
-        <FeatureIcon3D icon={isDay ? Flame : Timer} />
+        <FeatureIcon3D icon={winter ? TreePine : isDay ? Flame : Timer} />
         <Sparks />
         <span className="reward-moment__badge">{isDay ? <bdi dir="ltr">+1</bdi> : <Check size={18} strokeWidth={3.5} />}</span>
       </span>
@@ -227,12 +229,12 @@ function MilestoneReveal({ milestone, language }: { milestone: Milestone; langua
           <p className="text-xl font-black">
             {ar ? `أيام المثابرة · ${milestone.days}` : `${milestone.days}-day streak`}
           </p>
-          <div className="reward-moment__steps" aria-hidden="true">
+          {!winter && <div className="reward-moment__steps" aria-hidden="true">
             {Array.from({ length: DAYS_PER_STAR }, (_, i) => (
               <i key={i} data-filled={i < step} data-new={i === step - 1} />
             ))}
             <Star size={15} fill={step === DAYS_PER_STAR ? "currentColor" : "none"} />
-          </div>
+          </div>}
         </> : <>
           <p className="text-lg font-black">{ar ? "عاشت إيدك!" : "Great work!"}</p>
           <p className="text-sm font-bold">{ar ? "انحفظ وقت دراستك" : "Study time saved"}</p>

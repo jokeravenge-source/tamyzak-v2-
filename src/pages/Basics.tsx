@@ -25,7 +25,6 @@ import VisitCounter from "@/components/VisitCounter";
 import { useTodos } from "@/lib/todoTopicProgress";
 import { getStudyWeek, getTodoDay } from "@/lib/todoSchedule";
 import { useWinterGifts, winterToolFree } from "@/lib/christmasGifts";
-import ChristmasGifts from "@/components/ChristmasGifts";
 import StreakTree from "@/components/StreakTree";
 import ChapterProgressCircles from "@/components/ChapterProgressCircles";
 import { RETURN_TO_PROGRESS_KEY, type TopicPracticeTarget } from "@/lib/topicPracticeQuiz";
@@ -1017,9 +1016,8 @@ const Basics = ({
               </div>
               <GiftMcqButton language={language} />
             </div>
-            <div className="mt-5" aria-label={isRTL ? "سماء المثابرة" : "Streak sky"}>
-              {userId && <ChristmasGifts userId={userId} language={language} onLaws={() => navigate("physicsLaws")} onTimer={() => navigate("sessions")} />}
-              <StreakTree language={language} compact />
+            <div className="mt-5">
+              <StreakTree language={language} ownerId={userId} onNavigate={navigate} compact />
             </div>
             </div>
 
@@ -1028,9 +1026,7 @@ const Basics = ({
             </>
           ) : detailScreen === "streak" ? (
             <section aria-label={isRTL ? "شجرة الاستمرارية" : "Study streak tree"} className="rounded-[2rem] border border-border bg-card p-4 text-foreground shadow-sm sm:p-7">
-              <p className="mb-4 text-lg font-bold">{streakDays ?? "—"} {isRTL ? "أيام متواصلة" : "days in a row"}</p>
-              {userId && <ChristmasGifts userId={userId} language={language} onLaws={() => navigate("physicsLaws")} onTimer={() => navigate("sessions")} />}
-              <StreakTree language={language} />
+              <StreakTree language={language} ownerId={userId} onNavigate={navigate} />
             </section>
           ) : detailScreen === "plan" ? (
             <section className="mb-0">
@@ -1507,7 +1503,6 @@ const Basics = ({
             </div>
           </section>
 
-          {userId && <ChristmasGifts userId={userId} language={language} onLaws={() => navigate("physicsLaws")} onTimer={() => navigate("sessions")} />}
           <div className="mb-4"><HomeTeslaCard language={language} /></div>
 
           <HomeHighlights
@@ -1610,9 +1605,7 @@ const Basics = ({
             </div>
           </section>
 
-          <div aria-label={isRTL ? "سماء المثابرة" : "Streak sky"}>
-            <StreakTree language={language} daysOverride={streakDays ?? 0} />
-          </div>
+          <StreakTree language={language} ownerId={userId} onNavigate={navigate} daysOverride={streakDays ?? 0} />
         </div>
         </motion.div>
         )}
