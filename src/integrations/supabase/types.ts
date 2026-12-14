@@ -793,6 +793,34 @@ export type Database = {
         }
         Relationships: []
       }
+      christmas_streak_gifts: {
+        Row: {
+          earned_on: string
+          expires_at: string | null
+          opened_at: string | null
+          reward: string | null
+          user_id: string
+          variant: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          earned_on: string
+          expires_at?: string | null
+          opened_at?: string | null
+          reward?: string | null
+          user_id: string
+          variant?: number | null
+        }
+        Update: {
+          earned_on?: string
+          expires_at?: string | null
+          opened_at?: string | null
+          reward?: string | null
+          user_id?: string
+          variant?: number | null
+        }
+        Relationships: []
+      }
       code_market_dm_deliveries: {
         Row: {
           campaign: string
@@ -5955,6 +5983,7 @@ export type Database = {
         }
         Returns: Json
       }
+      christmas_streak_gifts_2026: { Args: { _open?: string }; Returns: Json }
       claim_channel_battle: { Args: { _id: string }; Returns: Json }
       claim_code_market_dm_batch: {
         Args: { _campaign: string }
