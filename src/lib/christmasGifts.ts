@@ -107,7 +107,7 @@ export function useWinterAccount(userId: string | null) {
   }, [userId, season, refresh]);
   const current = userId && snapshot?.owner === userId ? snapshot : undefined;
   const status = season && userId ? current?.data : null;
-  return { status, failed: !!current?.failed, refresh, accept };
+  return { season, status, failed: !!current?.failed, refresh, accept };
 }
 
 export const WinterAccount = createContext<ReturnType<typeof useWinterAccount> | null>(null);

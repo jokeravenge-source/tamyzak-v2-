@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { GIFT_END, GIFT_START, isGiftSeason, useWinterAccount, WinterAccount, winterToolFree } from "@/lib/christmasGifts";
 import { PREMIUM_ACCESS_CHANGED_EVENT } from "@/lib/premium";
 import ChristmasGifts from "./ChristmasGifts";
+import { christmasCountdown } from "@/lib/christmasTree";
 import AuroraTimer from "./AuroraTimer";
 import { THEME_STORAGE_KEY } from "./ThemePicker";
 
@@ -115,4 +116,45 @@ it("unlocks Physics Laws exclusively while the winter bundle is active", () => {
   expect(winterToolFree("physicsLaws", null)).toBe(false);
   vi.setSystemTime(GIFT_END);
   expect(winterToolFree("physicsLaws", status)).toBe(false);
+});
+
+it("keeps the tree usable before gift deployment and remembers each student's decorations", async () => {
+  rpc.mockResolvedValue({ data: null, error: { code: "PGRST202" } });
+  const timer = vi.fn();
+  function Student({ id }: { id: string }) {
+    const account = useWinterAccount(id);
+    return <WinterAccount.Provider value={account}><ChristmasGifts {...props} userId={id} onTimer={timer} /></WinterAccount.Provider>;
+  }
+  const view = render(<Student id="first" />);
+  await act(async () => {});
+  expect(screen.queryByText("Open your gift")).toBeNull();
+  const decorate = () => fireEvent.click(screen.getByRole("button", { name: "Decorate your tree" }));
+  decorate();
+  expect(screen.getAllByRole("button", { name: /Change ornament/ })).toHaveLength(6);
+  fireEvent.click(screen.getByRole("button", { name: /ornament 1, currently red/ }));
+  expect(screen.getByRole("button", { name: /ornament 1, currently gold/ })).toBeVisible();
+  await act(async () => view.rerender(<Student id="second" />));
+  decorate();
+  expect(screen.getByRole("button", { name: /ornament 1, currently red/ })).toBeVisible();
+  await act(async () => view.rerender(<Student id="first" />));
+  decorate();
+  expect(screen.getByRole("button", { name: /ornament 1, currently gold/ })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", {name: "Start studying"}));
+  expect(timer).toHaveBeenCalledTimes(1);
+  expect(rpc.mock.calls.every(([,args]) => args._open === null)).toBe(true);
+});
+
+it("switches the countdown at Christmas in Baghdad and closes the section at New Year", async () => {
+  const christmas = Date.parse("2026-12-24T21:00:00Z");
+  expect(christmasCountdown(false, christmas - 1)).toBe("1 day to Christmas");
+  expect(christmasCountdown(true, christmas)).toBe("كريسمس سعيد!");
+  expect(christmasCountdown(false, christmas + 86400000)).toBe("6 days to New Year");
+  vi.setSystemTime(GIFT_END - 1000);
+  rpc.mockResolvedValue(response([]));
+  await act(async () => { render(<ChristmasGifts {...props} />, { wrapper: WithGifts }); });
+  fireEvent.click(screen.getByRole("button", {name: "Decorate your tree"}));
+  expect(screen.getByText("1 day to New Year")).toBeVisible();
+  await act(async () => { await vi.advanceTimersByTimeAsync(1200); });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.queryByText("Decorate your tree")).toBeNull();
 });
