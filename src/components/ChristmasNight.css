@@ -1,0 +1,137 @@
+.christmas-night .tmz-home, .christmas-night body {
+  background-image: radial-gradient(1.25px 1.25px at 18px 18px,#ffd781ab, transparent),
+    radial-gradient(1px 1px at 61px 58px,#dceaffcf, transparent), var(--gradient-bg) !important;
+  background-size: 124px 97px, 89px 77px, cover, cover !important;
+}
+.christmas-night .tmz-home .home-surface-card,
+.christmas-night .tmz-home .home-illustrated-card {
+  border-color: #ffe1a24d;
+  box-shadow: inset 0 1px #fff2, 0 6px 18px -10px #01061c;
+}
+.christmas-night .streak-sky {
+  background: radial-gradient(ellipse at 63% 100%,#355a98,transparent 65%),linear-gradient(#07122c,#112d63);
+}
+.christmas-night .streak-sky > :first-child::after { background-color: #0a1938; }
+.christmas-night .tmz-home > .sticky {
+  box-shadow: 0 1px 0 #f3cc7a55, 0 6px 24px -12px #ffd57744;
+}
+.winter-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: #fff;
+  background: radial-gradient(ellipse at 80% 102%,#3268a6,transparent 60%),linear-gradient(120deg,#091632,#142e60 68%,#19396a);
+  border: 1px solid #dbbd7e78;
+  border-radius: 1.55rem;
+  box-shadow: inset 0 1px 0 #fff2, 0 12px 25px -16px #040c26ab;
+}
+.winter-village {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  bottom: 0;
+  inset-inline-end: 0;
+  width: min(55%, 23rem);
+  mask-image: linear-gradient(90deg,transparent,#000 36%);
+}
+.winter-village:dir(rtl) { transform: scaleX(-1); }
+.winter-lights { filter: drop-shadow(0 0 3px #ffb941); }
+.winter-snow {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.winter-snow::before, .winter-snow::after {
+  content: "";
+  position: absolute;
+  inset: -110px -35px;
+  background: radial-gradient(1.6px 1.6px at 12px 66px, #fff, transparent),
+    radial-gradient(2px 2px at 57px 22px, #dae8ff, transparent),
+    radial-gradient(1px 1px at 25px 4px, #fff, transparent);
+  background-size: 97px 108px;
+  opacity: .7;
+}
+.winter-snow::after { background-size: 146px 127px; opacity: .4; }
+.winter-card button:focus-visible { outline: 3px solid #ffe39a; outline-offset: 2px; }
+.winter-gift {
+  position: relative;
+  display: block;
+  width: 5.5rem;
+  height: 5rem;
+  margin: 1.6rem auto 1rem;
+  border-radius: .45rem .45rem .8rem .8rem;
+  background: linear-gradient(90deg,transparent 39%,#ffd56e 39% 61%,transparent 61%),linear-gradient(125deg,#e7575a,#b91d40 70%,#781834);
+  box-shadow: inset 0 1rem .8rem #59112666,0 9px 20px #030c2399;
+}
+.winter-gift::before {
+  content:""; position:absolute; inset: -.2rem -.35rem auto; height: 1.45rem;
+  border-radius:.36rem;
+  background: linear-gradient(90deg,transparent 40%,#ffdf85 40% 60%,transparent 60%),linear-gradient(#ff7d6d,#cb2645);
+  box-shadow: 0 3px 3px #70162d80;
+}
+.winter-gift i { position:absolute; width:2rem; height:1.6rem; bottom:100%; border:6px solid #ffda75; }
+.winter-gift i:first-child { right:50%; border-radius:60% 60% 0 60%; transform:skewX(22deg); }
+.winter-gift i:last-child { left:50%; border-radius:60% 60% 60% 0; transform:skewX(-22deg); }
+@media(prefers-reduced-motion:no-preference) {
+  .winter-star:nth-child(odd), .winter-lights { animation: winter-glow 2.6s ease-in-out 4; }
+  .winter-snow::before { animation: winter-snow 7s linear 3; }
+  .winter-snow::after { animation: winter-snow 11s linear 2; }
+  .winter-gift { animation: winter-shake 1.1s ease-in-out 2; }
+  .winter-reveal { animation: winter-open .62s cubic-bezier(.17,.84,.3,1.22) both; }
+}
+@keyframes winter-glow { 50% {opacity:.45} }
+@keyframes winter-snow { to { transform: translate(21px,106px); } }
+@keyframes winter-shake { 20%,60% { transform:rotate(-5deg) } 40%,80% {transform:rotate(5deg)} }
+@keyframes winter-open { from { transform:translateY(1.5rem) scale(.62); opacity:0; } }
+.winter-aurora {
+  --foreground: 0 0% 100%;
+  --muted-foreground: 173 80% 92%;
+  --primary: 164 81% 70%;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: radial-gradient(ellipse 68% 32% at 70% 5%, #45efbf66,transparent),
+    linear-gradient(153deg,#0c193b 20%,#11465a 36%,#122752 46%,#251c51 64%,#0a1936);
+  box-shadow: inset 0 1px 0 #b9fff699, 0 6px 24px -12px #15225780;
+  border-radius: 1.5rem;
+  padding-inline: 1rem;
+  color: #fff;
+}
+.winter-aurora > p { color: #d4fff4; }
+.winter-aurora [role="timer"] { text-shadow: 0 0 18px #4dffce77; }
+.winter-aurora::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  clip-path: polygon(0 88%,12% 76%,25% 95%,45% 86%,59% 91%,85% 72%,100% 89%,100% 100%,0 100%);
+  background: #07142f;
+}
+.christmas-night .tmz-home > .sticky::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: -6px;
+  height: 9px;
+  pointer-events: none;
+  background: radial-gradient(3px 3px at 12px 3px,#fff4b8 50%,#ffb85e 78%,transparent),
+    radial-gradient(2.5px 2.5px at 43px 3px,#ffda89 60%,transparent),
+    radial-gradient(2px 2px at 78px 3px,#d1e9ff 65%,transparent);
+  background-size: 102px 9px;
+  filter: drop-shadow(0 1px 4px #f3b64a);
+}
+@media(prefers-reduced-motion:no-preference) {
+  .christmas-night .tmz-home > .sticky::after { animation: winter-glow 3s ease-in-out 4; }
+}
+.winter-cup { width: 100%; filter: drop-shadow(0 5px 8px #03102942); }
+.winter-steam { opacity: .65; }
+@media(prefers-reduced-motion:no-preference) {
+  .winter-steam { animation: winter-steam 2s ease-in-out 5; }
+}
+@keyframes winter-steam {
+  0% { transform: translateY(6px); opacity: 0; }
+  40% { opacity: .8; }
+  100% { transform: translateY(-6px); opacity: 0; }
+}

@@ -10,6 +10,7 @@ import type { MainMenuChoice } from "@/pages/MainMenu";
 import type { BankSubject } from "@/data/subjectChapters";
 import { useSubscription } from "@/hooks/useSubscription";
 import { useHiddenStudyTools } from "@/lib/studyToolVisibility";
+import { useWinterGifts, winterToolFree } from "@/lib/christmasGifts";
 import { isPremiumTool } from "@/lib/premium";
 import { hasDueSubjectMistakes } from "@/lib/mistakes";
 import { readStudySubjectFocus, rememberStudySubjectFocus, subscribeStudySubjectFocus } from "@/lib/studySubjectFocus";
@@ -323,6 +324,7 @@ const SubjectsHub = ({ language, onBack, onSelect }: {
   const titleRef = useRef<HTMLHeadingElement>(null);
   const shouldFocus = useRef(false);
   const { isPremium, loading: subscriptionLoading, userId } = useSubscription();
+  const winter = useWinterGifts(userId);
   const hiddenTools = useHiddenStudyTools();
 
   const selectSubject = useCallback((next: BankSubject | null) => {
@@ -472,7 +474,7 @@ const SubjectsHub = ({ language, onBack, onSelect }: {
                     <div key={section.id} className="min-w-0">
                       <h2 className="mb-2.5 text-base font-black tracking-tight sm:text-lg">{isRTL ? section.ar : section.en}</h2>
                       <ul data-study-section={section.id} className="grid grid-cols-2 gap-3 sm:gap-4">
-                        {section.tools.map(tool => <StudyToolCard key={tool.key} tool={tool} isRTL={isRTL} isPremium={isPremium}
+                        {section.tools.map(tool => <StudyToolCard key={tool.key} tool={tool} isRTL={isRTL} isPremium={isPremium || winterToolFree(tool.key, winter)}
                           subscriptionLoading={subscriptionLoading} onClick={() => handleToolClick(tool)} />)}
                       </ul>
                     </div>

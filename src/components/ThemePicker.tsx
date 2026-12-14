@@ -1,3 +1,4 @@
+import "./ChristmasNight.css";
 import { safeLocalStorage } from "@/lib/safeStorage";
 import { useEffect, useState } from "react";
 import { Check, Palette, Moon, Sun } from "lucide-react";
@@ -23,6 +24,7 @@ export type ThemeId =
   | "sepia"
   | "forest"
   | "rose"
+  | "christmas-night"
   | "midnight"
   | "charcoal-ember"
   | "ocean-deep"
@@ -102,6 +104,20 @@ export const THEMES: ThemeDef[] = [
     ),
   },
   // ───────────── Dark themes ─────────────
+  {
+    id: "christmas-night", name: "Christmas Night", arName: "ليلة الكريسميس", mode: "dark",
+    swatch: ["#080f27", "#183564", "#ffda84"],
+    vars: base(
+      "225 66% 9%", "219 65% 97%", "222 53% 16%", "219 65% 97%", "220 60% 98%", "224 62% 10%",
+      "42 100% 76%", "225 68% 11%", "32 96% 66%",
+      "219 48% 22%", "214 69% 96%", "221 44% 21%", "215 43% 80%",
+      "216 39% 33%", "42 100% 76%",
+      "radial-gradient(ellipse at 85% 0%, #224779 0%, transparent 35rem), linear-gradient(165deg,#101f44,#080f27 55%,#0d2147)",
+      "linear-gradient(145deg,#183564,#13264b)",
+      "linear-gradient(135deg,#ffdf91,#f7ac58)",
+      "0 12px 32px -15px #010618ad", "0 0 24px -6px #ffda8466",
+    ),
+  },
   {
     id: "midnight", name: "Midnight Indigo", arName: "إنديغو الليل", mode: "dark",
     swatch: ["#0a0a1a", "#1e1e5a", "#818cf8"],
@@ -216,6 +232,7 @@ export function applyTheme(id: ThemeId, palette?: SiteThemePalette) {
   const def = colors ? customTheme(colors) : THEMES.find((t) => t.id === id)
     ?? (id === "custom" ? THEMES[0] : undefined);
   if (!def) return;
+  document.documentElement.classList.toggle("christmas-night", def.id === "christmas-night");
   const tag = ensureStyleTag();
   const vars = { ...def.vars };
   if (def.mode === "dark") {
@@ -249,6 +266,7 @@ export function applyTheme(id: ThemeId, palette?: SiteThemePalette) {
 export function getInitialTheme(): ThemeId {
   if (typeof window === "undefined") return "notion-light";
   const stored = safeLocalStorage.getItem(THEME_STORAGE_KEY);
+  if (stored === "christmas-night") return stored;
   if (stored === "custom" && readCustomSiteTheme()) return "custom";
   // One-time switch: everyone moves to the light theme; they can still pick another afterwards.
   const MIGRATION_KEY = "app_theme_light_default_v1";
@@ -289,7 +307,7 @@ export const ThemePicker = ({ language = "en", variant = "floating" }: { languag
   };
 
   const lightThemes = THEMES.filter((t) => t.mode === "light");
-  const darkThemes = THEMES.filter((t) => t.mode === "dark");
+  const darkThemes = THEMES.filter((t) => t.mode === "dark" && t.id !== "christmas-night");
 
   const renderThemeButton = (t: ThemeDef) => {
     const active = t.id === theme;
@@ -306,7 +324,7 @@ export const ThemePicker = ({ language = "en", variant = "floating" }: { languag
         }`}
       >
         <div
-          className="h-10 rounded-lg overflow-hidden flex"
+          className="h-10 w-full rounded-lg overflow-hidden flex"
           style={{ background: t.swatch[0] }}
         >
           <div className="flex-1" style={{ background: t.swatch[1] }} />
@@ -324,6 +342,7 @@ export const ThemePicker = ({ language = "en", variant = "floating" }: { languag
 
   const themeGrid = (
     <div className="space-y-3">
+      <div className="[&>button]:w-full">{renderThemeButton(THEMES.find(t => t.id === "christmas-night")!)}</div>
       <CustomThemeEditor language={language} saved={palette} active={theme === "custom"} onApply={savePalette} />
       <div>
         <p className="px-1 mb-2 text-[10px] uppercase tracking-wider text-muted-foreground font-semibold inline-flex items-center gap-1.5">

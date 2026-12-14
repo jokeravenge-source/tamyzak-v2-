@@ -183,7 +183,7 @@ const StreakTree = ({
           </div>
         </div>
         <div
-          className={`relative overflow-hidden rounded-xl border border-indigo-300/20 bg-[radial-gradient(circle_at_50%_48%,rgba(159,122,234,0.55),transparent_48%),linear-gradient(180deg,#5578d8_0%,#6465c9_48%,#313b8d_100%)] ${compact ? "h-44" : "h-72"}`}
+          className={`streak-sky relative overflow-hidden rounded-xl border border-indigo-300/20 bg-[radial-gradient(circle_at_50%_48%,rgba(159,122,234,0.55),transparent_48%),linear-gradient(180deg,#5578d8_0%,#6465c9_48%,#313b8d_100%)] ${compact ? "h-44" : "h-72"}`}
         >
           <div aria-hidden="true" className="absolute end-[7%] top-[8%] h-14 w-14 rounded-full bg-amber-100 shadow-[0_0_28px_rgba(255,232,161,.65)] after:absolute after:-start-2 after:-top-2 after:h-14 after:w-14 after:rounded-full after:bg-[#5873d2]" />
           <div aria-hidden="true" className="absolute start-[8%] top-[15%] h-5 w-20 rounded-full bg-indigo-200/25 before:absolute before:-top-3 before:start-4 before:h-8 before:w-9 before:rounded-full before:bg-indigo-200/25 after:absolute after:-top-2 after:end-3 after:h-7 after:w-10 after:rounded-full after:bg-indigo-200/25" />

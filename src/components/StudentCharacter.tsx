@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { BookOpen, Check, Coffee, Heart, Loader2, Pause, Sparkles, Clock3, Brain, MessageCircle, CalendarCheck, ChartNoAxesColumnIncreasing, Shirt, X, Bell, BellOff, RotateCcw } from "lucide-react";
+import { hasWinterBundle, useWinterGifts } from "@/lib/christmasGifts";
+import { Snowflake, BookOpen, Check, Coffee, Heart, Loader2, Pause, Sparkles, Clock3, Brain, MessageCircle, CalendarCheck, ChartNoAxesColumnIncreasing, Shirt, X, Bell, BellOff, RotateCcw } from "lucide-react";
 import { CharacterAvatar, FEMALE_VARIANTS, MALE_VARIANTS, SKIN_COLORS, getAvatarStyle, type Gender, type CharacterVariant } from "./CharacterAvatar";
 import type { AppLanguage } from "./LanguageGate";
 import UsageIntroGate from "./UsageIntroGate";
@@ -144,6 +145,7 @@ function savedSessionMessage(seconds: number, language: AppLanguage, reason?: Co
 function CharacterStatus({ userId, character, language, onReview, onAction, usage }: {
   userId: string; character: ProfileCharacter; language: AppLanguage; onReview?: (mode: CompanionReviewMode) => void; onAction?: (action: PartnerAction) => void; usage: ReturnType<typeof usePartnerUsage>;
 }) {
+  const snowPin = hasWinterBundle(useWinterGifts(userId));
   const key = "tmz-partner-position:" + userId;
   const quietKey = "tmz-partner-quiet:" + userId;
   const [position, setPosition] = useState<{x:number;y:number}|null>(() => {
@@ -312,6 +314,9 @@ function CharacterStatus({ userId, character, language, onReview, onAction, usag
         <span aria-hidden="true" className="student-character__reaction" data-cheering={cheer > 0 || undefined}>
           <span className="student-character__sprite">
             <CharacterAvatar gender={character.gender} traits={character.traits} size={avatarSize} reading={status === "studying"} />
+            {snowPin && <span className="absolute bottom-[15%] right-[12%] z-[5] grid aspect-square w-[24%] place-items-center rounded-full border border-amber-200 bg-gradient-to-br from-cyan-500 via-blue-600 to-indigo-800 text-white shadow-md" data-avatar-accessory="snowflake" aria-hidden="true">
+              <Snowflake className="h-auto w-4/5" strokeWidth={2.6} />
+            </span>}
             {status === "solving" && (
               <span className="student-character__writing" style={{ ...handStyle, ...getCharacterPenGrip(character.gender, character.traits?.variant) }}>
                 <span className="student-character__notepad" />

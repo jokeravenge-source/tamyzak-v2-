@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useMemo, useCallback } from "react";
 import { ArrowLeft, Play, Pause, Square, Trophy, Timer, Target, Music, SkipForward, Volume2, VolumeX, BookOpen, Languages, Globe, Sigma, Atom, FlaskConical, Leaf, Moon, Coffee, Trash2, ListChecks, ChevronDown, CheckCircle2, Circle, ArrowUpDown, ArrowDownUp, ArrowDown, ArrowUp, Sparkles, ChevronRight, Menu, UsersRound, PlaneTakeoff, Swords, Flame } from "lucide-react";
+import AuroraTimer from "@/components/AuroraTimer";
 import { supabase } from "@/integrations/supabase/client";
 import { ensureFreshSession } from "@/lib/ensureSession";
 import { Button } from "@/components/ui/button";
@@ -1411,11 +1412,11 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
         {/* Keep the timer primary; optional session tools stay behind one menu. */}
         <PrivateStudyRooms {...roomAccess} language={language} subject={subject === "general" ? null : subject} onRoomMembershipChange={handleRoomMembershipChange} timerSeconds={mainTimer.seconds} timerRunning={running} timerDisplayRunning={mainTimer.isRunning} timerStarted={started}>
         <div className="min-w-0 space-y-5 rounded-[2rem] border border-border/70 bg-card/95 p-3 sm:p-5 shadow-[0_20px_60px_-38px_rgba(0,0,0,0.55)] md:p-8">
-          <div className="min-w-0 py-5 text-center [container-type:inline-size]">
+          <AuroraTimer key={userId} userId={userId} language={language}>
             <p className={`mb-2 text-xs font-bold uppercase tracking-[0.18em] ${phase === "rest" ? "text-sky-600 dark:text-sky-300" : "text-muted-foreground"}`}>{started ? (pomodoro ? (phase === "rest" ? L.restPhase : running ? L.workPhase : L.pause) : running ? L.workPhase : L.pause) : (language === "ar" ? "جاهز للبدء" : "Ready to focus")}</p>
             <div role="timer" aria-label={language === "ar" ? "وقت الجلسة" : "Session timer"} dir="ltr" className="max-w-full whitespace-nowrap font-mono text-[min(4.5rem,15cqw)] font-black tabular-nums tracking-tight text-foreground">{fmt(mainTimer.seconds)}</div>
             <div className="mx-auto mt-5 max-w-md"><div className="mb-1.5 flex justify-between text-[10px] text-muted-foreground"><span>{started && pomodoro ? (phase === "rest" ? L.restPhase : L.workPhase) : L.checkInProgressLabel}</span><span>{Math.floor(started && pomodoro ? pomodoroProgress : checkInProgress)}%</span></div><div className="h-2 overflow-hidden rounded-full bg-foreground/10"><div className={`h-full rounded-full transition-all ${phase === "rest" && pomodoro ? "bg-gradient-to-r from-sky-500 to-cyan-300" : "bg-gradient-to-r from-primary to-cyan-400"}`} style={{ width: `${started && pomodoro ? pomodoroProgress : checkInProgress}%` }} /></div></div>
-          </div>
+          </AuroraTimer>
 
           {!started && timerBlock && <p role="status" className="text-center text-sm text-muted-foreground">{timerBlock}</p>}
           <div className="grid min-w-0 grid-cols-1 gap-3 sm:flex sm:flex-wrap sm:justify-center">

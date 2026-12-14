@@ -24,6 +24,8 @@ import { missionsData, missionsOrder } from "@/data/missions";
 import VisitCounter from "@/components/VisitCounter";
 import { useTodos } from "@/lib/todoTopicProgress";
 import { getStudyWeek, getTodoDay } from "@/lib/todoSchedule";
+import { useWinterGifts, winterToolFree } from "@/lib/christmasGifts";
+import ChristmasGifts from "@/components/ChristmasGifts";
 import StreakTree from "@/components/StreakTree";
 import ChapterProgressCircles from "@/components/ChapterProgressCircles";
 import { RETURN_TO_PROGRESS_KEY, type TopicPracticeTarget } from "@/lib/topicPracticeQuiz";
@@ -478,6 +480,8 @@ const Basics = ({
   const phrases = MOTIVATIONAL_PHRASES[language];
   const [motivationalPhrase] = useState(() => phrases[Math.floor(Math.random() * phrases.length)]);
   const { isPremium, loading: subscriptionLoading, userId } = useSubscription();
+  const winter = useWinterGifts(userId);
+  const premiumRequired = (tool: string) => isPremiumTool(tool) && !winterToolFree(tool, winter);
   const canOpenGalaxy = !!userId;
   const fc = FEATURED_COPY[language];
   const [activeKey, setActiveKey] = useState<MainMenuChoice>("flashcards");
@@ -731,12 +735,12 @@ const Basics = ({
     : weakTopicLabel;
   const navigate = (k: MainMenuChoice) => {
     if (TEMP_LOCKED_TOOLS.has(k) || (k === "galaxy" && !canOpenGalaxy)) return;
-    if (k === "premium" || (isPremiumTool(k) && !isPremium && !subscriptionLoading)) {
+    if (k === "premium" || (premiumRequired(k) && !isPremium && !subscriptionLoading)) {
       recordToolUse(k);
       onNav(k);
       return;
     }
-    if (isPremiumTool(k) && subscriptionLoading) return;
+    if (premiumRequired(k) && subscriptionLoading) return;
     setActiveKey(k);
     recordToolUse(k);
     // sync active group
@@ -1014,6 +1018,7 @@ const Basics = ({
               <GiftMcqButton language={language} />
             </div>
             <div className="mt-5" aria-label={isRTL ? "سماء المثابرة" : "Streak sky"}>
+              {userId && <ChristmasGifts userId={userId} language={language} onLaws={() => navigate("physicsLaws")} onTimer={() => navigate("sessions")} />}
               <StreakTree language={language} compact />
             </div>
             </div>
@@ -1022,8 +1027,9 @@ const Basics = ({
             <ChapterProgressCircles language={language} onPracticeTopic={onPracticeTopic} />
             </>
           ) : detailScreen === "streak" ? (
-            <section aria-label={isRTL ? "شجرة الاستمرارية" : "Study streak tree"} className="rounded-[2rem] border border-emerald-200 bg-gradient-to-br from-white via-emerald-50 to-teal-50 p-4 text-slate-950 shadow-[0_24px_70px_-36px_rgba(5,150,105,0.65)] sm:p-7">
+            <section aria-label={isRTL ? "شجرة الاستمرارية" : "Study streak tree"} className="rounded-[2rem] border border-border bg-card p-4 text-foreground shadow-sm sm:p-7">
               <p className="mb-4 text-lg font-bold">{streakDays ?? "—"} {isRTL ? "أيام متواصلة" : "days in a row"}</p>
+              {userId && <ChristmasGifts userId={userId} language={language} onLaws={() => navigate("physicsLaws")} onTimer={() => navigate("sessions")} />}
               <StreakTree language={language} />
             </section>
           ) : detailScreen === "plan" ? (
@@ -1429,12 +1435,12 @@ const Basics = ({
                 const meta = (fc as any)[it.key];
                 const tint = HOME_TOOL_TINTS[it.key] ?? DEFAULT_HOME_TINT;
                 const isLocked = TEMP_LOCKED_TOOLS.has(it.key);
-                const premiumLocked = isPremiumTool(it.key) && !isPremium;
+                const premiumLocked = premiumRequired(it.key) && !isPremium;
                 const displayLocked = isLocked || premiumLocked;
                 return (
                   <button
                     key={it.key}
-                    disabled={isLocked || (isPremiumTool(it.key) && subscriptionLoading)}
+                    disabled={isLocked || (premiumRequired(it.key) && subscriptionLoading)}
                     onClick={() => { setShowAllTools(false); navigate(it.key); }}
                     className={`group relative flex min-h-[112px] items-start gap-3 overflow-hidden rounded-2xl border p-4 text-start text-[var(--tmz-ink)] shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tmz-blue)] ${tint.card} ${isLocked ? "cursor-not-allowed opacity-60" : ""}`}
                   >
@@ -1445,7 +1451,7 @@ const Basics = ({
                       <span className="block text-sm font-semibold leading-6">{meta?.title ?? (language === "ar" ? it.labelAr : it.labelEn)}</span>
                       {meta?.subtitle && <span className="mt-1 block line-clamp-2 text-sm leading-5 text-[var(--tmz-muted)]">{meta.subtitle}</span>}
                       <span className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[var(--tmz-muted)]">
-                        {isPremiumTool(it.key) && <span className="inline-flex items-center gap-1 rounded-full border border-[var(--tmz-line)] px-2 py-1"><Crown className="h-3 w-3" aria-hidden="true" />{isRTL ? "مميّز" : "Premium"}</span>}
+                        {premiumRequired(it.key) && <span className="inline-flex items-center gap-1 rounded-full border border-[var(--tmz-line)] px-2 py-1"><Crown className="h-3 w-3" aria-hidden="true" />{isRTL ? "مميّز" : "Premium"}</span>}
                         {isLocked ? (language === "ar" ? "مغلق مؤقتاً" : "Temporarily locked") : premiumLocked ? (language === "ar" ? "افتح البريميوم" : "Unlock Premium") : (language === "ar" ? "افتح الأداة" : "Open tool")}
                       </span>
                     </span>
@@ -1501,6 +1507,7 @@ const Basics = ({
             </div>
           </section>
 
+          {userId && <ChristmasGifts userId={userId} language={language} onLaws={() => navigate("physicsLaws")} onTimer={() => navigate("sessions")} />}
           <div className="mb-4"><HomeTeslaCard language={language} /></div>
 
           <HomeHighlights

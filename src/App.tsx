@@ -74,6 +74,7 @@ import type { MainMenuChoice } from "./pages/MainMenu";
 const Basics = lazy(() => import("./pages/Basics"));
 import { captureAttribution, syncAttribution, logSignupCompleted, logFirstFeatureTouch } from "@/lib/userEvents";
 import { recordToolUse } from "@/lib/recentTools";
+import { useWinterAccount, WinterAccount, winterToolFree } from "@/lib/christmasGifts";
 import { useSubscription } from "@/hooks/useSubscription";
 import PremiumActivationCelebration from "@/components/PremiumActivationCelebration";
 import TelegramChannelGate from "./components/TelegramChannelGate";
@@ -251,12 +252,13 @@ const McqBankDeepLink = () => {
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => updateUser(session?.user.id ?? null));
     return () => { active = false; listener.subscription.unsubscribe(); };
   }, []);
-  const content = <QueryClientProvider client={queryClient}><StudyRoomActivityProvider user={!checking && authed ? userId : null} language={language}><TooltipProvider>
+  const winter = useWinterAccount(!checking && authed ? userId : null);
+  const content = <QueryClientProvider client={queryClient}><WinterAccount.Provider value={winter}><StudyRoomActivityProvider user={!checking && authed ? userId : null} language={language}><TooltipProvider>
     {!checking && authed && userId && <RewardCelebration key={userId} userId={userId} language={language} />}
     <Suspense fallback={null}>
     {checking ? null : authed ? <McqBank language={language} userId={userId} onBack={() => { window.location.href = "/"; }} /> : <Auth onAuthed={() => setAuthed(true)} />}
     {!checking && authed && userId && <StudentCharacter key={userId} userId={userId} language={language} visible />}
-  </Suspense></TooltipProvider></StudyRoomActivityProvider></QueryClientProvider>;
+  </Suspense></TooltipProvider></StudyRoomActivityProvider></WinterAccount.Provider></QueryClientProvider>;
   return authed ? <TelegramChannelGate userId={userId} language={language}>{content}</TelegramChannelGate> : content;
 };
 
@@ -946,6 +948,7 @@ const StudentApp = () => {
     safeLocalStorage.removeItem(MENU_STORAGE_KEY);
   };
   const { isPremium, loading: subscriptionLoading, userId, activationConfirmed, premiumExpiresAt, subscription } = useSubscription({ watchActivation: true });
+  const winter = useWinterAccount(authed && authRole === "student" ? userId : null);
   const chooseMenu = useCallback((choice: MenuChoice) => {
     setStudyToolScope(null);
     if (choice !== "paperReview" && window.location.pathname.replace(/\/+$/, "") === PAPER_REVIEW_PATH) {
@@ -1113,6 +1116,7 @@ const StudentApp = () => {
 
   const content = (
   <QueryClientProvider client={queryClient}>
+    <WinterAccount.Provider value={winter}>
     <StudyRoomActivityProvider user={authed && language ? userId : null} language={language ?? "ar"} inSessions={menuChoice === "sessions"}>
     <TooltipProvider>
       <Toaster />
@@ -1234,7 +1238,7 @@ const StudentApp = () => {
         <Auth onAuthed={() => setAuthed(true)} onLanguageChange={setLanguage} />
       ) : ["mutamayiz", "companion", "psych", "subjectTutor"].includes(menuChoice ?? "") ? (
         <div className="h-[calc(100dvh-var(--nav-safe,7rem))]"><MutamayizChat embedded language={language} onBack={resetMenu} onOpenTool={(key) => { if (isGuideToolKey(key)) chooseMenu(key as MenuChoice); }} /></div>
-      ) : isPremiumTool(menuChoice) && (subscriptionLoading || !isPremium) ? (
+      ) : isPremiumTool(menuChoice) && !winterToolFree(menuChoice, winter.status) && (subscriptionLoading || !isPremium) ? (
         <PremiumToolLock language={language} loading={subscriptionLoading} userId={userId} onBack={resetMenu} onPlans={() => chooseMenu("premium")} />
       ) : !menuChoice || menuChoice === "basics" ? (
         <Basics
@@ -1485,6 +1489,7 @@ const StudentApp = () => {
       </PageTransition>
     </TooltipProvider>
     </StudyRoomActivityProvider>
+    </WinterAccount.Provider>
   </QueryClientProvider>
   );
   return authed && !(authRole === "admin" && isAdmin)

@@ -18,7 +18,8 @@ import "@fontsource/plus-jakarta-sans/600.css";
 import "@fontsource/plus-jakarta-sans/700.css";
 
 // Restore custom colors before rendering, including when a standalone tool opens directly.
-if (safeLocalStorage.getItem(THEME_STORAGE_KEY) === "custom") applyTheme("custom");
+const savedTheme = safeLocalStorage.getItem(THEME_STORAGE_KEY);
+if (savedTheme === "custom" || savedTheme === "christmas-night") applyTheme(savedTheme);
 
 createRoot(document.getElementById("root")!).render(
   <HelmetProvider>
