@@ -1,4 +1,5 @@
 import "./ChristmasNight.css";
+import "./ChristmasDecor.css";
 import { safeLocalStorage } from "@/lib/safeStorage";
 import { useEffect, useState } from "react";
 import { Check, Palette, Moon, Sun } from "lucide-react";
@@ -106,16 +107,16 @@ export const THEMES: ThemeDef[] = [
   // ───────────── Dark themes ─────────────
   {
     id: "christmas-night", name: "Christmas Night", arName: "ليلة الكريسميس", mode: "dark",
-    swatch: ["#041020", "#0e3549", "#ffdb91"],
+    swatch: ["#081f18", "#922334", "#ffdb91"],
     vars: base(
-      "214 75% 7%", "209 65% 97%", "210 60% 13%", "209 65% 97%", "220 60% 98%", "224 62% 10%",
-      "42 100% 76%", "225 68% 11%", "32 96% 66%",
-      "219 48% 22%", "214 69% 96%", "221 44% 21%", "215 43% 80%",
-      "216 39% 33%", "42 100% 76%",
-      "radial-gradient(ellipse at 85% 0%, #125060 0%, transparent 32rem), linear-gradient(155deg,#0f2644,#041020 54%,#0b2139)",
-      "linear-gradient(145deg,#173954,#0a1b33)",
+      "161 59% 8%", "42 76% 96%", "161 47% 13%", "42 76% 96%", "42 76% 96%", "163 58% 9%",
+      "40 100% 77%", "161 63% 9%", "30 97% 63%",
+      "162 36% 19%", "42 76% 96%", "161 29% 19%", "43 22% 81%",
+      "152 20% 32%", "40 100% 77%",
+      "radial-gradient(ellipse at 14% 0%, #50332188, transparent 33rem), linear-gradient(150deg,#10382b,#071e18 50%,#091c16)",
+      "linear-gradient(145deg,#174433,#0b271f)",
       "linear-gradient(130deg,#edb75e,#fff1c3,#e4a349)",
-      "0 12px 32px -15px #010618ad", "0 0 24px -6px #ffda8466",
+      "0 12px 32px -15px #020e08c9", "0 0 24px -6px #ffda8466",
     ),
   },
   {
@@ -254,7 +255,7 @@ export function applyTheme(id: ThemeId, palette?: SiteThemePalette) {
   const schemeMeta = document.getElementById("app-color-scheme") as HTMLMetaElement | null;
   if (schemeMeta) schemeMeta.content = colorScheme;
   const themeMeta = document.querySelector('meta[name="theme-color"]') as HTMLMetaElement | null;
-  if (themeMeta) themeMeta.content = colors?.background ?? (def.mode === "dark" ? "#0b1020" : "#f8fafc");
+  if (themeMeta) themeMeta.content = colors?.background ?? (def.id === "christmas-night" ? def.swatch[0] : def.mode === "dark" ? "#0b1020" : "#f8fafc");
   // Also keep the tailwind `dark:` variant working by toggling .dark on both html and body.
   for (const el of [document.documentElement, document.body]) {
     if (!el) continue;
@@ -324,7 +325,7 @@ export const ThemePicker = ({ language = "en", variant = "floating" }: { languag
         }`}
       >
         <div
-          className="h-10 w-full rounded-lg overflow-hidden flex"
+          className={`h-10 w-full rounded-lg overflow-hidden flex ${t.id === "christmas-night" ? "christmas-swatch" : ""}`}
           style={{ background: t.swatch[0] }}
         >
           <div className="flex-1" style={{ background: t.swatch[1] }} />

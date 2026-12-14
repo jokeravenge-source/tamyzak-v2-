@@ -1200,6 +1200,11 @@ const StudentApp = () => {
       <PageTransition
         routeKey={`${authRole ?? "norole"}|${routeStage}|${routeLanguage}|${menuChoice ?? "basics"}|${subject ?? "nosub"}|${englishCategory ?? "noec"}`}
       >
+      {/* Full-screen activities keep the themed navigation without displacing their viewport. */}
+      {language && authRole !== "admin" && !showAuthLoader && ![
+        "mutamayiz", "companion", "psych", "subjectTutor", "canvas", "communityChat",
+        "studyRace", "galaxy", "dailyGame", "liveBattle", "biologySketchpad", "youtube",
+      ].includes(menuChoice ?? "") && <div className="christmas-garland" aria-hidden="true" />}
       {authRole === "admin" && (window.location.pathname.replace(/\/+$/, "") === `${ADMIN_PANEL_PATH}/french-flashcards` || new URLSearchParams(window.location.search).get("section") === "french-flashcards") ? (
         <FrenchTeacherDashboard />
       ) : showAuthLoader ? (

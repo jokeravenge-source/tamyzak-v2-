@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="400" height="62" viewBox="0 0 400 62">
+  <defs>
+    <radialGradient id="ruby" cx=".32" cy=".22" r=".83">
+      <stop stop-color="#ffdbb7"/><stop offset=".14" stop-color="#fc5042"/><stop offset=".53" stop-color="#b00814"/><stop offset=".84" stop-color="#630516"/><stop offset="1" stop-color="#d4462b"/>
+    </radialGradient>
+    <radialGradient id="gold" cx=".32" cy=".25" r=".8">
+      <stop stop-color="#fffef4"/><stop offset=".26" stop-color="#ffe6a4"/><stop offset=".6" stop-color="#e39a2d"/><stop offset=".85" stop-color="#954410"/><stop offset="1" stop-color="#fac665"/>
+    </radialGradient>
+    <linearGradient id="velvet" x2=".25" y2="1">
+      <stop stop-color="#f84632"/><stop offset=".23" stop-color="#b30e13"/><stop offset=".52" stop-color="#690513"/><stop offset=".8" stop-color="#c3181d"/><stop offset="1" stop-color="#5f0010"/>
+    </linearGradient>
+    <radialGradient id="halo">
+      <stop stop-color="#fffdec"/><stop offset=".12" stop-color="#ffe695"/><stop offset=".25" stop-color="#ffb228" stop-opacity=".65"/><stop offset=".57" stop-color="#ff9000" stop-opacity=".16"/><stop offset="1" stop-color="#ff8500" stop-opacity="0"/>
+    </radialGradient>
+    <g id="light">
+      <circle r="15" fill="url(#halo)"/><path d="M-6 0L-1-1L0-7L1-1L6 0L1 1L0 7L-1 1Z" fill="#ffe3a2"/>
+      <circle r="1.7" fill="#fffde5"/>
+    </g>
+    <path id="spruce" fill="currentColor" d="M0 0L5-7L4-2L10-9L7-2L15-10L10-2L21-9L15-2L26-7L19-1L31-4L23 0L34 1L23 2L30 5L18 2L25 8L14 2L20 9L10 2L14 9L6 2L8 8Z"/>
+    <g id="pine">
+      <use xlink:href="#spruce" color="#032518" transform="rotate(28)"/>
+      <use xlink:href="#spruce" color="#16391b" transform="rotate(-18)"/>
+      <use xlink:href="#spruce" color="#325322" transform="rotate(23) scale(.9 .76)"/>
+      <use xlink:href="#spruce" color="#185036" transform="rotate(-9) scale(1.1 .86)"/>
+      <use xlink:href="#spruce" color="#558140" transform="rotate(-5) scale(.8 .6)"/>
+      <path d="M0 0l29-3M4 2l16 7M4 0l12-7" fill="none" stroke="#d7b948" stroke-opacity=".5" stroke-width=".65"/>
+    </g>
+    <g id="berries">
+      <circle cx="-3" r="3" fill="url(#ruby)"/><circle cy="4" r="3.5" fill="url(#ruby)"/><circle cx="3.5" cy="-1" r="3.4" fill="url(#ruby)"/>
+    </g>
+    <g id="spray">
+      <use xlink:href="#pine" transform="rotate(23)"/>
+      <use xlink:href="#pine" transform="translate(7 -6) rotate(-8)"/>
+      <use xlink:href="#pine" transform="translate(18 5) rotate(12)"/>
+      <use xlink:href="#pine" transform="translate(39 0) scale(-.8 .75) rotate(5)"/>
+      <use xlink:href="#berries" x="17" y="7"/>
+      <use xlink:href="#light" x="33" y="9"/>
+      <use xlink:href="#light" transform="translate(7 -3) scale(.65)"/>
+    </g>
+    <g id="swag">
+      <path d="M0-5H200V6Q100 48 0 6" fill="#0b2317"/>
+      <use xlink:href="#spray" transform="translate(-12 0) rotate(16)"/>
+      <use xlink:href="#spray" transform="translate(18 7) rotate(11)"/>
+      <use xlink:href="#spray" transform="translate(50 16) rotate(5)"/>
+      <use xlink:href="#spray" transform="translate(80 15)"/>
+      <use xlink:href="#spray" transform="translate(147 14) scale(-1 1) rotate(7)"/>
+      <use xlink:href="#spray" transform="translate(177 7) scale(-1 1) rotate(12)"/>
+      <use xlink:href="#spray" transform="translate(206 0) scale(-1 1) rotate(16)"/>
+      <path d="M0 9Q52 50 100 24Q153 49 200 9" stroke="#b89142" stroke-width=".8" fill="none"/>
+      <use xlink:href="#light" x="22" y="23"/><use xlink:href="#light" x="54" y="34"/>
+      <use xlink:href="#light" x="83" y="31"/><use xlink:href="#light" x="119" y="31"/>
+      <use xlink:href="#light" x="151" y="33"/><use xlink:href="#light" x="181" y="21"/>
+      <path d="M101 22v15M38 20v13M165 17v14" stroke="#ffd780"/>
+      <path d="M98 35h6v5h-6zM36 31h4v4h-4zM163 30h4v4h-4z" fill="url(#gold)"/>
+      <circle cx="101" cy="46" r="9" fill="url(#ruby)"/>
+      <path d="M92 45q9 6 18 0M93 49q8 5 16 0" stroke="#f6c66e" stroke-width=".85" fill="none"/>
+      <circle cx="38" cy="39" r="6.3" fill="url(#gold)"/><circle cx="165" cy="37" r="6.5" fill="url(#gold)"/>
+      <circle cx="66" cy="16" r="5" fill="url(#ruby)"/><circle cx="137" cy="21" r="4.6" fill="url(#gold)"/>
+      <use xlink:href="#light" x="95" y="13"/>
+    </g>
+    <g id="loop" fill="url(#velvet)" stroke="#ff9e55" stroke-width=".65">
+      <path d="M-1 2Q-5 20-14 33L-18 24L-27 28Q-14 10-8 2Z"/>
+      <path d="M-2-1Q-30-25-29-4C-32 17-26 16-2 5Z"/>
+      <path d="M-3 3Q-27 2-26 11Q-18 14-3 3" fill="#570414" stroke="#ba261c"/>
+      <path d="M-4 1Q-16-6-22-3" fill="none" stroke="#ee5031"/>
+    </g>
+    <g id="bow">
+      <use xlink:href="#loop"/><use xlink:href="#loop" transform="scale(-1 1)"/>
+      <rect x="-6" y="-6" width="12" height="15" rx="4" fill="url(#velvet)" stroke="#ff9e55" stroke-width=".7"/>
+    </g>
+  </defs>
+  <use xlink:href="#swag"/><use xlink:href="#swag" x="200"/>
+  <use xlink:href="#bow" transform="translate(200 15)"/>
+  <use xlink:href="#light" transform="translate(179 7) scale(.64)"/>
+  <use xlink:href="#light" transform="translate(220 24) scale(.68)"/>
+  <use xlink:href="#bow" transform="translate(0 10) scale(.64)"/>
+  <use xlink:href="#bow" transform="translate(400 10) scale(.64)"/>
+</svg>

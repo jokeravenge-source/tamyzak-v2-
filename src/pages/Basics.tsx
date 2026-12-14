@@ -1375,7 +1375,7 @@ const Basics = ({
               </button>
               <p className="text-xs font-medium text-[var(--tmz-muted)]">{availableStudyTools.length} {language === "ar" ? "أداة" : "tools"}</p>
             </div>
-            <header className="mb-6">
+            <header className="study-tools-heading mb-6">
               <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
                 {language === "ar" ? "كل أدوات الدراسة" : "All study tools"}
               </h1>
@@ -1465,10 +1465,10 @@ const Basics = ({
           className="relative text-foreground"
           style={{ fontFamily: "'Cairo', 'Plus Jakarta Sans', sans-serif" }}
         >
-        <div className="mx-auto max-w-6xl">
+        <div className="home-dashboard mx-auto max-w-6xl">
           <section data-home-tone="schedule" aria-labelledby="home-plan-title" className="home-surface-card relative isolate mb-4 min-w-0 overflow-hidden rounded-[1.6rem] border p-4 sm:p-5">
             <div aria-hidden="true" className="pointer-events-none absolute -end-8 -top-10 size-36 rounded-full bg-[color:var(--home-card-swatch)] opacity-15 blur-3xl" />
-            <div className="relative flex items-center gap-3 sm:gap-4">
+            <div className="home-plan-heading relative flex items-center gap-3 sm:gap-4">
               <span aria-hidden="true" className="home-card-art home-plan-art grid size-16 shrink-0 place-items-center rounded-[1.2rem] sm:size-20"><CalendarCheck className="size-8 sm:size-10" /></span>
               <div className="min-w-0 flex-1">
                 <h2 id="home-plan-title" className="text-lg font-black leading-snug sm:text-2xl">{isRTL ? "خطة اليوم" : "Today's plan"}</h2>

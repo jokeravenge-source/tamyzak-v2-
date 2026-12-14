@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="62" height="74" viewBox="0 0 62 74">
+  <defs>
+    <radialGradient id="red" cx=".3" cy=".21" r=".8">
+      <stop stop-color="#ffdbb7"/><stop offset=".17" stop-color="#fc5042"/><stop offset=".53" stop-color="#b00814"/><stop offset=".84" stop-color="#630516"/><stop offset="1" stop-color="#d4462b"/>
+    </radialGradient>
+    <radialGradient id="gold" cx=".32" cy=".25" r=".8">
+      <stop stop-color="#fffef4"/><stop offset=".26" stop-color="#ffe6a4"/><stop offset=".6" stop-color="#e39a2d"/><stop offset=".85" stop-color="#954410"/><stop offset="1" stop-color="#fac665"/>
+    </radialGradient>
+  </defs>
+  <path d="M19 0v35M44 0v16" stroke="#d79540"/>
+  <g fill="url(#gold)">
+    <rect x="15" y="33" width="8" height="7" rx="1.5"/><rect x="41" y="15" width="6" height="5" rx="1"/>
+    <circle cx="44" cy="27" r="9"/><path d="M45 52l2 6 6 2-6 2-2 6-2-6-6-2 6-2ZM6 17l1 4 4 1-4 1-1 4-1-4-4-1 4-1Z"/>
+  </g>
+  <circle cx="19" cy="51" r="14" fill="url(#red)" stroke="#ec9e4c" stroke-width=".65"/>
+  <path d="M19 44v14m-6-11 12 8m0-8-12 8m3-10 3 3 3-3m0 12-3-3-3 3" stroke="#ffdb8d" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+</svg>

@@ -208,7 +208,7 @@ const BottomGroupNav = ({
         </AnimatePresence>
 
         <nav
-          className="relative rounded-[1.55rem] border border-border/80 bg-card/95 px-2 pb-1.5 pt-2 shadow-[0_18px_55px_-24px_hsl(var(--foreground)/0.34)] backdrop-blur-xl"
+          className="study-dock relative rounded-[1.55rem] border border-border/80 bg-card/95 px-2 pb-1.5 pt-2 shadow-[0_18px_55px_-24px_hsl(var(--foreground)/0.34)] backdrop-blur-xl"
           aria-label={isRtl ? "التنقل الرئيسي" : "Primary navigation"}
         >
           <LayoutGroup id="primary-bottom-navigation">

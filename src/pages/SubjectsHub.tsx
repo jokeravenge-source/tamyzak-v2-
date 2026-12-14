@@ -409,7 +409,7 @@ const SubjectsHub = ({ language, onBack, onSelect }: {
 
         {!current ? (
           <>
-            <header className="mb-6">
+            <header className="study-tools-heading mb-6">
               <h1 ref={titleRef} tabIndex={-1} className="text-2xl font-black tracking-tight outline-none sm:text-3xl">
                 {isRTL ? "اختَر مادة" : "Choose a subject"}
               </h1>
@@ -422,7 +422,7 @@ const SubjectsHub = ({ language, onBack, onSelect }: {
                 <li key={subject.code} className="min-w-0">
                   <button type="button" onClick={() => selectSubject(subject.code)}
                     style={subjectSurface(subject.code)}
-                    className="group relative isolate flex min-h-[9rem] w-full flex-col items-start justify-between gap-3 overflow-hidden rounded-[1.6rem] border border-border bg-card p-3.5 text-start motion-safe:transition-transform motion-safe:hover:-translate-y-0.5 hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-[10.75rem] sm:p-4">
+                    className="subject-choice group relative isolate flex min-h-[9rem] w-full flex-col items-start justify-between gap-3 overflow-hidden rounded-[1.6rem] border border-border bg-card p-3.5 text-start motion-safe:transition-transform motion-safe:hover:-translate-y-0.5 hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-[10.75rem] sm:p-4">
                     <span className="pointer-events-none absolute -end-6 -top-7 size-28 rounded-full opacity-20 blur-2xl" style={{ background: subjectPalette(subject.code).mid }} aria-hidden="true" />
                     <SubjectArtwork subject={subject} />
                     <span className="relative flex w-full items-center justify-between gap-1">

@@ -15,7 +15,7 @@ beforeEach(() => localStorage.clear());
 afterEach(() => {
   cleanup();
   document.getElementById("app-theme-vars")?.remove();
-  document.documentElement.classList.remove("dark");
+  document.documentElement.classList.remove("dark", "christmas-night");
   document.body.classList.remove("dark");
 });
 
@@ -25,6 +25,20 @@ function openEditor(language: "en" | "ar" = "en") {
   fireEvent.click(chooser.getByRole("button", { name: language === "ar" ? /ثيمي الخاص/ : /My custom theme/ }));
   return chooser;
 }
+
+it("restores Christmas Night and removes the decorations when a different preset is chosen", () => {
+  localStorage.setItem(THEME_STORAGE_KEY, "christmas-night");
+  render(<ThemePicker variant="inline" />);
+  expect(getInitialTheme()).toBe("christmas-night");
+  expect(document.documentElement).toHaveClass("dark", "christmas-night");
+  fireEvent.click(screen.getByRole("button", { name: "Choose theme" }));
+  fireEvent.click(screen.getByRole("button", { name: "Notion Light" }));
+  expect(document.documentElement).not.toHaveClass("christmas-night");
+  expect(getInitialTheme()).toBe("notion-light");
+  fireEvent.click(screen.getByRole("button", { name: "Christmas Night" }));
+  expect(document.documentElement).toHaveClass("christmas-night");
+  expect(getInitialTheme()).toBe("christmas-night");
+});
 
 describe("custom site themes", () => {
   it("shows the editor above presets and previews, applies and restores all three colors", () => {

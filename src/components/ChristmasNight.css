@@ -1,20 +1,7 @@
-.christmas-night .tmz-home, .christmas-night body {
-  background-image: radial-gradient(1.25px 1.25px at 18px 18px,#ffd781ab, transparent),
-    radial-gradient(1px 1px at 61px 58px,#dceaffcf, transparent), var(--gradient-bg) !important;
-  background-size: 124px 97px, 89px 77px, cover, cover !important;
-}
-.christmas-night .tmz-home .home-surface-card,
-.christmas-night .tmz-home .home-illustrated-card {
-  border-color: #ffe1a238;
-  box-shadow: inset 0 1px #fff2, 0 9px 22px -12px #01061c;
-}
 .christmas-night .streak-sky {
   background: radial-gradient(ellipse at 63% 100%,#355a98,transparent 65%),linear-gradient(#07122c,#112d63);
 }
 .christmas-night .streak-sky > :first-child::after { background-color: #0a1938; }
-.christmas-night .tmz-home > .sticky {
-  box-shadow: 0 1px 0 #f3cc7a55, 0 6px 24px -12px #ffd57744;
-}
 /* The seasonal artwork stays inside its frame even on light themes. */
 .winter-card, .winter-dialog {
   --font-arabic: var(--font-display-ar);
@@ -316,22 +303,6 @@
   z-index: -1;
   clip-path: polygon(0 88%,12% 76%,25% 95%,45% 86%,59% 91%,85% 72%,100% 89%,100% 100%,0 100%);
   background: #07142f;
-}
-.christmas-night .tmz-home > .sticky::after {
-  content: "";
-  position: absolute;
-  inset-inline: 0;
-  bottom: -6px;
-  height: 9px;
-  pointer-events: none;
-  background: radial-gradient(3px 3px at 12px 3px,#fff4b8 50%,#ffb85e 78%,transparent),
-    radial-gradient(2.5px 2.5px at 43px 3px,#ffda89 60%,transparent),
-    radial-gradient(2px 2px at 78px 3px,#d1e9ff 65%,transparent);
-  background-size: 102px 9px;
-  filter: drop-shadow(0 1px 4px #f3b64a);
-}
-@media(prefers-reduced-motion:no-preference) {
-  .christmas-night .tmz-home > .sticky::after { animation: winter-glow 3s ease-in-out 4; }
 }
 .winter-cup { width: 100%; filter: drop-shadow(0 5px 8px #03102942); }
 .winter-steam { opacity: .65; }

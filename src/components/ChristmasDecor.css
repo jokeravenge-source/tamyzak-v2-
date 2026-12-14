@@ -1,0 +1,283 @@
+/* The shared trim takes its own space and scrolls away with the page. */
+.christmas-garland { display: none; }
+.christmas-night {
+  --pine-trim: url("../assets/evergreen-garland.svg");
+  --hearth: url("../assets/christmas-hearth.webp");
+  --candlelight: #ffdd9a;
+  --gilt-edge: #ebbf7066;
+  --velvet: linear-gradient(155deg, #b32937, #731328);
+}
+.christmas-night body {
+  background-image:
+    radial-gradient(1.3px 1.3px at 22px 28px, #ffdb8599, transparent),
+    radial-gradient(1px 1px at 57px 91px, #ffe6c18c, transparent),
+    var(--gradient-bg) !important;
+  background-size: 107px 131px, 149px 113px, cover, cover !important;
+}
+.christmas-night #tmz-current-screen::before {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  bottom: 0;
+  right: 0;
+  width: min(100vw, 140vh);
+  aspect-ratio: 2;
+  pointer-events: none;
+  opacity: .37;
+  background: var(--hearth) bottom right / cover no-repeat;
+  mask-image: radial-gradient(ellipse at 82% 100%, black, transparent 72%);
+}
+.christmas-night .christmas-garland {
+  --span: clamp(330px, 100vw, 490px);
+  display: block;
+  height: calc(var(--span) * .155);
+  background: var(--pine-trim) center top / var(--span) auto repeat-x;
+  pointer-events: none;
+}
+.christmas-night .christmas-garland + :is(main, div).bg-background,
+.christmas-night .account-profile,
+.christmas-night .tmz-home { background: transparent; }
+
+.christmas-swatch { position: relative; }
+.christmas-swatch::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("../assets/evergreen-garland.svg") center top / 220px auto repeat-x;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .christmas-night .christmas-garland { animation: christmas-candles 2.3s ease-in-out 2; }
+}
+@keyframes christmas-candles {
+  50% { filter: brightness(1.22) saturate(1.08); }
+}
+
+/* Warm brass on the utility bar and navigation, with a bow above Mutamayiz. */
+.christmas-night .tmz-home > .sticky {
+  background: #0b291ff5;
+  border-color: var(--gilt-edge);
+  box-shadow: 0 6px 20px -8px #040d07ad;
+}
+.christmas-night #progress-details-trigger {
+  color: var(--candlelight);
+  background: #46351e;
+  border-color: var(--gilt-edge);
+}
+.christmas-night .study-dock {
+  border-color: #e8ba71a3;
+  background: linear-gradient(165deg, #1c4839fa, #0a241dfc 72%);
+  box-shadow: inset 0 1px #fdd79138, 0 8px 28px #030f0ac9;
+}
+.christmas-night .study-dock button[aria-current="page"] > span.absolute,
+.christmas-night .study-dock button[aria-expanded].text-primary {
+  background: var(--velvet);
+  box-shadow: inset 0 0 0 1px var(--gilt-edge), inset 0 1px #ffeca84d;
+}
+.christmas-night .study-dock::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: -3px 6% auto;
+  height: 7px;
+  background: radial-gradient(circle 3px,#fff9d0 36%, #ecaa46 65%, transparent 98%) center / 8% 7px repeat-x;
+  filter: drop-shadow(0 1px 4px #ffad28);
+}
+.christmas-night .mutamayiz-mascot-trigger::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: 1;
+  top: -5px;
+  width: 3.4rem;
+  height: 1.28rem;
+  background: var(--pine-trim) center top / 142px auto no-repeat;
+  mask-image: linear-gradient(90deg, transparent, black 20% 80%, transparent);
+}
+
+/* Decorate the plan, keeping the daily task and progress accessible at all sizes. */
+.christmas-night .tmz-home :is(.home-surface-card, .home-illustrated-card) {
+  border-color: var(--gilt-edge);
+  box-shadow: inset 0 1px #fff2, 0 9px 22px -12px #020c09;
+}
+.christmas-night .tmz-home [data-home-tone="schedule"] {
+  --home-card-light: #ffcc9e;
+  --home-card-swatch: #ae2832;
+  --home-card-base: #610d21;
+  --home-card-shadow: #39061761;
+  --home-card-edge: #ffd27e4d;
+  --home-card-muted: #eee1c6;
+  --art-height: clamp(10rem, 42vw, 13rem);
+  background: linear-gradient(152deg, #143e2d, #0a251c 64%, #103b2d);
+  border-color: #efbc6aa6;
+}
+.christmas-night [data-home-tone="schedule"]::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  height: var(--art-height);
+  width: min(70%, calc(var(--art-height) * 2));
+  background: var(--hearth) right top / auto 100% no-repeat;
+  mask-image: linear-gradient(90deg, transparent, black 38%), linear-gradient(0deg, transparent, black 14%);
+  mask-composite: intersect;
+  pointer-events: none;
+}
+.christmas-night [dir="rtl"] [data-home-tone="schedule"]::before { transform: scaleX(-1); }
+.christmas-night .home-plan-heading {
+  min-height: calc(var(--art-height) - 2.25rem);
+  width: 44%;
+  align-items: flex-start;
+  flex-direction: column;
+  justify-content: center;
+  gap: .4rem;
+  text-shadow: 0 1px 5px #04130d;
+}
+.christmas-night .home-plan-heading > div { flex: none; }
+.christmas-night .home-plan-heading .home-plan-art { width: 2.6rem; height: 2.6rem; border-radius: .85rem; }
+.christmas-night .home-plan-heading .home-plan-art svg { width: 1.45rem; height: 1.45rem; }
+.christmas-night .home-plan-percent { color: var(--candlelight); font-size: 1.65rem; line-height: 1.15; }
+.christmas-night .home-plan-track { background: #365446; }
+.christmas-night .home-plan-fill {
+  background: linear-gradient(115deg, #e59d39, #ffe5a2 65%, #f8bf58);
+  box-shadow: inset 0 1px #fff6c794, 0 0 12px #ffce66a1;
+}
+.christmas-night [data-home-tone="schedule"] .home-card-action { background: var(--velvet); }
+.christmas-night [data-home-tone="schedule"] .home-card-inset { background: #071a1499; }
+.christmas-night [data-home-tone="schedule"] .home-card-tile { background: #28543d; --home-card-base: #0a291e; }
+@media (min-width: 640px) {
+  .christmas-night .home-plan-heading {
+    width: min(50%, 28rem);
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-content: center;
+    column-gap: 1.4rem;
+  }
+  .christmas-night .home-plan-heading .home-plan-art {
+    grid-row: span 2;
+    width: 4.2rem;
+    height: 4.2rem;
+    align-self: center;
+    border-radius: 1.25rem;
+  }
+  .christmas-night .home-plan-heading .home-plan-art svg { width: 2rem; height: 2rem; }
+  .christmas-night .home-plan-percent { font-size: 2.1rem; }
+}
+
+/* Preserve the original subject and feature colors beneath the ornaments. */
+.christmas-night .subject-choice { border-color: var(--gilt-edge); }
+.christmas-night .subject-choice::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 8%;
+  width: clamp(2.1rem, 12vw, 3.7rem);
+  aspect-ratio: 62 / 74;
+  background: url("../assets/christmas-baubles.svg") center / contain no-repeat;
+  pointer-events: none;
+}
+.christmas-night li:nth-child(even) .subject-choice::after {
+  transform: scaleX(-1) translateY(-12%);
+}
+.christmas-night .study-tools-heading {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 1.45rem;
+  border: 1px solid var(--gilt-edge);
+  background: #102c21;
+  padding: 1.25rem;
+  padding-inline-end: min(39%, 16rem);
+  min-height: 8.25rem;
+}
+.christmas-night .study-tools-heading::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: min(55%, 22rem);
+  background: var(--hearth) right center / cover no-repeat;
+  mask-image: linear-gradient(90deg, transparent, black 44%);
+}
+.christmas-night [dir="rtl"] .study-tools-heading::before { transform: scaleX(-1); }
+.christmas-night .account-overview,
+.christmas-night .community-sessions {
+  background: radial-gradient(ellipse at top left, #ad3441, transparent 80%), linear-gradient(145deg,#741728,#47101b);
+  border-color: var(--gilt-edge);
+}
+.christmas-night .account-overview::before {
+  background: var(--hearth) right center / cover;
+  opacity: .36;
+}
+.christmas-night .community-sessions > :first-child {
+  background: #ffd0821c;
+  border-color: var(--gilt-edge);
+  color: var(--candlelight);
+}
+.christmas-night .community-sessions > svg,
+.christmas-night .community-sessions .text-blue-100 { color: #ffe7c3; }
+
+.christmas-night .tmz-home .home-surface-card.home-tesla-preview {
+  background: radial-gradient(ellipse at 80% 0%, #942332, transparent 76%),linear-gradient(140deg, #611522, #370c17);
+  color: #fff8e6;
+  border-color: var(--gilt-edge);
+}
+.christmas-night #home-tesla-description { color: #ffdfcd; }
+.christmas-night #home-tesla-price { color: var(--candlelight); background: #470918; border-color: var(--gilt-edge); }
+.christmas-night #home-tesla-description + span { color: #451323; background: var(--candlelight); }
+@media (min-width: 480px) {
+  .christmas-night .home-tesla-preview > span.grid { grid-template-columns: 10rem minmax(0,1fr); }
+}
+
+@media (max-width: 359px) {
+  .christmas-night .home-tesla-preview > span.grid {
+    grid-template-columns: 40% minmax(0,1fr);
+    align-items: center;
+  }
+}
+@media (min-width: 1060px) {
+  .christmas-night .home-dashboard {
+    display: grid;
+    grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+    column-gap: 1rem;
+  }
+  .christmas-night .home-dashboard > :nth-child(n+3) { grid-column: 1 / -1; min-width: 0; }
+  .christmas-night .home-tesla-preview {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+  .christmas-night .home-tesla-preview > span.grid {
+    flex: 1;
+    grid-template-columns: 47% minmax(0, 1fr);
+    align-items: center;
+  }
+}
+
+/* Keep the glass globe blue, framed by the same pine and brass as the page. */
+.christmas-night :is(.winter-card, .winter-dialog) {
+  --winter-ice: #f1e7d4;
+  background:
+    radial-gradient(ellipse at 50% 46%, #19615577, transparent 58%) padding-box,
+    linear-gradient(155deg, #164533, #071f18 66%, #0b2c21) padding-box,
+    linear-gradient(135deg, #826338, #ffe5a2 14%, #997c4855 40%, #ffde91 87%, #69563c) border-box;
+}
+.christmas-night .winter-theme[aria-pressed="true"] { background: var(--velvet); }
+@media (prefers-reduced-motion: no-preference) {
+  .christmas-night [data-home-tone="schedule"]::after {
+    content: "";
+    pointer-events: none;
+    position: absolute;
+    inset-block-start: calc(var(--art-height) * .51);
+    inset-inline-end: calc(var(--art-height) * .54);
+    width: calc(var(--art-height) * .48);
+    aspect-ratio: 1;
+    background: radial-gradient(closest-side, #fff4aa, #ffa62a6e 42%, transparent);
+    opacity: 0;
+    animation: christmas-fire 1.55s ease-in-out 3;
+  }
+  @keyframes christmas-fire {
+    25%, 66% { opacity: .42; transform: scale(1.12); }
+    44% { opacity: .18; transform: scale(.91); }
+  }
+}
