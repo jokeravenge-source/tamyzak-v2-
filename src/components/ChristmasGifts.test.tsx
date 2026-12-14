@@ -38,7 +38,7 @@ it("restores the previous theme and keeps an unearned box closed", async () => {
   await act(async () => { render(<ChristmasGifts {...props} language="ar" />, { wrapper: WithGifts }); });
   expect(screen.getByText(/احفظ جلسة/)).toBeVisible();
   expect(screen.queryByText("افتح هديتك")).toBeNull();
-  fireEvent.click(screen.getByText("فعّل ليلة الكريسميس"));
+  fireEvent.click(screen.getByText("فعّل الثيم الثلجي"));
   expect(document.documentElement).toHaveClass("christmas-night", "dark");
   fireEvent.click(screen.getByText("رجّع ثيمي"));
   expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("forest");
@@ -167,6 +167,7 @@ it("replaces the sky in the streak slot and never shows private boxes on another
   const view = render(<StreakTree ownerId="owner" daysOverride={8} onNavigate={vi.fn()} />, { wrapper: WithGifts });
   await act(async () => {});
   expect(screen.getByText("8-day streak")).toBeVisible();
+  expect(screen.getByText("1/12")).toBeVisible();
   expect(screen.queryByText("Streak sky")).toBeNull();
   expect(view.container.querySelector(".xmas-scene .winter-present")).toHaveTextContent("Open your gift");
   view.rerender(<StreakTree daysOverride={7} compact />);

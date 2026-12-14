@@ -30,8 +30,8 @@ export default function WinterVillage() {
         <circle cx="23" cy="-22" r="39" fill={`url(#${id}light)`}/>
       </g>
     </defs>
-    <circle cx="254" cy="35" r="47" fill={`url(#${id}light)`}/>
-    <path d="M263 14a23 23 0 1 0 14 37 21 21 0 0 1-14-37" fill="#ffe6a3" />
+    <circle cx="225" cy="35" r="47" fill={`url(#${id}light)`}/>
+    <path d="M234 14a23 23 0 1 0 14 37 21 21 0 0 1-14-37" fill="#ffe6a3" />
     {[42,74,120,159,185,247,270,302,100,152,85,258,179,280].map((x,i) =>
       <path key={i} className="winter-star" transform={`translate(${x} ${10+(i*37)%85}) scale(${i%3===0?1:.55})`} fill="#ffe4a1" d="M0-5 1-1 5 0 1 1 0 5-1 1-5 0-1-1Z" />)}
     <path d="M0 167 88 87l24 18 35-33 56 50 51-43 66 42v69H0Z" fill="#355d9a"/>

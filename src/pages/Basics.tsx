@@ -25,6 +25,7 @@ import VisitCounter from "@/components/VisitCounter";
 import { useTodos } from "@/lib/todoTopicProgress";
 import { getStudyWeek, getTodoDay } from "@/lib/todoSchedule";
 import { useWinterGifts, winterToolFree } from "@/lib/christmasGifts";
+import WinterVillage from "@/components/WinterVillage";
 import StreakTree from "@/components/StreakTree";
 import ChapterProgressCircles from "@/components/ChapterProgressCircles";
 import { RETURN_TO_PROGRESS_KEY, type TopicPracticeTarget } from "@/lib/topicPracticeQuiz";
@@ -1468,6 +1469,7 @@ const Basics = ({
         <div className="home-dashboard mx-auto max-w-6xl">
           <section data-home-tone="schedule" aria-labelledby="home-plan-title" className="home-surface-card relative isolate mb-4 min-w-0 overflow-hidden rounded-[1.6rem] border p-4 sm:p-5">
             <div aria-hidden="true" className="pointer-events-none absolute -end-8 -top-10 size-36 rounded-full bg-[color:var(--home-card-swatch)] opacity-15 blur-3xl" />
+            <div className="snowy-plan-scene" aria-hidden="true"><WinterVillage /></div>
             <div className="home-plan-heading relative flex items-center gap-3 sm:gap-4">
               <span aria-hidden="true" className="home-card-art home-plan-art grid size-16 shrink-0 place-items-center rounded-[1.2rem] sm:size-20"><CalendarCheck className="size-8 sm:size-10" /></span>
               <div className="min-w-0 flex-1">

@@ -77,6 +77,16 @@
 .winter-heading::after { transform: scaleX(-1); }
 .winter-heading:dir(rtl)::before { transform: scaleX(-1); }
 .winter-heading:dir(rtl)::after { transform: none; }
+.winter-earned {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: .3rem;
+  font-size: .8rem;
+  font-weight: 700;
+  color: var(--winter-champagne);
+  margin-block: .35rem;
+}
 .winter-streak .winter-heading { margin-top: .55rem; }
 .winter-dialog .winter-heading { font-size: 1.2rem; gap: .45rem; }
 .winter-dialog .winter-heading::before, .winter-dialog .winter-heading::after { width: 1.3rem; }

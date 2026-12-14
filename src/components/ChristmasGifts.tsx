@@ -1,5 +1,5 @@
 import { type CSSProperties, useContext, useEffect, useRef, useState } from "react";
-import { Crown, Flame, Gift, Heart, Moon, Timer, TreePine } from "lucide-react";
+import { Crown, Flame, Gift, Heart, Snowflake, Timer, TreePine } from "lucide-react";
 import { christmasGifts, giftCopy, isCup, WinterAccount, type ChristmasGift } from "@/lib/christmasGifts";
 import { PREMIUM_ACCESS_CHANGED_EVENT } from "@/lib/premium";
 import { claimPremiumCelebration } from "@/lib/premiumCelebration";
@@ -10,6 +10,8 @@ import FeatureIcon3D from "./ui/FeatureIcon3D";
 import WinterCup from "./WinterCup";
 import ChristmasTree from "./ChristmasTree";
 import { christmasCountdown, useOrnaments } from "@/lib/christmasTree";
+import { earnedStars, MAX_STARS } from "@/lib/streakRewards";
+import StreakStar from "./StreakStar";
 import Present from "./WinterPresent";
 
 type Props = { userId: string; days?: number; language: "ar" | "en"; onTimer: () => void; onLaws: () => void };
@@ -127,10 +129,15 @@ function GiftCard({ userId, days, language, onTimer, onLaws }: Props) {
       <div className="winter-tools">
         <p><Flame size={17} fill="currentColor" aria-hidden="true"/>{streak}</p>
         <button type="button" onClick={toggleTheme} aria-pressed={night} className="winter-theme">
-          <Moon size={16} aria-hidden="true" />{night ? (ar ? "رجّع ثيمي" : "Restore theme") : (ar ? "فعّل ليلة الكريسميس" : "Try Christmas Night")}
+          <Snowflake size={16} aria-hidden="true" />{night ? (ar ? "رجّع ثيمي" : "Restore theme") : (ar ? "فعّل الثيم الثلجي" : "Try Snowy Christmas")}
         </button>
       </div>
       <h2 className="winter-heading">{treeTitle}</h2>
+      {days !== undefined && <div className="winter-earned">
+        <span className="size-4"><StreakStar /></span>
+        <bdi dir="ltr">{earnedStars(days)}/{MAX_STARS}</bdi>
+        {ar ? "نجوم المثابرة" : "streak stars"}
+      </div>}
       <p className="winter-status" role="status">
         {readFailed && !next ? <button type="button" onClick={refresh} className="min-h-11 font-bold underline">{ar ? "تعذّر تحميل الهدايا، أعد المحاولة" : "Gifts unavailable. Retry"}</button>
           : status === undefined ? (ar ? "نتحقّق من هداياك…" : "Checking your gifts…")

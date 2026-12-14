@@ -26,16 +26,17 @@ function openEditor(language: "en" | "ar" = "en") {
   return chooser;
 }
 
-it("restores Christmas Night and removes the decorations when a different preset is chosen", () => {
+it("restores Snowy Christmas and removes the decorations when a different preset is chosen", () => {
   localStorage.setItem(THEME_STORAGE_KEY, "christmas-night");
   render(<ThemePicker variant="inline" />);
   expect(getInitialTheme()).toBe("christmas-night");
+  expect(readAppliedStyle()).toContain("#0c2847");
   expect(document.documentElement).toHaveClass("dark", "christmas-night");
   fireEvent.click(screen.getByRole("button", { name: "Choose theme" }));
   fireEvent.click(screen.getByRole("button", { name: "Notion Light" }));
   expect(document.documentElement).not.toHaveClass("christmas-night");
   expect(getInitialTheme()).toBe("notion-light");
-  fireEvent.click(screen.getByRole("button", { name: "Christmas Night" }));
+  fireEvent.click(screen.getByRole("button", { name: "Snowy Christmas" }));
   expect(document.documentElement).toHaveClass("christmas-night");
   expect(getInitialTheme()).toBe("christmas-night");
 });

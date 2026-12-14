@@ -18,11 +18,11 @@
     </g>
     <path id="spruce" fill="currentColor" d="M0 0L5-7L4-2L10-9L7-2L15-10L10-2L21-9L15-2L26-7L19-1L31-4L23 0L34 1L23 2L30 5L18 2L25 8L14 2L20 9L10 2L14 9L6 2L8 8Z"/>
     <g id="pine">
-      <use xlink:href="#spruce" color="#032518" transform="rotate(28)"/>
-      <use xlink:href="#spruce" color="#16391b" transform="rotate(-18)"/>
-      <use xlink:href="#spruce" color="#325322" transform="rotate(23) scale(.9 .76)"/>
-      <use xlink:href="#spruce" color="#185036" transform="rotate(-9) scale(1.1 .86)"/>
-      <use xlink:href="#spruce" color="#558140" transform="rotate(-5) scale(.8 .6)"/>
+      <use xlink:href="#spruce" color="#063747" transform="rotate(28)"/>
+      <use xlink:href="#spruce" color="#095059" transform="rotate(-18)"/>
+      <use xlink:href="#spruce" color="#127472" transform="rotate(23) scale(.9 .76)"/>
+      <use xlink:href="#spruce" color="#238687" transform="rotate(-9) scale(1.1 .86)"/>
+      <use xlink:href="#spruce" color="#8bd5ce" transform="rotate(-5) scale(.8 .6)"/>
       <path d="M0 0l29-3M4 2l16 7M4 0l12-7" fill="none" stroke="#d7b948" stroke-opacity=".5" stroke-width=".65"/>
     </g>
     <g id="berries">
@@ -33,12 +33,14 @@
       <use xlink:href="#pine" transform="translate(7 -6) rotate(-8)"/>
       <use xlink:href="#pine" transform="translate(18 5) rotate(12)"/>
       <use xlink:href="#pine" transform="translate(39 0) scale(-.8 .75) rotate(5)"/>
+      <path fill="#94cde9" d="M1-5q4-8 13-6q9-6 14 0q9-3 14 4l-1 4-8-1-3 4-9-4-8 2Z"/>
+      <path fill="#f1fcff" d="M1-6q3-9 12-7q10-6 16 0q8-4 13 6l-9-2q-4 5-10 1l-9 3-4-3Z"/>
       <use xlink:href="#berries" x="17" y="7"/>
       <use xlink:href="#light" x="33" y="9"/>
       <use xlink:href="#light" transform="translate(7 -3) scale(.65)"/>
     </g>
     <g id="swag">
-      <path d="M0-5H200V6Q100 48 0 6" fill="#0b2317"/>
+      <path d="M0-5H200V6Q100 48 0 6" fill="#102e41"/>
       <use xlink:href="#spray" transform="translate(-12 0) rotate(16)"/>
       <use xlink:href="#spray" transform="translate(18 7) rotate(11)"/>
       <use xlink:href="#spray" transform="translate(50 16) rotate(5)"/>

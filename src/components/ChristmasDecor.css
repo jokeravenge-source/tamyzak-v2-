@@ -2,6 +2,7 @@
 .christmas-garland { display: none; }
 .christmas-night {
   --pine-trim: url("../assets/evergreen-garland.svg");
+  --flakes: url("../assets/christmas-snow.svg");
   --hearth: url("../assets/christmas-hearth.webp");
   --candlelight: #ffdd9a;
   --gilt-edge: #ebbf7066;
@@ -9,23 +10,27 @@
 }
 .christmas-night body {
   background-image:
-    radial-gradient(1.3px 1.3px at 22px 28px, #ffdb8599, transparent),
-    radial-gradient(1px 1px at 57px 91px, #ffe6c18c, transparent),
+    radial-gradient(2px 2px at 22px 28px, #daf8ffbb, transparent),
+    radial-gradient(1.4px 1.4px at 57px 91px, #fafcffb3, transparent),
     var(--gradient-bg) !important;
   background-size: 107px 131px, 149px 113px, cover, cover !important;
 }
-.christmas-night #tmz-current-screen::before {
+.christmas-night .christmas-garland::before {
   content: "";
   position: fixed;
   z-index: -1;
-  bottom: 0;
-  right: 0;
-  width: min(100vw, 140vh);
-  aspect-ratio: 2;
+  inset: -220px -24px 0;
   pointer-events: none;
-  opacity: .37;
-  background: var(--hearth) bottom right / cover no-repeat;
-  mask-image: radial-gradient(ellipse at 82% 100%, black, transparent 72%);
+  opacity: .52;
+  background: var(--flakes) repeat;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .christmas-night .christmas-garland::before { animation: snow-drift 10s linear 2; }
+  .christmas-night .snowy-plan-scene::after { animation: snow-drift 7s linear 3; }
+}
+@keyframes snow-drift {
+  50% { transform: translate3d(14px,110px,0); }
+  to { transform: translate3d(0,220px,0); }
 }
 .christmas-night .christmas-garland {
   --span: clamp(330px, 100vw, 490px);
@@ -49,24 +54,24 @@
   .christmas-night .christmas-garland { animation: christmas-candles 2.3s ease-in-out 2; }
 }
 @keyframes christmas-candles {
-  50% { filter: brightness(1.22) saturate(1.08); }
+  50% { opacity: .85; }
 }
 
 /* Warm brass on the utility bar and navigation, with a bow above Mutamayiz. */
 .christmas-night .tmz-home > .sticky {
-  background: #0b291ff5;
+  background: #123556f5;
   border-color: var(--gilt-edge);
-  box-shadow: 0 6px 20px -8px #040d07ad;
+  box-shadow: 0 6px 20px -8px #021b37ad;
 }
 .christmas-night #progress-details-trigger {
   color: var(--candlelight);
-  background: #46351e;
+  background: #12324f;
   border-color: var(--gilt-edge);
 }
 .christmas-night .study-dock {
-  border-color: #e8ba71a3;
-  background: linear-gradient(165deg, #1c4839fa, #0a241dfc 72%);
-  box-shadow: inset 0 1px #fdd79138, 0 8px 28px #030f0ac9;
+  border-color: #b8edff9c;
+  background: linear-gradient(165deg, #285c81fa, #0a2747fc 72%);
+  box-shadow: inset 0 1px #fdd79138, 0 8px 28px #021631c9;
 }
 .christmas-night .study-dock button[aria-current="page"] > span.absolute,
 .christmas-night .study-dock button[aria-expanded].text-primary {
@@ -97,7 +102,7 @@
 /* Decorate the plan, keeping the daily task and progress accessible at all sizes. */
 .christmas-night .tmz-home :is(.home-surface-card, .home-illustrated-card) {
   border-color: var(--gilt-edge);
-  box-shadow: inset 0 1px #fff2, 0 9px 22px -12px #020c09;
+  box-shadow: inset 0 1px #fff2, 0 9px 22px -12px #04142d;
 }
 .christmas-night .tmz-home [data-home-tone="schedule"] {
   --home-card-light: #ffcc9e;
@@ -105,24 +110,42 @@
   --home-card-base: #610d21;
   --home-card-shadow: #39061761;
   --home-card-edge: #ffd27e4d;
-  --home-card-muted: #eee1c6;
+  --home-card-muted: #dbf7ff;
   --art-height: clamp(10rem, 42vw, 13rem);
-  background: linear-gradient(152deg, #143e2d, #0a251c 64%, #103b2d);
-  border-color: #efbc6aa6;
+  background: radial-gradient(ellipse at 50% 46%, #2e6899, transparent 67%), linear-gradient(155deg, #133760, #0c2c51 65%, #0c2347);
+  border-color: #bdecffab;
 }
-.christmas-night [data-home-tone="schedule"]::before {
-  content: "";
+.snowy-plan-scene { display: none; }
+.christmas-night .snowy-plan-scene {
+  display: block;
   position: absolute;
-  inset-block-start: 0;
-  inset-inline-end: 0;
+  inset: 0 0 auto;
   height: var(--art-height);
-  width: min(70%, calc(var(--art-height) * 2));
-  background: var(--hearth) right top / auto 100% no-repeat;
-  mask-image: linear-gradient(90deg, transparent, black 38%), linear-gradient(0deg, transparent, black 14%);
-  mask-composite: intersect;
+  overflow: hidden;
+  mask-image: linear-gradient(0deg, transparent, black 16%);
   pointer-events: none;
 }
-.christmas-night [dir="rtl"] [data-home-tone="schedule"]::before { transform: scaleX(-1); }
+.christmas-night .snowy-plan-scene svg {
+  position: absolute;
+  inset-inline-end: 0;
+  bottom: 0;
+  width: min(66%, calc(var(--art-height) * 1.65));
+  height: auto;
+  opacity: 1;
+  mask-image: linear-gradient(90deg, transparent, black 28%);
+}
+.christmas-night .snowy-plan-scene:dir(rtl) svg { transform: scaleX(-1); }
+.christmas-night .snowy-plan-scene::after {
+  content: "";
+  position: absolute;
+  inset: -220px -20px 0;
+  background: var(--flakes) repeat;
+  opacity: .6;
+  mask-image: linear-gradient(90deg, transparent 20%, black 65%);
+}
+.christmas-night .snowy-plan-scene:dir(rtl)::after {
+  mask-image: linear-gradient(270deg, transparent 20%, black 65%);
+}
 .christmas-night .home-plan-heading {
   min-height: calc(var(--art-height) - 2.25rem);
   width: 44%;
@@ -130,20 +153,20 @@
   flex-direction: column;
   justify-content: center;
   gap: .4rem;
-  text-shadow: 0 1px 5px #04130d;
+  text-shadow: 0 1px 5px #071b37;
 }
 .christmas-night .home-plan-heading > div { flex: none; }
 .christmas-night .home-plan-heading .home-plan-art { width: 2.6rem; height: 2.6rem; border-radius: .85rem; }
 .christmas-night .home-plan-heading .home-plan-art svg { width: 1.45rem; height: 1.45rem; }
 .christmas-night .home-plan-percent { color: var(--candlelight); font-size: 1.65rem; line-height: 1.15; }
-.christmas-night .home-plan-track { background: #365446; }
+.christmas-night .home-plan-track { background: #496f92; }
 .christmas-night .home-plan-fill {
   background: linear-gradient(115deg, #e59d39, #ffe5a2 65%, #f8bf58);
   box-shadow: inset 0 1px #fff6c794, 0 0 12px #ffce66a1;
 }
 .christmas-night [data-home-tone="schedule"] .home-card-action { background: var(--velvet); }
-.christmas-night [data-home-tone="schedule"] .home-card-inset { background: #071a1499; }
-.christmas-night [data-home-tone="schedule"] .home-card-tile { background: #28543d; --home-card-base: #0a291e; }
+.christmas-night [data-home-tone="schedule"] .home-card-inset { background: #041d3f99; }
+.christmas-night [data-home-tone="schedule"] .home-card-tile { background: #275c81; --home-card-base: #092741; }
 @media (min-width: 640px) {
   .christmas-night .home-plan-heading {
     width: min(50%, 28rem);
@@ -184,7 +207,7 @@
   overflow: hidden;
   border-radius: 1.45rem;
   border: 1px solid var(--gilt-edge);
-  background: #102c21;
+  background: #123354;
   padding: 1.25rem;
   padding-inline-end: min(39%, 16rem);
   min-height: 8.25rem;
@@ -202,7 +225,7 @@
 .christmas-night [dir="rtl"] .study-tools-heading::before { transform: scaleX(-1); }
 .christmas-night .account-overview,
 .christmas-night .community-sessions {
-  background: radial-gradient(ellipse at top left, #ad3441, transparent 80%), linear-gradient(145deg,#741728,#47101b);
+  background: radial-gradient(ellipse at top left, #34739e, transparent 80%), linear-gradient(145deg,#193f6a,#0b203d);
   border-color: var(--gilt-edge);
 }
 .christmas-night .account-overview::before {
@@ -218,12 +241,12 @@
 .christmas-night .community-sessions .text-blue-100 { color: #ffe7c3; }
 
 .christmas-night .tmz-home .home-surface-card.home-tesla-preview {
-  background: radial-gradient(ellipse at 80% 0%, #942332, transparent 76%),linear-gradient(140deg, #611522, #370c17);
+  background: radial-gradient(ellipse at 80% 0%, #25668e, transparent 76%),linear-gradient(140deg, #133359, #071d38);
   color: #fff8e6;
   border-color: var(--gilt-edge);
 }
-.christmas-night #home-tesla-description { color: #ffdfcd; }
-.christmas-night #home-tesla-price { color: var(--candlelight); background: #470918; border-color: var(--gilt-edge); }
+.christmas-night #home-tesla-description { color: #d3efff; }
+.christmas-night #home-tesla-price { color: var(--candlelight); background: #0e2c51; border-color: var(--gilt-edge); }
 .christmas-night #home-tesla-description + span { color: #451323; background: var(--candlelight); }
 @media (min-width: 480px) {
   .christmas-night .home-tesla-preview > span.grid { grid-template-columns: 10rem minmax(0,1fr); }
@@ -254,30 +277,41 @@
   }
 }
 
-/* Keep the glass globe blue, framed by the same pine and brass as the page. */
+/* Keep the glass globe blue, framed by ice with gold details. */
 .christmas-night :is(.winter-card, .winter-dialog) {
-  --winter-ice: #f1e7d4;
+  --winter-ice: #d6f4ff;
   background:
-    radial-gradient(ellipse at 50% 46%, #19615577, transparent 58%) padding-box,
-    linear-gradient(155deg, #164533, #071f18 66%, #0b2c21) padding-box,
-    linear-gradient(135deg, #826338, #ffe5a2 14%, #997c4855 40%, #ffde91 87%, #69563c) border-box;
+    radial-gradient(ellipse at 50% 46%, #3f9cd688, transparent 58%) padding-box,
+    linear-gradient(155deg, #1e5181, #081f43 66%, #0f3560) padding-box,
+    linear-gradient(135deg, #5980ac, #e7fdff 14%, #7ba0ca55 40%, #c3f8ff 87%, #649ed2) border-box;
 }
 .christmas-night .winter-theme[aria-pressed="true"] { background: var(--velvet); }
+.christmas-night .winter-snow::before {
+  background: var(--flakes) repeat;
+  inset: -220px -24px 0;
+  mask-image: linear-gradient(90deg, black, transparent 34% 66%, black);
+}
 @media (prefers-reduced-motion: no-preference) {
-  .christmas-night [data-home-tone="schedule"]::after {
-    content: "";
-    pointer-events: none;
-    position: absolute;
-    inset-block-start: calc(var(--art-height) * .51);
-    inset-inline-end: calc(var(--art-height) * .54);
-    width: calc(var(--art-height) * .48);
-    aspect-ratio: 1;
-    background: radial-gradient(closest-side, #fff4aa, #ffa62a6e 42%, transparent);
-    opacity: 0;
-    animation: christmas-fire 1.55s ease-in-out 3;
-  }
-  @keyframes christmas-fire {
-    25%, 66% { opacity: .42; transform: scale(1.12); }
-    44% { opacity: .18; transform: scale(.91); }
-  }
+  .christmas-night .winter-snow::before { animation: snow-drift 10s linear 2; }
+}
+.christmas-night .winter-snow::after {
+  background: radial-gradient(circle at 12px 28px,white 1px,transparent 2px),
+    radial-gradient(circle at 58px 86px,#bceaff 1.5px,transparent 2.5px);
+  background-size: 90px 110px;
+}
+.christmas-night .winter-heading { color: #edfcff; }
+.christmas-night .winter-theme svg { color: #c9f8ff; }
+.christmas-night :is(.winter-card, .winter-dialog)::before { border-color: #a7f2ff38; }
+.christmas-night .tmz-home [data-home-tone="schedule"]::after,
+.christmas-night .winter-streak::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 11px;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 32px 8px at 36px 0, #faffff 68%, #bce6fc 88%, transparent 100%) 0 0 / 123px 100%,
+    radial-gradient(ellipse 50px 6px at 51px 0, #e1f6ff 68%, #aed9f8 88%, transparent 100%) 40px 0 / 123px 100%,
+    linear-gradient(#fff,#cdeffe) top / 100% 3px no-repeat;
+  filter: drop-shadow(0 2px 2px #0a345e66);
 }

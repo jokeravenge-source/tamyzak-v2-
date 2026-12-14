@@ -106,17 +106,18 @@ export const THEMES: ThemeDef[] = [
   },
   // ───────────── Dark themes ─────────────
   {
-    id: "christmas-night", name: "Christmas Night", arName: "ليلة الكريسميس", mode: "dark",
-    swatch: ["#081f18", "#922334", "#ffdb91"],
+    // Keep the existing preset key so students retain their saved theme.
+    id: "christmas-night", name: "Snowy Christmas", arName: "كريسمس ثلجي", mode: "dark",
+    swatch: ["#0c2847", "#397ca2", "#c2f7ff"],
     vars: base(
-      "161 59% 8%", "42 76% 96%", "161 47% 13%", "42 76% 96%", "42 76% 96%", "163 58% 9%",
-      "40 100% 77%", "161 63% 9%", "30 97% 63%",
-      "162 36% 19%", "42 76% 96%", "161 29% 19%", "43 22% 81%",
-      "152 20% 32%", "40 100% 77%",
-      "radial-gradient(ellipse at 14% 0%, #50332188, transparent 33rem), linear-gradient(150deg,#10382b,#071e18 50%,#091c16)",
-      "linear-gradient(145deg,#174433,#0b271f)",
-      "linear-gradient(130deg,#edb75e,#fff1c3,#e4a349)",
-      "0 12px 32px -15px #020e08c9", "0 0 24px -6px #ffda8466",
+      "211 68% 16%", "193 90% 98%", "207 56% 23%", "194 85% 98%", "193 92% 98%", "214 78% 14%",
+      "185 90% 82%", "213 80% 14%", "195 97% 73%",
+      "205 52% 27%", "193 94% 96%", "206 47% 27%", "198 66% 87%",
+      "201 39% 44%", "185 90% 82%",
+      "radial-gradient(ellipse at 14% 0%, #4d9fc86b, transparent 35rem), linear-gradient(158deg,#1c5278,#0c2847 52%,#113b5b)",
+      "linear-gradient(145deg,#245879,#113659)",
+      "linear-gradient(130deg,#8edaf5,#e3fcff,#7dcfea)",
+      "0 12px 32px -15px #021937bf", "0 0 24px -6px #92e9ff73",
     ),
   },
   {
