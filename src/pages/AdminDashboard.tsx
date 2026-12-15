@@ -21,6 +21,7 @@ import AdminMalazamTab from "@/components/AdminMalazamTab";
 import AdminBattleChannelTab from "@/components/AdminBattleChannelTab";
 import AdminCouponsTab from "@/components/AdminCouponsTab";
 import AdminPaidPremiumActivation from "@/components/AdminPaidPremiumActivation";
+import Eidiytak from "@/pages/Eidiytak";
 import AdminNouraContestTab from "@/components/AdminNouraContestTab";
 import { Button } from "@/components/ui/button";
 import NadawiAdminTestButton from "@/components/NadawiAdminTestButton";
@@ -48,13 +49,14 @@ type Row = {
 };
 
 const AdminDashboard = ({ onLogout, language = "ar" }: { onLogout: () => void; language?: AppLanguage }) => {
-  type Tab = "literatureCourse" | "pending" | "approved" | "flashcards" | "frenchFlashcards" | "malazam" | "notifications" | "news" | "users" | "usernames" | "aifiles" | "notes" | "bank" | "analytics" | "credits" | "points" | "announcements" | "mistakes" | "teachers" | "whoIsBest" | "coupons" | "battleChannel" | "nouraContest";
+  type Tab = "literatureCourse" | "pending" | "approved" | "flashcards" | "frenchFlashcards" | "malazam" | "notifications" | "news" | "users" | "usernames" | "aifiles" | "notes" | "bank" | "analytics" | "credits" | "points" | "announcements" | "mistakes" | "teachers" | "whoIsBest" | "coupons" | "battleChannel" | "nouraContest" | "eidiytak";
   const [tab, setTab] = useState<Tab>(() => {
     if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("section") === "french-flashcards") {
       return "frenchFlashcards";
     }
     if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("section") === "literature-course") return "literatureCourse";
     if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("section") === "noura-contest") return "nouraContest";
+    if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("section") === "eidiytak") return "eidiytak";
     return "pending";
   });
   const sectionLabels: Record<Tab, string> = {
@@ -65,6 +67,7 @@ const AdminDashboard = ({ onLogout, language = "ar" }: { onLogout: () => void; l
     credits: "Credits", points: "Points", announcements: "Announcements", mistakes: "Common Mistakes",
     teachers: "Our Teachers", whoIsBest: "Who Is Best", coupons: "Premium Coupons / أكواد Premium",
     nouraContest: NOURA_CONTEST_TITLE[language],
+    eidiytak: language === "ar" ? "عيديتك" : "Eidiytak",
   };
   // Owner gate: only this email sees every tab. Other admins are moderators
   // and only see acceptance/review-related tabs (summaries pending, flashcards
@@ -98,7 +101,8 @@ const AdminDashboard = ({ onLogout, language = "ar" }: { onLogout: () => void; l
     if (tab === "literatureCourse") url.searchParams.set("section", "literature-course");
     else if (tab === "frenchFlashcards") url.searchParams.set("section", "french-flashcards");
     else if (tab === "nouraContest") url.searchParams.set("section", "noura-contest");
-    else if (["french-flashcards", "literature-course", "noura-contest"].includes(url.searchParams.get("section") ?? "")) url.searchParams.delete("section");
+    else if (tab === "eidiytak") url.searchParams.set("section", "eidiytak");
+    else if (["french-flashcards", "literature-course", "noura-contest", "eidiytak"].includes(url.searchParams.get("section") ?? "")) url.searchParams.delete("section");
     window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
   }, [accessReady, tab]);
   const [rows, setRows] = useState<Row[]>([]);
@@ -863,6 +867,11 @@ const AdminDashboard = ({ onLogout, language = "ar" }: { onLogout: () => void; l
               <Trophy aria-hidden="true" className="me-1.5 inline size-4" />{sectionLabels.nouraContest}
             </button>
           )}
+          {isOwner && (
+            <Button variant={tab === "eidiytak" ? "secondary" : "ghost"} className="min-h-11 shrink-0" onClick={() => setTab("eidiytak")}>
+              <Trophy aria-hidden="true" className="size-4" />{sectionLabels.eidiytak}
+            </Button>
+          )}
           {canSee("usernames") && (
             <button onClick={() => setTab("usernames")} className={`px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors whitespace-nowrap ${tab === "usernames" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
               <UserCog className="w-4 h-4 inline mr-1.5" />Username Requests
@@ -920,7 +929,7 @@ const AdminDashboard = ({ onLogout, language = "ar" }: { onLogout: () => void; l
           )}
         </div>
 
-        {tab === "nouraContest" && ownerId ? (<AdminNouraContestTab language={language} ownerId={ownerId} />) : tab === "battleChannel" ? (<AdminBattleChannelTab />) : tab === "coupons" ? (
+        {tab === "eidiytak" && ownerId ? (<Eidiytak language={language} userId={ownerId} admin />) : tab === "nouraContest" && ownerId ? (<AdminNouraContestTab language={language} ownerId={ownerId} />) : tab === "battleChannel" ? (<AdminBattleChannelTab />) : tab === "coupons" ? (
           <AdminCouponsTab />
         ) : tab === "whoIsBest" ? (
           <WhoIsBest language="en" isAdmin onBack={() => setTab("pending")} />

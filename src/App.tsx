@@ -39,6 +39,7 @@ const Community = lazy(() => import("./pages/Community"));
 const Friends = lazy(() => import("./pages/Friends"));
 const CommunityChat = lazy(() => import("./pages/CommunityChat"));
 const CommunityCodeMarket = lazy(() => import("./pages/CommunityCodeMarket"));
+const Eidiytak = lazy(() => import("./pages/Eidiytak"));
 const ExcellenceLeague = lazy(() => import("./pages/ExcellenceLeague"));
 const NouraContest = lazy(() => import("./pages/NouraContest"));
 const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
@@ -1283,6 +1284,8 @@ const StudentApp = () => {
         <CommunityChat key={userId} language={language} userId={userId} canModerate={isAdmin} onBack={backToCommunity} />
       ) : menuChoice === "excellenceLeague" ? (
         <ExcellenceLeague key={userId} language={language} userId={userId} onBack={resetMenu} onStudy={() => chooseMenu("sessions")} />
+      ) : menuChoice === "eidiytak" ? (
+        <Eidiytak key={userId} language={language} userId={userId} onBack={resetMenu} onStudy={() => chooseMenu("sessions")} />
       ) : menuChoice === "nouraContest" ? (
         <NouraContest key={userId} language={language} userId={userId} onBack={resetMenu} />
       ) : menuChoice === "communityCodeMarket" ? (

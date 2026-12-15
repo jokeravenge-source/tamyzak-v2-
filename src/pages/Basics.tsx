@@ -39,6 +39,7 @@ import MutamayizMascot from "@/components/MutamayizMascot";
 import { openMutamayizStudyGuide } from "@/lib/mutamayizLaunch";
 import { resetStudySubjectFocus } from "@/lib/studySubjectFocus";
 import HomeHighlights from "@/components/home/HomeHighlights";
+import EidiytakCard from "@/components/home/EidiytakCard";
 import HomeTeslaCard from "@/components/home/HomeTeslaCard";
 import PointsGuideCards from "@/components/home/PointsGuideCards";
 import QuickStudy from "@/components/home/QuickStudy";
@@ -1511,6 +1512,8 @@ const Basics = ({
           </section>
 
           <div className="mb-4"><HomeTeslaCard language={language} /></div>
+
+          {userId && <EidiytakCard language={language} userId={userId} onOpen={() => navigate("eidiytak")} />}
 
           <HomeHighlights
             language={language}

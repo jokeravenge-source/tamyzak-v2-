@@ -995,6 +995,13 @@
       "when": 1797316800000,
       "tag": "0141_daily_tree_gifts",
       "breakpoints": true
+    },
+    {
+      "idx": 142,
+      "version": "7",
+      "when": 1797344400000,
+      "tag": "0142_eidiytak_study_contest",
+      "breakpoints": true
     }
   ]
 }
