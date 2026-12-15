@@ -1631,6 +1631,74 @@ export type Database = {
         }
         Relationships: []
       }
+      eidiytak_contest: {
+        Row: {
+          ends_at: string
+          finalized_at: string | null
+          refreshed_at: string | null
+          singleton: boolean
+          starts_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          ends_at: string
+          finalized_at?: string | null
+          refreshed_at?: string | null
+          singleton?: boolean
+          starts_at: string
+        }
+        Update: {
+          ends_at?: string
+          finalized_at?: string | null
+          refreshed_at?: string | null
+          singleton?: boolean
+          starts_at?: string
+        }
+        Relationships: []
+      }
+      eidiytak_members: {
+        Row: {
+          joined_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          joined_at?: string
+          user_id: string
+        }
+        Update: {
+          joined_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      eidiytak_results: {
+        Row: {
+          place: number
+          seconds: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          place: number
+          seconds: number
+          user_id: string
+        }
+        Update: {
+          place?: number
+          seconds?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "eidiytak_results_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "eidiytak_members"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       english_lecture_question_cache: {
         Row: {
           created_at: string
@@ -6155,6 +6223,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      finalize_eidiytak: { Args: Record<PropertyKey, never>; Returns: Json }
       finish_study_timer: {
         Args: {
           _duration_seconds: number
@@ -6206,6 +6275,7 @@ export type Database = {
           question_id: string
         }[]
       }
+      get_eidiytak: { Args: { _include_board?: boolean }; Returns: Json }
       get_exam_answer_path: { Args: { _exam_id: string }; Returns: string }
       get_excellence_league: { Args: Record<PropertyKey, never>; Returns: Json }
       get_home_dashboard_stats: {
@@ -6313,6 +6383,7 @@ export type Database = {
       }
       is_study_room_member: { Args: { _room: string }; Returns: boolean }
       is_study_room_owner: { Args: { _room: string }; Returns: boolean }
+      join_eidiytak: { Args: Record<PropertyKey, never>; Returns: Json }
       join_excellence_league: {
         Args: { _school_id: number }
         Returns: undefined
@@ -6482,6 +6553,7 @@ export type Database = {
         Args: { _code: string; _telegram_id: number; _username: string }
         Returns: boolean
       }
+      refresh_eidiytak_results: { Args: { _at: string }; Returns: undefined }
       refresh_excellence_league_cache: {
         Args: Record<PropertyKey, never>
         Returns: undefined
