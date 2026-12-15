@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Crown, Flame, Heart, Loader2, RotateCcw, Shield, Sparkles, Trophy, Volume2, VolumeX, X, Zap } from "lucide-react";
-import dragon from "@/assets/boss-dragon.webp";
+import { DragonScene } from "./boss/DragonScene";
 import { useCharacterPractice } from "@/hooks/useCharacterPractice";
 import { bossRules, drawBossRound, type BossDeck } from "@/lib/bossBattle";
 import { gradeBankAnswer, type BankGrade } from "@/lib/gradeBankAnswer";
@@ -24,7 +24,7 @@ export function BossEntry({ decks, chapter, lang, userId, onStart, lastKey }: Pl
   const cleared = userId && safeLocalStorage.getItem(badgeKey(deck, userId, lang)) === "won";
   return <section className="boss-entry mb-5" aria-label={ar ? "تحدي الفصل" : "Chapter challenge"}>
     <div className="boss-cover">
-      <img src={dragon} alt="" />
+      <DragonScene />
       <div className="boss-caption">
         <p><Sparkles size={15} />{ar ? "تحدّي نهاية الفصل" : "Chapter finale"}</p>
         <h2>{ar ? "مواجهة الزعيم" : "Boss Battle"}</h2>
@@ -178,7 +178,7 @@ export function BossBattle({ deck, lang, userId, onLeave }: Player & { deck: Bos
       </header>
       <section className="boss-stage" data-effect={effect}>
         <div className="boss-arena">
-          <img src={dragon} alt="" />
+          <DragonScene reaction={effect} />
           <div className="boss-motes" aria-hidden="true" />
           {(effect === "hit" || effect === "victory") && <div aria-hidden="true" className="boss-impact" key={effect}>
             {Array.from({ length: 18 }, (_, i) => <i key={i} style={{ "--angle": i * 20 + "deg", "--reach": 50 + i % 4 * 18 + "px" } as CSSProperties}/>)}

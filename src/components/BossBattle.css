@@ -13,7 +13,8 @@
   background:#101839;
 }
 .boss-cover { height:clamp(10rem,39vw,14rem) }
-.boss-cover img,.boss-arena img {
+.boss-dragon { position:absolute;inset:0;pointer-events:none }
+.boss-cover img,.boss-arena img,.boss-dragon {
   width:100%;height:100%;object-fit:cover;object-position:50% 44%;
 }
 .boss-cover::after {
@@ -40,7 +41,7 @@
   display:grid;place-items:center;border-radius:1rem;width:2.8rem;height:2.8rem;
   border:1px solid hsl(var(--border));background:hsl(var(--card));
 }
-.boss-arena { aspect-ratio:2.6;min-height:8.75rem;max-height:30svh }
+.boss-arena { aspect-ratio:2.6;min-height:8.75rem;max-height:max(30svh, 13rem) }
 .boss-hud {
   position:relative;display:flex;align-items:center;gap:1.5rem;padding:.68rem 1rem .85rem;
   border-top:1px solid #b9a0ff70;background:linear-gradient(120deg,#202453,#121332 80%);
@@ -84,7 +85,6 @@
       radial-gradient(circle at 60% 76%,#cbfcff 1px,transparent 2px) 0 0 / 117px 103px;
     animation:boss-rise 3.6s ease-out 2;
   }
-  .boss-stage[data-effect="hit"] .boss-arena img { animation:boss-hit .46s ease-out }
   .boss-stage[data-effect="miss"] .boss-hud { animation:boss-miss .42s ease-out }
   .boss-damage { animation:boss-damage .52s cubic-bezier(.18,1.4,.3,1) }
   .boss-impact {background:radial-gradient(circle,#b8ffffaa,transparent 30%);animation:boss-flash .85s both}
@@ -99,7 +99,6 @@
   .boss-energy i { transition:background-color .3s }
 }
 @keyframes boss-arrive {from {opacity:0;transform:translateY(10px)}}
-@keyframes boss-hit { 22% {filter:brightness(1.65) saturate(.4)} 58% {filter:brightness(.85)} }
 @keyframes boss-miss {25%,75% {transform:translateX(-4px);background:#831c48} 50% {transform:translateX(4px)} }
 @keyframes boss-flash {0% {opacity:0} 14% {opacity:1} 100% {opacity:0}}
 @keyframes boss-spark {from {transform:rotate(var(--angle)) translateY(-8px) scale(.1)} to {transform:rotate(var(--angle)) translateY(calc(-1 * var(--reach))) scale(.8)}}
