@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import type { GameCue } from "@/lib/gameSfx";
 import { Button } from "@/components/ui/button";
 
 type Item = { id: number; lane: number; y: number; coin: boolean };
@@ -10,6 +11,7 @@ type Props = {
   onQuestion: () => void;
   lives: number;
   onHit: () => void;
+  onSfx: (cue: GameCue) => void;
 };
 
 export default function StudyRunner({
@@ -20,6 +22,7 @@ export default function StudyRunner({
   onQuestion,
   lives,
   onHit,
+  onSfx,
 }: Props) {
   const model = useRef({
     lane: 1,
@@ -40,14 +43,19 @@ export default function StudyRunner({
   const touch = useRef<{ x: number; y: number } | null>(null);
   const move = (direction: number) => {
     if (!active) return;
+    const previousLane = model.current.lane;
     model.current.lane = Math.max(
       0,
       Math.min(2, model.current.lane + direction),
     );
+    if (model.current.lane !== previousLane) onSfx("move");
     setView({ ...model.current });
   };
   const jump = () => {
-    if (active && model.current.jump <= 0) model.current.jump = 0.85;
+    if (active && model.current.jump <= 0) {
+      model.current.jump = 0.85;
+      onSfx("jump");
+    }
   };
   useEffect(() => {
     model.current.elapsed = 0;
@@ -65,9 +73,15 @@ export default function StudyRunner({
       game.elapsed = Math.min(10, game.elapsed + dt);
       game.runTime += dt;
       const speed = Math.min(2.2, 1 + game.runTime / 120);
+      const stride = Math.floor(game.distance / 3.2);
+      const airborne = game.jump > 0;
       game.distance += dt * 12 * speed;
       game.hitTime = Math.max(0, game.hitTime - dt);
       game.jump = Math.max(0, game.jump - dt);
+      if (!game.jump) {
+        if (airborne) onSfx("land");
+        else if (Math.floor(game.distance / 3.2) !== stride) onSfx("step");
+      }
       game.spawn += dt;
       if (game.spawn >= 1.6) {
         game.spawn = 0;
@@ -84,10 +98,13 @@ export default function StudyRunner({
         const before = item.y;
         item.y += dt * 24 * speed;
         if (before < 79 && item.y >= 79 && item.lane === game.lane) {
-          if (item.coin) game.coins++;
-          else if (game.jump <= 0 && game.hitTime <= 0) {
+          if (item.coin) {
+            game.coins++;
+            onSfx("star");
+          } else if (game.jump <= 0 && game.hitTime <= 0) {
             game.hitTime = 1;
             if (callbacks.current.lives <= 1) game.stopped = true;
+            onSfx("crash");
             callbacks.current.onHit();
           }
           return false;
@@ -101,11 +118,12 @@ export default function StudyRunner({
       }
     }, 40);
     return () => window.clearInterval(timer);
-  }, [active, segment]);
+  }, [active, segment, onSfx]);
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       if (
         !active ||
+        (event.key === " " && event.target instanceof Element && event.target.closest("[data-game-sound]")) ||
         !["ArrowLeft", "ArrowRight", "ArrowUp", " "].includes(event.key)
       )
         return;
@@ -116,7 +134,7 @@ export default function StudyRunner({
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [active]);
+  }, [active, onSfx]);
 
   return (
     <section className="runner-shell">

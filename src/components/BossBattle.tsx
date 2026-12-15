@@ -4,6 +4,7 @@ import { DragonScene } from "./boss/DragonScene";
 import { useCharacterPractice } from "@/hooks/useCharacterPractice";
 import { bossRules, drawBossRound, type BossDeck } from "@/lib/bossBattle";
 import { gradeBankAnswer, type BankGrade } from "@/lib/gradeBankAnswer";
+import { useGameSfx } from "@/hooks/useGameSfx";
 import { safeLocalStorage } from "@/lib/safeStorage";
 import FeatureIcon3D from "./ui/FeatureIcon3D";
 import "./BossBattle.css";
@@ -54,41 +55,6 @@ export function BossEntry({ decks, chapter, lang, userId, onStart, lastKey }: Pl
   </section>;
 }
 
-function useBattleSound() {
-  const ctx = useRef<AudioContext | null>(null);
-  const [sound, setSound] = useState(() => safeLocalStorage.getItem("tmz:boss:sound") === "on");
-  useEffect(() => () => { void ctx.current?.close().catch(() => {}); }, []);
-  function prime() {
-    try {
-      ctx.current ??= new AudioContext();
-      if (ctx.current.state === "suspended") void ctx.current.resume().catch(() => {});
-    } catch { /* Sound is optional in embedded browsers. */ }
-  }
-  function play(notes: number[]) {
-    const audio = ctx.current;
-    if (!audio || audio.state !== "running") return;
-    notes.forEach((hz, i) => {
-      const tone = audio.createOscillator();
-      const gain = audio.createGain();
-      const t = audio.currentTime + .095 * i;
-      tone.type = "triangle";
-      tone.frequency.value = hz;
-      gain.gain.setValueAtTime(.0001, t);
-      gain.gain.exponentialRampToValueAtTime(.09, t + .016);
-      gain.gain.exponentialRampToValueAtTime(.0001, t + .34);
-      tone.connect(gain).connect(audio.destination);
-      tone.start(t);
-      tone.stop(t + .35);
-    });
-  }
-  function toggle() {
-    if (!sound) prime();
-    safeLocalStorage.setItem("tmz:boss:sound", sound ? "off" : "on");
-    setSound(!sound);
-  }
-  return { sound, toggle, prime, play };
-}
-
 export function BossBattle({ deck, lang, userId, onLeave }: Player & { deck: BossDeck; onLeave: () => void }) {
   const ar = lang === "ar";
   const Back = ar ? ArrowRight : ArrowLeft;
@@ -100,7 +66,7 @@ export function BossBattle({ deck, lang, userId, onLeave }: Player & { deck: Bos
   const [summary, setSummary] = useState(false);
   const [error, setError] = useState(false);
   const lock = useRef(false);
-  const sound = useBattleSound();
+  const sound = useGameSfx("boss");
   const stage = useRef<HTMLElement>(null);
   const feedback = useRef<HTMLDivElement>(null);
   const question = questions[index];
@@ -138,13 +104,11 @@ export function BossBattle({ deck, lang, userId, onLeave }: Player & { deck: Bos
     lock.current = true;
     setPending(choice);
     setError(false);
-    if (sound.sound) sound.prime();
+    sound.prime();
     try {
       const grade = await gradeBankAnswer(question, choice, lang, userId);
       setHistory(old => [...old, { ...grade, choice }]);
-      if (sound.sound) sound.play(grade.correct
-        ? remaining === 1 ? [523, 659, 784, 1046, 1318] : [659, 988]
-        : [294, 196]);
+      sound.play(grade.correct ? combo > 0 ? "combo" : "spell" : "flame");
     } catch {
       setError(true);
     } finally {
@@ -153,6 +117,7 @@ export function BossBattle({ deck, lang, userId, onLeave }: Player & { deck: Bos
     }
   }
   function retry() {
+    sound.play("question");
     setQuestions(drawBossRound(deck));
     setHistory([]);
     setIndex(0);
@@ -172,8 +137,8 @@ export function BossBattle({ deck, lang, userId, onLeave }: Player & { deck: Bos
           <p className="truncate text-sm text-muted-foreground"><bdi>{deck.title}</bdi></p>
         </div>
         <button type="button" className="boss-icon" aria-label={ar ? "صوت المواجهة" : "Battle sound"}
-          aria-pressed={sound.sound} disabled={pending !== null} onClick={sound.toggle}>
-          {sound.sound ? <Volume2 size={19}/> : <VolumeX size={19}/>}
+          aria-pressed={sound.enabled} onClick={sound.toggle}>
+          {sound.enabled ? <Volume2 size={19}/> : <VolumeX size={19}/>}
         </button>
       </header>
       <section className="boss-stage" data-effect={effect}>
@@ -256,7 +221,12 @@ export function BossBattle({ deck, lang, userId, onLeave }: Player & { deck: Bos
             {answer.points > 0 && <span className="ms-2 text-sm text-primary"><bdi>+{answer.points}</bdi> {ar ? "نقطة" : "pts"}</span>}</p>
           {!answer.correct && <p className="text-sm">{ar ? "الجواب الصحيح" : "Correct answer"} · <bdi>{choices[answer.answer_index]}</bdi></p>}
           {answer.explanation && <p className="text-sm leading-relaxed text-muted-foreground"><bdi>{answer.explanation}</bdi></p>}
-          <button type="button" className="boss-gold w-full" onClick={() => over ? setSummary(true) : setIndex(i=>i+1)}>
+          <button type="button" className="boss-gold w-full" onClick={() => {
+            if (over) {
+              sound.play(won ? "crown" : "roar");
+              setSummary(true);
+            } else setIndex(i => i + 1);
+          }}>
             {over ? ar ? "شوف النتيجة" : "See result" : ar ? "السؤال التالي" : "Next question"}<Back className="rotate-180" size={18}/>
           </button>
         </div>}

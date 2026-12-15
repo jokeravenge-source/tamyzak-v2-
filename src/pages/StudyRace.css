@@ -26,6 +26,11 @@
   gap: 0.5rem;
   font-weight: 700;
 }
+@media (max-width: 420px) {
+  .race-header { gap: 0.25rem; }
+  .race-header > span { font-size: 0.875rem; }
+  .race-header > span svg { display: none; }
+}
 .race-panel {
   max-width: 560px;
   margin: 2rem auto;

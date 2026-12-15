@@ -20,6 +20,7 @@ it("asks once after ten active seconds, preserves partial time over pauses and w
     active: true,
     segment: 0,
     avatar: "runner.png",
+    onSfx: vi.fn(),
     ar: false,
     onQuestion,
     onHit,
@@ -28,9 +29,12 @@ it("asks once after ten active seconds, preserves partial time over pauses and w
   const page = render(<StudyRunner {...props} />);
   act(() => vi.advanceTimersByTime(6000));
   expect(onQuestion).not.toHaveBeenCalled();
+  expect(props.onSfx).toHaveBeenCalledWith("star");
+  const beforePause = props.onSfx.mock.calls.length;
   page.rerender(<StudyRunner {...props} active={false} />);
   act(() => vi.advanceTimersByTime(30000));
   expect(onQuestion).not.toHaveBeenCalled();
+  expect(props.onSfx).toHaveBeenCalledTimes(beforePause);
   page.rerender(<StudyRunner {...props} />);
   act(() => vi.advanceTimersByTime(4000));
   expect(onQuestion).toHaveBeenCalledTimes(1);
@@ -51,6 +55,7 @@ it("shows hearts above the runner, animates collisions and increases running spe
     active: true,
     segment: 0,
     avatar: "runner.png",
+    onSfx: vi.fn(),
     ar: false,
     onQuestion: vi.fn(),
     onHit,
@@ -59,6 +64,7 @@ it("shows hearts above the runner, animates collisions and increases running spe
   const page = render(<StudyRunner {...props} />);
   act(() => vi.advanceTimersByTime(5600));
   expect(onHit).toHaveBeenCalledTimes(1);
+  expect(props.onSfx.mock.calls.filter(([cue]) => cue === "crash")).toHaveLength(1);
   expect(
     page.container.querySelector(".runner-hit .runner-impact"),
   ).toBeInTheDocument();

@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Flag, Trophy, Pause, Play, Rocket, Gamepad2, ChevronRight } from "lucide-react";
+import { useGameSfx } from "@/hooks/useGameSfx";
+import { Volume2, VolumeX, Flag, Trophy, Pause, Play, Rocket, Gamepad2, ChevronRight } from "lucide-react";
 import type { AppLanguage } from "@/components/LanguageGate";
 import { Button } from "@/components/ui/button";
 import {
@@ -67,12 +68,14 @@ export default function StudyRace({
 }) {
   const ar = language === "ar";
   const tr = (a: string, e: string) => (ar ? a : e);
+  const screen = useRef<HTMLElement>(null);
   const [bank, setBank] = useState<Question[]>([]);
   const [loading, setLoading] = useState(true);
   const [offline, setOffline] = useState(false);
   const [subject, setSubject] = useState("biology");
   const [chapter, setChapter] = useState(2);
   const [avatar, setAvatar] = useState(boy);
+  const { enabled, play, toggle, stop, prime } = useGameSfx("race");
   const [phase, setPhase] = useState<"setup" | "play" | "result">("setup");
   const [game, setGame] = useState<"race" | "space" | null>(null);
   const [spaceRush, setSpaceRush] = useState(false);
@@ -118,12 +121,13 @@ export default function StudyRace({
   useEffect(() => {
     if (phase === "play" && running && lives === 0) {
       const timer = window.setTimeout(() => {
+        play("lose");
         setCrashed(true);
         setPhase("result");
       }, 700);
       return () => window.clearTimeout(timer);
     }
-  }, [lives, running, phase]);
+  }, [lives, running, phase, play]);
 
   useEffect(() => {
     let active = true;
@@ -199,6 +203,8 @@ export default function StudyRace({
       bank.filter((q) => q.subject === subject && q.chapter === chapter),
     ).slice(0, 12);
     if (!selected.length) return;
+    if (screen.current) screen.current.scrollTop = 0;
+    play("raceStart");
     setQueue(selected.map((q) => turn(q)));
     setTotal(selected.length);
     setIndex(0);
@@ -218,6 +224,7 @@ export default function StudyRace({
   const answer = () => {
     if (!current || answerLock.current || paused || running) return;
     answerLock.current = true;
+    play(current.choices[lane].correct ? "correct" : "wrong");
     setRevealed(true);
     if (current.choices[lane].correct) {
       setPoints((value) => value + 10);
@@ -244,14 +251,17 @@ export default function StudyRace({
   };
   const next = () => {
     if (lives === 0) {
+      play("lose");
       setCrashed(true);
       setPhase("result");
       return;
     }
     if (index + 1 >= queue.length) {
+      play("win");
       setPhase("result");
       return;
     }
+    prime();
     setRunning(true);
     setIndex((n) => n + 1);
     setLane(1);
@@ -268,18 +278,24 @@ export default function StudyRace({
     </Suspense>, document.body,
   );
   return createPortal(
-    <main className="study-race" dir={ar ? "rtl" : "ltr"}>
+    <main ref={screen} className="study-race" dir={ar ? "rtl" : "ltr"}>
       <header className="race-header">
-        <Button variant="ghost" onClick={() => { if (game === null) onBack(); else { setPhase("setup"); setGame(null); } }}>
+        <Button variant="ghost" onClick={() => { stop(); if (game === null) onBack(); else { setPhase("setup"); setGame(null); } }}>
           {tr("رجوع", "Back")}
         </Button>
         <span>
           <Gamepad2 size={18} /> Tamaka Games
         </span>
+        {game === "race" && (
+          <Button variant="ghost" size="icon" className="size-11 shrink-0" data-game-sound
+            aria-label={tr("صوت السباق", "Race sound")} aria-pressed={enabled} onClick={toggle}>
+            {enabled ? <Volume2 /> : <VolumeX />}
+          </Button>
+        )}
         {phase === "play" && (
-          <Button
+          <Button size="icon" className="size-11 shrink-0"
             variant="ghost"
-            onClick={() => setPaused((v) => !v)}
+            onClick={() => { if (paused) prime(); else stop(); setPaused(!paused); }}
             aria-label={tr("إيقاف أو استئناف", "Pause or resume")}
           >
             {paused ? <Play /> : <Pause />}
@@ -422,7 +438,9 @@ export default function StudyRace({
             segment={index}
             avatar={avatar}
             ar={ar}
+            onSfx={play}
             onQuestion={() => {
+              play("question");
               setRunning(false);
               setLane(1);
             }}
@@ -432,7 +450,7 @@ export default function StudyRace({
           {paused ? (
             <section className="race-panel" role="status">
               <h2>{tr("السباق متوقف", "Race paused")}</h2>
-              <Button onClick={() => setPaused(false)}>
+              <Button onClick={() => { prime(); setPaused(false); }}>
                 {tr("كمّل السباق", "Resume")}
               </Button>
             </section>

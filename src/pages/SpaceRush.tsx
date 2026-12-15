@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
-import { ArrowLeft, ArrowRight, Crosshair, Gauge, Pause, Play, Rocket, Shield, Zap } from "lucide-react";
+import { useGameSfx } from "@/hooks/useGameSfx";
+import { Volume2, VolumeX, ArrowLeft, ArrowRight, Crosshair, Gauge, Pause, Play, Rocket, Shield, Zap } from "lucide-react";
 import type { AppLanguage } from "@/components/LanguageGate";
 import type { RaceQuestion } from "@/lib/raceQuestionBank";
 
@@ -26,6 +27,7 @@ const panel = "rounded-3xl border border-cyan-300/25 bg-[#07142e]/95 p-5 shadow-
 const action = "rounded-2xl border border-sky-300/30 bg-sky-500/15 px-4 py-3 font-bold text-sky-100 shadow-[inset_0_1px_0_#ffffff20] transition-colors hover:bg-sky-500/30 focus-visible:ring-2 focus-visible:ring-sky-300";
 
 export default function SpaceRush({ language, questions, onBack }: { language: AppLanguage; questions: RaceQuestion[]; onBack: () => void }) {
+  const { enabled, toggle, play, stop, prime } = useGameSfx("space");
   const ar = language === "ar";
   const t = (a: string, e: string) => ar ? a : e;
   const host = useRef<HTMLDivElement>(null);
@@ -37,9 +39,17 @@ export default function SpaceRush({ language, questions, onBack }: { language: A
   const [generation, setGeneration] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
   const pointer = useRef<{ x: number; y: number } | null>(null);
-  const transition = (next: Phase) => { phaseRef.current = next; setPhase(next); };
+  const transition = (next: Phase) => {
+    if (next === "paused" || next === "error") stop();
+    if (next === "flight" && phaseRef.current === "paused") prime();
+    if (next === "question") play("question");
+    if (next === "result") play(run.current.lives > 0 ? "win" : "lose");
+    phaseRef.current = next;
+    setPhase(next);
+  };
   const begin = () => {
     if (!questions.length) return;
+    play("launch");
     run.current = fresh(); setHud({ ...run.current });
     setRound(shuffle(questions).slice(0, 12)); setSelected(null);
     setGeneration(n => n + 1); transition("flight");
@@ -53,11 +63,13 @@ export default function SpaceRush({ language, questions, onBack }: { language: A
     if (phaseRef.current !== "flight" || r.energy < BOOST_COST || r.boost > 0) return;
     r.energy -= BOOST_COST;
     r.boost = BOOST_DURATION;
+    play("boost");
     setHud({ ...r });
   };
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (phaseRef.current !== "flight" || !["ArrowLeft", "ArrowRight", " ", "b", "B"].includes(e.key)) return;
+      if (e.key === " " && e.target instanceof Element && e.target.closest("[data-game-sound]")) return;
       e.preventDefault();
       if (e.key === "ArrowLeft") move(-1);
       if (e.key === "ArrowRight") move(1);
@@ -260,11 +272,12 @@ export default function SpaceRush({ language, questions, onBack }: { language: A
         r.score+=dt*(r.boost>0?20:10);
         spawnIn-=dt; if(spawnIn<=0){spawn();spawnIn=Math.max(.85,1.7-r.elapsed*.003);}
         shotIn=Math.max(0,shotIn-dt);
-        if(r.fire && shotIn<=0){const mesh=meshes(shotGeo,cyan,scene,laneX(r.lane),.9,1.5);shots.push({mesh,lane:r.lane});shotIn=.28;}
+        if(r.fire && shotIn<=0){const mesh=meshes(shotGeo,cyan,scene,laneX(r.lane),.9,1.5);shots.push({mesh,lane:r.lane});shotIn=.28;play("laser");}
         r.fire=false;
         if (r.lane !== maneuver.lane) {
           const direction = Math.sign(r.lane - maneuver.lane);
           maneuver.lane = r.lane;
+          play("roll");
           maneuver.fromX = ship.position.x;
           maneuver.toX = laneX(r.lane);
           maneuver.fromRoll = ship.rotation.z;
@@ -319,16 +332,16 @@ export default function SpaceRush({ language, questions, onBack }: { language: A
         for(let i=shots.length-1;i>=0;i--){
           const s=shots[i];s.mesh.position.z-=dt*65;
           const hit=targets.findIndex(v=>!v.coin&&v.lane===s.lane&&Math.abs(v.mesh.position.z-s.mesh.position.z)<2.6);
-          if(hit>=0){remove(targets[hit].mesh);targets.splice(hit,1);r.score+=r.boost>0?100:50;}
+          if(hit>=0){play("rock");remove(targets[hit].mesh);targets.splice(hit,1);r.score+=r.boost>0?100:50;}
           if(hit>=0||s.mesh.position.z< -95){remove(s.mesh);shots.splice(i,1);}
         }
         for(let i=targets.length-1;i>=0;i--){
           const v=targets[i];v.mesh.position.z+=dt*speed;v.mesh.rotation.y+=dt*(v.coin?2.8:.8);v.mesh.rotation.x+=dt*.5;
           if(v.mesh.position.z>=2.2){
             if(Math.abs(ship.position.x-laneX(v.lane))<1.5){
-              if(v.coin){r.energy++;r.totalEnergy++;r.score+=r.boost>0?60:30;}
-              else if(r.boost>0){r.score+=100;}
-              else if(r.invulnerable<=0){r.lives--;r.invulnerable=1.2;}
+              if(v.coin){play("energy");r.energy++;r.totalEnergy++;r.score+=r.boost>0?60:30;}
+              else if(r.boost>0){play("rock");r.score+=100;}
+              else if(r.invulnerable<=0){play("shield");r.lives--;r.invulnerable=1.2;}
             }
             remove(v.mesh);targets.splice(i,1);
           }
@@ -359,6 +372,7 @@ export default function SpaceRush({ language, questions, onBack }: { language: A
     if (phaseRef.current !== "question" || !current) return;
     setSelected(index);
     const r=run.current;
+    play(index === current.answer_index ? "correct" : "wrong");
     if(index===current.answer_index){r.correct++;r.energy+=ANSWER_ENERGY;r.totalEnergy+=ANSWER_ENERGY;r.score+=150;}
     transition("feedback");setHud({...r});
   };
@@ -369,10 +383,14 @@ export default function SpaceRush({ language, questions, onBack }: { language: A
   };
   return (
     <main dir={ar?"rtl":"ltr"} className="fixed inset-0 z-[110] flex flex-col overflow-hidden bg-[#040922] text-white">
-      <header className="z-10 flex shrink-0 items-center justify-between gap-2 border-b border-sky-400/15 bg-[#08132d] p-3">
-        <button className={action} onClick={onBack}>{t("رجوع","Back")}</button>
+      <header className="z-10 flex shrink-0 items-center justify-between gap-1 sm:gap-2 border-b border-sky-400/15 bg-[#08132d] p-3">
+        <button className={action+" !px-3"} onClick={onBack}>{t("رجوع","Back")}</button>
         <div className="min-w-0 flex-1 text-center"><div className="text-[10px] font-bold tracking-[.22em] text-sky-300">TAMAYZAK</div><div className="text-sm font-black">SPACE RUSH</div>{phase!=="ready"&&<div dir="ltr" aria-label={`${Math.round(speedKmh(hud.elapsed,hud.boost))} km/h`} className={"mx-auto mt-1 flex w-fit items-baseline justify-center gap-1.5 rounded-xl border px-3 py-1 tabular-nums "+(hud.boost>0?"border-cyan-300/60 bg-cyan-400/10 text-cyan-200 shadow-[0_0_16px_#22d3ee44]":"border-sky-400/20 bg-sky-400/5 text-sky-100")}><Gauge size={15} className="self-center text-sky-300" aria-hidden="true"/><span className="text-2xl font-black leading-none">{Math.round(speedKmh(hud.elapsed,hud.boost))}</span><span className="text-[10px] font-bold text-sky-300">km/h</span></div>}</div>
-        <button className={action} disabled={phase!=="flight"&&phase!=="paused"} aria-label={t("إيقاف أو استئناف","Pause or resume")} onClick={()=>transition(phase==="flight"?"paused":"flight")}>{phase==="paused"?<Play size={18}/>:<Pause size={18}/>}</button>
+        <button type="button" data-game-sound className={action+" grid size-11 shrink-0 place-items-center !p-0"}
+          aria-label={t("صوت الفضاء","Space sound")} aria-pressed={enabled} onClick={toggle}>
+          {enabled ? <Volume2 size={19}/> : <VolumeX size={19}/>}
+        </button>
+        <button className={action+" grid size-11 shrink-0 place-items-center !p-0"} disabled={phase!=="flight"&&phase!=="paused"} aria-label={t("إيقاف أو استئناف","Pause or resume")} onClick={()=>transition(phase==="flight"?"paused":"flight")}>{phase==="paused"?<Play size={18}/>:<Pause size={18}/>}</button>
       </header>
       {phase==="ready"?<section className="flex flex-1 items-center justify-center overflow-auto p-4">
         <div className={panel+" w-full max-w-md text-center"}>
