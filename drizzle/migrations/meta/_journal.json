@@ -1009,6 +1009,13 @@
       "when": 1797357787819,
       "tag": "0143_apply_pending_tree_gifts_eidiytak",
       "breakpoints": true
+    },
+    {
+      "idx": 144,
+      "version": "7",
+      "when": 1797358140000,
+      "tag": "0144_eidiytak_join_without_profile",
+      "breakpoints": true
     }
   ]
 }

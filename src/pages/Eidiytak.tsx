@@ -33,11 +33,16 @@ export default function Eidiytak({ language, userId, onBack, onStudy, admin = fa
     ? `تنتهي ${contestDate(data.endsAt, language)} بتوقيت بغداد`
     : `Ends ${contestDate(data.endsAt, language)} Baghdad time`);
   const error = mutation.error?.message;
-  const errorText = error === "eidiytak_timers_pending"
-    ? (ar ? "أكو مؤقتات بعدها ديحفظ وقتها. حدّث النتائج بعد ما يكتمل الحفظ." : "Some timers are still saving. Refresh once the saves finish.")
-    : error === "eidiytak_tied_first"
-      ? (ar ? "أكو تعادل تام بالمركز الأول ويحتاج مراجعة الإدارة." : "First place is tied and needs admin review.")
-      : (ar ? "ما اكتملت العملية. جرّب مرة ثانية." : "That action could not be completed. Try again.");
+  const errors: Record<string, string> = {
+    authentication_required: ar ? "سجّل دخولك من جديد وبعدين جرّب تنضم." : "Sign in again, then try joining.",
+    eidiytak_student_required: ar ? "انضم للمسابقة من حساب طالب مسجّل." : "Join with a registered student account.",
+    eidiytak_registration_closed: ar ? "التسجيل بالمسابقة مغلق حالياً." : "Contest registration is closed.",
+    eidiytak_timers_pending: ar ? "أكو مؤقتات بعدها ديحفظ وقتها. حدّث النتائج بعد ما يكتمل الحفظ."
+      : "Some timers are still saving. Refresh once the saves finish.",
+    eidiytak_tied_first: ar ? "أكو تعادل تام بالمركز الأول ويحتاج مراجعة الإدارة."
+      : "First place is tied and needs admin review.",
+  };
+  const errorText = (error && errors[error]) ?? (ar ? "ما اكتملت العملية. جرّب مرة ثانية." : "That action could not be completed. Try again.");
 
   return (
     <section className="mx-auto max-w-3xl space-y-4 px-4 pb-28 pt-4" dir={ar ? "rtl" : "ltr"} aria-label={ar ? "مسابقة عيديتك" : "Eidiytak contest"}>
@@ -80,7 +85,9 @@ export default function Eidiytak({ language, userId, onBack, onStudy, admin = fa
               )}
               {!admin && data.phase === "open" && (data.joined
                 ? <Button className="min-h-11" onClick={onStudy}>{ar ? "افتح مؤقّت الدراسة" : "Open the study timer"}</Button>
-                : <Button className="min-h-11" disabled={mutation.isPending} onClick={() => mutation.mutate()}>{ar ? "انضم للمسابقة" : "Join the contest"}</Button>
+                : <Button className="min-h-11" disabled={mutation.isPending} aria-busy={mutation.isPending} onClick={() => mutation.mutate()}>
+                    {mutation.isPending ? (ar ? "جاري الانضمام…" : "Joining…") : (ar ? "انضم للمسابقة" : "Join the contest")}
+                  </Button>
               )}
               {error && <p role="alert" className="text-sm text-destructive">{errorText}</p>}
             </div>
