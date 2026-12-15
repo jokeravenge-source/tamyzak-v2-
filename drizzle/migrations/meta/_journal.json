@@ -1030,6 +1030,13 @@
       "when": 1797358680929,
       "tag": "0146_apply_pending_eidiytak_join_refresh",
       "breakpoints": true
+    },
+    {
+      "idx": 147,
+      "version": "7",
+      "when": 1797358980000,
+      "tag": "0147_eidiytak_scope_contest_updates",
+      "breakpoints": true
     }
   ]
 }
