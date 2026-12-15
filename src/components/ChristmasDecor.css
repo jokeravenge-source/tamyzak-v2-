@@ -369,3 +369,67 @@
     linear-gradient(#fff,#cdeffe) top / 100% 3px no-repeat;
   filter: drop-shadow(0 2px 2px #0a345e66);
 }
+
+/* Deliver a present over the village without covering the plan or its controls. */
+.home-santa-mascot { display: none; }
+.christmas-night .home-santa-mascot {
+  display: block;
+  position: absolute;
+  pointer-events: none;
+  width: min(14%, calc(var(--art-height) * .33));
+  aspect-ratio: 1;
+  inset-inline-end: min(32%, calc(var(--art-height) * .92));
+  top: calc(var(--art-height) * .18);
+  filter: drop-shadow(0 .35rem .35rem #00122da8);
+}
+.christmas-night .home-santa-mascot .winter-gift {
+  position: absolute;
+  width: 72%;
+  top: 69%;
+  left: 14%;
+  transform: rotate(-6deg);
+}
+.christmas-night .home-tesla-preview {
+  position: relative;
+  isolation: isolate;
+}
+.christmas-night .home-tesla-preview::before,
+.christmas-night .home-dashboard .home-illustrated-card::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  z-index: -1;
+  background: url("../assets/christmas-frost.svg") center / 11.25rem auto;
+  opacity: .16;
+}
+.christmas-night .home-tesla-preview > span:first-child::after {
+  content: "";
+  order: 1;
+  flex: 1 1 0%;
+  height: 2.5rem;
+  background: url("../assets/christmas-bells.svg") center / contain no-repeat;
+  filter: drop-shadow(0 3px 3px #48071aa8);
+  pointer-events: none;
+}
+.christmas-night #home-tesla-price { order: 2; }
+.christmas-night .home-dashboard .home-illustrated-card {
+  position: relative;
+  isolation: isolate;
+}
+.christmas-night .home-dashboard .home-illustrated-card::before {
+  mask-image: linear-gradient(to left, black, transparent 80%);
+  opacity: .34;
+}
+.christmas-night [dir="rtl"] .home-dashboard .home-illustrated-card::before { transform: scaleX(-1); }
+@media (max-width: 639px) {
+  .christmas-night .home-plan-heading p { text-wrap: balance; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .christmas-night .tmz-home > main::before { animation: christmas-candles 1.8s ease-in-out 2; }
+  .christmas-night .home-santa-mascot .winter-gift { animation: christmas-parcel 2.2s ease-in-out 2; }
+}
+@keyframes christmas-parcel {
+  33% { transform: translateY(-5%) rotate(5deg); }
+  66% { transform: translateY(2%) rotate(-10deg); }
+}

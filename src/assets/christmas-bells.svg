@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="110" height="70" viewBox="0 0 110 70">
+  <defs>
+    <linearGradient id="brass" x2=".97" y2=".16">
+      <stop stop-color="#a35213"/><stop offset=".18" stop-color="#f7b233"/><stop offset=".35" stop-color="#ffffbd"/>
+      <stop offset=".55" stop-color="#ffe17a"/><stop offset=".78" stop-color="#a64a09"/><stop offset="1" stop-color="#ffdf6e"/>
+    </linearGradient>
+    <linearGradient id="satin" x2=".27" y2="1">
+      <stop stop-color="#ff7960"/><stop offset=".3" stop-color="#e11022"/><stop offset=".69" stop-color="#7d0213"/><stop offset=".9" stop-color="#e12226"/><stop offset="1" stop-color="#630315"/>
+    </linearGradient>
+    <linearGradient id="holly" x2=".55" y2=".98">
+      <stop stop-color="#76bd55"/><stop offset=".5" stop-color="#1a8143"/><stop offset="1" stop-color="#004223"/>
+    </linearGradient>
+    <g id="bell">
+      <path fill="url(#brass)" stroke="#fce89d" stroke-width=".65" d="M-17 29C-5 18-19 0 0 0S5 18 17 29Z"/>
+      <path d="M-12 21Q0 17 12 21" stroke="#a45a12" stroke-width="1.3" fill="none"/>
+      <path d="M-13 23Q0 19 13 23" stroke="#fff2ae" stroke-width="1" fill="none"/>
+      <ellipse cy="30" rx="17.5" ry="4.5" fill="#5e240c" stroke="url(#brass)" stroke-width="3"/>
+      <circle cy="33" r="4.6" fill="url(#brass)"/>
+    </g>
+    <g id="leaves">
+      <path d="M50 23Q31 0 23 7Q17 12 3 6Q16 16 12 24Q24 18 31 27ZM44 19Q21 13 17 28Q13 36 4 35Q20 35 23 43Q26 34 40 35Z" fill="url(#holly)" stroke="#7db557" stroke-width=".9"/>
+      <path d="M9 11L41 21M13 34L38 23" stroke="#a4b861" fill="none"/>
+      <path d="M52 15C26-7 25 9 30 21Q34 29 52 20ZM50 21Q54 33 39 48L48 45L51 53Q59 37 56 20Z" fill="url(#satin)" stroke="#ff7952" stroke-width=".8"/>
+      <path d="M31 20Q33 15 50 19Q35 26 31 20Z" fill="#630112"/>
+      <g fill="url(#satin)"><circle cx="18" cy="21" r="4"/><circle cx="23" cy="26" r="4.5"/><circle cx="27" cy="19" r="4.5"/></g>
+    </g>
+  </defs>
+  <use xlink:href="#bell" transform="translate(47 21) rotate(27)"/>
+  <use xlink:href="#bell" transform="translate(62 23) rotate(-23)"/>
+  <use xlink:href="#leaves"/><use xlink:href="#leaves" transform="translate(110) scale(-1 1)"/>
+  <rect x="49" y="10" width="12" height="15" rx="4" fill="url(#satin)" stroke="#ff9c67"/>
+</svg>
