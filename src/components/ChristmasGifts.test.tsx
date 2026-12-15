@@ -225,3 +225,48 @@ it("rechecks at Baghdad midnight without reloading on every answer once earned",
   expect(screen.getByText(/Save a session/)).toBeVisible();
   expect(rpc).toHaveBeenCalledTimes(2);
 });
+
+it("opens today's free box first and adds earned decorations to both tree views", async () => {
+  const old = { ...sealed, day: "2026-12-15" };
+  const today = { ...sealed, day: "2026-12-16" };
+  const daily = (gifts: unknown[]) => ({
+    data: { ...response(gifts).data, today: today.day, daily: true }, error: null,
+  });
+  rpc.mockResolvedValueOnce(daily([old, today]))
+    .mockResolvedValueOnce(daily([old, { ...today, reward: "snowman" }]));
+  const view = render(<ChristmasGifts {...props} />, { wrapper: WithGifts });
+  await act(async () => {});
+  expect(screen.queryByText(/Save a session/)).toBeNull();
+  expect(screen.getByText(/A different gift each day/)).toBeVisible();
+  fireEvent.click(screen.getByText("Open your gift (2)"));
+  await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+  expect(rpc).toHaveBeenLastCalledWith("christmas_streak_gifts_2026", { _open: today.day });
+  expect(screen.getByText("Snowman")).toBeVisible();
+  expect(view.container.querySelector('.xmas-mini [data-decoration="snowman"]')).toBeTruthy();
+  fireEvent.click(screen.getByText("View your tree"));
+  expect(document.querySelector('.xmas-editor [data-decoration="snowman"]')).toBeTruthy();
+  expect(screen.getByRole("button", { name: "My gifts (1)" })).toBeVisible();
+});
+
+it("delivers the final box at Baghdad midnight and ends the calendar at New Year", async () => {
+  vi.setSystemTime(GIFT_END - 86400000 - 500);
+  const yesterday = { ...sealed, day: "2026-12-30", reward: "message", variant: 5 };
+  const last = { ...sealed, day: "2026-12-31" };
+  const daily = (today: string, gifts: unknown[]) => ({
+    data: { ...response(gifts).data, today, daily: true }, error: null,
+  });
+  rpc.mockResolvedValueOnce(daily(yesterday.day, [yesterday]))
+    .mockResolvedValueOnce(daily(last.day, [yesterday, last]))
+    .mockResolvedValueOnce(daily(last.day, [yesterday, { ...last, reward: "fireworks" }]));
+  await act(async () => { render(<ChristmasGifts {...props} language="ar" />, { wrapper: WithGifts }); });
+  expect(screen.getByText(/باچر تنتظرك/)).toBeVisible();
+  await act(async () => { await vi.advanceTimersByTimeAsync(650); });
+  fireEvent.click(screen.getByText("افتح هديتك"));
+  await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+  expect(screen.getByText("ألعاب نارية لرأس السنة")).toBeVisible();
+  expect(screen.getByText(/فتحت آخر هدية/)).toBeInTheDocument();
+  expect(screen.queryByText(/باچر تنتظرك/)).toBeNull();
+  vi.setSystemTime(GIFT_END);
+  await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+  expect(screen.queryByText("ألعاب نارية لرأس السنة")).toBeNull();
+});

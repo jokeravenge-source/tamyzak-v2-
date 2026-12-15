@@ -1,6 +1,6 @@
 import { type CSSProperties, useContext, useEffect, useRef, useState } from "react";
 import { Crown, Flame, Gift, Heart, Snowflake, Timer, TreePine } from "lucide-react";
-import { christmasGifts, giftCopy, isCup, WinterAccount, type ChristmasGift } from "@/lib/christmasGifts";
+import { christmasGifts, giftCopy, isCup, isDecoration, WinterAccount, type ChristmasGift } from "@/lib/christmasGifts";
 import { PREMIUM_ACCESS_CHANGED_EVENT } from "@/lib/premium";
 import { claimPremiumCelebration } from "@/lib/premiumCelebration";
 import { safeLocalStorage } from "@/lib/safeStorage";
@@ -37,7 +37,9 @@ function GiftCard({ userId, days, language, onTimer, onLaws }: Props) {
   const gifts = status?.gifts ?? [];
   const sealed = gifts.filter(g => !g.reward);
   const opened = gifts.filter(g => g.reward).reverse();
-  const next = sealed[0];
+  const daily = status?.daily;
+  const next = (daily && sealed.find(g => g.day === status.today)) || sealed[0];
+  const decorations = opened.map(g => g.reward).filter(isDecoration);
 
   useEffect(() => {
     if (!dialog || panel !== "tree") return;
@@ -110,6 +112,9 @@ function GiftCard({ userId, days, language, onTimer, onLaws }: Props) {
     if (gift.reward === "premium" && gift.expiresAt) return ar
       ? `اشتراكك فعّال لغاية ${date(gift.expiresAt, true)} بتوقيت بغداد.`
       : `Your Premium lasts until ${date(gift.expiresAt, true)} Baghdad time.`;
+    if (isDecoration(gift.reward)) return ar
+      ? "انضافت الزينة لشجرتك وتبقى لحد نهاية السنة."
+      : "Added to your tree through December 31.";
     if (isCup(gift)) return ar ? "كوب افتراضي يطلع يمّ المؤقت لغاية ٣١ كانون الأول." : "A virtual mug for your study timer through December 31.";
     if (gift.reward === "bundle") return ar ? "ثيم الشفق القطبي للمؤقت، وقوانين الفيزياء، وشارة الثلج لرفيقك لغاية ٣١ كانون الأول." : "Use the Aurora timer, Physics Laws and a snowflake pin for your study partner through December 31.";
     return null;
@@ -141,14 +146,18 @@ function GiftCard({ userId, days, language, onTimer, onLaws }: Props) {
       <p className="winter-status" role="status">
         {readFailed && !next ? <button type="button" onClick={refresh} className="min-h-11 font-bold underline">{ar ? "تعذّر تحميل الهدايا، أعد المحاولة" : "Gifts unavailable. Retry"}</button>
           : status === undefined ? (ar ? "نتحقّق من هداياك…" : "Checking your gifts…")
+          : daily && next ? (ar ? `هدية ${date(next.day)} تنتظرك تحت الشجرة!` : `Your ${date(next.day)} gift is under the tree!`)
           : next ? (ar ? `هدية دراستك ليوم ${date(next.day)} تنتظرك!` : `Your ${date(next.day)} study gift is ready!`)
           : !ready ? christmasCountdown(ar, now)
+          : daily && claimed && status.today === "2026-12-31" ? (ar ? "فتحت آخر هدية بالسنة. كل عام وإنت بخير!" : "You opened the last gift of the year. Happy New Year!")
+          : daily && claimed ? (ar ? "فتحت هدية اليوم! باچر تنتظرك هدية جديدة." : "Today’s gift is open! Come back tomorrow for a new one.")
+          : daily ? <button type="button" onClick={refresh} className="min-h-11 font-bold underline">{ar ? "تحديث هدية اليوم" : "Refresh today’s gift"}</button>
           : claimed ? (ar ? "فتحت هدية اليوم!" : "You opened today’s gift!")
           : (ar ? "احفظ جلسة أو اكسب نقاط دراسة حتى تطلع هدية اليوم." : "Save a session or earn study points for today’s gift.")}
       </p>
       <div className="xmas-scene">
         <button type="button" aria-label={treeTitle} disabled={busy} className="xmas-preview" onClick={showTree}>
-          <ChristmasTree colors={colors} ar={ar} />
+          <ChristmasTree colors={colors} ar={ar} decorations={decorations} />
         </button>
         {openButton}
       </div>
@@ -162,7 +171,8 @@ function GiftCard({ userId, days, language, onTimer, onLaws }: Props) {
         </button>
         {pastButton}
       </div>
-      {ready && <p className="winter-note">{ar ? "هدية لكل يوم دراسة لغاية ٣١ كانون الأول بتوقيت بغداد." : "One gift per study day through December 31, Baghdad time."}</p>}
+      {daily ? <p className="winter-note">{ar ? "هدية مختلفة كل يوم لغاية ٣١ كانون الأول. تتجدّد بنص الليل بتوقيت بغداد." : "A different gift each day through December 31, starting at midnight in Baghdad."}</p>
+        : ready && <p className="winter-note">{ar ? "هدية لكل يوم دراسة لغاية ٣١ كانون الأول بتوقيت بغداد." : "One gift per study day through December 31, Baghdad time."}</p>}
       <Dialog open={dialog} onOpenChange={setDialog}>
         <DialogContent dir={ar ? "rtl" : "ltr"} className="winter-dialog max-w-sm rounded-3xl p-5 text-center text-white">
           {panel === "gift" && <div className="winter-snow" aria-hidden="true" />}
@@ -172,7 +182,7 @@ function GiftCard({ userId, days, language, onTimer, onLaws }: Props) {
             <p className="text-sm font-bold text-[#ffde91]">{christmasCountdown(ar, now)}</p>
             <div className="xmas-scene">
               <div className="winter-snow" aria-hidden="true" />
-              <ChristmasTree colors={colors} ar={ar} change={change} />
+              <ChristmasTree colors={colors} ar={ar} decorations={decorations} change={change} />
               {openButton}
               {opened.filter(isCup).map(g => <div key={g.day} className={`pointer-events-none absolute ${next ? "bottom-16" : "bottom-2"} w-12 ${g.reward === "coffee" ? "left-1" : "right-1"}`}
                 role="img" aria-label={g.reward === "coffee" ? (ar ? "قهوة" : "Coffee") : (ar ? "هوت چوكليت" : "Hot chocolate")}>
@@ -180,7 +190,7 @@ function GiftCard({ userId, days, language, onTimer, onLaws }: Props) {
               </div>)}
             </div>
             <p className="mt-3 text-sm font-bold">{ar ? "اضغط على أي كرة حتى تغيّر لونها." : "Tap any ornament to change its color."}</p>
-            <p className="mt-1 text-xs text-blue-100">{ar ? "زينتك تنحفظ تلقائياً على هذا الجهاز." : "Your decorations save automatically on this device."}</p>
+            <p className="mt-1 text-xs text-blue-100">{ar ? "ألوان الكرات تنحفظ على جهازك، والهدايا بحسابك." : "Ball colors save on this device. Gifts stay with your account."}</p>
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
               {pastButton}
               <button type="button" onClick={() => { setDialog(false); onTimer(); }}
@@ -199,11 +209,13 @@ function GiftCard({ userId, days, language, onTimer, onLaws }: Props) {
             </div>
             <div className="winter-reveal">
               <div className="winter-medallion">
-                {isCup(result) ? <div className="w-28"><WinterCup cocoa={result.reward === "cocoa"} /></div>
+                {isDecoration(result.reward) ? <div className="relative size-40"><ChristmasTree colors={colors} ar={ar} decorations={[result.reward]} /></div>
+                  : isCup(result) ? <div className="w-28"><WinterCup cocoa={result.reward === "cocoa"} /></div>
                   : <div className="w-20" data-home-tone={result.reward === "premium" ? "points" : "challenge"}><FeatureIcon3D icon={Icon} /></div>}
               </div>
               <p className="text-lg font-bold leading-relaxed text-[#ffe4a2]">{giftCopy(result, ar)}</p>
               {rewardDetail(result) && <p className="text-sm leading-relaxed">{rewardDetail(result)}</p>}
+              {isDecoration(result.reward) && <button type="button" className="winter-gold" onClick={showTree}><TreePine size={18} aria-hidden="true" />{ar ? "شوف شجرتك" : "View your tree"}</button>}
               {result.reward === "bundle" && <button type="button" className="mx-auto block min-h-11 rounded-xl border border-amber-200 px-4 text-sm font-bold" onClick={onLaws}>{ar ? "افتح قوانين الفيزياء" : "Open Physics Laws"}</button>}
               {(result.reward === "bundle" || isCup(result)) && <button type="button" className="winter-gold" onClick={onTimer}>{ar ? "روح للمؤقت" : "Go to timer"}</button>}
               {next && <button type="button" className="mx-auto block min-h-11 px-3 text-sm font-bold text-amber-100 underline" onClick={openGift}>

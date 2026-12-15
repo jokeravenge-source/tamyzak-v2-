@@ -22,13 +22,28 @@ export function useGiftSeason() {
   return active;
 }
 
+const decorationNames = {
+  snowman: ["رجل الثلج", "Snowman"],
+  lights: ["أضوية ملوّنة", "Rainbow lights"],
+  candy: ["عصا الحلوى", "Candy cane"],
+  bow: ["فيونكة حمراء", "Red velvet bow"],
+  bells: ["أجراس الكريسمس", "Christmas bells"],
+  aurora: ["الشفق القطبي", "Northern lights"],
+  stars: ["نجوم فضية", "Silver stars"],
+  fireworks: ["ألعاب نارية لرأس السنة", "New Year fireworks"],
+};
+export type TreeDecoration = keyof typeof decorationNames;
+export function isDecoration(reward: ChristmasGift["reward"]): reward is TreeDecoration {
+  return !!reward && Object.hasOwnProperty.call(decorationNames, reward);
+}
+
 export type ChristmasGift = {
   day: string;
-  reward: "premium" | "bundle" | "message" | "coffee" | "cocoa" | null;
+  reward: "premium" | "bundle" | "message" | "coffee" | "cocoa" | TreeDecoration | null;
   variant: number | null;
   expiresAt: string | null;
 };
-export type GiftStatus = { active: true; userId: string; gifts: ChristmasGift[]; today?: string; progress?: number };
+export type GiftStatus = { active: true; userId: string; gifts: ChristmasGift[]; today?: string; daily?: boolean; progress?: number };
 
 type Request = (name: "christmas_streak_gifts_2026", args: { _open: string | null }) =>
   PromiseLike<{ data: GiftStatus | { active: false } | null; error: { code?: string } | null }>;
@@ -50,13 +65,16 @@ const messages = [
   ["جرّب تشرح اللي تعلّمته اليوم لصديقك.", "Try explaining what you learned today to a friend."],
   ["الغلط اللي فهمته اليوم، باچر يصير نقطة قوّة إلك.", "A mistake you understand today becomes a strength tomorrow."],
   ["افتخر بالتزامك، وخذ استراحة تستاهلها.", "Be proud of showing up. Take a well-earned break."],
+  ["تذكّر أول موضوع تعبت بيه وصار سهل عليك. الجاي هم تگدر عليه.", "Remember a topic that used to feel hard? You can do it again."],
+  ["اكتب إنجاز صغير سويته اليوم وخلّيه أول شي تشوفه باچر.", "Write down one small win today. Put it where you’ll see it tomorrow."],
 ];
 export function giftCopy(gift: ChristmasGift, ar: boolean) {
   if (gift.reward === "premium") return ar ? "ربحت ٢٤ ساعة بريميوم!" : "You won 24 hours of Premium!";
   if (gift.reward === "bundle") return ar ? "ربحت باقة الشتاء!" : "Winter bundle unlocked!";
   if (gift.reward === "coffee") return ar ? "كوب قهوة لمكتبك الدراسي!" : "A coffee for your study desk!";
   if (gift.reward === "cocoa") return ar ? "هوت چوكليت لمكتبك الدراسي!" : "Hot chocolate for your study desk!";
-  return messages[gift.variant ?? 0][ar ? 0 : 1];
+  if (isDecoration(gift.reward)) return decorationNames[gift.reward][ar ? 0 : 1];
+  return (messages[gift.variant ?? 0] ?? messages[0])[ar ? 0 : 1];
 }
 
 export const isCup = (gift: ChristmasGift) => gift.reward === "coffee" || gift.reward === "cocoa";

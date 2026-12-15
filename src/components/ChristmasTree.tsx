@@ -1,5 +1,7 @@
 import { useId } from "react";
 import { palettes } from "@/lib/christmasTree";
+import type { TreeDecoration } from "@/lib/christmasGifts";
+import snowman from "@/assets/christmas-snowman.svg";
 import WinterVillage from "./WinterVillage";
 
 const spots = [[120, 78], [96, 119], [144, 119], [74, 159], [120, 165], [166, 159]];
@@ -7,14 +9,19 @@ const brass = ["#865025", "#ffdda0", "#bb782e", "#ffe8a4", "#fffbdd", "#cf8736",
 const tiers = [[181, 1], [157, .87], [133, .73], [110, .6], [89, .46], [72, .31]];
 
 /** The preview, editor and read-only streak all share one glass globe. */
-export default function ChristmasTree({ colors, ar, change }: {
-  colors: string; ar: boolean; change?: (index: number) => void;
+export default function ChristmasTree({ colors, ar, change, decorations = [] }: {
+  colors: string; ar: boolean; decorations?: TreeDecoration[]; change?: (index: number) => void;
 }) {
   const id = useId().replace(/:/g, "");
+  const has = (item: TreeDecoration) => decorations.includes(item);
   const ref = (part: string) => "url(#" + id + part + ")";
   return <div className={change ? "xmas-tree xmas-editor" : "xmas-tree xmas-mini"} dir="ltr">
     <svg viewBox="0 0 240 240" aria-hidden="true">
       <defs>
+        {has("aurora") && <linearGradient id={id+"veil"} x2="0" y2="1">
+          <stop stopColor="#6b7bff" stopOpacity="0"/><stop offset=".65" stopColor="#7a58ff" stopOpacity=".55"/>
+          <stop offset="1" stopColor="#6bffca" stopOpacity=".95"/>
+        </linearGradient>}
         <clipPath id={id+"sphere"}><circle cx="120" cy="110" r="105"/></clipPath>
         <radialGradient id={id+"sky"} cx=".48" cy=".75" r=".73">
           <stop stopColor="#95fff0"/><stop offset=".44" stopColor="#147b98"/>
@@ -57,14 +64,31 @@ export default function ChristmasTree({ colors, ar, change }: {
             const x = -70 + 84*t + 52*t*t;
             const y = -7 + 28*t - 37*t*t;
             return <g key={i} transform={`translate(${x} ${y})`}>
-              <circle r="7" fill={ref("glow")}/><circle r="1.65" fill="#ffffea"/>
+              <circle r="7" fill={ref("glow")}/><circle r={has("lights") ? 2.5 : 1.65} fill={has("lights") ? ["#ff4774", "#66ffee", "#fff48c", "#bf9bff"][i%4] : "#ffffea"}/>
             </g>;
           })}
         </g>
       </defs>
       <g clipPath={ref("sphere")}>
         <circle cx="120" cy="110" r="105" fill={ref("sky")}/>
+        {has("aurora") && <g data-decoration="aurora" fill={ref("veil")}>
+          <path d="M12 0H223V46Q188 105 130 63T12 88Z"/>
+          <path d="M8 5H230V31C153 137 112 2 8 108Z" opacity=".65"/>
+        </g>}
         <WinterVillage/>
+        {has("fireworks") && <g data-decoration="fireworks">
+          {([[66,63,"#ff89a6"],[172,51,"#ffe194"],[194,88,"#73faff"]] as const).map(([x,y,color]) =>
+            <g key={x} transform={`translate(${x} ${y})`} stroke={color} strokeLinecap="round">
+              {Array.from({length:14}, (_,i) => <g key={i} transform={`rotate(${i*360/14}) scale(${i%2 ? .69 : 1})`}>
+                <path d="M0-6V-18" strokeWidth="1.6"/><circle cy="-22" r="1" fill="#fff"/>
+              </g>)}
+              <circle r="5" stroke="none" fill={ref("glow")}/>
+            </g>)}
+        </g>}
+        {has("stars") && <g data-decoration="stars" fill={ref("snow")} stroke="#fff" strokeWidth=".7">
+          {[[42,96],[89,34],[149,76],[199,116],[76,97],[156,21]].map(([x,y]) =>
+            <path key={x} transform={`translate(${x} ${y})`} d="M0-9Q1-1 7 0Q1 1 0 9Q-1 1-7 0Q-1-1 0-9"/>)}
+        </g>}
         {Array.from({length: 76}, (_, i) => <circle key={i} cx={(i*83)%213+14} cy={(i*i*7+43*i)%163+13}
           r={.38+(i%4)*.21} fill="#fcffff" opacity={.35+(i%5)*.13}/>)}
         <path d="M14 174 Q51 162 116 180T227 167V222H14Z" fill={ref("snow")}/>
@@ -81,6 +105,24 @@ export default function ChristmasTree({ colors, ar, change }: {
             <path d="M-8 2Q0 7 8 2" fill="none" stroke="#fff3cc" strokeDasharray="1 1.25" strokeWidth="1.2"/>
           </g>
         </g>)}
+        {has("snowman") && <image data-decoration="snowman" href={snowman} x="31" y="137" width="43" height="50"/>}
+        {has("candy") && <g data-decoration="candy" transform="translate(185 145) rotate(18)" fill="none" strokeLinecap="round">
+          <path d="M0 39V0a8 8 0 1 1 16 0" stroke="#b10935" strokeWidth="8"/>
+          <path d="M0 39V0a8 8 0 1 1 16 0" stroke="#fff6e5" strokeWidth="7" strokeDasharray="4 7" strokeLinecap="butt"/>
+          <path d="M-2 39V0a10 10 0 1 1 20 0" stroke="#fff" opacity=".55"/>
+        </g>}
+        {has("bow") && <g data-decoration="bow" transform="translate(120 98)" fill={ref("ball0")} stroke="#881333" strokeWidth=".7">
+          <path d="M0 0L-6 15L-10 11L-16 12L-5-2H5L16 12L10 11L6 15Z"/>
+          <path d="M0 0Q-23-17-19-2Q-23 11 0 2Q23 11 19-2Q23-17 0 0Z"/>
+          <circle r="4" fill={ref("ball1")}/>
+        </g>}
+        {has("bells") && <g data-decoration="bells" transform="translate(120 136)">
+          {[-1,1].map(side => <g key={side} transform={`scale(${side} 1) rotate(-22)`}>
+            <circle cy="9" cx="5" r="3" fill="#ffde79"/>
+            <path d="M-4 7Q-1 4-1-2a6 6 0 0 1 12 0Q11 4 15 7Q5 11-4 7" fill={ref("gold")} stroke="#bf7537"/>
+          </g>)}
+          <circle cy="-8" r="4" fill={ref("ball0")}/>
+        </g>}
         <g transform="translate(120 43)">
           <circle className="winter-star" r="36" fill={ref("glow")}/>
           {[0,72,144,216,288].map(angle => <g key={angle} transform={`rotate(${angle})`}>
