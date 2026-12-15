@@ -216,3 +216,61 @@ describe("MCQ bank flashcard divisions", () => {
     expect(groups.find(topic => topic.key === "general")?.questionIds).toEqual(["distractor"]);
   });
 });
+
+describe("Chapter boss", () => {
+  it("uses one chapter, grades each hit once, and remembers the win for this student", async () => {
+    mocks.rows = Array.from({ length: 12 }, (_,i) => ({
+      ...row("physics", 1, "Capacitors"), id: "cap-" + i, question: "Capacitor question " + i,
+    }));
+    mocks.rpc.mockImplementation(async (name: string) => name === "answer_mcq_bank"
+      ? { data: { correct: true, answer_index: 0, points: 5 }, error: null }
+      : { data: [], error: null });
+    sessionStorage.setItem("mcq_subject_focus_v1", "physics");
+    render(<McqBank language="en" userId="owner" onBack={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", {name: "Start battle"}));
+    for (let i = 0; i < 8; i++) {
+      expect(screen.getByRole("meter")).toHaveAttribute("aria-valuenow", String(8-i));
+      const correct = screen.getByRole("button", {name:"A A"});
+      fireEvent.click(correct);
+      fireEvent.click(correct);
+      fireEvent.click(await screen.findByRole("button", {name:i === 7 ? "See result" : "Next question"}));
+    }
+    const ids = mocks.rpc.mock.calls.filter(([name]) => name === "answer_mcq_bank").map(([,q]) => q._question_id);
+    expect(ids).toHaveLength(8);
+    expect(new Set(ids).size).toBe(8);
+    expect(ids.every(id => id.startsWith("cap-"))).toBe(true);
+    expect(mocks.showAward).toHaveBeenCalledTimes(8);
+    expect(screen.getByText("Dragon defeated!")).toBeVisible();
+    fireEvent.click(screen.getByText("Back to bank"));
+    expect(screen.getByText("Cleared")).toBeVisible();
+    expect(localStorage.getItem("tmz:boss:v1:other:en:physics:chapter:1")).toBeNull();
+  });
+
+  it("uses the local key when offline and starts a clean round after defeat", async () => {
+    mocks.rows = Array.from({ length: 10 }, (_,i) => ({
+      ...row("physics", 1, "Capacitors"), id: "cap-" + i, question: "Capacitor question " + i,
+    }));
+    mocks.rpc.mockImplementation(async (name: string) => {
+      if (name === "answer_mcq_bank") throw new Error("offline");
+      return {data:[],error:null};
+    });
+    sessionStorage.setItem("mcq_subject_focus_v1", "physics");
+    render(<McqBank language="ar" userId="owner" onBack={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", {name:/المتسعات/}));
+    fireEvent.click(screen.getByRole("button", {name:"ابدأ المواجهة"}));
+    for(let i = 0; i < 3; i++){
+      fireEvent.click(screen.getByRole("button", {name:"B B"}));
+      const next = await screen.findByRole("button", {name:i === 2 ? "شوف النتيجة" : "السؤال التالي"});
+      expect(screen.getByRole("img", {name:`قلوبك ${2-i}/3`})).toBeVisible();
+      fireEvent.click(next);
+    }
+    expect(screen.getByText("خلصت قلوبك")).toBeVisible();
+    expect(screen.getByText("راجع أخطاءك")).toBeVisible();
+    expect(mocks.showAward).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("واجهه مرة ثانية"));
+    expect(screen.getByRole("meter")).toHaveAttribute("aria-valuenow","8");
+    expect(screen.getByRole("img", { name:"قلوبك 3/3" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button",{name:"رجوع"}));
+    expect(screen.getByText("كل أسئلة الفصل")).toBeVisible();
+  });
+});

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import CompanionReviewCard from "@/components/CompanionReviewCard";
 import { getQuickStudySelectionForChapter } from "@/lib/quickStudySources";
 import { rememberStudyChapter } from "@/lib/studyCompanion";
-import { notifyCharacterAnswer, useCharacterPractice } from "@/hooks/useCharacterPractice";
+import { useCharacterPractice } from "@/hooks/useCharacterPractice";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowLeft,
@@ -30,9 +30,10 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import type { AppLanguage } from "@/components/LanguageGate";
 import { Button } from "@/components/ui/button";
-import { awardPoints, showAward } from "@/lib/points";
-import { recordMistake } from "@/lib/mistakes";
-import { categoryLabel, loadTopicPractice, recordTopicPractice, type PracticeAttempt } from "@/lib/topicMastery";
+import { gradeBankAnswer, type BankQuestion as Row } from "@/lib/gradeBankAnswer";
+import { bossDecks, type BossDeck } from "@/lib/bossBattle";
+import { BossBattle, BossEntry } from "@/components/BossBattle";
+import { categoryLabel, loadTopicPractice, type PracticeAttempt } from "@/lib/topicMastery";
 import { buildTopicQuiz, TOPIC_PRACTICE_TARGET_KEY, topicBaseline, type TopicPracticeTarget } from "@/lib/topicPracticeQuiz";
 import { getBuiltInPhysicsCh2 } from "@/lib/physicsChapter2Mcqs";
 import { getBuiltInPhysicsCh3 } from "@/lib/physicsChapter3Mcqs";
@@ -49,20 +50,6 @@ import { getMcqChapterGroups, resolveMcqChapter } from "@/lib/mcqChapters";
 import { getFahrastTopicGroups, type FahrastTopicGroup } from "@/lib/mcqFahrastTopics";
 import { chooseStarterQuestions, parseStudyStart, STUDY_START_KEY } from "@/lib/studyStart";
 import { DAILY_MCQ_TARGET_KEY, dailyRotate, todayKey, type WeeklyLearningProfile } from "@/lib/weeklyLearning";
-
-type Row = {
-  id: string;
-  subject: string;
-  chapter: number;
-  chapter_title: string | null;
-  question: string;
-  choices: unknown;
-  answer_index: number;
-  explanation: string | null;
-  tags?: string[];
-  section?: string | null;
-  source?: string | null;
-};
 
 const ALL_CHAPTER_QUESTIONS = "all";
 const BANK_COLUMNS = "id, subject, chapter, chapter_title, question, choices, answer_index, explanation, tags, section, source";
@@ -223,6 +210,10 @@ export default function McqBank({ language, onBack, userId }: { language: AppLan
   const chapters = useMemo(() => {
     return subject ? getMcqChapterGroups(subject, rows, lang) : [];
   }, [rows, subject, lang]);
+  const [lastBossKey, setLastBossKey] = useState<string>();
+  const [battle, setBattle] = useState<BossDeck | null>(null);
+  const decks = useMemo(() => subject && subject !== "arabic" && !reviewing && !starter && !topicTarget && !personalizedTarget
+    ? bossDecks(chapters, rows) : [], [subject, chapters, rows, reviewing, starter, topicTarget, personalizedTarget]);
   const selectedChapter = chapters.find(item => item.key === chapter);
   const chapterRows = useMemo(() => {
     const ids = new Set(selectedChapter?.questionIds ?? []);
@@ -276,7 +267,7 @@ export default function McqBank({ language, onBack, userId }: { language: AppLan
   const current = quiz[index];
   const showTopicPicker = topicGroups.length > 0 && topic === null && selectedChapter && subject;
   const finished = index >= quiz.length - 1 && picked !== null;
-  const isViewingQuestion = !loading && !showTopicPicker && Boolean(current) && (Boolean(starter) || reviewing || chapter !== null);
+  const isViewingQuestion = !battle && !loading && !showTopicPicker && Boolean(current) && (Boolean(starter) || reviewing || chapter !== null);
   useCharacterPractice(isViewingQuestion && (!finished || submitting));
   const reviewSubject = current?.subject;
   const reviewChapter = current?.chapter;
@@ -302,73 +293,14 @@ export default function McqBank({ language, onBack, userId }: { language: AppLan
     if (!current || picked !== null || submitting) return;
     setSubmitting(true);
     setPicked(choice);
-    const { data, error } = await supabase.rpc("answer_mcq_bank", {
-      _question_id: current.id,
-      _choice_index: choice,
-    });
+    const res = await gradeBankAnswer(current, choice, lang, userId);
     setSubmitting(false);
-    const res = (data ?? null) as null | {
-      correct: boolean; answer_index: number; explanation: string | null; points: number;
-    };
-    const saveMistake = (correctIdx: number) => {
-      void recordMistake({
-        source: "mcq_bank",
-        refId: current.id,
-        question: current.question,
-        subject: current.subject,
-        chapter: resolveMcqChapter(current)?.n.toString() ?? null,
-        language: lang,
-        choices,
-        correctAnswer: choices[correctIdx],
-        userAnswer: choices[choice],
-        explanation: current.explanation,
-      });
-    };
-    const trackPractice = (correct: boolean) => {
-      notifyCharacterAnswer(correct);
-      const chapterNumber = resolveMcqChapter(current)?.n ?? current.chapter;
-      void recordTopicPractice({
-        subject: current.subject,
-        chapter: chapterNumber,
-        question: current.question,
-        context: (current.tags ?? []).join(" "),
-        source: "mcq_bank",
-        correct,
-      });
-    };
-    if (error || !res) {
-      // fall back to local check so the user still gets feedback
-      const ok = choice === current.answer_index;
-      trackPractice(ok);
-      setAnswerIndex(current.answer_index);
-      setExplanation(current.explanation);
-      setScore((s) => ({ right: s.right + (ok ? 1 : 0), wrong: s.wrong + (ok ? 0 : 1) }));
-      if (!ok) setMissedQuestions((old) => [...old, current.question]);
-      if (ok) {
-        if (current.id.startsWith("builtin-")) {
-          // Drop the language segment so the same question can't pay twice.
-          const refId = `mcq-bank:${current.id.replace(/-(?:en|ar)-/g, "-")}`;
-          const awarded = await awardPoints("mcq", refId);
-          setDelta(awarded);
-        }
-      } else {
-        saveMistake(current.answer_index);
-      }
-      return;
-    }
     setAnswerIndex(res.answer_index);
-    trackPractice(res.correct);
-    setExplanation(res.explanation ?? current.explanation);
+    setExplanation(res.explanation);
     setDelta(res.points);
-    setScore((s) => ({ right: s.right + (res.correct ? 1 : 0), wrong: s.wrong + (res.correct ? 0 : 1) }));
-    if (!res.correct) setMissedQuestions((old) => [...old, current.question]);
-    if (res.correct) {
-      if (res.points > 0) showAward("mcq", res.points, { userId });
-    } else {
-      saveMistake(res.answer_index);
-      if (navigator.vibrate) navigator.vibrate([40, 60, 40]);
-    }
-  }, [current, picked, submitting, choices, lang, userId]);
+    setScore(s => ({ right: s.right + Number(res.correct), wrong: s.wrong + Number(!res.correct) }));
+    if (!res.correct) setMissedQuestions(old => [...old, current.question]);
+  }, [current, picked, submitting, lang, userId]);
 
   const next = () => { resetQ(); setIndex((i) => Math.min(i + 1, quiz.length - 1)); };
   const restart = () => { resetQ(); setIndex(0); setScore({ right: 0, wrong: 0 }); setMissedQuestions([]); };
@@ -397,6 +329,10 @@ export default function McqBank({ language, onBack, userId }: { language: AppLan
       </main>
     );
   }
+
+  if (battle) return <BossBattle key={battle.key} deck={battle} lang={lang} userId={userId}
+    onLeave={() => { setLastBossKey(battle.key); setBattle(null); window.scrollTo({ top: 0, behavior: "instant" }); }} />;
+  const bossEntry = decks.length > 0 && <BossEntry decks={decks} chapter={chapter} lastKey={lastBossKey} lang={lang} userId={userId} onStart={setBattle} />;
 
   const requestedStarterTopics = Boolean(starter?.topicKeys.length && !useGeneralStarter);
   const starterTitle = isAr ? "تدريب البداية" : "Starter practice";
@@ -565,6 +501,7 @@ export default function McqBank({ language, onBack, userId }: { language: AppLan
         <div aria-hidden="true" className="pointer-events-none absolute -top-28 -end-20 h-72 w-72 rounded-full bg-primary/10 blur-3xl" />
         <div className="relative mx-auto max-w-3xl">
         {header(subjectLabel(subject, isAr), () => { if (focusedSubject) onBack(); else setSubject(null); })}
+        {bossEntry}
         <div className="mb-5 rounded-2xl border border-border/70 bg-card/70 p-5">
           <span className="mb-2 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary"><Layers3 className="h-5 w-5" /></span>
           <h2 className="text-xl font-black">
@@ -626,6 +563,7 @@ export default function McqBank({ language, onBack, userId }: { language: AppLan
             <span className="min-w-0 flex-1 font-bold">{isAr ? "كل أسئلة الفصل" : "All chapter questions"}</span>
             <span className="shrink-0 text-xs font-semibold text-primary">{questionCount(chapterRows.length)}</span>
           </button>
+          {bossEntry}
           <h2 className="mb-3 text-lg font-black">{isAr ? "مواضيع الفهرست" : "Fahrast topics"}</h2>
           {[...sections].map(([section, entries]) => (
             <div key={section ?? "topics"} className="mb-4">
@@ -789,6 +727,7 @@ export default function McqBank({ language, onBack, userId }: { language: AppLan
                 </motion.div>
               )}
             </AnimatePresence>
+            {finished && !submitting && !selectedTopic && bossEntry && <div className="mt-5">{bossEntry}</div>}
             {finished && topicTarget && <div className="mt-5 rounded-2xl border border-border bg-card p-5" aria-live="polite">
               <h2 className="font-bold">{isAr ? "نتيجة تدريبك" : "Your topic practice result"}</h2>
               <div className="mt-3 grid grid-cols-2 gap-3 text-center">

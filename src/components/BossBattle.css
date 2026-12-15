@@ -1,0 +1,107 @@
+.boss-entry,.boss-stage {
+  overflow:hidden;
+  color:#fff;
+  background:linear-gradient(145deg,#242460,#141d48 56%,#0c1233);
+  border:1px solid #7077cc;
+  border-radius:1.55rem;
+  box-shadow:inset 0 1px 0 #fff3,0 12px 24px -17px #21115f99;
+}
+.boss-cover,.boss-arena {
+  position:relative;
+  overflow:hidden;
+  isolation:isolate;
+  background:#101839;
+}
+.boss-cover { height:clamp(10rem,39vw,14rem) }
+.boss-cover img,.boss-arena img {
+  width:100%;height:100%;object-fit:cover;object-position:50% 44%;
+}
+.boss-cover::after {
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(0deg,#171e4d 0%,#16144275 22%,transparent 64%),
+    linear-gradient(70deg,#0d133ae5,transparent 49%);
+}
+.boss-cover:dir(rtl)::after { transform:scaleX(-1) }
+.boss-caption { position:absolute;inset:auto 1rem .55rem;z-index:1;text-shadow:0 2px 7px #090830 }
+.boss-caption p,.boss-badge { display:flex;align-items:center;gap:.4rem;color:#ffdf87;font-size:.78rem;font-weight:800 }
+.boss-caption h2 { font-size:clamp(1.35rem,5vw,2rem);font-weight:900;line-height:1.4 }
+.boss-badge { position:absolute;top:.65rem;inset-inline-end:.65rem;z-index:1;background:#0b0d35e8;padding:.32rem .7rem;border-radius:2rem;border:1px solid #ffd57966 }
+.boss-gold {
+  display:inline-flex;align-items:center;justify-content:center;gap:.45rem;
+  border-radius:1rem;border:1px solid #ffdf7b;color:#341d04;
+  padding:.6rem .85rem;min-height:3rem;white-space:nowrap;font-size:.94rem;font-weight:900;
+  background:linear-gradient(160deg,#fff2ac,#ffce57 45%,#ffac37);
+  box-shadow:inset 0 2px #fff8,0 3px #be6a18,0 5px 12px #eeb51d26;
+}
+.boss-gold:active { box-shadow:inset 0 2px #cf7918;transform:translateY(2px) }
+.boss-gold:hover { filter:brightness(1.06) }
+.boss-play { outline:none;overflow-wrap:anywhere;background:radial-gradient(ellipse at 50% 10%,#7652e619,transparent 75%) }
+.boss-icon {
+  display:grid;place-items:center;border-radius:1rem;width:2.8rem;height:2.8rem;
+  border:1px solid hsl(var(--border));background:hsl(var(--card));
+}
+.boss-arena { aspect-ratio:2.6;min-height:8.75rem;max-height:30svh }
+.boss-hud {
+  position:relative;display:flex;align-items:center;gap:1.5rem;padding:.68rem 1rem .85rem;
+  border-top:1px solid #b9a0ff70;background:linear-gradient(120deg,#202453,#121332 80%);
+}
+.boss-energy { display:flex;gap:3px;overflow:hidden;border-radius:1rem;box-shadow:0 0 0 2px #050a25 }
+.boss-energy i { height:.64rem;flex:1;background:#3d426e }
+.boss-energy .charged { background:linear-gradient(#acf9ff,#0adaf7 45%,#2786ef);box-shadow:inset 0 1px #fffc }
+.boss-stage[data-effect="defeat"] .boss-arena img {filter:grayscale(.65) brightness(.75)}
+.boss-stage[data-effect="victory"] {border-color:#edb645;box-shadow:0 0 22px #ffb94066}
+.boss-stage[data-effect="victory"] .boss-arena { box-shadow:inset 0 0 30px gold }
+.boss-question,.boss-summary {box-shadow:0 10px 26px -19px #17154766}
+.boss-choice {
+  display:flex;align-items:center;text-align:start;gap:.75rem;
+  border:1px solid hsl(var(--border));border-radius:1rem;background:hsl(var(--background) / .6);
+  min-height:3.2rem;padding:.55rem .75rem;font-weight:650;font-size:.95rem;
+  box-shadow:0 2px hsl(var(--border)/.5);line-height:1.55;
+}
+.boss-choice span {
+  display:grid;place-items:center;border-radius:.68rem;background:hsl(var(--primary)/.12);color:hsl(var(--primary));
+  font-size:.83rem;width:1.85rem;height:1.85rem;font-weight:900;
+}
+.boss-choice:enabled:hover {border-color:hsl(var(--primary));background:hsl(var(--primary)/.07)}
+.boss-choice[data-state="correct"] {background:#dcfce7;color:#125639;border-color:#38ae76}
+.boss-choice[data-state="wrong"] {background:#ffe6ec;color:#9a153b;border-color:#ec5377}
+.boss-choice[data-state="correct"] span { background:#057749;color:white }
+.boss-choice[data-state="wrong"] span { background:#bb2046;color:white }
+.boss-play button:focus-visible,.boss-entry :is(select,button):focus-visible {
+  outline:3px solid #3cc9ff;outline-offset:2px;box-shadow:0 0 0 5px #082252;
+}
+.boss-damage {
+  position:absolute;inset-inline-end:6%;top:25%;display:flex;align-items:center;gap:.3rem;
+  color:#9efffb;background:#080f39ec;border:1px solid currentColor;padding:.15rem .55rem;
+  font-size:1.2rem;font-weight:900;border-radius:.85rem;
+}
+[data-effect="miss"] .boss-damage { color:#ffa0af }
+.boss-impact,.boss-motes { position:absolute;pointer-events:none;inset:0 }
+@media (prefers-reduced-motion:no-preference) {
+  .boss-motes {
+    inset:-40px 0 0;opacity:0;
+    background:radial-gradient(circle at 22% 45%,#ffef9b 1px,transparent 2px) 0 0 / 88px 70px,
+      radial-gradient(circle at 60% 76%,#cbfcff 1px,transparent 2px) 0 0 / 117px 103px;
+    animation:boss-rise 3.6s ease-out 2;
+  }
+  .boss-stage[data-effect="hit"] .boss-arena img { animation:boss-hit .46s ease-out }
+  .boss-stage[data-effect="miss"] .boss-hud { animation:boss-miss .42s ease-out }
+  .boss-damage { animation:boss-damage .52s cubic-bezier(.18,1.4,.3,1) }
+  .boss-impact {background:radial-gradient(circle,#b8ffffaa,transparent 30%);animation:boss-flash .85s both}
+  .boss-impact i {
+    position:absolute;left:50%;top:50%;width:4px;height:13px;border-radius:50%;
+    background:#fff;box-shadow:0 0 7px 2px #49eaff;animation:boss-spark .65s ease-out both;
+  }
+  [data-effect="victory"] .boss-impact {background:radial-gradient(circle,#ffda7988,transparent 50%);animation-duration:1.6s}
+  [data-effect="victory"] .boss-impact i {box-shadow:0 0 7px 3px gold;animation-duration:1.35s}
+  .boss-summary {animation:boss-arrive .4s ease-out}
+  .boss-question {animation:boss-arrive .18s ease-out}
+  .boss-energy i { transition:background-color .3s }
+}
+@keyframes boss-arrive {from {opacity:0;transform:translateY(10px)}}
+@keyframes boss-hit { 22% {filter:brightness(1.65) saturate(.4)} 58% {filter:brightness(.85)} }
+@keyframes boss-miss {25%,75% {transform:translateX(-4px);background:#831c48} 50% {transform:translateX(4px)} }
+@keyframes boss-flash {0% {opacity:0} 14% {opacity:1} 100% {opacity:0}}
+@keyframes boss-spark {from {transform:rotate(var(--angle)) translateY(-8px) scale(.1)} to {transform:rotate(var(--angle)) translateY(calc(-1 * var(--reach))) scale(.8)}}
+@keyframes boss-damage {from {opacity:0;transform:translateY(24px) scale(.6)}}
+@keyframes boss-rise {0% {transform:translateY(40px);opacity:0} 45% {opacity:.85} 100% {transform:translateY(0);opacity:0}}
