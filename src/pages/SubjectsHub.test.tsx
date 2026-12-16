@@ -55,6 +55,15 @@ it("chooses from eight subjects first in Arabic, then shows only applicable tool
   expect(screen.queryByRole("button", { name: /Start / })).not.toBeInTheDocument();
 });
 
+it("opens the Arabic MCQ bank directly from the Arabic subject tools", () => {
+  const onSelect = vi.fn();
+  render(<SubjectsHub language="ar" onBack={vi.fn()} onSelect={onSelect} />);
+  fireEvent.click(screen.getByRole("button", { name: "العربية" }));
+  const tools = screen.getByRole("region", { name: "أدوات المادة" });
+  fireEvent.click(within(tools).getByRole("button", { name: /بنك أسئلة MCQ/ }));
+  expect(onSelect).toHaveBeenCalledWith("mcqBank", { subject: "arabic" });
+});
+
 it("routes actual due mistakes directly and starts fresh on a new Study tab entry", async () => {
   test.fetchDue.mockImplementation(async subject => subject === "physics");
   rememberStudySubjectFocus("physics");

@@ -7,6 +7,7 @@ const MCQ_SUBJECTS = {
   chemistry: "chemistry",
   biology: "biology",
   english: "english_literature",
+  arabic: "arabic",
 } as const;
 
 export function scopedMcqSubject(subject: BankSubject): string | null {
