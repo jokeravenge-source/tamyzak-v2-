@@ -5,10 +5,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import McqBank from "@/pages/McqBank";
 import { getFahrastTopicGroups } from "@/lib/mcqFahrastTopics";
 
-const mocks = vi.hoisted(() => ({ rows: [] as { id: string; subject: string; chapter: number; chapter_title: string | null; question: string; choices: string[]; answer_index: number; explanation: null; section?: string; tags?: string[] }[], rpc: vi.fn(), showAward: vi.fn() }));
+const mocks = vi.hoisted(() => ({ rows: [] as { id: string; subject: string; language?: "ar" | "en"; chapter: number; chapter_title: string | null; question: string; choices: string[]; answer_index: number; explanation: null; section?: string; tags?: string[] }[], rpc: vi.fn(), showAward: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   from: () => {
-    const chain = { select: () => chain, eq: () => chain, order: () => chain, limit: async () => ({ data: mocks.rows }) };
+    const predicates: Array<(row: (typeof mocks.rows)[number]) => boolean> = [];
+    const chain = {
+      select: () => chain,
+      eq: (column: "language" | "subject", value: string) => {
+        predicates.push(row => row[column] === undefined || row[column] === value);
+        return chain;
+      },
+      order: () => chain,
+      limit: async () => ({ data: mocks.rows.filter(row => predicates.every(matches => matches(row))) }),
+    };
     return chain;
   }, rpc: mocks.rpc,
 } }));
@@ -163,6 +172,27 @@ describe("MCQ bank flashcard divisions", () => {
     expect(screen.getByRole("button", { name: /التقديم والتاخير/ })).toBeEnabled();
     fireEvent.click(screen.getByRole("button", { name: /النفي/ }));
     expect(screen.getByText("Question for arabic 8")).toBeInTheDocument();
+  });
+  it.each([false, true])("loads Arabic grammar in the English interface (subject already selected: %s)", async focused => {
+    mocks.rows = [{ ...row("physics", 1, "Capacitors"), language: "en" }];
+    const chapters = [
+      { chapter: 4, title: "التقديم والتأخير", prompt: "ما الترتيب الأصلي لركني الجملة الاسمية؟" },
+      { chapter: 6, title: "الاستفهام", prompt: "أي سؤال يُطلب فيه تصديق مضمون الجملة؟" },
+      { chapter: 8, title: "النفي", prompt: "ما الأثر المعنوي لليس؟" },
+    ];
+    for (const { chapter, title, prompt } of chapters) {
+      for (let i = 0; i < 40; i++) {
+        mocks.rows.push({ ...row("arabic", chapter, title), id: `arabic-${chapter}-${i}`, language: "ar", question: `${prompt} ${i + 1}` });
+      }
+    }
+    if (focused) sessionStorage.setItem("mcq_subject_focus_v1", "arabic");
+    render(<McqBank language="en" onBack={vi.fn()} />);
+    if (!focused) fireEvent.click(await screen.findByRole("button", { name: /^Arabic 120 questions/ }));
+    expect(await screen.findByRole("button", { name: /Istifham.*40 Q/ })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /Negation.*40 Q/ })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: /Taqdim.*40 Q/ }));
+    expect(screen.getByText("Question 1 of 40")).toBeInTheDocument();
+    expect(screen.getByText(`${chapters[0].prompt} 1`)).toHaveAttribute("dir", "auto");
   });
   it("preserves the existing English literature section navigation", async () => {
     mocks.rows = [row("english_literature", 2, "Section 2"), row("english_literature", 3, "Section 3")];

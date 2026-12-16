@@ -154,7 +154,14 @@ export default function McqBank({ language, onBack, userId }: { language: AppLan
       setLoading(true);
       setStarterReadFailed(false);
       const focus = startSubject ?? topicTarget?.subject ?? focusedSubject;
-      const [{ data }, dueResult, priorAttempts, focusedRows] = await Promise.all([
+      // Arabic questions are written in Arabic, including in the English interface.
+      const readSubjectBank = (bankSubject: string) => supabase.from("mcq_banks")
+        .select(BANK_COLUMNS)
+        .eq("language", bankSubject === "arabic" ? "ar" : lang)
+        .eq("subject", bankSubject)
+        .order("sort_order", { ascending: true })
+        .limit(2000);
+      const [{ data }, dueResult, priorAttempts, focusedRows, arabicRows] = await Promise.all([
         supabase
           .from("mcq_banks")
           .select(BANK_COLUMNS)
@@ -165,12 +172,12 @@ export default function McqBank({ language, onBack, userId }: { language: AppLan
           .limit(2000),
         supabase.rpc("get_due_mcq_bank_reviews"),
         loadTopicPractice(),
-        focus ? supabase.from("mcq_banks")
-          .select(BANK_COLUMNS)
-          .eq("language", lang).eq("subject", focus)
-          .order("sort_order", { ascending: true }).limit(2000) : Promise.resolve({ data: [] as Row[], error: null }),
+        focus ? readSubjectBank(focus) : null,
+        lang === "en" && focus !== "arabic" ? readSubjectBank("arabic") : null,
       ]);
-      const databaseRows = [...new Map([...(data ?? []), ...(focusedRows.data ?? [])].map((row) => [row.id, row as Row])).values()]
+      const databaseRows = [...new Map([
+        ...(data ?? []), ...(focusedRows?.data ?? []), ...(arabicRows?.data ?? []),
+      ].map((row) => [row.id, row as Row])).values()]
         .filter((row) => isExamRelevantQuestion(row.question));
       const rowKey = (row: Pick<Row, "subject" | "chapter" | "question">) =>
         `${row.subject}\u0000${row.chapter}\u0000${row.question.trim()}`;
@@ -191,7 +198,7 @@ export default function McqBank({ language, onBack, userId }: { language: AppLan
         (row) => !existingQuestions.has(rowKey(row)),
       );
       if (!current) return;
-      if (startSubject && focusedRows.error) setStarterReadFailed(true);
+      if (startSubject && focusedRows?.error) setStarterReadFailed(true);
       setRows([...databaseRows, ...physicsFallback, ...biologyChapterTwoFallback, ...literatureFallback, ...literatureSectionTwoFallback, ...literatureSectionThreeFallback]);
       setTopicAttempts(priorAttempts);
       setDueQuestionIds(((dueResult.data ?? []) as { question_id: string }[]).map((r) => r.question_id));
@@ -618,7 +625,7 @@ export default function McqBank({ language, onBack, userId }: { language: AppLan
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary"><HelpCircle className="h-5 w-5" /></span>
                 <div>
                   <span className="mb-2 block text-[10px] font-black uppercase tracking-[0.18em] text-primary">{isAr ? "اختار الإجابة الصحيحة" : "Choose the correct answer"}</span>
-                  <p className="text-base font-bold leading-8 md:text-lg">{current.question}</p>
+                  <p dir="auto" className="text-base font-bold leading-8 md:text-lg">{current.question}</p>
                 </div>
               </div>
             </div>
@@ -682,7 +689,7 @@ export default function McqBank({ language, onBack, userId }: { language: AppLan
                       <bdi dir="ltr">{delta > 0 ? `+${delta}` : delta}</bdi> {isAr ? "نقطة" : "pts"}
                     </p>
                   )}
-                  {explanation && <p className="mt-2 text-sm text-muted-foreground">{explanation}</p>}
+                  {explanation && <p dir="auto" className="mt-2 text-sm text-muted-foreground">{explanation}</p>}
                   {answerIndex !== null && answerIndex !== picked && choices[answerIndex] && <CompanionReviewCard
                     key={current.id} language={language} selection={reviewSelection} question={current.question}
                     context={[current.section, ...(current.tags ?? [])].filter(Boolean).join(" ")} answer={choices[answerIndex]} explanation={explanation} />}
