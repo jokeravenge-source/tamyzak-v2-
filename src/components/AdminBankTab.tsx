@@ -2,8 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 import { Plus, Trash2, Loader2, Search, Library, Calculator, ListChecks } from "lucide-react";
-import { getFlashcardChapters } from "@/data/flashcardChapters";
-import { resolveMcqChapter } from "@/lib/mcqChapters";
+import { getMcqChapters, resolveMcqChapter } from "@/lib/mcqChapters";
 
 type Kind = "text" | "problems" | "mcq";
 
@@ -43,7 +42,7 @@ export default function AdminBankTab() {
 
   const table = kind === "text" ? "bank_text_questions" : kind === "problems" ? "bank_problems" : "mcq_banks";
   const subjects = kind === "text" ? TEXT_SUBJECTS : kind === "problems" ? PROBLEM_SUBJECTS : MCQ_SUBJECTS;
-  const mcqChapters = subject === "english_literature" ? [1, 2].map(n => ({ n, title: `Section ${n}`, arTitle: `القسم ${n}`, locked: false })) : getFlashcardChapters(subject);
+  const mcqChapters = subject === "english_literature" ? [1, 2].map(n => ({ n, title: `Section ${n}`, arTitle: `القسم ${n}`, locked: false })) : getMcqChapters(subject);
 
   const [form, setForm] = useState({
     chapter: "1", chapter_title: "", section: "", language: "ar",

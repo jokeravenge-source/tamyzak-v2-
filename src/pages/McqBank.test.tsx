@@ -150,13 +150,19 @@ describe("MCQ bank flashcard divisions", () => {
     fireEvent.click(screen.getByRole("button", { name: /Unclassified/ }));
     expect(screen.getByText("Question for physics 99")).toBeInTheDocument();
   });
-  it("uses Arabic titles and retains the existing Arabic MCQ access lock", async () => {
-    mocks.rows = [row("physics", 1, "Capacitors"), row("arabic", 2, "Istifham")];
+  it("opens the Arabic bank and shows Negation alongside the existing grammar chapters", async () => {
+    mocks.rows = [
+      row("arabic", 6, "الاستفهام"),
+      row("arabic", 4, "التقديم والتأخير"),
+      row("arabic", 8, "النفي"),
+    ];
     render(<McqBank language="ar" onBack={vi.fn()} />);
-    expect(await screen.findByRole("button", { name: "العربية — مغلق" })).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: /الفيزياء/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /العربية/ }));
     expect(screen.getByRole("main")).toHaveAttribute("dir", "rtl");
-    expect(screen.getByRole("button", { name: /المتسعات/ })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /الاستفهام/ })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /التقديم والتاخير/ })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: /النفي/ }));
+    expect(screen.getByText("Question for arabic 8")).toBeInTheDocument();
   });
   it("preserves the existing English literature section navigation", async () => {
     mocks.rows = [row("english_literature", 2, "Section 2"), row("english_literature", 3, "Section 3")];

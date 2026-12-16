@@ -6,9 +6,16 @@ export type McqChapterGroup = { key: string; chapter: number | null; title: stri
 
 const normalize = (s: string) => s.normalize("NFKC").toLowerCase().replace(/[\u064B-\u065F\u0670ـ]/g, "").replace(/[أإآ]/g, "ا").replace(/[^\p{L}\p{N}]/gu, "");
 
+const arabicNegation: ChapterMeta = { n: 8, title: "Negation", arTitle: "النفي", subtitle: "", locked: false };
+
+export function getMcqChapters(subject: string): ChapterMeta[] {
+  const chapters = getFlashcardChapters(subject);
+  return subject === "arabic" ? [...chapters, arabicNegation] : chapters;
+}
+
 /** Preserve question IDs and answers; reconcile only known chapter metadata. */
 export function resolveMcqChapter(row: ChapteredMcq): ChapterMeta | null {
-  const chapters = getFlashcardChapters(row.subject);
+  const chapters = getMcqChapters(row.subject);
   const title = normalize(row.chapter_title ?? "");
   if (title) {
     const match = chapters.find(c => [c.title, c.arTitle].some(t => normalize(t) === title));
@@ -30,7 +37,7 @@ export function resolveMcqChapter(row: ChapteredMcq): ChapterMeta | null {
 }
 
 export function getMcqChapterGroups(subject: string, rows: ChapteredMcq[], language: "ar" | "en"): McqChapterGroup[] {
-  const groups = getFlashcardChapters(subject).map(c => ({ key: `chapter:${c.n}`, chapter: c.n, title: language === "ar" ? c.arTitle : c.title, count: 0, questionIds: [] as string[] }));
+  const groups = getMcqChapters(subject).map(c => ({ key: `chapter:${c.n}`, chapter: c.n, title: language === "ar" ? c.arTitle : c.title, count: 0, questionIds: [] as string[] }));
   for (const row of rows.filter(r => r.subject === subject)) {
     const meta = resolveMcqChapter(row);
     const key = meta ? `chapter:${meta.n}` : subject === "english_literature" ? `section:${row.chapter}` : "unclassified";
