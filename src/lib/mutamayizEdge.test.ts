@@ -30,22 +30,22 @@ const conversation=()=>JSON.parse(backend.fetch.mock.calls[0][1].body).messages;
 describe('unified assistant edge request',()=>{
  it.each([
   ["en", false], ["ar", false], ["en", true], ["ar", true],
- ] as const)("blocks a fourth message before calling the model (%s, Premium %s)", async (language, premium) => {
+ ] as const)("blocks a sixth message before calling the model (%s, Premium %s)", async (language, premium) => {
   let count = 0;
   backend.rpc.mockImplementation(async (name: string) => ({
-   data: name === "can_use_premium_tools" ? premium : name === "claim_mutamayiz_message" ? ++count <= 3 : "reservation-id",
+   data: name === "can_use_premium_tools" ? premium : name === "claim_mutamayiz_message" ? ++count <= 5 : "reservation-id",
    error: null,
   }));
   backend.fetch.mockImplementation(async () => Response.json({ choices: [{ message: { content: "answer" }, finish_reason: "stop" }] }));
-  for (let index = 0; index < 3; index++) {
+  for (let index = 0; index < 5; index++) {
    const response = await request({ language, messages: [{ role: "user", content: "هلا" }] });
    expect(await response.json()).toMatchObject({ reply: "answer" });
   }
   const result = await request({ language, messages: [{ role: "user", content: "هلا" }] });
-  expect(await result.json()).toMatchObject({ error: "free_credit_limit", upgrade: false, reply: expect.stringMatching(/3/) });
+  expect(await result.json()).toMatchObject({ error: "free_credit_limit", upgrade: false, reply: expect.stringMatching(/5/) });
   expect(backend.rpc).toHaveBeenCalledWith("claim_mutamayiz_message", { p_user: "student" });
   expect(backend.rpc.mock.calls.some(([name]) => name === "reserve_mutamayiz_credits")).toBe(!premium);
-  expect(backend.fetch).toHaveBeenCalledTimes(3);
+  expect(backend.fetch).toHaveBeenCalledTimes(5);
  });
 
  it.each(['unified','schedule','problem','psych','science','guide'])('routes %s requests through the same identity and capabilities',async mode=>{

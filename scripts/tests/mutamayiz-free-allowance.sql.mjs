@@ -54,17 +54,19 @@ try {
   for (let index = 0; index < 3; index++) assert.equal(await claim(first), true);
   await db.exec("RESET ROLE");
   await migrate("0154_mutamayiz_three_daily_messages");
+  await migrate("0156_mutamayiz_five_daily_messages");
 
   await db.exec("SET ROLE authenticated");
   await assert.rejects(() => claim(first), /permission denied/);
   await db.exec("RESET ROLE; SET ROLE service_role");
-  assert.equal(await claim(first), false);
-  assert.deepEqual(await Promise.all([claim(second), claim(second), claim(second), claim(second)]), [true, true, true, false]);
+  // `first` already used 3 of its 5 claims under the restored limit.
+  assert.deepEqual(await Promise.all([claim(first), claim(first), claim(first)]), [true, true, false]);
+  assert.deepEqual(await Promise.all([claim(second), claim(second), claim(second), claim(second), claim(second), claim(second)]), [true, true, true, true, true, false]);
   await db.exec("RESET ROLE");
   await db.query("UPDATE public.mutamayiz_free_credit_usage SET message_day = (clock_timestamp() AT TIME ZONE 'Asia/Baghdad')::date - 1 WHERE user_id=$1", [first]);
   await db.exec("SET ROLE service_role");
   assert.equal(await claim(first), true);
   await db.exec("RESET ROLE");
   assert.equal(await value("SELECT message_count AS value FROM public.mutamayiz_free_credit_usage WHERE user_id=$1", [first]), 1);
-  console.log("Mutamayiz allowance passed: credit settlement, three daily claims, Baghdad reset, and permission checks.");
+  console.log("Mutamayiz allowance passed: credit settlement, five daily claims, Baghdad reset, and permission checks.");
 } finally { await db.close(); }

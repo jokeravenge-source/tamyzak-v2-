@@ -4,7 +4,7 @@ export class MutamayizQuotaError extends Error {
   constructor() { super("free_credit_limit"); }
 }
 
-export const MUTAMAYIZ_DAILY_MESSAGES = 3;
+export const MUTAMAYIZ_DAILY_MESSAGES = 5;
 
 const rate = (name: string, fallback: number) => {
   const value = Number(Deno.env.get(name));

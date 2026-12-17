@@ -1093,6 +1093,13 @@
       "when": 1797517521068,
       "tag": "0155_apply_pending_recap_and_mutamayiz_limit",
       "breakpoints": true
+    },
+    {
+      "idx": 156,
+      "version": "7",
+      "when": 1797517601026,
+      "tag": "0156_mutamayiz_five_daily_messages",
+      "breakpoints": true
     }
   ]
 }
