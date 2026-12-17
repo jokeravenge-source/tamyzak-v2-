@@ -4628,6 +4628,7 @@ export type Database = {
       study_flights: {
         Row: {
           arrival_at: string
+          check_in_at: string | null
           destination_id: string
           id: string
           owner_id: string
@@ -4640,6 +4641,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           arrival_at: string
+          check_in_at?: string | null
           destination_id: string
           id?: string
           owner_id: string
@@ -4651,6 +4653,7 @@ export type Database = {
         }
         Update: {
           arrival_at?: string
+          check_in_at?: string | null
           destination_id?: string
           id?: string
           owner_id?: string
@@ -6500,6 +6503,10 @@ export type Database = {
       paper_review_status: {
         Args: { _premium: boolean; _user_id: string }
         Returns: Json
+      }
+      pause_due_study_flights_internal: {
+        Args: { _uid: string }
+        Returns: undefined
       }
       points_balance: { Args: Record<PropertyKey, never>; Returns: number }
       poll_vote_counts: {
