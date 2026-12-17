@@ -176,6 +176,23 @@ describe("Malazam library loading", () => {
     expect(screen.getByText(/راح تظهر الكتب هنا من ترفعها الإدارة/)).toBeInTheDocument();
   });
 
+  it("keeps curriculum books in their own browsable section with the subject and search controls", async () => {
+    window.history.replaceState({}, "", "/malazam/physics/");
+    const curriculumBook = { ...book, name: "كتاب الفيزياء للسادس العلمي", library_section: "curriculum_book" };
+    mocks.result.mockResolvedValueOnce({ data: [], error: null }).mockResolvedValue({ data: [curriculumBook], error: null });
+    render(<MalazamLibrary />);
+    await screen.findByText("ماكو ملازم منشورة بهذا القسم حالياً");
+    fireEvent.click(screen.getByRole("tab", { name: "كتب المنهج" }));
+    expect(await screen.findByRole("link", { name: curriculumBook.name })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "كتب المنهج" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("searchbox", { name: "البحث في كتب المنهج" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "تحميل الكتاب" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "الكيمياء" })).toHaveAttribute("href", "/malazam/chemistry/?section=curriculum-books");
+    expect(window.location.search).toBe("?section=curriculum-books");
+    expect(mocks.eq).toHaveBeenCalledWith("library_section", "curriculum_book");
+    expect(mocks.eq).toHaveBeenCalledWith("subject", "physics");
+  });
+
   it("keeps missing detail links distinct from empty subject catalogs", async () => {
     window.history.replaceState({}, "", `/malazam/file/${book.id}/missing/`);
     mocks.result.mockResolvedValue({ data: null, error: null });

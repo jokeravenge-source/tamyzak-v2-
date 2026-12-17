@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BookMarked, BookOpen, Copy, ExternalLink, Eye, EyeOff, FileText, Loader2, Plus, RefreshCw, Trash2, Upload } from "lucide-react";
+import { BookMarked, Copy, ExternalLink, Eye, EyeOff, FileText, Loader2, Plus, RefreshCw, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { malzamaUrl } from "@/lib/malazamLinks";
+import { malazamSections, type MalazamSection } from "@/lib/malazamSections";
+import MalazamSectionTabs from "@/components/MalazamSectionTabs";
 
 type Malzama = {
   id: string;
@@ -14,10 +16,8 @@ type Malzama = {
   is_published: boolean;
   sort_order: number;
   created_at: string;
-  library_section: LibrarySection;
+  library_section: MalazamSection;
 };
-
-type LibrarySection = "malazam" | "marked_book";
 
 const SUBJECTS = [
   ["physics", "الفيزياء"],
@@ -47,8 +47,10 @@ export default function AdminMalazamTab() {
   const [actionId, setActionId] = useState<string | null>(null);
   const [coverName, setCoverName] = useState("");
   const [pdfName, setPdfName] = useState("");
-  const [activeSection, setActiveSection] = useState<LibrarySection>("malazam");
+  const [activeSection, setActiveSection] = useState<MalazamSection>("malazam");
   const [form, setForm] = useState({ subject: "physics", topic: "", name: "", published: true });
+
+  const { title: sectionTitle, uploadLabel: itemLabel } = malazamSections[activeSection];
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -127,7 +129,7 @@ export default function AdminMalazamTab() {
       });
       if (insertError) throw insertError;
 
-      toast.success(activeSection === "marked_book" ? "تمت إضافة الكتاب المؤشّر" : "تمت إضافة الملزمة");
+      toast.success(`تمت إضافة ${itemLabel}`);
       setForm({ subject: "physics", topic: "", name: "", published: true });
       setCoverName("");
       setPdfName("");
@@ -136,7 +138,7 @@ export default function AdminMalazamTab() {
     } catch (error) {
       if (fileUploaded) await supabase.storage.from("malazam-files").remove([filePath]);
       if (coverUploaded) await supabase.storage.from("malazam-covers").remove([coverPath]);
-      toast.error(error instanceof Error ? error.message : activeSection === "marked_book" ? "تعذرت إضافة الكتاب المؤشّر" : "تعذرت إضافة الملزمة");
+      toast.error(error instanceof Error ? error.message : `تعذرت إضافة ${itemLabel}`);
     } finally {
       setSaving(false);
     }
@@ -183,28 +185,22 @@ export default function AdminMalazamTab() {
   };
 
   const visibleItems = items.filter((item) => item.library_section === activeSection);
-  const isMarkedBooks = activeSection === "marked_book";
-  const itemLabel = isMarkedBooks ? "كتاب مؤشّر" : "ملزمة";
+  const nameExample = {
+    malazam: "مثال: معلمي بالفيزياء — الأستاذ عمار الربيعي",
+    marked_book: "مثال: كتاب الفيزياء المؤشّر بتميّزك",
+    curriculum_book: "مثال: كتاب الفيزياء للسادس العلمي",
+  }[activeSection];
 
   return (
     <section className="space-y-6" dir="rtl">
-      <div className="grid gap-3 sm:grid-cols-2" role="tablist" aria-label="أقسام بنك الملفات">
-        <button type="button" role="tab" aria-selected={activeSection === "malazam"} onClick={() => setActiveSection("malazam")} className={`flex min-h-24 items-center gap-4 rounded-3xl border p-5 text-start transition ${activeSection === "malazam" ? "border-primary bg-primary text-primary-foreground shadow-lg shadow-primary/20" : "border-border bg-card hover:border-primary/40"}`}>
-          <span className={`grid size-12 shrink-0 place-items-center rounded-2xl ${activeSection === "malazam" ? "bg-white/15" : "bg-primary/10 text-primary"}`}><BookMarked className="size-6" /></span>
-          <span><span className="block text-lg font-black">الملازم</span><span className={`mt-1 block text-sm ${activeSection === "malazam" ? "text-primary-foreground/75" : "text-muted-foreground"}`}>إدارة الملازم الموجودة ورفع ملازم جديدة</span></span>
-        </button>
-        <button type="button" role="tab" aria-selected={activeSection === "marked_book"} onClick={() => setActiveSection("marked_book")} className={`flex min-h-24 items-center gap-4 rounded-3xl border p-5 text-start transition ${activeSection === "marked_book" ? "border-sky-600 bg-sky-700 text-white shadow-lg shadow-sky-700/20" : "border-border bg-card hover:border-sky-500/50"}`}>
-          <span className={`grid size-12 shrink-0 place-items-center rounded-2xl ${activeSection === "marked_book" ? "bg-white/15" : "bg-sky-500/10 text-sky-700"}`}><BookOpen className="size-6" /></span>
-          <span><span className="block text-lg font-black">الكتب المؤشّرة بتميّزك</span><span className={`mt-1 block text-sm ${activeSection === "marked_book" ? "text-white/75" : "text-muted-foreground"}`}>ارفع الكتب المؤشّرة لتظهر للطلاب بهذا القسم</span></span>
-        </button>
-      </div>
+      <MalazamSectionTabs selected={activeSection} onChange={setActiveSection} />
 
       <div className="rounded-3xl border border-border bg-card p-5 shadow-sm md:p-7">
         <div className="mb-6 flex items-center gap-3">
           <span className="grid size-11 place-items-center rounded-2xl bg-primary/10 text-primary"><BookMarked className="size-5" /></span>
           <div>
             <h2 className="text-xl font-black">إضافة {itemLabel}</h2>
-            <p className="text-sm text-muted-foreground">حدد المادة والموضوع، ثم ارفع الغلاف وملف PDF إلى قسم {isMarkedBooks ? "الكتب المؤشّرة" : "الملازم"}.</p>
+            <p className="text-sm text-muted-foreground">حدد المادة والموضوع، ثم ارفع الغلاف وملف PDF إلى قسم {sectionTitle}.</p>
           </div>
         </div>
 
@@ -221,7 +217,7 @@ export default function AdminMalazamTab() {
           </label>
           <label className="space-y-2 text-sm font-bold md:col-span-2">
             <span>اسم {itemLabel}</span>
-            <input value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} maxLength={180} placeholder={isMarkedBooks ? "مثال: كتاب الفيزياء المؤشّر بتميّزك" : "مثال: معلمي بالفيزياء — الأستاذ عمار الربيعي"} className="min-h-12 w-full rounded-xl border border-border bg-background px-3" />
+            <input value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} maxLength={180} placeholder={nameExample} className="min-h-12 w-full rounded-xl border border-border bg-background px-3" />
           </label>
           <label className="space-y-2 text-sm font-bold">
             <span>صورة الغلاف</span>
@@ -243,7 +239,7 @@ export default function AdminMalazamTab() {
 
       <div>
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-xl font-black">{isMarkedBooks ? "الكتب المؤشّرة المضافة" : "الملازم المضافة"}</h2>
+          <h2 className="text-xl font-black">{sectionTitle} المضافة</h2>
           <span className="rounded-full bg-secondary px-3 py-1 text-xs font-bold">{loading ? "جاري التحميل…" : loadError ? "تعذر التحميل" : `${visibleItems.length} ${itemLabel}`}</span>
         </div>
         {loading ? (
@@ -254,7 +250,7 @@ export default function AdminMalazamTab() {
             <button type="button" onClick={() => void load()} className="mx-auto mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl border border-primary/30 px-4 font-bold text-primary"><RefreshCw className="size-4" />إعادة المحاولة</button>
           </div>
         ) : visibleItems.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-border p-10 text-center text-muted-foreground">{isMarkedBooks ? "ماكو كتب مؤشّرة مضافة حالياً. ارفع أول كتاب من النموذج أعلاه." : "ماكو ملازم مضافة حالياً."}</div>
+          <div className="rounded-2xl border border-dashed border-border p-10 text-center text-muted-foreground">{activeSection === "malazam" ? "ماكو ملازم مضافة حالياً." : "ماكو كتب مضافة حالياً. ارفع أول كتاب من النموذج أعلاه."}</div>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {visibleItems.map((item) => (
