@@ -231,6 +231,16 @@
   --home-gradient-end: #503579;
 }
 
+/* Year recap: a festive plum that stays distinct from Premium crimson and Houdini pink. */
+[data-home-tone="recap"] {
+  --home-card-light: #FFC4E8;
+  --home-card-swatch: #9A2F7C;
+  --home-card-base: #6A2166;
+  --home-card-shadow: #6A216666;
+  --home-gradient-start: #AD3A6C;
+  --home-gradient-end: #6A2166;
+}
+
 /* A white campaign surface lets the red Tesla box be the focal point. */
 .home-surface-card.home-tesla-preview,
 [dir="rtl"] .home-surface-card.home-tesla-preview {

@@ -40,6 +40,7 @@ import { openMutamayizStudyGuide } from "@/lib/mutamayizLaunch";
 import { resetStudySubjectFocus } from "@/lib/studySubjectFocus";
 import HomeHighlights from "@/components/home/HomeHighlights";
 import EidiytakCard from "@/components/home/EidiytakCard";
+import YearRecapWelcome from "@/components/home/YearRecapWelcome";
 import HomeTeslaCard from "@/components/home/HomeTeslaCard";
 import PointsGuideCards from "@/components/home/PointsGuideCards";
 import QuickStudy from "@/components/home/QuickStudy";
@@ -1512,6 +1513,10 @@ const Basics = ({
           </section>
 
           <div className="mb-4"><HomeTeslaCard language={language} /></div>
+
+          {userId && !subscriptionLoading && (
+            <YearRecapWelcome key={userId} userId={userId} language={language} onOpen={() => navigate("yearRecap")} />
+          )}
 
           {userId && <EidiytakCard language={language} userId={userId} onOpen={() => navigate("eidiytak")} />}
 
