@@ -4,7 +4,7 @@ import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import MalazamLibrary from "./MalazamLibrary";
 
-const mocks = vi.hoisted(() => ({ result: vi.fn(), range: vi.fn(), session: vi.fn(), authChange: vi.fn(), invoke: vi.fn(), fetchPdf: vi.fn(), directDownload: vi.fn(), download: vi.fn(), validate: vi.fn(), list: vi.fn(), save: vi.fn(), read: vi.fn(), remove: vi.fn() }));
+const mocks = vi.hoisted(() => ({ result: vi.fn(), range: vi.fn(), or: vi.fn(), eq: vi.fn(), session: vi.fn(), authChange: vi.fn(), invoke: vi.fn(), fetchPdf: vi.fn(), directDownload: vi.fn(), download: vi.fn(), validate: vi.fn(), list: vi.fn(), save: vi.fn(), read: vi.fn(), remove: vi.fn() }));
 const render = (page: ReactElement) => renderPage(page, {
   wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
 });
@@ -14,7 +14,9 @@ vi.mock("@/integrations/supabase/client", () => ({
     auth: { getSession: mocks.session, onAuthStateChange: (callback: unknown) => { mocks.authChange(callback); return { data: { subscription: { unsubscribe: vi.fn() } } }; } },
     from: () => {
       const query = {
-        select: () => query, eq: () => query, order: () => query, abortSignal: () => query,
+        select: () => query, order: () => query, abortSignal: () => query,
+        eq: (column: string, value: unknown) => { mocks.eq(column, value); return query; },
+        or: (expression: string) => { mocks.or(expression); return query; },
         range: (from: number, to: number) => { mocks.range(from, to); return query; },
         maybeSingle: () => mocks.result(),
         then: (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) => mocks.result().then(resolve, reject),
@@ -42,7 +44,7 @@ const book = {
 beforeEach(() => {
   client = new QueryClient();
   window.history.replaceState({}, "", "/malazam/");
-  mocks.result.mockReset(); mocks.range.mockClear();
+  mocks.result.mockReset(); mocks.range.mockClear(); mocks.or.mockClear(); mocks.eq.mockClear();
   mocks.session.mockReset().mockResolvedValue({ data: { session: null } });
   mocks.list.mockReset().mockResolvedValue([]);
   mocks.invoke.mockReset().mockResolvedValue({ signedOut: true }); mocks.fetchPdf.mockReset(); mocks.directDownload.mockReset(); mocks.download.mockReset(); mocks.save.mockReset(); mocks.read.mockReset(); mocks.remove.mockReset();
@@ -206,5 +208,45 @@ describe("Malazam library loading", () => {
     fireEvent.click(screen.getByRole("link", { name: "الكل" }));
     expect(await screen.findByRole("link", { name: book.name })).toBeInTheDocument();
     expect(mocks.result).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("Malazam catalog search", () => {
+  const deepBook = { ...book, id: "22345678-1234-4123-8123-123456789abc", name: "مسائل دلير الخالدي 2027", topic: "البصريات الفيزيائية" };
+
+  it("filters the published subject catalog on the server before paging and clears back to the cached list", async () => {
+    window.history.replaceState({}, "", "/malazam/physics/");
+    mocks.result.mockResolvedValueOnce({ data: [book], error: null })
+      .mockResolvedValueOnce({ data: [deepBook], error: null });
+    render(<MalazamLibrary />);
+    await screen.findByRole("link", { name: book.name });
+    const searchBox = screen.getByRole("searchbox", { name: "البحث في الملازم" });
+    fireEvent.change(searchBox, { target: { value: "دَلير، البصريات" } });
+    expect(await screen.findByRole("link", { name: deepBook.name })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: book.name })).not.toBeInTheDocument();
+    expect(mocks.or).toHaveBeenCalledTimes(2);
+    expect(mocks.or).toHaveBeenCalledWith('name.imatch."د[ـً-ٰٟ]*ل[ـً-ٰٟ]*[يىئ][ـً-ٰٟ]*ر[ـً-ٰٟ]*",topic.imatch."د[ـً-ٰٟ]*ل[ـً-ٰٟ]*[يىئ][ـً-ٰٟ]*ر[ـً-ٰٟ]*"');
+    expect(mocks.eq).toHaveBeenCalledWith("is_published", true);
+    expect(mocks.eq).toHaveBeenCalledWith("subject", "physics");
+    expect(mocks.range).toHaveBeenLastCalledWith(0, 18);
+
+    fireEvent.click(screen.getByRole("button", { name: "مسح البحث" }));
+    expect(await screen.findByRole("link", { name: book.name })).toBeInTheDocument();
+    expect(searchBox).toHaveFocus();
+    expect(mocks.result).toHaveBeenCalledTimes(2);
+  });
+
+  it("finds saved titles and topics offline with Arabic letters and digits in either form", async () => {
+    mocks.session.mockResolvedValue({ data: { session: { user: { id: "student-1" } } } });
+    mocks.result.mockResolvedValue({ data: null, error: { message: "Offline" } });
+    mocks.list.mockResolvedValue([{ ...deepBook, key: `student-1:${deepBook.id}`, owner: "student-1", page: 4 }]);
+    render(<MalazamLibrary />);
+    fireEvent.click(await screen.findByRole("button", { name: /المحفوظة \(1\)/ }));
+    const searchBox = screen.getByRole("searchbox", { name: "البحث في الملازم" });
+    fireEvent.change(searchBox, { target: { value: "الفيزيائيه ٢٠٢٧" } });
+    expect(screen.getByRole("link", { name: deepBook.name })).toBeInTheDocument();
+    expect(mocks.or).not.toHaveBeenCalled();
+    fireEvent.change(searchBox, { target: { value: "كيمياء" } });
+    expect(screen.getByRole("heading", { name: "ما لكينا نتائج للبحث" })).toBeInTheDocument();
   });
 });

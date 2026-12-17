@@ -1,7 +1,7 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState, type MouseEvent } from "react";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Helmet } from "react-helmet-async";
-import { AlertCircle, ArrowLeft, BookMarked, Bookmark, BookOpen, CheckCircle2, Download, FileText, FolderOpen, Loader2, LockKeyhole, RefreshCw, X } from "lucide-react";
+import { AlertCircle, ArrowLeft, BookMarked, Bookmark, BookOpen, CheckCircle2, Download, FileText, FolderOpen, Loader2, LockKeyhole, RefreshCw, Search, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { invokeMalazamDownload } from "@/lib/malazamDownload";
 import { downloadMalzamaPdf, fetchMalzamaPdf, startMalzamaDownload, validateMalzamaPdf } from "@/lib/malazamPdf";
@@ -20,6 +20,8 @@ const MalzamaReader = lazy(loadReader);
 const CATALOG_PAGE_SIZE = 18;
 const CATALOG_STALE_MS = 60_000;
 const CATALOG_COLUMNS = "id, subject, topic, name, cover_path, library_section";
+const SEARCH_MAX_LENGTH = 48;
+const SEARCH_VARIANTS = ["اأإآٱ", "يىئ", "هة", "وؤ", ...Array.from("٠١٢٣٤٥٦٧٨٩", (digit, index) => `${digit}${index}`)];
 type FileAction = "open" | "download" | "save";
 type LibrarySection = "malazam" | "marked_book";
 type Malzama = MalzamaMetadata & { library_section: LibrarySection };
@@ -30,6 +32,21 @@ type DownloadGate =
   | { type: "error"; message: string };
 
 const subjectName = (code: string) => MALAZAM_SEO_CATEGORIES.find((category) => category.slug === code)?.name ?? code;
+
+function searchWords(value: string) {
+  const cleaned = value.normalize("NFKC").toLowerCase().replace(/[ـً-ٰٟ]/gu, "").slice(0, SEARCH_MAX_LENGTH);
+  return [...new Set(cleaned.match(/[\p{L}\p{N}]+/gu) ?? [])].join(" ");
+}
+
+function searchPatterns(words: string) {
+  if (!words) return [];
+  // Only letters and numbers from searchWords enter the PostgREST expression.
+  return words.split(" ").map((word) => Array.from(word, (letter) => {
+    const variants = SEARCH_VARIANTS.find((group) => group.includes(letter));
+    const pattern = variants ? `[${variants}]` : letter;
+    return /\p{Script=Arabic}/u.test(letter) ? `${pattern}[ـً-ٰٟ]*` : pattern;
+  }).join(""));
+}
 
 async function responsePayload(data: unknown, error: unknown) {
   if (data && typeof data === "object") return data as Record<string, unknown>;
@@ -63,11 +80,24 @@ export default function MalazamLibrary({ onBack }: { onBack?: () => void } = {})
   const [savedError, setSavedError] = useState("");
   const [actionError, setActionError] = useState("");
   const [reader, setReader] = useState<{ item: MalzamaMetadata; blob: Blob; page: number } | null>(null);
+  const [searchText, setSearchText] = useState("");
+  const [settledSearch, setSettledSearch] = useState("");
+  const searchId = useId();
+  const searchInput = useRef<HTMLInputElement>(null);
   const currentOwner = useRef<string | null | undefined>(undefined);
+  const words = searchWords(searchText);
+  const catalogSearch = words ? settledSearch : "";
+  const waitingForSearch = !dynamicItemId && !savedOnly && words !== catalogSearch;
+
+  useEffect(() => {
+    if (!waitingForSearch) return;
+    const debounce = window.setTimeout(() => setSettledSearch(words), 250);
+    return () => window.clearTimeout(debounce);
+  }, [waitingForSearch, words]);
 
   const catalog = useInfiniteQuery({
-    queryKey: ["malazam", "catalog", requestedSection, activeSubject],
-    enabled: !dynamicItemId && !savedOnly,
+    queryKey: ["malazam", "catalog", requestedSection, activeSubject, catalogSearch],
+    enabled: !dynamicItemId && !savedOnly && !waitingForSearch,
     initialPageParam: 0,
     staleTime: CATALOG_STALE_MS,
     retry: false,
@@ -77,6 +107,9 @@ export default function MalazamLibrary({ onBack }: { onBack?: () => void } = {})
         .order("sort_order").order("created_at", { ascending: false }).order("id")
         .range(pageParam, pageParam + CATALOG_PAGE_SIZE).abortSignal(signal);
       if (activeSubject) query = query.eq("subject", activeSubject);
+      for (const pattern of searchPatterns(catalogSearch)) {
+        query = query.or(`name.imatch."${pattern}",topic.imatch."${pattern}"`);
+      }
       const { data, error } = await query;
       if (error) throw error;
       return (data ?? []) as Malzama[];
@@ -246,7 +279,12 @@ export default function MalazamLibrary({ onBack }: { onBack?: () => void } = {})
 
   const visibleHeading = detailItem?.name ?? legacyItem?.title ?? catalogTitle;
   const categoryLinks = useMemo(() => MALAZAM_SEO_CATEGORIES.filter((category) => category.slug !== "revision"), []);
-  const displayedItems = savedOnly ? savedItems.filter((item) => (item.library_section ?? "malazam") === librarySection && (!activeSubject || item.subject === activeSubject)) : detailItem ? [detailItem] : items;
+  const savedPatterns = useMemo(() => searchPatterns(words).map((pattern) => new RegExp(pattern, "iu")), [words]);
+  const displayedItems = savedOnly ? savedItems.filter((item) =>
+    (item.library_section ?? "malazam") === librarySection &&
+    (!activeSubject || item.subject === activeSubject) &&
+    savedPatterns.every((pattern) => pattern.test(item.name) || pattern.test(item.topic)),
+  ) : detailItem ? [detailItem] : items;
   const catalogHref = (subject?: string, section = librarySection) =>
     `/malazam/${subject ? `${subject}/` : ""}${section === "marked_book" ? "?section=marked-books" : ""}`;
   const actions = (item: MalzamaMetadata) => {
@@ -300,6 +338,17 @@ export default function MalazamLibrary({ onBack }: { onBack?: () => void } = {})
           </div>
         </header>
 
+        {!dynamicItemId && <div role="search" className="relative mt-6 max-w-xl rounded-xl border border-border bg-card focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/25">
+          <label htmlFor={searchId} className="sr-only">البحث في الملازم</label>
+          <Search className="pointer-events-none absolute start-3 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <input id={searchId} ref={searchInput} type="search" value={searchText}
+            onChange={(event) => setSearchText(event.target.value)} maxLength={SEARCH_MAX_LENGTH}
+            placeholder="ابحث باسم الملزمة أو الأستاذ أو الموضوع"
+            className="min-h-12 w-full rounded-xl bg-transparent ps-10 pe-12 text-base text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:appearance-none" />
+          {searchText && <button type="button" aria-label="مسح البحث" onClick={() => { setSearchText(""); searchInput.current?.focus(); }}
+            className="absolute end-0 top-0 grid size-12 place-items-center rounded-xl text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><X className="size-5" aria-hidden="true" /></button>}
+        </div>}
+
         {!dynamicItemId && <div className="mt-7 grid gap-3 sm:grid-cols-2" role="tablist" aria-label="أقسام بنك تميّزك">
           <button type="button" role="tab" aria-selected={librarySection === "malazam"} onClick={() => navigate(catalogHref(slug, "malazam"), false)} className={`flex min-h-24 items-center gap-4 rounded-3xl border p-5 text-start transition ${librarySection === "malazam" ? "border-primary bg-primary text-primary-foreground shadow-lg shadow-primary/20" : "border-border bg-card hover:border-primary/40"}`}>
             <span className={`grid size-12 shrink-0 place-items-center rounded-2xl ${librarySection === "malazam" ? "bg-white/15" : "bg-primary/10 text-primary"}`}><BookMarked className="size-6" /></span>
@@ -336,8 +385,8 @@ export default function MalazamLibrary({ onBack }: { onBack?: () => void } = {})
         </nav>}
 
         <section className="mt-8" aria-live="polite">
-          {(savedOnly ? savedLoading : currentQuery.isPending) ? (
-            <div className="grid min-h-72 place-items-center"><Loader2 className="size-8 animate-spin text-primary" /></div>
+          {(savedOnly ? savedLoading : waitingForSearch || currentQuery.isPending) ? (
+            <div className="grid min-h-72 place-items-center" role="status" aria-label={words ? "جارٍ البحث" : "جارٍ تحميل الملازم"}><Loader2 className="size-8 animate-spin text-primary motion-reduce:animate-none" aria-hidden="true" /></div>
           ) : !savedOnly && currentQuery.isError && currentQuery.data === undefined ? (
             <div role="alert" className="rounded-3xl border border-amber-500/40 bg-card p-10 text-center">
               <AlertCircle className="mx-auto size-10 text-amber-600" />
@@ -356,6 +405,12 @@ export default function MalazamLibrary({ onBack }: { onBack?: () => void } = {})
             </div>
           ) : savedOnly && !userId ? (
             <div className="rounded-3xl border p-8 text-center"><h2 className="text-xl font-black">سجّل دخولك لعرض محفوظاتك</h2><a href="/" onClick={() => sessionStorage.setItem("tamayzak_return_after_auth", window.location.pathname)} className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-primary px-4 text-primary-foreground">تسجيل الدخول</a></div>
+          ) : displayedItems.length === 0 && words ? (
+            <div className="rounded-3xl border border-dashed border-border bg-card p-10 text-center">
+              <Search className="mx-auto size-9 text-muted-foreground" aria-hidden="true" />
+              <h2 className="mt-4 text-xl font-black">ما لكينا نتائج للبحث</h2>
+              <p className="mt-2 text-sm text-muted-foreground">جرّب اسم الملزمة أو الأستاذ أو كلمة من الموضوع.</p>
+            </div>
           ) : displayedItems.length === 0 ? (
             <div className="rounded-3xl border border-dashed border-border bg-card p-10 text-center">
               <FileText className="mx-auto size-10 text-muted-foreground" />
@@ -392,7 +447,7 @@ export default function MalazamLibrary({ onBack }: { onBack?: () => void } = {})
               ))}
             </div>
           )}
-          {!dynamicItemId && !savedOnly && catalog.hasNextPage && (
+          {!dynamicItemId && !savedOnly && !waitingForSearch && catalog.hasNextPage && (
             <button type="button" disabled={catalog.isFetching} onClick={() => void catalog.fetchNextPage()} className="mx-auto mt-6 flex min-h-12 items-center gap-2 rounded-xl border border-border bg-card px-5 font-bold text-primary hover:bg-accent disabled:opacity-60">
               {catalog.isFetchingNextPage && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
               {catalog.isFetchingNextPage ? "جاري جلب المزيد…" : catalog.isFetchNextPageError ? "إعادة محاولة جلب المزيد" : "عرض المزيد"}
