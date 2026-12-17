@@ -2,12 +2,10 @@ import { describe, expect, it } from "vitest";
 import { appendFocusRun, elapsedStudySeconds, focusPeriodsMultirange, restoreFocusPeriods, restoreStudyCheckIn, studyRunLimit, trimFocusRuns, type StudyFocusPeriod } from "./studyFocusPeriods";
 
 describe("saved timer focus periods", () => {
-  it("keeps elapsed time and realigns old hourly check-ins to five-hour boundaries", () => {
-    const first = restoreStudyCheckIn(4 * 3600, 5 * 3600);
-    const second = restoreStudyCheckIn(7 * 3600, 8 * 3600);
-    expect(studyRunLimit(first, 0, null)).toBe(18_000);
-    expect(studyRunLimit(second, 0, null)).toBe(36_000);
-    expect(restoreStudyCheckIn(undefined, 19_000)).toBe(18_000);
+  it("preserves saved confirmations from the previous interval without shortening the next block", () => {
+    expect(studyRunLimit(restoreStudyCheckIn(5 * 3600, 6 * 3600), 0, null)).toBe(7 * 3600);
+    expect(studyRunLimit(restoreStudyCheckIn(7 * 3600, 8 * 3600), 0, null)).toBe(9 * 3600);
+    expect(restoreStudyCheckIn(undefined, 19_000)).toBe(14_400);
   });
 
   it("records work on each side of a pause and keeps its original timestamps on reload", () => {

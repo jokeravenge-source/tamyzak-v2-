@@ -1,13 +1,13 @@
 import { MAX_SESSION_SECONDS } from "./sessionPresenceClock";
 
 export type StudyFocusPeriod = [start: number, end: number];
-export const STUDY_CHECK_IN_SECONDS = 5 * 60 * 60;
+export const STUDY_CHECK_IN_SECONDS = 2 * 60 * 60;
 
 export function restoreStudyCheckIn(value: unknown, accumulated: number): number {
-  const confirmed = typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= accumulated
-    ? value : accumulated;
-  // Align older hourly confirmations to completed five-hour blocks.
-  return confirmed - confirmed % STUDY_CHECK_IN_SECONDS;
+  // An earlier release may have confirmed at a different interval. Keep that
+  // point so the next confirmation is two hours after the previous one.
+  if (typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= accumulated) return value;
+  return accumulated - accumulated % STUDY_CHECK_IN_SECONDS;
 }
 
 export function studyRunLimit(lastCheckIn: number, phaseStart: number, workMinutes: number | null): number {

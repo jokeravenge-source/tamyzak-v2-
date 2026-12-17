@@ -2,11 +2,14 @@ import { TRIP_ORIGIN, TRIP_VIRTUAL_SPEED_KMH } from "./config";
 import { getDestination } from "./destinations";
 import { geodesicKm, isValidCoord, tripDurationSeconds } from "./geo";
 import { currentFlightStage, flightItinerary, journeyDestinationKey, type FlightStage } from "./itinerary";
+import { STUDY_CHECK_IN_SECONDS } from "@/lib/studyFocusPeriods";
 import type { CharacterTraits, Gender } from "@/components/CharacterAvatar";
 
 export type FlightPassenger = { userId: string; displayName: string; gender: Gender | null; character: Partial<CharacterTraits> | null; status: "pending" | "accepted" | "declined"; seatNumber: number };
 export type FlightInvitation = { flightId: string; hostName: string; city: string; cityAr?: string; arrivalAt: number };
 export type FlightStudent = { userId: string; displayName: string; gender?: Gender | null; character?: Partial<CharacterTraits> | null };
+
+const FLIGHT_CHECK_IN_MS = STUDY_CHECK_IN_SECONDS * 1000;
 
 export type JourneyStatus = "in_flight" | "arrived";
 
@@ -33,6 +36,8 @@ export interface Journey {
   arrivalSeenAt: number | null;
   /** Set while the student is resting at a station; the clock is frozen. */
   pausedAt?: number | null;
+  /** Server time when this leg requires a check-in, if it arrives later. */
+  checkInAt?: number | null;
   /** Total time already spent at stations (ms). arrivalAt includes it. */
   pausedMs?: number;
   itinerary?: FlightStage[];
@@ -49,8 +54,12 @@ export interface Journey {
 /** Timestamp-derived state. Timestamps are the single source of truth. */
 export function journeyState(j: Journey, now: number) {
   now += j.clockOffsetMs ?? 0;
-  const paused = j.pausedAt != null;
-  const eff = paused ? j.pausedAt! : now;
+  const checkInAt = j.checkInAt;
+  const checkInDue = j.status === "in_flight" && !j.legacy && checkInAt != null &&
+    checkInAt < j.arrivalAt && (j.pausedAt == null ? now >= checkInAt : j.pausedAt === checkInAt);
+  const pauseAt = j.pausedAt ?? (checkInDue ? checkInAt : null);
+  const paused = pauseAt != null;
+  const eff = pauseAt ?? now;
   const pausedMs = j.pausedMs ?? 0;
   const total = Math.max(0, j.arrivalAt - j.startedAt - pausedMs);
   const remainingMs = Math.max(0, j.arrivalAt - eff);
@@ -61,7 +70,7 @@ export function journeyState(j: Journey, now: number) {
     if (stage.kind === "cruise") { cruiseSec += stage.durationSec; flownSec += Math.min(stage.durationSec, Math.max(0, elapsedSec - begins)); }
     begins += stage.durationSec;
   }
-  return { remainingSec: remainingMs / 1000, progress, arrived: remainingMs === 0, paused, elapsedSec,
+  return { remainingSec: remainingMs / 1000, progress, arrived: remainingMs === 0, paused, checkInDue, elapsedSec,
     routeProgress: cruiseSec > 0 ? flownSec / cruiseSec : progress,
     stage: currentFlightStage(j.itinerary, elapsedSec) };
 }
@@ -119,11 +128,21 @@ export function createLocalRepository(storage: Pick<Storage, "getItem" | "setIte
     }
   };
   const writeAll = (all: Journey[]) => storage.setItem(KEY, JSON.stringify(all));
-  /** Resolve expired journeys to ARRIVED even if no tab was open at arrival. */
+  /** Reconcile local arrival and check-in clocks after a reload or tab sleep. */
   const resolve = (all: Journey[], now: number) => {
     let changed = false;
     for (const j of all) {
-      if (j.status === "in_flight" && j.pausedAt == null && now >= j.arrivalAt) {
+      if (j.status !== "in_flight") continue;
+      if (!j.legacy && j.checkInAt === undefined && (j.pausedAt != null || now < j.arrivalAt)) {
+        j.checkInAt = Math.max(j.pausedAt ?? now, j.startedAt + (j.pausedMs ?? 0) + FLIGHT_CHECK_IN_MS);
+        changed = true;
+      }
+      if (j.pausedAt != null) continue;
+      const state = journeyState(j, now);
+      if (state.checkInDue) {
+        j.pausedAt = j.checkInAt;
+        changed = true;
+      } else if (state.arrived) {
         j.status = "arrived";
         changed = true;
       }
@@ -167,6 +186,7 @@ export function createLocalRepository(storage: Pick<Storage, "getItem" | "setIte
         status: "in_flight",
         arrivalSeenAt: null,
         pausedAt: null,
+        checkInAt: now + FLIGHT_CHECK_IN_MS,
         pausedMs: 0,
         itinerary: plan.itinerary,
         ...(plan.stopover ? { stopover: plan.stopover } : {}),
@@ -196,12 +216,15 @@ export function createLocalRepository(storage: Pick<Storage, "getItem" | "setIte
       }
     },
     async resume(studentId, id, now = Date.now()) {
-      const all = readAll();
+      const all = resolve(readAll(), now);
       const j = all.find((x) => x.id === id && x.studentId === studentId);
       if (j && j.pausedAt != null) {
         const rest = Math.max(0, now - j.pausedAt);
         j.arrivalAt += rest;
         j.pausedMs = (j.pausedMs ?? 0) + rest;
+        if (j.checkInAt != null) {
+          j.checkInAt = j.pausedAt === j.checkInAt ? now + FLIGHT_CHECK_IN_MS : j.checkInAt + rest;
+        }
         j.pausedAt = null;
         writeAll(all);
       }

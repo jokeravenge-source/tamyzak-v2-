@@ -268,7 +268,7 @@ export function TripApp({ studentId = "local-student", repository, onBackToStudy
             <div className={s.paused ? "flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between" : "flex justify-end"}>
               {s.paused && (
                 <div role="status" className="min-w-0 text-start">
-                  <p className="font-display text-lg font-bold leading-tight">{t.flightPaused}</p>
+                  <p className="font-display text-lg font-bold leading-tight">{s.checkInDue ? copy.checkInPaused : t.flightPaused}</p>
                   {!isHost && <p className="mt-1 text-sm font-semibold">{copy.waitingForHost}</p>}
                 </div>
               )}

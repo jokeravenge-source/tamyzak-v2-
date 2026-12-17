@@ -443,10 +443,10 @@ const T = {
     discardNote: "Your past saved sessions and leaderboard score are not affected. This action cannot be undone.",
     discardCancel: "Keep session",
     discardConfirmBtn: "Yes, discard",
-    checkInTitle: "Five hours completed!",
+    checkInTitle: "Two hours completed!",
     checkInDescription: "The timer is paused. Select Continue session to resume.",
     checkInContinue: "Continue session",
-    checkInProgressLabel: "Next check-in after 5 hours",
+    checkInProgressLabel: "Next check-in after 2 hours",
     saveTitle: "Save this session?",
     saveQuestion: "Do you want to remove any minutes before saving?",
     saveWithoutEdit: "No, save as is",
@@ -495,10 +495,10 @@ const T = {
     discardNote: "جلساتك المحفوظة سابقاً ونقاطك على لوحة المتصدرين لن تتأثر. لا يمكن التراجع عن هذا الإجراء.",
     discardCancel: "الاحتفاظ بالجلسة",
     discardConfirmBtn: "نعم، احذف",
-    checkInTitle: "أتممت خمس ساعات من الدراسة!",
+    checkInTitle: "أتممت ساعتين من الدراسة!",
     checkInDescription: "المؤقّت متوقّف. اضغط «متابعة الجلسة» حتى يرجع يشتغل.",
     checkInContinue: "متابعة الجلسة",
-    checkInProgressLabel: "التقدّم للمتابعة بعد ٥ ساعات",
+    checkInProgressLabel: "التقدّم للمتابعة بعد ساعتين",
     saveTitle: "حفظ هذه الجلسة؟",
     saveQuestion: "تريد تحذف دقائق من الوقت قبل الحفظ؟",
     saveWithoutEdit: "لا، احفظها مثل ما هي",
@@ -1058,7 +1058,7 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
 
   const confirmCheckIn = () => {
     if (secondsRef.current < lastCheckInSecondsRef.current + STUDY_CHECK_IN_SECONDS) return;
-    const confirmed = restoreStudyCheckIn(undefined, secondsRef.current);
+    const confirmed = secondsRef.current;
     lastCheckInSecondsRef.current = confirmed;
     setLastCheckInSeconds(confirmed);
     resumeSession();

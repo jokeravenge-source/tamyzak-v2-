@@ -324,4 +324,51 @@ try {
   assert.deepEqual(await checkpoint(emptyTimer, nightPeriods, midnight), { active: false, saved: midnightSave });
   assert.deepEqual(await checkpoint(emptyTimer, "{}", midnight), { active: false, saved: midnightSave });
   console.log("The exit checkpoint survives reordering, retries, account isolation, and automatic saving.");
+  await db.exec("RESET ROLE");
+  const [checkInPilot, checkInGuest] = [501, 502].map(id);
+  await db.query("INSERT INTO auth.users(id) VALUES ($1), ($2)", [checkInPilot, checkInGuest]);
+  await db.query("INSERT INTO public.profiles VALUES ($1,'Pilot','male',null), ($2,'Guest','male',null)", [checkInPilot, checkInGuest]);
+  await db.exec(`INSERT INTO public.study_flight_routes VALUES ('fixture-long-flight',
+    '{"durationSec":10800,"itinerary":[{"kind":"cruise","durationSec":10800}]}')`);
+  await db.exec(await readFile(new URL("../../drizzle/migrations/0157_two_hour_flight_check_ins.sql", import.meta.url), "utf8"));
+  await as(checkInPilot);
+  const long = await flight("create", null, "fixture-long-flight");
+  const firstSnapshot = (await flight("state")).journeys.find(journey => journey.id === long.journeyId);
+  assert.equal(firstSnapshot.checkInAt - firstSnapshot.startedAt, 7_200_000);
+  await flight("invite", long.journeyId, null, checkInGuest);
+  await as(checkInGuest);
+  await flight("respond", long.journeyId, null, null, true);
+
+  // Simulate a closed browser: the scheduled arrival is already in the past,
+  // but the two-hour check-in should have frozen the shared clock first.
+  await db.exec("RESET ROLE");
+  await db.query(`UPDATE public.study_flights SET started_at=date_trunc('second',now())-interval '4 hours',
+    check_in_at=date_trunc('second',now())-interval '2 hours', arrival_at=date_trunc('second',now())-interval '1 hour'
+    WHERE id=$1`, [long.journeyId]);
+  await db.query(`UPDATE public.study_flight_members SET accepted_at=
+    (SELECT started_at + interval '10 minutes' FROM public.study_flights WHERE id=$1)
+    WHERE flight_id=$1 AND user_id=$2`, [long.journeyId, checkInGuest]);
+  await as(checkInGuest);
+  await assert.rejects(() => start(id(599)), /study_flight_active/);
+  const pausedFlight = (await flight("state")).journeys.find(journey => journey.id === long.journeyId);
+  assert.equal(pausedFlight.pausedAt, pausedFlight.checkInAt);
+  assert.equal(pausedFlight.status, "in_flight");
+  assert.equal(pausedFlight.visaAwardedAt, null);
+  await assert.rejects(() => flight("resume", long.journeyId), /host_only/);
+
+  await as(checkInPilot);
+  const synced = await value("SELECT public.sync_my_study_flights() AS value");
+  assert.deepEqual(synced, { pointsAdded: 0, studySecondsAdded: 7200 });
+  assert.deepEqual(await value("SELECT public.sync_my_study_flights() AS value"), { pointsAdded: 0, studySecondsAdded: 0 });
+  await flight("resume", long.journeyId);
+  const resumedFlight = (await flight("state")).journeys.find(journey => journey.id === long.journeyId);
+  assert.equal(resumedFlight.pausedAt, null);
+  assert.ok(resumedFlight.checkInAt - resumedFlight.arrivalAt === 3_600_000);
+  await flight("pause", long.journeyId);
+  const manual = (await flight("state")).journeys.find(journey => journey.id === long.journeyId);
+  assert.ok(manual.pausedAt < manual.checkInAt);
+  await flight("resume", long.journeyId);
+  const manualResume = (await flight("state")).journeys.find(journey => journey.id === long.journeyId);
+  assert.equal(manualResume.checkInAt - manualResume.arrivalAt, manual.checkInAt - manual.arrivalAt);
+  console.log("Flight check-in passed: shared deadline, late sync, focus cap, no premature visa, and host resume.");
 } finally { await db.close(); }

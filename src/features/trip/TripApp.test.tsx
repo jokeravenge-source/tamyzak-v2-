@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TripApp } from "./TripApp";
-import { createLocalRepository, planTrip } from "./journeys";
+import { createLocalRepository, journeyState, planTrip } from "./journeys";
 import type { Journey } from "./journeys";
 import { DESTINATIONS } from "./destinations";
 import { DICTS } from "./i18n";
@@ -107,6 +107,25 @@ describe("study flight cabin", () => {
     expect(screen.getAllByTestId("character")).toHaveLength(2);
     view.unmount();
   });
+  it("pauses a long flight at two hours across a reload and starts a new block on continuing", async () => {
+    const startedAt = Date.now() - 3 * 3600_000;
+    const store = new Map<string, string>();
+    const local = createLocalRepository({ getItem: key => store.get(key) ?? null, setItem: (key, text) => { store.set(key, text); } });
+    const { journey } = await local.create("student-1", "US:los-angeles", startedAt);
+    const deadline = startedAt + 2 * 3600_000;
+    expect(journeyState(journey, deadline - 1).paused).toBe(false);
+    expect(journeyState(journey, deadline + 60_000)).toMatchObject({ paused: true, checkInDue: true, elapsedSec: 7200 });
+
+    render(<TripApp studentId="student-1" repository={local} language="en" />);
+    expect(await screen.findByText("Flight paused for the two-hour check-in.")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Resume flight" }));
+    await screen.findByRole("region", { name: "Cabin" });
+    const [resumed] = await local.list("student-1");
+    expect(resumed).toMatchObject({ pausedAt: null });
+    expect(resumed.checkInAt).toBe(deadline + (resumed.pausedMs ?? 0) + 2 * 3600_000);
+    expect(journeyState(resumed, resumed.checkInAt! + 60_000)).toMatchObject({ paused: true, elapsedSec: 14400 });
+  });
+
   it("resumes with the saved character and keeps break and map controls working", async () => {
     const values = new Map<string, string>();
     const repository = createLocalRepository({ getItem: (key) => values.get(key) ?? null, setItem: (key, value) => { values.set(key, value); } });
