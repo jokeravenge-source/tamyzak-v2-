@@ -6328,6 +6328,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      get_year_recap_2026: { Args: Record<PropertyKey, never>; Returns: Json }
       has_active_premium: {
         Args: { check_env?: string; user_uuid: string }
         Returns: boolean
