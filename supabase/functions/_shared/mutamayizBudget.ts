@@ -4,7 +4,7 @@ export class MutamayizQuotaError extends Error {
   constructor() { super("free_credit_limit"); }
 }
 
-export const MUTAMAYIZ_FREE_DAILY_MESSAGES = 5;
+export const MUTAMAYIZ_DAILY_MESSAGES = 3;
 
 const rate = (name: string, fallback: number) => {
   const value = Number(Deno.env.get(name));
@@ -21,12 +21,12 @@ export async function mutamayizBudget(userId: string, authorization: string) {
   const caller = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: authorization } } });
   const { data: premium, error: entitlementError } = await caller.rpc("can_use_premium_tools");
   if (entitlementError || typeof premium !== "boolean") throw new Error("premium_entitlement_unavailable");
-  if (premium) return null;
   const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   // Claim once per incoming message, never once per model continuation.
   const { data: claimed, error: claimError } = await admin.rpc("claim_mutamayiz_message", { p_user: userId });
   if (claimError) throw new Error("message_budget_unavailable");
   if (claimed !== true) throw new MutamayizQuotaError();
+  if (premium) return null;
   return {
     async reserve(payload: unknown, maxTokens: number): Promise<string> {
       const amount = micros(new TextEncoder().encode(JSON.stringify(payload)).length + 128, maxTokens);

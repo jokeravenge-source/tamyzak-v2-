@@ -30,7 +30,7 @@ const copy = {
     busy: "طلبات هواي هسه. انتظر دقيقة وبعدين حاول مرة ثانية.",
     incomplete: "وصل نص المصدر، بس الشرح ما اكتمل. تكدر تحاول مرة ثانية على نفس المصدر.",
     unavailable: "خدمة تحضير الشرح ما ردّت بنجاح. تكدر تحاول مرة ثانية على نفس المصدر.",
-    quota: "وصلت للحد اليومي المجاني من متميّز. ارجع جرّب بعد مرور 24 ساعة من بداية استخدام رصيدك، أو اشترك بالبريميوم.",
+    quota: "وصلت للحد اليومي من متميّز (٣ رسائل). يتجدد الحد عند منتصف الليل بتوقيت بغداد.",
     retry: "حاول مرة ثانية",
   },
   en: {
@@ -49,7 +49,7 @@ const copy = {
     busy: "Too many requests right now. Wait a minute and try again.",
     incomplete: "The source was read, but the explanation didn’t finish. You can retry with the same source.",
     unavailable: "The lesson service couldn’t respond successfully. You can retry with the same source.",
-    quota: "You have reached your free daily Mutamayiz limit. Try again 24 hours after your allowance started, or upgrade to Premium.",
+    quota: "You have reached your daily Mutamayiz limit (3 messages). Your limit resets at midnight Baghdad time.",
     retry: "Try again",
   },
 } as const;

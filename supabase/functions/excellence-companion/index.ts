@@ -7,7 +7,7 @@ import { requireUser } from "../_shared/auth.ts";
 import { handleWhiteboard } from "../_shared/whiteboardTutor.ts";
 import { parseBoardJSON } from "../_shared/whiteboard.ts";
 import { generateChatCompletion, GatewayError } from "npm:@lovable.dev/ai-gateway@0.1.11";
-import { mutamayizBudget, MutamayizQuotaError, MUTAMAYIZ_FREE_DAILY_MESSAGES, type MutamayizBudget } from "../_shared/mutamayizBudget.ts";
+import { mutamayizBudget, MutamayizQuotaError, MUTAMAYIZ_DAILY_MESSAGES, type MutamayizBudget } from "../_shared/mutamayizBudget.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -189,9 +189,9 @@ Deno.serve(async (req) => {
       return json200({ error: "Sign in to use this feature.", reply: ar ? "يرجى تسجيل الدخول." : "Please sign in." });
     }
     const quotaReply = ar
-      ? `وصلت للحد اليومي المجاني من متميّز (${MUTAMAYIZ_FREE_DAILY_MESSAGES} رسائل). يتجدد الحد عند منتصف الليل بتوقيت بغداد، أو اشترك بالبريميوم حتى تواصل.`
-      : `You have reached your free daily Mutamayiz limit (${MUTAMAYIZ_FREE_DAILY_MESSAGES} messages). Your limit resets at midnight Baghdad time, or upgrade to Premium to continue.`;
-    const quotaResult = { error: "free_credit_limit", reply: quotaReply, upgrade: true };
+      ? `وصلت للحد اليومي من متميّز (${MUTAMAYIZ_DAILY_MESSAGES} رسائل). يتجدد الحد عند منتصف الليل بتوقيت بغداد.`
+      : `You have reached your daily Mutamayiz limit (${MUTAMAYIZ_DAILY_MESSAGES} messages). Your limit resets at midnight Baghdad time.`;
+    const quotaResult = { error: "free_credit_limit", reply: quotaReply, upgrade: false };
     let budget: MutamayizBudget;
     try {
       budget = await mutamayizBudget(auth.userId, req.headers.get("Authorization") ?? "");
