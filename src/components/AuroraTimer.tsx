@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { Snowflake } from "lucide-react";
-import { hasWinterBundle, isCup, useWinterGifts } from "@/lib/christmasGifts";
+import { hasWinterBundle, isCup, useWinterGifts, winterRewards } from "@/lib/christmasGifts";
 import { safeLocalStorage } from "@/lib/safeStorage";
 import WinterCup from "./WinterCup";
 import "./ChristmasNight.css";
@@ -13,7 +13,7 @@ export default function AuroraTimer({ userId, language, children }: {
   const [show, setShow] = useState(() => safeLocalStorage.getItem(key) !== "off");
   const [cupsVisible, setCupsVisible] = useState(() => safeLocalStorage.getItem(key + ":cups") !== "off");
   const unlocked = hasWinterBundle(gifts);
-  const cups = gifts?.gifts.filter(g => isCup(g) && g.expiresAt && Date.parse(g.expiresAt) > Date.now()) ?? [];
+  const cups = winterRewards(gifts?.gifts).filter(g => isCup(g) && g.expiresAt && Date.parse(g.expiresAt) > Date.now());
   const ar = language === "ar";
   return <>
     {(unlocked || cups.length > 0) && <div className="flex flex-wrap items-center justify-center gap-2">
@@ -32,7 +32,7 @@ export default function AuroraTimer({ userId, language, children }: {
     <div className={`min-w-0 py-5 text-center [container-type:inline-size] ${show && unlocked ? "winter-aurora" : ""}`}>
       {show && unlocked && <div className="winter-snow" aria-hidden="true" />}
       {cupsVisible && cups.length > 0 && <div className="mb-2 flex justify-center gap-2">
-        {cups.map(g => <span className="w-16 sm:w-20" key={g.day} role="img"
+        {cups.map(g => <span className="w-16 sm:w-20" key={g.day + g.reward} role="img"
           aria-label={g.reward === "cocoa" ? (ar ? "هوت چوكليت" : "Hot chocolate") : (ar ? "قهوة" : "Coffee")}>
           <WinterCup cocoa={g.reward === "cocoa"} />
         </span>)}

@@ -267,6 +267,31 @@ it("keeps the new decorations and a new note in gift history and restores all si
   expect(screen.getByText(/choose one question to start with tomorrow/)).toBeVisible();
 });
 
+it("shows the redrawn gift in history while retaining the original winter bundle", async () => {
+  vi.setSystemTime(new Date("2026-12-18T11:00:00Z"));
+  const today = "2026-12-18";
+  const receipt = { ...sealed, day: today, reward: "bad_luck", originalReward: "bundle", expiresAt: new Date(GIFT_END).toISOString() };
+  const account = response([receipt]);
+  rpc.mockResolvedValue({ ...account, data: { ...account.data, today, daily: true } });
+  await act(async () => {
+    render(<><ChristmasGifts {...props} /><AuroraTimer language="en" userId="owner">00:30</AuroraTimer></>, { wrapper: WithGifts });
+  });
+  expect(screen.getByText(/Today’s gift was redrawn/)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Aurora timer" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "My gifts (1)" }));
+  expect(screen.getByText("Bad luck!")).toBeVisible();
+  expect(screen.getByText("A lump of coal was in your box.")).toBeVisible();
+});
+
+it("reveals a sealed bad-luck gift in Arabic", async () => {
+  rpc.mockResolvedValueOnce(response([sealed])).mockResolvedValueOnce(response([{ ...sealed, reward: "bad_luck" }]));
+  await act(async () => { render(<ChristmasGifts {...props} language="ar" />, { wrapper: WithGifts }); });
+  fireEvent.click(screen.getByRole("button", { name: "افتح هديتك" }));
+  await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+  expect(screen.getByText("حظ عاثر!")).toBeVisible();
+  expect(screen.getByText("طلعتلك قطعة فحم من الصندوق.")).toBeVisible();
+});
+
 it("delivers the final box at Baghdad midnight and ends the calendar at New Year", async () => {
   vi.setSystemTime(GIFT_END - 86400000 - 500);
   const yesterday = { ...sealed, day: "2026-12-30", reward: "message", variant: 5 };

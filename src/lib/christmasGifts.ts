@@ -43,9 +43,12 @@ export function isDecoration(reward: ChristmasGift["reward"]): reward is TreeDec
   return !!reward && Object.hasOwnProperty.call(decorationNames, reward);
 }
 
+type GiftReward = "premium" | "bundle" | "message" | "coffee" | "cocoa" | "bad_luck" | TreeDecoration;
+
 export type ChristmasGift = {
   day: string;
-  reward: "premium" | "bundle" | "message" | "coffee" | "cocoa" | TreeDecoration | null;
+  reward: GiftReward | null;
+  originalReward?: GiftReward | null;
   variant: number | null;
   expiresAt: string | null;
 };
@@ -83,14 +86,19 @@ export function giftCopy(gift: ChristmasGift, ar: boolean) {
   if (gift.reward === "bundle") return ar ? "ربحت باقة الشتاء!" : "Winter bundle unlocked!";
   if (gift.reward === "coffee") return ar ? "كوب قهوة لمكتبك الدراسي!" : "A coffee for your study desk!";
   if (gift.reward === "cocoa") return ar ? "هوت چوكليت لمكتبك الدراسي!" : "Hot chocolate for your study desk!";
+  if (gift.reward === "bad_luck") return ar ? "حظ عاثر!" : "Bad luck!";
   if (isDecoration(gift.reward)) return decorationNames[gift.reward][ar ? 0 : 1];
   return (messages[gift.variant ?? 0] ?? messages[0])[ar ? 0 : 1];
 }
 
 export const isCup = (gift: ChristmasGift) => gift.reward === "coffee" || gift.reward === "cocoa";
 
+export function winterRewards(gifts: ChristmasGift[] = []) {
+  return gifts.flatMap(gift => gift.originalReward ? [gift, { ...gift, reward: gift.originalReward }] : [gift]);
+}
+
 export function hasWinterBundle(status: GiftStatus | null | undefined) {
-  return !!status?.gifts.some(g => g.reward === "bundle" && g.expiresAt && Date.parse(g.expiresAt) > Date.now());
+  return winterRewards(status?.gifts).some(g => g.reward === "bundle" && g.expiresAt && Date.parse(g.expiresAt) > Date.now());
 }
 
 export function winterToolFree(tool: string | null, status: GiftStatus | null | undefined) {

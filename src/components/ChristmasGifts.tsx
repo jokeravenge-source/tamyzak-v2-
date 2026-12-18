@@ -1,6 +1,6 @@
 import { type CSSProperties, useContext, useEffect, useRef, useState } from "react";
-import { Crown, Flame, Gift, Heart, Snowflake, Timer, TreePine } from "lucide-react";
-import { christmasGifts, giftCopy, isCup, isDecoration, WinterAccount, type ChristmasGift } from "@/lib/christmasGifts";
+import { Crown, Flame, Gem, Gift, Heart, Snowflake, Timer, TreePine } from "lucide-react";
+import { christmasGifts, giftCopy, isCup, isDecoration, WinterAccount, winterRewards, type ChristmasGift } from "@/lib/christmasGifts";
 import { PREMIUM_ACCESS_CHANGED_EVENT } from "@/lib/premium";
 import { claimPremiumCelebration } from "@/lib/premiumCelebration";
 import { safeLocalStorage } from "@/lib/safeStorage";
@@ -39,7 +39,8 @@ function GiftCard({ userId, days, language, onTimer, onLaws }: Props) {
   const opened = gifts.filter(g => g.reward).reverse();
   const daily = status?.daily;
   const next = (daily && sealed.find(g => g.day === status.today)) || sealed[0];
-  const decorations = opened.map(g => g.reward).filter(isDecoration);
+  const inventory = winterRewards(opened);
+  const decorations = inventory.map(g => g.reward).filter(isDecoration);
 
   useEffect(() => {
     if (!dialog || panel !== "tree") return;
@@ -99,7 +100,8 @@ function GiftCard({ userId, days, language, onTimer, onLaws }: Props) {
 
   const treeTitle = ar ? "شجرة الكريسمس" : "My Christmas tree";
   const ready = !!status?.today;
-  const claimed = opened.some(gift => gift.day === status?.today);
+  const todayGift = opened.find(gift => gift.day === status?.today);
+  const claimed = !!todayGift;
   const streak = ar ? `أيام المثابرة · ${days ?? "—"}` : `${days ?? "—"}-day streak`;
   const title = ar ? "كريسمس تميّزك" : "Tamayzak Christmas";
   const openLabel = ar ? "افتح هديتك" : "Open your gift";
@@ -117,9 +119,10 @@ function GiftCard({ userId, days, language, onTimer, onLaws }: Props) {
       : "Added to your tree through December 31.";
     if (isCup(gift)) return ar ? "كوب افتراضي يطلع يمّ المؤقت لغاية ٣١ كانون الأول." : "A virtual mug for your study timer through December 31.";
     if (gift.reward === "bundle") return ar ? "ثيم الشفق القطبي للمؤقت، وقوانين الفيزياء، وشارة الثلج لرفيقك لغاية ٣١ كانون الأول." : "Use the Aurora timer, Physics Laws and a snowflake pin for your study partner through December 31.";
+    if (gift.reward === "bad_luck") return ar ? "طلعتلك قطعة فحم من الصندوق." : "A lump of coal was in your box.";
     return null;
   };
-  const Icon = result?.reward === "premium" ? Crown : result?.reward === "bundle" ? Timer : Heart;
+  const Icon = result?.reward === "premium" ? Crown : result?.reward === "bundle" ? Timer : result?.reward === "bad_luck" ? Gem : Heart;
   const openButton = next && <button type="button" disabled={busy} onClick={openGift} className="winter-present">
     <Present />
     <span className="winter-gold"><Gift size={18} aria-hidden="true"/>{openLabel}{sealed.length > 1 && ` (${sealed.length})`}</span>
@@ -150,6 +153,7 @@ function GiftCard({ userId, days, language, onTimer, onLaws }: Props) {
           : next ? (ar ? `هدية دراستك ليوم ${date(next.day)} تنتظرك!` : `Your ${date(next.day)} study gift is ready!`)
           : !ready ? christmasCountdown(ar, now)
           : daily && claimed && status.today === "2026-12-31" ? (ar ? "فتحت آخر هدية بالسنة. كل عام وإنت بخير!" : "You opened the last gift of the year. Happy New Year!")
+          : daily && todayGift?.originalReward ? (ar ? "تجدّدت هدية اليوم! تگدر تشوفها بهداياي." : "Today’s gift was redrawn. See it in My gifts.")
           : daily && claimed ? (ar ? "فتحت هدية اليوم! باچر تنتظرك هدية جديدة." : "Today’s gift is open! Come back tomorrow for a new one.")
           : daily ? <button type="button" onClick={refresh} className="min-h-11 font-bold underline">{ar ? "تحديث هدية اليوم" : "Refresh today’s gift"}</button>
           : claimed ? (ar ? "فتحت هدية اليوم!" : "You opened today’s gift!")
@@ -184,7 +188,7 @@ function GiftCard({ userId, days, language, onTimer, onLaws }: Props) {
               <div className="winter-snow" aria-hidden="true" />
               <ChristmasTree colors={colors} ar={ar} decorations={decorations} change={change} />
               {openButton}
-              {opened.filter(isCup).map(g => <div key={g.day} className={`pointer-events-none absolute ${next ? "bottom-16" : "bottom-2"} w-12 ${g.reward === "coffee" ? "left-1" : "right-1"}`}
+              {inventory.filter(isCup).map(g => <div key={g.day + g.reward} className={`pointer-events-none absolute ${next ? "bottom-16" : "bottom-2"} w-12 ${g.reward === "coffee" ? "left-1" : "right-1"}`}
                 role="img" aria-label={g.reward === "coffee" ? (ar ? "قهوة" : "Coffee") : (ar ? "هوت چوكليت" : "Hot chocolate")}>
                 <WinterCup cocoa={g.reward === "cocoa"} />
               </div>)}
