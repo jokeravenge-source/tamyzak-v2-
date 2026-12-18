@@ -1,20 +1,33 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { SUBJECTS_ORDER } from "@/data/subjectChapters";
+import { missionsData, missionsOrder } from "@/data/missions";
+import type { BankSubject } from "@/data/subjectChapters";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { validateMalzamaPdf } from "./malazamPdf";
 
-export const questionBankSubjects = [{ code: "general" as const, ar: "عام", en: "General" }, ...SUBJECTS_ORDER];
+export type QuestionBankSubject = BankSubject | "general";
+export const questionBankSubjects: { code: QuestionBankSubject; ar: string; en: string }[] = [
+  ...missionsOrder.map(code => ({ code: code as BankSubject, ar: missionsData[code].ar, en: missionsData[code].en })),
+  { code: "general", ar: "عام", en: "General" },
+];
 export const questionBankTitle = { ar: "بنك الأسئلة", en: "Question Bank" };
 export const questionBankSubtitle = { ar: "ملفات PDF للأسئلة والأجوبة", en: "Separate question and answer PDFs" };
 export const questionBankQueryKey = ["question-bank-pdfs"] as const;
 
-export type QuestionBankSubject = (typeof questionBankSubjects)[number]["code"];
+export const getQuestionBankChapters = (subject: QuestionBankSubject) => missionsData[subject]?.chapters ?? [];
+export const generalQuestionBankLabel = { ar: "عام للمادة", en: "General for this subject" };
+
+export function parseQuestionBankChapter(subject: QuestionBankSubject, value: FormDataEntryValue | null) {
+  if (subject === "general" || value === "general") return null;
+  return getQuestionBankChapters(subject).find(chapter => chapter.key === value)?.key;
+}
+
 export type QuestionBankPdf = "questions" | "answers";
 export type QuestionBankSet = {
   id: string;
   title: string;
   subject: QuestionBankSubject;
+  chapter_key: string | null;
   is_published: boolean;
 };
 
@@ -24,7 +37,7 @@ type QuestionBankDatabase = {
       question_bank_pdfs: {
         Row: QuestionBankSet & { created_at: string };
         Insert: QuestionBankSet;
-        Update: { is_published?: boolean };
+        Update: Partial<Pick<QuestionBankSet, "is_published" | "chapter_key">>;
         Relationships: [];
       };
     };
@@ -34,7 +47,7 @@ type QuestionBankDatabase = {
 const bankClient = supabase as unknown as SupabaseClient<QuestionBankDatabase>;
 const bucket = () => bankClient.storage.from("question-bank-pdfs");
 const sets = () => bankClient.from("question_bank_pdfs");
-const fields = "id, title, subject, is_published";
+const fields = "id, title, subject, chapter_key, is_published";
 const pdfPath = (id: string, kind: QuestionBankPdf) => `${id}/${kind}.pdf`;
 
 export async function listQuestionBankSets(publishedOnly: boolean) {
@@ -96,5 +109,10 @@ export async function addQuestionBankSet(pack: QuestionBankSet, files: Record<Qu
 
 export async function setQuestionBankPublished(id: string, isPublished: boolean) {
   const { error } = await sets().update({ is_published: isPublished }).eq("id", id).select("id").single();
+  if (error) throw error;
+}
+
+export async function setQuestionBankChapter(id: string, chapterKey: string | null) {
+  const { error } = await sets().update({ chapter_key: chapterKey }).eq("id", id).select("id").single();
   if (error) throw error;
 }

@@ -46,7 +46,7 @@ const MUTAMAYIZ: Tool = { key: "mutamayiz", en: "Ask Mutamayiz", ar: "اسأل �
 const PAPER_REVIEW: Tool = { key: "paperReview", en: "Paper Review", ar: "ورقتك تحچي", Icon: ScanLine };
 const EXAM: Tool = { key: "examGenerator", en: "Full Exam Generator", ar: "توليد امتحان كامل", Icon: GraduationCap };
 const SCOPED_TOOLS = new Set<MainMenuChoice>([
-  "flashcards", "ministerialBank", "mcqBank", "mistakes", "mutamayiz", "paperReview", "examGenerator", "mcq", "videoNotes", "podcastTutor",
+  "flashcards", "ministerialBank", "mcqBank", "mistakes", "mutamayiz", "paperReview", "examGenerator", "mcq", "videoNotes", "podcastTutor", "adminNotes",
 ]);
 const GENERAL_TOOLS: Tool[] = [
   MUTAMAYIZ, PAPER_REVIEW,
