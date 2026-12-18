@@ -189,6 +189,14 @@ Deno.serve(async (req) => {
       if (isBoard) return json200({ error: "auth_required", whiteboard_version: "live-drawing-v1" });
       return json200({ error: "Sign in to use this feature.", reply: ar ? "يرجى تسجيل الدخول." : "Please sign in." });
     }
+    const safeMessages = isBoard ? [] : messages
+      .filter((m: { role?: string; content?: unknown }) =>
+        m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string"
+      )
+      .slice(-MAX_CHAT_MESSAGES)
+      .map((m: { role: string; content: string }) => ({ role: m.role, content: m.content.slice(0, 12000) }));
+    if (!isBoard && !safeMessages.some((m: { role: string; content: string }) => m.role === "user" && m.content.trim())) return json200({ error: "invalid_messages", reply: ar ? "اكتب رسالتك أولاً." : "Write your message first." });
+
     const quotaResult = { error: "free_credit_limit", reply: mutamayizQuotaMessage(language), upgrade: false };
     let budget: MutamayizBudget;
     try {
@@ -205,14 +213,6 @@ Deno.serve(async (req) => {
       });
       return json200(blocked ? quotaResult : result);
     }
-
-    const safeMessages = messages
-      .filter((m: { role?: string; content?: unknown }) =>
-        m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string"
-      )
-      .slice(-MAX_CHAT_MESSAGES)
-      .map((m: { role: string; content: string }) => ({ role: m.role, content: m.content.slice(0, 12000) }));
-    if (!safeMessages.some((m: { role: string }) => m.role === "user")) return json200({ error: "invalid_messages", reply: ar ? "اكتب رسالتك أولاً." : "Write your message first." });
 
     const question = [...safeMessages].reverse().find((m: { role: string }) => m.role === "user")!.content;
     // LanguageGate represents the Arabic vs distinguished English curriculum.
@@ -260,7 +260,8 @@ Deno.serve(async (req) => {
         scienceEvidence = { ...(scienceEvidence ?? { academicYear: SCIENCE_ACADEMIC_YEAR, sources: [] }), physicsBooklet };
       }
       if (bookletDates && !scienceEvidence?.sources.length) scienceEvidence = undefined;
-      const replyText = sanitizeAssistantLinks(result.reply);
+      const replyText = sanitizeAssistantLinks(result.reply, !budget).trim()
+        || (ar ? "ما لكيت أداة متاحة لهذا الطلب. گلي شنو تحتاج بالدراسة حتى أساعدك." : "I couldn’t find an available tool for that request. Tell me what you need help studying.");
       return {
         ...(scienceEvidence ? { scienceEvidence } : {}),
         reply: bookletDates ? [replyText, bookletDates.text].filter(Boolean).join("\n\n") : replyText,

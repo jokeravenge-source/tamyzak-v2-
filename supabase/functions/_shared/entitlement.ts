@@ -45,7 +45,7 @@ export async function claimFeature(req: Request, feature: string): Promise<Entit
       }
       const access = data as { access?: unknown; premium?: unknown };
       if (access.access !== true) {
-        return { ok: false, status: 403, error: "Your 3-day reading-practice trial has ended. Premium membership is required." };
+        return { ok: false, status: 403, error: "Your 3-day reading-practice trial has ended." };
       }
       return { ok: true, userId, bypassed: access.premium === true };
     } catch {

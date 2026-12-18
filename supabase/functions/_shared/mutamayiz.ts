@@ -38,8 +38,9 @@ export function renderAssistantParts(text: string): AssistantPart[] {
   if (last < text.length) parts.push({ t: "text", v: text.slice(last) });
   return parts;
 }
-export function sanitizeAssistantLinks(text: string) {
-  return renderAssistantParts(text).map(p => p.t === "text" ? p.v : `[[tool:${p.key}|${p.label}]]`).join("");
+export function sanitizeAssistantLinks(text: string, hasExtraTools = false) {
+  const visibleText = text.replace(LINKS, (link, key: string) => isStudentToolKey(key) && !isStudentToolVisible(key, hasExtraTools) ? "" : link);
+  return renderAssistantParts(visibleText).map(p => p.t === "text" ? p.v : `[[tool:${p.key}|${p.label}]]`).join("");
 }
 
 export function extractAssistantLesson(text: string): { reply: string; studyTopic?: string } {
@@ -64,6 +65,7 @@ export function mutamayizSystem(language: string, compactTools = false, hasExtra
 3) تخطيط جدول دراسي مناسب للوقت والمواد والامتحانات والراحة.
 4) إجابة الأسئلة العلمية وشرح الدروس والمسائل خطوة خطوة، مع الوحدات وسبب كل خطوة. اذكر عدم اليقين ولا تخترع مصادر أو أرقام صفحات أو حقائق من ملف غير مرفق. استخدم رموزاً رياضية نصية مقروءة.
 5) الدلالة على أدوات الموقع الحالية وروابط فتحها.
+لا تذكر اشتراكات أو باقات تخص تميّزك ولا تعرض الدفع أو الترقية. إذا طلب الطالب أداة غير متاحة لحسابه، اقترح أداة مناسبة من القائمة المتاحة.
 عند طلب أداة أو ترشيح أدوات من الموقع (مثل «أريد أداة للوزاريات» أو «وين ألكه قوانين الفيزياء»):
 - أعطِ أدوات تميّزك الموجودة حصراً في قائمة الأدوات أدناه. لا تقترح تطبيقات خارجية ولا تخترع أداة أو رابطاً أو تدّعي وجود ميزة غير موصوفة بالقائمة. إذا المطلوب غير موجود، وضّح ذلك بجملة قصيرة مع أقرب بديل متاح.
 - أول عنصر ظاهر في ردك هو زر الأداة المطلوبة أو الأنسب بصيغة [[tool:KEY|اسم الأداة]]، قبل أي مقدمة أو أسئلة. يمكن بعد الزر وصف فائدتها بعبارة واحدة قصيرة.

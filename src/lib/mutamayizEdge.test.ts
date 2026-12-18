@@ -77,6 +77,23 @@ describe('unified assistant edge request',()=>{
  it('rejects invalid authentication without calling the model',async()=>{
   backend.auth.mockResolvedValue({ok:false,status:401,error:'expired'});await request({messages:[{role:'user',content:'hi'}]});expect(backend.fetch).not.toHaveBeenCalled();
  });
+ it.each([false, true])("uses the same visibility for assistant tool links (activated=%s)", async (activated) => {
+  backend.rpc.mockImplementation(async (name: string) => ({ data: name === "can_use_premium_tools" ? activated : name === "claim_mutamayiz_message" ? true : "reservation-id", error: null }));
+  backend.fetch.mockResolvedValue(Response.json({ choices: [{ message: { content: "[[tool:videoNotes|Video to Notes]] [[tool:flashcards|Flashcards]]" }, finish_reason: "stop" }] }));
+  const body = await (await request({ language: "en", messages: [{ role: "user", content: "What tools are available?" }] })).json();
+  expect(body.reply).toContain("[[tool:flashcards|Flashcards]]");
+  expect(body.reply.includes("Video to Notes")).toBe(activated);
+ });
+
+ it("leaves the message allowance intact for requests without a usable user message", async () => {
+  for (const messages of [[{ role: "user", content: " " }], [{ role: "assistant", content: "Hello" }]]) {
+   const response = await request({ messages });
+   expect(await response.json()).toMatchObject({ error: "invalid_messages" });
+  }
+  expect(backend.rpc).not.toHaveBeenCalled();
+  expect(backend.fetch).not.toHaveBeenCalled();
+ });
+
  it('removes invented navigation links from a model response',async()=>{
   backend.fetch.mockResolvedValue(new Response(JSON.stringify({choices:[{message:{content:'[[tool:adminDashboard|admin]] [[tool:malazam|الملازم]]'},finish_reason:'stop'}]})));
   const body=await (await request({messages:[{role:'user',content:'وين الملازم'}]})).json();expect(body.reply).not.toContain('tool:adminDashboard');expect(body.reply).toContain('[[tool:malazam|الملازم]]');

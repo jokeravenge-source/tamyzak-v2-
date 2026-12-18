@@ -83,13 +83,13 @@ Deno.serve(async (req) => {
     .select("status, current_period_end")
     .eq("user_id", user.userId)
     .in("status", ["active", "trialing", "past_due"]);
-  if (subscriptionError) return json({ error: "تعذّر التحقق من الاشتراك." }, 500);
+  if (subscriptionError) return json({ error: "تعذّر التحقق من الوصول للأداة." }, 500);
   const now = Date.now();
   const hasPremium = (subscriptions ?? []).some((item) =>
     !item.current_period_end || new Date(item.current_period_end).getTime() > now
   );
   if (!hasPremium && !adminRole) return json({
-    error: "المعلّم الصوتي متاح للمشتركين المميزين. يمكنك تفعيل الاشتراك بالنقاط.",
+    error: "المعلّم الصوتي غير متاح لحسابك حالياً.",
     code: "PREMIUM_REQUIRED",
   }, 403);
 

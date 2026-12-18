@@ -21,6 +21,11 @@ describe("AI error copy without daily limits", () => {
   it("does not mislabel a membership lookup failure as an upgrade requirement", () => {
     expect(aiErrorNotice({ status: 500, message: "Could not verify Premium membership. Please try again." }).premiumRequired).toBe(false);
   });
+  it("shows the daily message for an explicit quota error even when transported as 429", () => {
+    const notice = aiErrorNotice({ status: 429, code: "free_credit_limit" }, "ar");
+    expect(notice.message).toContain("وصلت للحد اليومي");
+    expect(notice.message).not.toMatch(/اشتراك|بريميوم/);
+  });
   it("does not repeat obsolete daily quota copy from an older deployment", () => {
     expect(aiErrorNotice({ message: "You've used your 5 free uses today. Upgrade to Premium for unlimited access." }).message).not.toMatch(/5|free uses|daily|Premium/);
   });

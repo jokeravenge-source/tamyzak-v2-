@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useWhiteboardPlayback } from "@/hooks/useWhiteboardPlayback";
 import { BOARD_QUESTION_MAX, parseBoardAnswer, type BoardAnswer, type BoardError, type BoardInput, type BoardLesson, type BoardReference, type BoardSource } from "../../../supabase/functions/_shared/whiteboard";
+import { mutamayizQuotaMessage } from "../../../supabase/functions/_shared/mutamayizQuota";
 import { reviewedDielectricAnswer } from "../../../supabase/functions/_shared/whiteboardDielectric";
 import BoardDrawing, { drawingFrame } from "./BoardDrawing";
 import BoardViewport from "./BoardViewport";
@@ -171,7 +172,9 @@ export default function WhiteboardPlayer({ lesson, input, language, ownerId }: {
       });
       if (request.current !== current) return;
       const valid = questionSource && !error && parseBoardAnswer(data?.answer, questionSource, [...frame.visible]);
-      if (!valid) {
+      if (data?.error === "free_credit_limit") {
+        setAskError(mutamayizQuotaMessage(language));
+      } else if (!valid) {
         setAskError(data?.error === "missing_source" ? text.askMissing : text.askError);
       } else {
         setAnswer(valid);

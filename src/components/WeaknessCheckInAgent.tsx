@@ -4,6 +4,7 @@ import { Bot, CheckCircle2, Loader2, Send, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import type { AppLanguage } from "@/components/LanguageGate";
 import { supabase } from "@/integrations/supabase/client";
+import { mutamayizQuotaMessage } from "../../supabase/functions/_shared/mutamayizQuota";
 import { edgeErrorMessage } from "@/lib/edgeError";
 import { loadTopicPractice } from "@/lib/topicMastery";
 import {
@@ -308,7 +309,8 @@ export default function WeaknessCheckInAgent({ language }: { language: AppLangua
           learningProfile: { detectedAreas: pending.detectedAreas, weakAreas: pending.weakAreas },
         },
       });
-      let reply = (data as { reply?: string } | null)?.reply;
+      const limited = data?.error === "free_credit_limit";
+      let reply = limited ? mutamayizQuotaMessage(language) : data?.reply;
       if (error && !reply) reply = await edgeErrorMessage(error, t.error);
       const returned = (data as { weakAreas?: Array<Partial<WeakArea>> } | null)?.weakAreas;
       let weakAreas = pending.weakAreas;
@@ -329,7 +331,7 @@ export default function WeaknessCheckInAgent({ language }: { language: AppLangua
         ...pending,
         messages: [...pending.messages, {
           role: "assistant",
-          content: conciseWeaknessReply(reply || t.error),
+          content: limited ? (reply || t.error) : conciseWeaknessReply(reply || t.error),
         } as WeaknessMessage].slice(-30),
         weakAreas,
         updatedAt: new Date().toISOString(),

@@ -147,6 +147,15 @@ describe("whiteboard playback", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("explains the daily limit on a whiteboard follow-up without suggesting an upgrade", async () => {
+    backend.invoke.mockResolvedValue({ data: { error: "free_credit_limit", reply: "اشترك بالبريميوم" }, error: null });
+    render(<WhiteboardPlayer lesson={lesson} input={input} language="ar" />);
+    fireEvent.change(screen.getByRole("textbox", { name: "اسأل عن هاي الخطوة" }), { target: { value: "وضح لي المعادلة" } });
+    fireEvent.click(screen.getByRole("button", { name: "دزّ السؤال" }));
+    expect(await screen.findByText(/وصلت للحد اليومي من متميّز/)).toBeVisible();
+    expect(screen.queryByText(/اشترك|بريميوم/)).not.toBeInTheDocument();
+  });
+
   it("preserves all diagrams and the transcript when speech fails", async () => {
     backend.invoke.mockResolvedValue({ data: null, error: new Error("Unavailable") });
     render(<WhiteboardPlayer lesson={lesson} input={input} language="ar" />);

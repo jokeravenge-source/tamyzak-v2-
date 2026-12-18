@@ -14,13 +14,13 @@ export function aiErrorNotice(error: unknown, language: "en" | "ar" = "en") {
     (status === 403 && Boolean(details.upgrade || details.context?.upgrade)) ||
     /Premium.*(required|members? only)|requires?.*Premium|members? in Premium/i.test(message);
 
-  if (status === 429 || /429|rate[_ -]?limit|too many requests/i.test(message)) return {
-    premiumRequired: false,
-    message: language === "ar" ? "طلبات كثيرة الآن. حاول مرة أخرى بعد لحظات." : "Too many requests right now. Please try again shortly.",
-  };
   if (message === "free_credit_limit" || details.code === "free_credit_limit") return {
     premiumRequired: false,
     message: mutamayizQuotaMessage(language),
+  };
+  if (status === 429 || /429|rate[_ -]?limit|too many requests/i.test(message)) return {
+    premiumRequired: false,
+    message: language === "ar" ? "طلبات كثيرة الآن. حاول مرة أخرى بعد لحظات." : "Too many requests right now. Please try again shortly.",
   };
   // Older deployments may still return quota copy until their redeployment.
   if (/free (daily )?uses|daily (usage )?limit|today.*(limit|free use)|5 free uses/i.test(message)) return {
