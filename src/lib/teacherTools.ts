@@ -8,7 +8,7 @@ import type { MainMenuChoice } from "@/pages/MainMenu";
 export const TEACHER_TOOL_CATALOG = [
   { key: "subjectsHub", labelAr: "المواد", labelEn: "Subjects" },
   { key: "flashcards", labelAr: "البطاقات التعليمية", labelEn: "Flashcards" },
-  { key: "mcqBank", labelAr: "بنك الأسئلة", labelEn: "MCQ Bank" },
+  { key: "mcqBank", labelAr: "بنك أسئلة MCQ", labelEn: "MCQ Bank" },
   { key: "ministerialBank", labelAr: "بنك الوزاريات", labelEn: "Ministerial Bank" },
   { key: "examGenerator", labelAr: "مولّد الامتحانات", labelEn: "Exam Generator" },
   { key: "problemGenerator", labelAr: "مولّد المسائل", labelEn: "Problem Generator" },
@@ -28,7 +28,7 @@ export const TEACHER_TOOL_CATALOG = [
   { key: "frenchSynonyms", labelAr: "مرادفات الفرنسية", labelEn: "French Synonyms" },
   { key: "frenchAntonyms", labelAr: "أضداد الفرنسية", labelEn: "French Antonyms" },
   { key: "frenchConjugator", labelAr: "مصرّف الأفعال الفرنسية", labelEn: "French Conjugator" },
-  { key: "adminNotes", labelAr: "الإثرائيات", labelEn: "Enrichments" },
+  { key: "adminNotes", labelAr: "بنك الأسئلة", labelEn: "Question Bank" },
   { key: "ourCourses", labelAr: "دوراتنا", labelEn: "Our Courses" },
   { key: "summaries", labelAr: "الملخصات", labelEn: "Summaries" },
   { key: "mindmap", labelAr: "الخريطة الذهنية", labelEn: "Mind Map" },

@@ -1,4 +1,4 @@
-import { Layers, GraduationCap, BookMarked, FileText, HelpCircle, Headphones, ArrowRight, Lock, Compass, LineChart, Search, Youtube, StickyNote, Trophy } from "lucide-react";
+import { Layers, GraduationCap, BookMarked, FileText, HelpCircle, Headphones, ArrowRight, Lock, Compass, LineChart, Search, Youtube, BookOpenCheck, Trophy } from "lucide-react";
 import { motion } from "framer-motion";
 import { type AppLanguage } from "@/components/LanguageGate";
 import { useEffect, useState } from "react";
@@ -29,7 +29,7 @@ const copy = {
       essay: { title: "Al-Musahhih", subtitle: "Upload your answer sheet & the key — AI grades it." },
       report: { title: "Daily Report", subtitle: "AI insights on today's study + share progress with a parent." },
       youtube: { title: "YouTube Player", subtitle: "Watch any YouTube video inside the app without distractions." },
-      adminNotes: { title: "Enrichments", subtitle: "Colorful enrichment cards crafted by your instructors." },
+      adminNotes: { title: "Question Bank", subtitle: "Open separate PDFs for questions and answers." },
       whoIsBest: { title: "Who Is Best?", subtitle: "Vote for your favourite teacher and view the live ranking." },
     },
   },
@@ -55,13 +55,13 @@ const copy = {
       essay: { title: "مدرّب المقالات", subtitle: "ارفع ملفاً واحصل على أسئلة مقالية مُقيَّمة من 1 إلى 10." },
       report: { title: "تقريري اليومي", subtitle: "تحليل ذكي ليومك الدراسي ومشاركة تقدمك مع ولي الأمر." },
       youtube: { title: "مشغّل يوتيوب", subtitle: "شاهد أي فيديو يوتيوب داخل التطبيق بدون تشتيت." },
-      adminNotes: { title: "الإثرائيات", subtitle: "بطاقات إثرائية ملوّنة أعدّها المدرّسون خصيصاً لك." },
+      adminNotes: { title: "بنك الأسئلة", subtitle: "افتح ملفات الأسئلة والأجوبة PDF." },
       whoIsBest: { title: "من الأفضل؟", subtitle: "صوّت لمدرسك المفضل وشوف الترتيب المباشر." },
     },
   },
 } as const;
 
-export type MainMenuChoice = "eidiytak" | "yearRecap" | "galaxy" | "paperReview" | "studyRace" | "pdfBuilder" | "flashcards" | "missions" | "mcq" | "malazam" | "summaries" | "advices" | "sessions" | "community" | "communityChat" | "communityCodeMarket" | "excellenceLeague" | "nouraContest" | "friends" | "account" | "essay" | "videoNotes" | "podcastTutor" | "basics" | "biologyDrawings" | "biologySketchpad" | "biologySchemes" | "physicsSchemes" | "leaderboard" | "news" | "premium" | "more" | "todo" | "ministerialBank" | "mindmap" | "islamicSurahs" | "hadithChecker" | "poemsChecker" | "englishEssays" | "englishIsqat" | "englishVerbForms" | "englishReadingPractice" | "report" | "notes" | "canvas" | "youtube" | "organicEquations" | "chemicalEquations" | "atomAtlas" | "liveBattle" | "subjectsHub" | "textToVideo" | "psych" | "companion" | "mutamayiz" | "subjectTutor" | "physicsLaws" | "physicsQuickMcq" | "physicsProblemSolver" | "problemGenerator" | "frenchSynonyms" | "frenchAntonyms" | "frenchConjugator" | "toolPlaceholder" | "physicsActivities" | "chemistryExperiments" | "ourCourses" | "examGenerator" | "teachers" | "ourTeachers" | "adminNotes" | "dailyGame" | "whoIsBest" | "challenge" | "joinTamayzak" | "unlocks" | "mcqBank" | "mistakes" | "orgTamayzak" | "org6thDhs" | "orgMafatih" | "orgMasarak" | "orgSamar";
+export type MainMenuChoice = "eidiytak" | "yearRecap" | "galaxy" | "paperReview" | "studyRace" | "pdfBuilder" | "flashcards" | "missions" | "mcq" | "malazam" | "summaries" | "advices" | "sessions" | "community" | "communityChat" | "communityCodeMarket" | "excellenceLeague" | "nouraContest" | "friends" | "account" | "essay" | "videoNotes" | "podcastTutor" | "basics" | "biologyDrawings" | "biologySketchpad" | "biologySchemes" | "physicsSchemes" | "leaderboard" | "news" | "premium" | "more" | "todo" | "ministerialBank" | "mindmap" | "islamicSurahs" | "hadithChecker" | "poemsChecker" | "englishEssays" | "englishIsqat" | "englishVerbForms" | "englishReadingPractice" | "report" | "notes" | "canvas" | "youtube" | "organicEquations" | "chemicalEquations" | "atomAtlas" | "liveBattle" | "subjectsHub" | "textToVideo" | "psych" | "companion" | "mutamayiz" | "subjectTutor" | "physicsLaws" | "physicsQuickMcq" | "physicsProblemSolver" | "problemGenerator" | "frenchSynonyms" | "frenchAntonyms" | "frenchConjugator" | "toolPlaceholder" | "physicsActivities" | "chemistryExperiments" | "ourCourses" | "examGenerator" | "teachers" | "ourTeachers" | "adminNotes" | "enrichmentsArchive" | "dailyGame" | "whoIsBest" | "challenge" | "joinTamayzak" | "unlocks" | "mcqBank" | "mistakes" | "orgTamayzak" | "org6thDhs" | "orgMafatih" | "orgMasarak" | "orgSamar";
 
 const MainMenu = ({
   language,
@@ -102,7 +102,7 @@ const MainMenu = ({
     { key: "ourCourses" as const, Icon: GraduationCap, locked: false, ...text.items.ourCourses },
     { key: "videoNotes", Icon: Headphones, locked: false, ...text.items.videoNotes },
     { key: "youtube" as const, Icon: Youtube, locked: false, ...text.items.youtube },
-    { key: "adminNotes" as const, Icon: StickyNote, locked: false, ...text.items.adminNotes },
+    { key: "adminNotes" as const, Icon: BookOpenCheck, locked: false, ...text.items.adminNotes },
     { key: "whoIsBest" as const, Icon: Trophy, locked: false, ...text.items.whoIsBest },
   ];
 

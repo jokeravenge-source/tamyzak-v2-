@@ -145,6 +145,7 @@ const ExamGenerator = lazy(() => import("./pages/ExamGenerator"));
 const Teachers = lazy(() => import("./pages/Teachers"));
 const TeacherDirectory = lazy(() => import("./pages/TeacherDirectory"));
 const AdminNotes = lazy(() => import("./pages/AdminNotes"));
+const QuestionBankPdfs = lazy(() => import("./pages/QuestionBankPdfs"));
 const DailyGame = lazy(() => import("./pages/DailyGame"));
 const StudyGalaxy = lazy(() => import("./pages/StudyGalaxy"));
 const WhoIsBest = lazy(() => import("./pages/WhoIsBest"));
@@ -745,6 +746,7 @@ const StudentApp = () => {
       window.location.pathname.startsWith("/teachers") ||
       window.location.pathname.startsWith("/flashcards") ||
       window.location.pathname.startsWith("/enrichments") ||
+      window.location.pathname.replace(/\/+$/, "") === "/question-bank" ||
       window.location.pathname.replace(/\/+$/, "") === "/physics-activities" ||
       getNadiaMinisterialRouteMatch()
     ) {
@@ -853,10 +855,8 @@ const StudentApp = () => {
       safeLocalStorage.setItem(MENU_STORAGE_KEY, "teachers");
       return "teachers";
     }
-    if (window.location.pathname.startsWith("/enrichments")) {
-      safeLocalStorage.setItem(MENU_STORAGE_KEY, "adminNotes");
-      return "adminNotes";
-    }
+    if (window.location.pathname.replace(/\/+$/, "") === "/question-bank") return "adminNotes";
+    if (window.location.pathname.startsWith("/enrichments")) return "enrichmentsArchive";
     if (window.location.pathname.replace(/\/+$/, "") === "/study-race") {
       return "studyRace";
     }
@@ -941,6 +941,9 @@ const StudentApp = () => {
   };
   const resetMenu = () => {
     if (sectionHistory.goBack()) return;
+    if (/^\/(enrichments|question-bank)\/?$/.test(window.location.pathname)) {
+      window.history.replaceState(window.history.state, "", "/");
+    }
     setSubject(null);
     setMenuChoice(null);
     setStudyToolScope(null);
@@ -959,6 +962,11 @@ const StudentApp = () => {
   const chooseMenu = useCallback((choice: MenuChoice) => {
     if (choice === "premium" || (!subscriptionLoading && !(choice === "englishReadingPractice" && readingTrial.loading) && !canOpenTool(choice))) return;
     setStudyToolScope(null);
+    const currentPath = window.location.pathname.replace(/\/+$/, "");
+    if ((currentPath === "/question-bank" && choice !== "adminNotes") ||
+        (currentPath === "/enrichments" && choice !== "enrichmentsArchive")) {
+      window.history.replaceState(window.history.state, "", "/");
+    }
     if (choice !== "paperReview" && window.location.pathname.replace(/\/+$/, "") === PAPER_REVIEW_PATH) {
       window.history.replaceState(window.history.state, "", "/");
     }
@@ -1015,7 +1023,7 @@ const StudentApp = () => {
       safeSessionStorage.setItem("mcq_subject_focus_v1", bank);
     }
     chooseMenu(choice);
-    if (["mistakes", "paperReview", "mcq", "videoNotes", "podcastTutor"].includes(choice)) setStudyToolScope(scope);
+    if (["mistakes", "paperReview", "mcq", "videoNotes", "podcastTutor", "adminNotes"].includes(choice)) setStudyToolScope(scope);
   };
   // Deep-link support: ?menu=courses (or any other MenuChoice) opens that section directly.
   useEffect(() => {
@@ -1434,6 +1442,8 @@ const StudentApp = () => {
       ) : menuChoice === "ourTeachers" ? (
         <TeacherDirectory language={language} onBack={backToBasics} onSelect={chooseMenu} canOpenTool={canOpenTool} />
       ) : menuChoice === "adminNotes" ? (
+        <QuestionBankPdfs key={studyToolScope?.subject ?? "all"} language={language} onBack={backToBasics} initialSubject={studyToolScope?.subject} />
+      ) : menuChoice === "enrichmentsArchive" ? (
         <AdminNotes language={language} onBack={backToBasics} />
       ) : menuChoice === "studyRace" ? (
         <StudyRace language={language} onBack={() => {

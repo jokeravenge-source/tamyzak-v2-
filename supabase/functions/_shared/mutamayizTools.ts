@@ -31,7 +31,7 @@ export const STUDENT_TOOLS = [
   },
   {
     "key": "adminNotes",
-    "description": "الإثرائيات: بطاقات دراسية من المدرسين / Teacher-made enrichment cards"
+    "description": "بنك الأسئلة: أسئلة وأجوبة PDF / Question and answer PDFs"
   },
   {
     "key": "notes",

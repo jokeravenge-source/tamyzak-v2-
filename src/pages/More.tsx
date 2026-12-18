@@ -56,10 +56,10 @@ const GROUPS: Group[] = [
       ],
       [
         "adminNotes",
-        "Enrichments",
-        "الإثرائيات",
-        "Read instructor study cards.",
-        "اقرأ بطاقات المدرسين."
+        "Question Bank",
+        "بنك الأسئلة",
+        "Open separate PDFs for questions and answers.",
+        "افتح ملفات الأسئلة والأجوبة PDF."
       ]
     ]
   ],
@@ -69,8 +69,8 @@ const GROUPS: Group[] = [
     [
       [
         "mcqBank",
-        "Question bank",
-        "بنك الأسئلة",
+        "MCQ Bank",
+        "بنك أسئلة MCQ",
         "Practise ready-made questions.",
         "حل أسئلة جاهزة."
       ],

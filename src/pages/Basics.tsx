@@ -12,7 +12,6 @@ import {
   CalendarCheck, CalendarDays, ChevronLeft, ChevronRight, Grid2X2, Orbit, RefreshCw,
 } from "lucide-react";
 import { dueMistakesCount } from "@/lib/mistakes";
-import { unseenAdminNotesCount } from "@/lib/unseenAdminNotes";
 
 import { motion, AnimatePresence, LayoutGroup } from "framer-motion";
 import type { AppLanguage } from "@/components/LanguageGate";
@@ -227,10 +226,10 @@ const NAV_GROUPS: { titleEn: string; titleAr: string; items: NavItem[] }[] = [
       { key: "pdfBuilder", labelEn: "Build Your PDF", labelAr: "صمّم ملزمتك", Icon: FileText },
       { key: "malazam", labelEn: "Al Malazam", labelAr: "بنك الملازم", Icon: BookMarked },
       { key: "notes", labelEn: "Notes", labelAr: "ملاحظاتي", Icon: NotebookPen },
-      { key: "adminNotes", labelEn: "Enrichments", labelAr: "الإثرائيات", Icon: BookOpen },
+      { key: "adminNotes", labelEn: "Question Bank", labelAr: "بنك الأسئلة", Icon: BookOpen },
       { key: "summaries", labelEn: "Summaries", labelAr: "الملخصات", Icon: FileText },
       { key: "mcq", labelEn: "MCQ Generator", labelAr: "مولّد الأسئلة", Icon: HelpCircle },
-      { key: "mcqBank", labelEn: "MCQ Bank", labelAr: "بنك الأسئلة", Icon: Layers },
+      { key: "mcqBank", labelEn: "MCQ Bank", labelAr: "بنك أسئلة MCQ", Icon: Layers },
       { key: "mistakes", labelEn: "My Mistakes", labelAr: "أخطائي", Icon: AlertTriangle },
       { key: "chemicalEquations", labelEn: "Chemical Equation", labelAr: "المعادلات الكيميائية", Icon: FlaskConical },
       { key: "mindmap", labelEn: "Mind Map", labelAr: "الخريطة الذهنية", Icon: Network },
@@ -428,7 +427,7 @@ const FEATURED_COPY = {
     canvas: { title: "My Notebook", subtitle: "Write, draw and decorate your own paper notebook." },
     biologySketchpad: { title: "Biology Sketchpad", subtitle: "Draw on sketch paper or biology outlines, erase and submit." },
     notes: { title: "Notes", subtitle: "Write and organize your own study notes." },
-    adminNotes: { title: "Enrichments", subtitle: "Colorful enrichment cards crafted by your instructors." },
+    adminNotes: { title: "Question Bank", subtitle: "Open separate PDFs for questions and answers." },
     mutamayiz: { title: "متميز", subtitle: "One assistant for questions, planning, support and website tools." },
     liveBattle: { title: "Live Battle", subtitle: "Challenge a friend in a 10-question MCQ duel." },
     subjectsHub: { title: "Subjects", subtitle: "All your subjects, chapter by chapter." },
@@ -445,7 +444,7 @@ const FEATURED_COPY = {
     todo: { title: "قائمة المهام", subtitle: "نظّم مهامك واحتفل بإنجازها." },
     missions: { title: "الفهرست", subtitle: "مواضيع الفصول لكل مادة." },
     mcq: { title: "مولّد الأسئلة", subtitle: "احصل على اختيارات من متعدد من أي ملف." },
-    mcqBank: { title: "بنك الأسئلة", subtitle: "حل أسئلة حسب المادة. النقاط لأول محاولة فقط." },
+    mcqBank: { title: "بنك أسئلة MCQ", subtitle: "حل أسئلة حسب المادة. النقاط لأول محاولة فقط." },
     mistakes: { title: "أخطائي", subtitle: "كل ما أخطأت فيه يعود للمراجعة كل 3 أيام." },
     youtube: { title: "مشغّل يوتيوب", subtitle: "شاهد أي فيديو يوتيوب داخل التطبيق." },
     videoNotes: { title: "من الفيديو إلى ملاحظات", subtitle: "حوّل محاضرة يوتيوب إلى ملاحظات بالذكاء." },
@@ -453,7 +452,7 @@ const FEATURED_COPY = {
     canvas: { title: "دفتري", subtitle: "اكتب وارسم وزيّن صفحات دفترك." },
     biologySketchpad: { title: "الرسم الحر بالأحياء", subtitle: "ارسم على ورقة سكتش أو مخطط، امسح وسلّم رسمك." },
     notes: { title: "ملاحظاتي", subtitle: "اكتب ونظّم ملاحظاتك الدراسية." },
-    adminNotes: { title: "إثرائيات", subtitle: "بطاقات إثرائية ملوّنة أعدّها المدرّسون خصيصاً لك." },
+    adminNotes: { title: "بنك الأسئلة", subtitle: "افتح ملفات الأسئلة والأجوبة PDF." },
     mutamayiz: { title: "متميز", subtitle: "مساعد واحد لأسئلتك ومشاكلك وجدولك ودليلك بالموقع." },
     liveBattle: { title: "المعركة المباشرة", subtitle: "تحد صديقك" },
     subjectsHub: { title: "المواد", subtitle: "كل موادك، فصلاً بفصل." },
@@ -923,11 +922,9 @@ const Basics = ({
   );
 
   const [dueMistakes, setDueMistakes] = useState(0);
-  const [unseenNotes, setUnseenNotes] = useState(0);
   useEffect(() => {
     let alive = true;
     dueMistakesCount().then((n) => { if (alive) setDueMistakes(n); }).catch(() => {});
-    unseenAdminNotesCount().then((n) => { if (alive) setUnseenNotes(n); }).catch(() => {});
     return () => { alive = false; };
   }, []);
 

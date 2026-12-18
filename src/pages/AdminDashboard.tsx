@@ -36,6 +36,7 @@ import { NOURA_CONTEST_TITLE } from "@/lib/nouraContestApi";
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 const LiteratureCourse = lazy(() => import("./LiteratureCourse"));
+const AdminQuestionBankPdfs = lazy(() => import("@/components/AdminQuestionBankPdfs"));
 
 type Row = {
   id: string;
@@ -49,7 +50,7 @@ type Row = {
 };
 
 const AdminDashboard = ({ onLogout, language = "ar" }: { onLogout: () => void; language?: AppLanguage }) => {
-  type Tab = "literatureCourse" | "pending" | "approved" | "flashcards" | "frenchFlashcards" | "malazam" | "notifications" | "news" | "users" | "usernames" | "aifiles" | "notes" | "bank" | "analytics" | "credits" | "points" | "announcements" | "mistakes" | "teachers" | "whoIsBest" | "coupons" | "battleChannel" | "nouraContest" | "eidiytak";
+  type Tab = "literatureCourse" | "pending" | "approved" | "flashcards" | "frenchFlashcards" | "malazam" | "notifications" | "news" | "users" | "usernames" | "aifiles" | "notes" | "bank" | "bankPdfs" | "analytics" | "credits" | "points" | "announcements" | "mistakes" | "teachers" | "whoIsBest" | "coupons" | "battleChannel" | "nouraContest" | "eidiytak";
   const [tab, setTab] = useState<Tab>(() => {
     if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("section") === "french-flashcards") {
       return "frenchFlashcards";
@@ -57,21 +58,22 @@ const AdminDashboard = ({ onLogout, language = "ar" }: { onLogout: () => void; l
     if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("section") === "literature-course") return "literatureCourse";
     if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("section") === "noura-contest") return "nouraContest";
     if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("section") === "eidiytak") return "eidiytak";
+    if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("section") === "question-bank-pdfs") return "bankPdfs";
     return "pending";
   });
   const sectionLabels: Record<Tab, string> = {
     battleChannel: "كروب التحدّيات", literatureCourse: "دورة الأدب", pending: "Summaries — Pending", approved: "Summaries — Approved", flashcards: "Flashcards",
     frenchFlashcards: "French Flashcards", malazam: "Al-Malazam Library",
     notifications: "Notifications", news: "News", users: "Users", usernames: "Username Requests",
-    aifiles: "AI Files", notes: "Notes & Enrichments", bank: "Question Bank", analytics: "Analytics",
+    aifiles: "AI Files", notes: "Notes & Enrichments", bank: "MCQ Bank", analytics: "Analytics",
+    bankPdfs: language === "ar" ? "بنك الأسئلة PDF" : "Question Bank PDFs",
     credits: "Credits", points: "Points", announcements: "Announcements", mistakes: "Common Mistakes",
     teachers: "Our Teachers", whoIsBest: "Who Is Best", coupons: "Premium Coupons / أكواد Premium",
     nouraContest: NOURA_CONTEST_TITLE[language],
     eidiytak: language === "ar" ? "عيديتك" : "Eidiytak",
   };
   // Owner gate: only this email sees every tab. Other admins are moderators
-  // and only see acceptance/review-related tabs (summaries pending, flashcards
-  // approvals, username requests, AI files uploads).
+  // and see the review, upload and moderation tabs below.
   const OWNER_EMAIL = "majs11@gmail.com";
   const FLASHCARD_ADMIN_EMAILS = new Set(["dania28hanna@gmail.com"]);
   const [ownerId, setOwnerId] = useState<string | null>(null);
@@ -89,7 +91,7 @@ const AdminDashboard = ({ onLogout, language = "ar" }: { onLogout: () => void; l
       setAccessReady(true);
     })();
   }, []);
-  const MOD_TABS: Tab[] = ["pending", "flashcards", "usernames", "aifiles", "whoIsBest"];
+  const MOD_TABS: Tab[] = ["pending", "flashcards", "usernames", "aifiles", "whoIsBest", "bankPdfs"];
   const canSee = (t: Tab) => t === "coupons" || t === "literatureCourse" || isOwner || (isFlashcardOnlyAdmin ? t === "flashcards" : MOD_TABS.includes(t));
   useEffect(() => {
     if (accessReady && !canSee(tab)) setTab(isFlashcardOnlyAdmin ? "flashcards" : "pending");
@@ -102,7 +104,8 @@ const AdminDashboard = ({ onLogout, language = "ar" }: { onLogout: () => void; l
     else if (tab === "frenchFlashcards") url.searchParams.set("section", "french-flashcards");
     else if (tab === "nouraContest") url.searchParams.set("section", "noura-contest");
     else if (tab === "eidiytak") url.searchParams.set("section", "eidiytak");
-    else if (["french-flashcards", "literature-course", "noura-contest", "eidiytak"].includes(url.searchParams.get("section") ?? "")) url.searchParams.delete("section");
+    else if (tab === "bankPdfs") url.searchParams.set("section", "question-bank-pdfs");
+    else if (["french-flashcards", "literature-course", "noura-contest", "eidiytak", "question-bank-pdfs"].includes(url.searchParams.get("section") ?? "")) url.searchParams.delete("section");
     window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
   }, [accessReady, tab]);
   const [rows, setRows] = useState<Row[]>([]);
@@ -914,7 +917,12 @@ const AdminDashboard = ({ onLogout, language = "ar" }: { onLogout: () => void; l
           )}
           {canSee("bank") && (
             <button onClick={() => setTab("bank")} className={`px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors whitespace-nowrap ${tab === "bank" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
-              <BookOpen className="w-4 h-4 inline mr-1.5" />Question Bank
+              <BookOpen className="w-4 h-4 inline mr-1.5" />{sectionLabels.bank}
+            </button>
+          )}
+          {canSee("bankPdfs") && (
+            <button type="button" onClick={() => setTab("bankPdfs")} className={`min-h-11 whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium ${tab === "bankPdfs" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
+              <FileText className="me-1.5 inline size-4" />{sectionLabels.bankPdfs}
             </button>
           )}
           {isOwner && (
@@ -951,6 +959,10 @@ const AdminDashboard = ({ onLogout, language = "ar" }: { onLogout: () => void; l
 
         ) : tab === "bank" ? (
           <AdminBankTab />
+        ) : tab === "bankPdfs" ? (
+          <Suspense fallback={<p role="status">{language === "ar" ? "دا نحمّل بنك الأسئلة…" : "Loading the question bank…"}</p>}>
+            <AdminQuestionBankPdfs language={language} />
+          </Suspense>
         ) : tab === "notes" ? (
           <AdminNotesTab />
         ) : tab === "literatureCourse" ? (

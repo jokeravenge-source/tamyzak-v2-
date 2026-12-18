@@ -403,7 +403,7 @@ export default function McqBank({ language, onBack, userId }: { language: AppLan
       <main className="relative min-h-screen overflow-hidden px-4 py-6 pb-28 md:py-10" dir={isAr ? "rtl" : "ltr"}>
         <div aria-hidden="true" className="pointer-events-none absolute -top-28 -end-20 h-72 w-72 rounded-full bg-primary/15 blur-3xl" />
         <div className="relative mx-auto max-w-5xl">
-        {header(isAr ? "بنك الأسئلة" : "MCQ Bank", onBack)}
+        {header(isAr ? "بنك أسئلة MCQ" : "MCQ Bank", onBack)}
         <section className="relative mb-6 overflow-hidden rounded-[2rem] border border-primary/20 bg-gradient-to-br from-primary/15 via-card/90 to-cyan-500/10 p-6 shadow-[0_24px_70px_-45px_hsl(var(--primary)/0.65)] md:p-8">
           <div aria-hidden="true" className="absolute -end-10 -top-12 h-40 w-40 rounded-full border-[24px] border-primary/10" />
           <div className="relative max-w-2xl">
@@ -416,7 +416,7 @@ export default function McqBank({ language, onBack, userId }: { language: AppLan
             </div>
           </div>
         </section>
-        <section className="mb-6 space-y-4" aria-label={isAr ? "لوحة تقدم بنك الأسئلة" : "MCQ bank progress dashboard"}>
+        <section className="mb-6 space-y-4" aria-label={isAr ? "لوحة تقدم بنك أسئلة MCQ" : "MCQ bank progress dashboard"}>
           <div className="flex items-center justify-between gap-3"><h3 className="text-xl font-black">{isAr ? "لوحة إنجازك" : "Your performance dashboard"}</h3><span className="text-xs text-muted-foreground">{isAr ? "حسب إجاباتك المسجلة" : "Based on recorded answers"}</span></div>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             {dashboardMetrics.map((metric) => <div key={metric.label} className="rounded-2xl border border-border/70 bg-card p-4 shadow-sm"><div className="text-xs text-muted-foreground">{metric.label}</div><div className="mt-2 text-3xl font-black tabular-nums">{metric.value}</div></div>)}

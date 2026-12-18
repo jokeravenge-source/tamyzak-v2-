@@ -63,7 +63,7 @@ const GENERAL_TOOLS: Tool[] = [
   { key: "canvas", en: "My Notebook", ar: "دفتري", Icon: Palette },
   { key: "pdfBuilder", en: "Build Your PDF", ar: "صمّم ملزمتك", Icon: FileText },
   { key: "summaries", en: "Summaries", ar: "الملخصات", Icon: FileText },
-  { key: "adminNotes", en: "Enrichments", ar: "الإثرائيات", Icon: BookOpen },
+  { key: "adminNotes", en: "Question Bank", ar: "بنك الأسئلة", Icon: BookOpen },
   { key: "youtube", en: "Video Player", ar: "مشغّل الفيديو", Icon: Youtube },
   { key: "report", en: "Daily Report", ar: "تقريري", Icon: Sparkles },
 ];
