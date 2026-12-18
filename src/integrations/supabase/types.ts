@@ -798,6 +798,8 @@ export type Database = {
           earned_on: string
           expires_at: string | null
           opened_at: string | null
+          redraw_reward: string | null
+          redraw_variant: number | null
           reward: string | null
           user_id: string
           variant: number | null
@@ -807,6 +809,8 @@ export type Database = {
           earned_on: string
           expires_at?: string | null
           opened_at?: string | null
+          redraw_reward?: string | null
+          redraw_variant?: number | null
           reward?: string | null
           user_id: string
           variant?: number | null
@@ -815,6 +819,8 @@ export type Database = {
           earned_on?: string
           expires_at?: string | null
           opened_at?: string | null
+          redraw_reward?: string | null
+          redraw_variant?: number | null
           reward?: string | null
           user_id?: string
           variant?: number | null
@@ -6208,6 +6214,13 @@ export type Database = {
       dismiss_study_room_encouragements: {
         Args: { _room: string; _through: string }
         Returns: undefined
+      }
+      draw_christmas_gift_2026: {
+        Args: { _user_id: string }
+        Returns: {
+          reward: string
+          variant: number
+        }[]
       }
       encourage_study_room_member: {
         Args: { _recipient: string; _room: string }
