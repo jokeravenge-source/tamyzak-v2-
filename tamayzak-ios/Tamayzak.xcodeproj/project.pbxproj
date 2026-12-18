@@ -1,0 +1,167 @@
+// !$*UTF8*$!
+{
+    archiveVersion = 1;
+    classes = {};
+    objectVersion = 56;
+    objects = {
+
+/* Begin PBXBuildFile section */
+        3AC000000000000000000001 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3AC000000000000000000002 /* App.swift */; };
+        3AC000000000000000000003 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3AC000000000000000000004 /* Assets.xcassets */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+        3AC000000000000000000002 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
+        3AC000000000000000000004 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+        3AC000000000000000000005 /* Tamayzak.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; path = Tamayzak.app; sourceTree = BUILT_PRODUCTS_DIR; };
+        3AC000000000000000000006 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+        3AC000000000000000000007 = {
+            isa = PBXGroup;
+            children = (3AC000000000000000000008 /* Tamayzak */, 3AC000000000000000000009 /* Products */);
+            sourceTree = "<group>";
+        };
+        3AC000000000000000000008 /* Tamayzak */ = {
+            isa = PBXGroup;
+            children = (3AC000000000000000000002 /* App.swift */, 3AC000000000000000000004 /* Assets.xcassets */, 3AC000000000000000000006 /* Info.plist */);
+            path = Tamayzak;
+            sourceTree = "<group>";
+        };
+        3AC000000000000000000009 /* Products */ = {
+            isa = PBXGroup;
+            children = (3AC000000000000000000005 /* Tamayzak.app */);
+            name = Products;
+            sourceTree = "<group>";
+        };
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+        3AC00000000000000000000A /* Tamayzak */ = {
+            isa = PBXNativeTarget;
+            buildConfigurationList = 3AC00000000000000000000B /* Target build configuration list */;
+            buildPhases = (3AC00000000000000000000C /* Sources */, 3AC00000000000000000000D /* Resources */);
+            buildRules = ();
+            dependencies = ();
+            name = Tamayzak;
+            productName = Tamayzak;
+            productReference = 3AC000000000000000000005 /* Tamayzak.app */;
+            productType = "com.apple.product-type.application";
+        };
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+        3AC00000000000000000000E /* Project object */ = {
+            isa = PBXProject;
+            attributes = {LastSwiftUpdateCheck = 2600; LastUpgradeCheck = 2600; };
+            buildConfigurationList = 3AC00000000000000000000F /* Project build configuration list */;
+            compatibilityVersion = "Xcode 14.0";
+            developmentRegion = ar;
+            hasScannedForEncodings = 0;
+            knownRegions = (ar, en, Base);
+            mainGroup = 3AC000000000000000000007;
+            productRefGroup = 3AC000000000000000000009 /* Products */;
+            projectDirPath = "";
+            projectRoot = "";
+            targets = (3AC00000000000000000000A /* Tamayzak */);
+        };
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+        3AC00000000000000000000D /* Resources */ = {
+            isa = PBXResourcesBuildPhase;
+            buildActionMask = 2147483647;
+            files = (3AC000000000000000000003 /* Assets.xcassets in Resources */);
+            runOnlyForDeploymentPostprocessing = 0;
+        };
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+        3AC00000000000000000000C /* Sources */ = {
+            isa = PBXSourcesBuildPhase;
+            buildActionMask = 2147483647;
+            files = (3AC000000000000000000001 /* App.swift in Sources */);
+            runOnlyForDeploymentPostprocessing = 0;
+        };
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+        3AC000000000000000000010 /* Debug */ = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                DEBUG_INFORMATION_FORMAT = dwarf;
+                ENABLE_TESTABILITY = YES;
+                IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+                ONLY_ACTIVE_ARCH = YES;
+                SDKROOT = iphoneos;
+                SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+            };
+            name = Debug;
+        };
+        3AC000000000000000000011 /* Release */ = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+                IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+                SDKROOT = iphoneos;
+                SWIFT_COMPILATION_MODE = wholemodule;
+            };
+            name = Release;
+        };
+        3AC000000000000000000012 /* Debug */ = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+                CODE_SIGN_STYLE = Automatic;
+                CURRENT_PROJECT_VERSION = 1;
+                INFOPLIST_FILE = Tamayzak/Info.plist;
+                MARKETING_VERSION = 1.0.0;
+                PRODUCT_BUNDLE_IDENTIFIER = site.tamyazak.study;
+                PRODUCT_NAME = "$(TARGET_NAME)";
+                SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+                SUPPORTS_MACCATALYST = NO;
+                SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+                SWIFT_VERSION = 5.0;
+                TARGETED_DEVICE_FAMILY = 1;
+            };
+            name = Debug;
+        };
+        3AC000000000000000000013 /* Release */ = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+                CODE_SIGN_STYLE = Automatic;
+                CURRENT_PROJECT_VERSION = 1;
+                INFOPLIST_FILE = Tamayzak/Info.plist;
+                MARKETING_VERSION = 1.0.0;
+                PRODUCT_BUNDLE_IDENTIFIER = site.tamyazak.study;
+                PRODUCT_NAME = "$(TARGET_NAME)";
+                SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+                SUPPORTS_MACCATALYST = NO;
+                SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+                SWIFT_VERSION = 5.0;
+                TARGETED_DEVICE_FAMILY = 1;
+            };
+            name = Release;
+        };
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+        3AC00000000000000000000B /* Target build configuration list */ = {
+            isa = XCConfigurationList;
+            buildConfigurations = (3AC000000000000000000012 /* Debug */, 3AC000000000000000000013 /* Release */);
+            defaultConfigurationIsVisible = 0;
+            defaultConfigurationName = Release;
+        };
+        3AC00000000000000000000F /* Project build configuration list */ = {
+            isa = XCConfigurationList;
+            buildConfigurations = (3AC000000000000000000010 /* Debug */, 3AC000000000000000000011 /* Release */);
+            defaultConfigurationIsVisible = 0;
+            defaultConfigurationName = Release;
+        };
+/* End XCConfigurationList section */
+
+    };
+    rootObject = 3AC00000000000000000000E /* Project object */;
+}

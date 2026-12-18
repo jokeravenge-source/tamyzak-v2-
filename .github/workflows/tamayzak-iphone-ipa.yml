@@ -1,21 +1,29 @@
-name: Build Tamayzak iPhone IPA
+name: Verify Tamayzak Xcode archive
 on:
   push:
     branches: [build/tamayzak-ios-ipa]
 permissions:
   contents: read
 jobs:
-  ipa:
-    runs-on: macos-15
-    timeout-minutes: 8
+  archive:
+    runs-on: macos-26
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - name: Compile for iPhone and package
-        run: bash ios-ipa/build.sh
-      - name: Keep the unsigned iPhone app
-        uses: actions/upload-artifact@v4
-        with:
-          name: Tamayzak-iOS
-          path: ios-ipa-out/Tamayzak-Unsigned.ipa
-          if-no-files-found: error
-          retention-days: 7
+      - name: Prepare app icon
+        run: sips --resampleHeightWidth 1024 1024 public/app-icon-512.png --out tamayzak-ios/Tamayzak/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+      - name: Build the unsigned iOS archive
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          plutil -lint tamayzak-ios/Tamayzak.xcodeproj/project.pbxproj tamayzak-ios/Tamayzak/Info.plist
+          xcodebuild archive -project tamayzak-ios/Tamayzak.xcodeproj -scheme Tamayzak -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Tamayzak.xcarchive" CODE_SIGNING_ALLOWED=NO
+      - name: Verify app in the archive
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/Tamayzak.xcarchive/Products/Applications/Tamayzak.app"
+          xcrun lipo "$app/Tamayzak" -verify_arch arm64
+          test -s "$app/Assets.car"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$app/Info.plist" | grep -Fx 'site.tamyazak.study'
+          /usr/libexec/PlistBuddy -c "Print :MinimumOSVersion" "$app/Info.plist" | grep -Fx '16.0'
