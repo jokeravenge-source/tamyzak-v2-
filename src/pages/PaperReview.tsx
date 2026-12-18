@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, BookOpen, Camera, CheckCircle2, ChevronDown, CircleHelp, Crown, FileImage, Link2, Loader2, Pause, Presentation, QrCode, RotateCcw, ScanLine, Volume2, X } from "lucide-react";
+import { ArrowLeft, BookOpen, Camera, CheckCircle2, ChevronDown, CircleHelp, FileImage, Link2, Loader2, Pause, Presentation, QrCode, RotateCcw, ScanLine, Volume2, X } from "lucide-react";
 import type { AppLanguage } from "@/components/LanguageGate";
 import { Button } from "@/components/ui/button";
 import { usePodcastSpeech } from "@/hooks/usePodcastSpeech";
@@ -17,8 +17,8 @@ const copy = {
     title: "ورقتك تحچي", back: "رجوع", subtitle: "صوّر سؤال ويّا حلّك المصحّح. متميّز يوضح الملاحظة على نفس الورقة، وبعدين تجرّب سؤال مشابه.",
     upload: "صوّر أو اختار صورة", loadingPhoto: "جاري تجهيز الصورة…", hint: "خلي السؤال والجواب واضحين بالصورة، وخلي اسمك خارجها.",
     photo: "صورة السؤال والحل", remove: "احذف الصورة", review: "حلّل الصورة", reviewing: "متميّز دا يراجع الورقة…",
-    limit: "حصة اليوم استُخدمت", pending: "أكو صورة دا تنحلّل", daily: "صورة متاحة اليوم", premium: "بريميوم · صور متعددة",
-    resets: "الحصة المجانية تتجدّد بنص الليل بتوقيت بغداد.", upgrade: "افتح بريميوم", access: "جاري التحقق من الحصة…", refresh: "حدّث الحصة",
+    limit: "حصة اليوم استُخدمت", pending: "أكو صورة دا تنحلّل", daily: "صورة متاحة اليوم", premium: "تتوفر أكثر من صورة",
+    resets: "حصة الصور تتجدّد بنص الليل بتوقيت بغداد.", access: "جاري التحقق من الحصة…", refresh: "حدّث الحصة",
     findings: "ملاحظات على الورقة", teacherMark: "علامة بالورقة", suggestion: "توضيح متميّز", location: "روح إلى الملاحظة",
     listen: "اسمع التوضيح", pause: "وقف الصوت", resume: "كمّل الصوت", audioError: "تعذّر تشغيل الصوت. التوضيح مكتوب هنا.",
     tryPractice: "جرّب سؤال مشابه", check: "تحقق من إجابتي", checking: "جاري التحقق…", correct: "إجابة صحيحة وانحفظت بتقدّمك",
@@ -33,7 +33,7 @@ const copy = {
     image_too_large: "الصورة كبيرة. جرّب صورة أصغر أو قصّها على سؤال واحد.",
     review_unavailable: "تعذّر إكمال التحليل هسه. حاول مرة ثانية بنفس الصورة.",
     access_unavailable: "تعذّر التحقق من حصة الصور. اضغط حدّث الحصة وحاول مرة ثانية.",
-    daily_limit: "استعملت صورة اليوم. تكدر ترجع باچر أو تفتح بريميوم.",
+    daily_limit: "استعملت صورة اليوم. تكدر ترجع باچر.",
     rate_limit: "انتظر شوي قبل المحاولة الجاية.",
     auth_required: "سجّل دخولك حتى تراجع ورقتك.",
     conflict: "تغيّرت الصورة أو تفاصيل السؤال. اختار الصورة مرة ثانية.",
@@ -43,8 +43,8 @@ const copy = {
     title: "Paper Review", back: "Back", subtitle: "Photograph one question and your marked solution. Mutamayiz explains the feedback on your paper and gives you a similar question.",
     upload: "Take or choose a photo", loadingPhoto: "Preparing your photo…", hint: "Keep the question and answer in view, and leave your name out of the photo.",
     photo: "Photo of your question and answer", remove: "Remove photo", review: "Review photo", reviewing: "Mutamayiz is reviewing your paper…",
-    limit: "Today’s free photo was used", pending: "A photo is being reviewed", daily: "One photo available today", premium: "Premium · multiple photos",
-    resets: "Your free photo renews at midnight Baghdad time.", upgrade: "Open Premium", access: "Checking your photo allowance…", refresh: "Refresh allowance",
+    limit: "Today’s photo was used", pending: "A photo is being reviewed", daily: "One photo available today", premium: "Multiple photos available",
+    resets: "Your photo allowance resets at midnight Baghdad time.", access: "Checking your photo allowance…", refresh: "Refresh allowance",
     findings: "Feedback on your paper", teacherMark: "Visible mark", suggestion: "Mutamayiz explains", location: "Go to note",
     listen: "Listen to the explanation", pause: "Pause audio", resume: "Resume audio", audioError: "Audio is unavailable. You can read the explanation here.",
     tryPractice: "Try a similar question", check: "Check my answer", checking: "Checking…", correct: "Correct. Your progress was saved.",
@@ -59,7 +59,7 @@ const copy = {
     image_too_large: "This photo is too large. Try a smaller image or crop to one question.",
     review_unavailable: "Could not finish the review. Retry with the same image.",
     access_unavailable: "Could not check your photo allowance. Refresh it to try again.",
-    daily_limit: "Today’s free photo was used. Come back tomorrow or open Premium.",
+    daily_limit: "Today’s photo was used. Come back tomorrow.",
     rate_limit: "Wait a moment before trying again.",
     auth_required: "Sign in to review your paper.",
     conflict: "The photo or question details changed. Choose the photo again.",
@@ -87,13 +87,12 @@ async function paperRequest(body: Record<string, unknown>, signal: AbortSignal) 
 
 const actionError = (value: unknown) => value instanceof Error ? value.message : "review_unavailable";
 
-export default function PaperReview({ language, initialSubject, initialChapter, initialExercise, onBack, onUpgrade }: {
+export default function PaperReview({ language, initialSubject, initialChapter, initialExercise, onBack }: {
   language: AppLanguage;
   initialSubject?: string | null;
   initialChapter?: string | null;
   initialExercise?: string | null;
   onBack: () => void;
-  onUpgrade: () => void;
 }) {
   const ar = language === "ar";
   const text = copy[language];
@@ -323,7 +322,7 @@ export default function PaperReview({ language, initialSubject, initialChapter, 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="grid size-11 place-items-center rounded-2xl border border-white/20 bg-white/10"><ScanLine aria-hidden="true" className="size-6" /></span>
             <span className="inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-bold sm:text-sm" role="status">
-              {access?.premium ? <Crown aria-hidden="true" className="size-4 text-amber-200" /> : <FileImage aria-hidden="true" className="size-4" />}{allowance}
+              <FileImage aria-hidden="true" className="size-4" />{allowance}
             </span>
           </div>
           <h1 className="mt-3 text-3xl font-black leading-tight sm:text-4xl">{text.title}</h1>
@@ -337,9 +336,9 @@ export default function PaperReview({ language, initialSubject, initialChapter, 
         </div>}
         {access && !access.premium && access.remaining === 0 && <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-primary/20 bg-primary/5 p-3.5">
           <p className="max-w-full text-sm leading-6 text-foreground">{access.pending ? text.pending : text.resets}</p>
-          <Button type="button" variant="outline" onClick={access.pending ? () => void refreshAccess() : onUpgrade} className="min-h-11 rounded-xl">
-            {access.pending ? <RotateCcw /> : <Crown />}{access.pending ? text.refresh : text.upgrade}
-          </Button>
+          {access.pending && <Button type="button" variant="outline" onClick={() => void refreshAccess()} className="min-h-11 rounded-xl">
+            <RotateCcw />{text.refresh}
+          </Button>}
         </div>}
 
         {report && photo ? (

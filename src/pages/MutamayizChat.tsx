@@ -16,6 +16,7 @@ import { aiErrorNotice } from "@/lib/aiErrorNotice";
 import { assistantSnapshot, subscribeAssistant, setAssistantOwner, updateAssistant, newAssistantConversation, type AssistantBoardContext } from "@/lib/mutamayizConversation";
 import WhiteboardDialog from "@/components/whiteboard/WhiteboardDialog";
 import { MUTAMAYIZ_NAME, extractAssistantPlan, stripAssistantPlan, renderAssistantParts } from "../../supabase/functions/_shared/mutamayiz";
+import { mutamayizQuotaMessage } from "../../supabase/functions/_shared/mutamayizQuota";
 import type { BoardInput } from "../../supabase/functions/_shared/whiteboard";
 import { isCapacitorApplicationsQuestion, isParallelPlateQuestion } from "../../supabase/functions/_shared/whiteboardCapacitors";
 import { lookupPhysicsBooklet, physicsBookletDateReply, previousBookletTurn } from "../../supabase/functions/_shared/physicsBooklet";
@@ -56,7 +57,7 @@ const copy = {
   },
 };
 
-type Props = { language: AppLanguage; onBack?: () => void; onOpenTool?: (key: string) => void; embedded?: boolean };
+type Props = { language: AppLanguage; onBack?: () => void; onOpenTool?: (key: string) => void; canOpenTool?: (key: string) => boolean; embedded?: boolean };
 type OpenBoard = { owner: string; epoch: number; input: BoardInput; missingAttachment: boolean };
 type CompanionReply = {
   reply?: string;
@@ -66,7 +67,7 @@ type CompanionReply = {
   scienceEvidence?: ScienceEvidence;
   bookletDatesIncluded?: boolean;
 };
-export default function MutamayizChat({ language, onBack, onOpenTool, embedded = false }: Props) {
+export default function MutamayizChat({ language, onBack, onOpenTool, canOpenTool = () => true, embedded = false }: Props) {
   const ar = language === "ar", t = copy[language];
   const conversation = useSyncExternalStore(subscribeAssistant, assistantSnapshot, assistantSnapshot);
   const [owner, setOwner] = useState<string | null>(null);
@@ -154,19 +155,17 @@ export default function MutamayizChat({ language, onBack, onOpenTool, embedded =
     });
     const bookletDates = physicsBooklet && physicsBookletDateReply(text, physicsBooklet, ar);
     try {
-      const localReply: CompanionReply | undefined = bookletDates?.dateOnly
-        ? { reply: bookletDates.text, bookletDatesIncluded: true }
-        : undefined;
-      const { data, error } = localReply
-        ? { data: localReply, error: null }
-        : await supabase.functions.invoke<CompanionReply>("excellence-companion", { body: {
-          mode: "unified", language, messages: requestMessages,
-          ...(state.profile ? { learningProfile: state.profile } : {}), ...(state.file ? { clientContext: state.file.text, attachmentName: state.file.name } : {}),
-        } });
+      const { data, error } = await supabase.functions.invoke<CompanionReply>("excellence-companion", { body: {
+        mode: "unified", language, messages: requestMessages,
+        ...(state.profile ? { learningProfile: state.profile } : {}), ...(state.file ? { clientContext: state.file.text, attachmentName: state.file.name } : {}),
+      } });
       if (error) { const message = await edgeErrorMessage(error, t.error); throw new Error(aiErrorNotice({ message, status: error.context?.status }, language).message); }
+      const limited = data?.error === "free_credit_limit";
       const hasReply = typeof data?.reply === "string" && Boolean(data.reply.trim());
-      const reply = [hasReply ? data.reply : t.error, data?.bookletDatesIncluded ? undefined : bookletDates?.text]
-        .filter(Boolean).join("\n\n");
+      const reply = limited ? mutamayizQuotaMessage(language) : [
+        hasReply ? data.reply : t.error,
+        data?.error || data?.bookletDatesIncluded ? undefined : bookletDates?.text,
+      ].filter(Boolean).join("\n\n");
       const replyId = crypto.randomUUID();
       const answered = hasReply && !data?.error && !data?.temporary;
       let scienceEvidence = data?.scienceEvidence;
@@ -182,7 +181,7 @@ export default function MutamayizChat({ language, onBack, onOpenTool, embedded =
           : undefined;
       const sourceIds = Array.isArray(verifiedSources) ? verifiedSources.slice(0, 8).flatMap(source =>
         typeof source?.id === "string" ? [source.id] : []) : [];
-      const whiteboard = answered && !localReply && (topic || state.file || scienceEvidence || physicsBooklet || isParallelPlateQuestion(text) || isCapacitorApplicationsQuestion(text))
+      const whiteboard = answered && !bookletDates?.dateOnly && (topic || state.file || scienceEvidence || physicsBooklet || isParallelPlateQuestion(text) || isCapacitorApplicationsQuestion(text))
         ? { question: text, topic, attachmentId: state.file?.id, sourceIds }
         : undefined;
       updateAssistant(owner, current => current.epoch !== epoch ? current : ({
@@ -196,7 +195,7 @@ export default function MutamayizChat({ language, onBack, onOpenTool, embedded =
       const replyConversation = assistantSnapshot();
       if (answered && replyConversation.owner === owner && replyConversation.epoch === epoch) setReplyCue(replyId);
     } catch (error) {
-      const content = [error instanceof Error ? error.message : t.error, bookletDates?.text].filter(Boolean).join("\n\n");
+      const content = error instanceof Error ? error.message : t.error;
       updateAssistant(owner, current => current.epoch !== epoch ? current : ({ ...current, messages: [...current.messages, { id: crypto.randomUUID(), role: "assistant" as const, content }].slice(-60) }));
     } finally { updateAssistant(owner, current => current.epoch !== epoch ? current : ({ ...current, busy: false })); }
   };
@@ -287,7 +286,7 @@ export default function MutamayizChat({ language, onBack, onOpenTool, embedded =
       {!authReady ? <Loader2 className="mx-auto size-6 animate-spin" /> : !owner ? <p>{t.login}</p> : intake ? <div><button onClick={() => setIntake(false)} className="mb-3 min-h-11 rounded-xl border px-4">{t.cancel}</button><WeeklyWeaknessIntake language={language} onComplete={(profile: WeeklyLearningProfile) => { updateAssistant(owner, current => ({ ...current, profile })); saveWeeklyLearningProfile(profile); void persistProfile(profile, owner).catch(() => {}); setIntake(false); setInput(t.quick[2]); }} /></div> : <>
         {messages.length === 0 && <section className="space-y-5"><div className="rounded-3xl border border-blue-500/20 bg-gradient-to-br from-blue-500/10 to-cyan-500/5 p-5 text-base leading-8"><Sparkles className="mb-3 size-6 text-blue-600" />{t.intro}</div><div className="grid gap-2 sm:grid-cols-2">{t.quick.map(prompt => <button key={prompt} disabled={busy} onClick={() => { setInput(prompt); }} className="min-h-12 rounded-2xl border border-border bg-card px-4 py-3 text-start text-sm font-semibold hover:border-blue-500">{prompt}</button>)}</div></section>}
         {messages.map(message => <div key={message.id} className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}><div className={`min-w-0 max-w-[95%] whitespace-pre-wrap break-words rounded-2xl px-4 py-3 text-[15px] leading-8 [overflow-wrap:anywhere] sm:max-w-[90%] ${message.role === "user" ? "bg-primary text-primary-foreground" : "border border-border bg-card"}`}>
-          {message.role === "user" ? message.content : renderAssistantParts(stripAssistantPlan(message.content)).map((part, index) => part.t === "text" ? <span key={index}>{readableMath(part.v)}</span> : <button key={index} onClick={() => openTool(part.key)} className="my-2 inline-flex min-h-11 max-w-full items-center gap-2 whitespace-normal rounded-xl border border-blue-500/30 bg-blue-500/10 px-3 py-2 text-sm font-bold text-blue-700 dark:text-blue-200">{part.label}<ArrowUpRight className="size-4 shrink-0" /></button>)}
+          {message.role === "user" ? message.content : renderAssistantParts(stripAssistantPlan(message.content)).map((part, index) => part.t === "text" ? <span key={index}>{readableMath(part.v)}</span> : canOpenTool(part.key) ? <button key={index} onClick={() => openTool(part.key)} className="my-2 inline-flex min-h-11 max-w-full items-center gap-2 whitespace-normal rounded-xl border border-blue-500/30 bg-blue-500/10 px-3 py-2 text-sm font-bold text-blue-700 dark:text-blue-200">{part.label}<ArrowUpRight className="size-4 shrink-0" /></button> : null)}
           {message.role === "assistant" && message.scienceEvidence && <ScienceEvidenceCard evidence={message.scienceEvidence} ar={ar} />}
           {message.whiteboard && (
             <button type="button" onClick={event => openBoard(message.whiteboard!, event.currentTarget)}

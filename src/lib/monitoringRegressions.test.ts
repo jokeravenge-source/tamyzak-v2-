@@ -57,6 +57,8 @@ describe("monitoring regressions", () => {
     const reservation = (new TextEncoder().encode(JSON.stringify(payload)).length + 128) * 10 + 1024 * 60;
     expect(reservation).toBeLessThanOrEqual(200000);
     for (const tool of STUDENT_TOOLS) expect(mutamayizSystem(language, true)).toContain(`${tool.key} — `);
+    expect(mutamayizSystem(language, true, false)).not.toMatch(/^mcq —|^videoNotes —|^premium —/m);
+    expect(mutamayizSystem(language, true, false)).toMatch(/^mcqBank —/m);
     // Compact only the catalog, not the safety and study instructions.
     expect(mutamayizSystem(language, true).split("الأدوات المتاحة:")[0]).toBe(mutamayizSystem(language).split("الأدوات المتاحة:")[0]);
   });

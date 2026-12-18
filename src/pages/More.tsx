@@ -1,3 +1,4 @@
+import { isStudentToolVisible } from "@/lib/premium";
 import { useState } from "react";
 import { ArrowRight, Search, BookOpen } from "lucide-react";
 import type { AppLanguage } from "@/components/LanguageGate";
@@ -268,7 +269,7 @@ const More = ({ language, onSelect, onNav }: {
   const normalized = query.trim().toLocaleLowerCase();
   const groups = GROUPS.filter(([name]) => category === "All" || category === name)
     .map(([en, ar, items]) => ({ en, ar, items: items.filter(([key, ...text]) =>
-      !hidden.has(key) && (!normalized || text.join(" ").toLocaleLowerCase().includes(normalized))) }))
+      !hidden.has(key) && isStudentToolVisible(key) && (!normalized || text.join(" ").toLocaleLowerCase().includes(normalized))) }))
     .filter((group) => group.items.length > 0);
 
   return (
@@ -299,7 +300,6 @@ const More = ({ language, onSelect, onNav }: {
             </button>
           ))}
         </div>
-        <p className="mb-5 text-sm text-muted-foreground">{isRTL ? "بعض الأدوات تتطلب اشتراكاً أو نقاطاً؛ شروط الوصول الحالية تبقى مطبّقة." : "Some tools require a subscription or points; existing access rules still apply."}</p>
         {groups.length === 0 && <div role="status" className="rounded-2xl border border-border p-6 text-center">
           <p>{isRTL ? "ما لكينا أداة بهذا الاسم." : "No matching tool found."}</p>
           <button type="button" onClick={() => { setQuery(""); setCategory("All"); }} className="mt-3 min-h-11 px-4 text-primary underline">{isRTL ? "عرض كل الأدوات" : "Show all tools"}</button>

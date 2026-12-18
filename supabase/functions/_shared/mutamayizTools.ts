@@ -230,10 +230,6 @@ export const STUDENT_TOOLS = [
     "description": "الحساب: الملف الشخصي والإعدادات واللغة وربط تيليغرام / Profile, settings, language, and Telegram connection"
   },
   {
-    "key": "premium",
-    "description": "الاشتراك وفتح الأدوات المدفوعة / Premium subscription and paid tools"
-  },
-  {
     "key": "more",
     "description": "جميع الأدوات / All tools"
   },

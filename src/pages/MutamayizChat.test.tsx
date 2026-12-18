@@ -35,6 +35,14 @@ describe('single Mutamayiz conversation',()=>{
   expect(backend.invoke).not.toHaveBeenCalled();
   next.unmount();
  });
+ it('routes booklet dates through the daily limit and replaces legacy upgrade copy', async () => {
+  backend.invoke.mockResolvedValue({ data: { error: "free_credit_limit", reply: "اشترك بالبريميوم لفتح المزيد." }, error: null });
+  render(<MutamayizChat language="ar" />);
+  await send("ما الغرض من ربط المتسعات على التوازي وبيا سنة ورد؟");
+  expect(backend.invoke).toHaveBeenCalledOnce();
+  expect(screen.getByRole("log")).toHaveTextContent(/وصلت للحد اليومي من متميّز \(5 رسائل\)/);
+  expect(screen.getByRole("log")).not.toHaveTextContent(/بريميوم|اشترك/);
+ });
  it('offers paper review directly from the signed-in chat',async()=>{
   const open = vi.fn();
   render(<MutamayizChat language="ar" onOpenTool={open} />);
@@ -188,10 +196,11 @@ describe('single Mutamayiz conversation',()=>{
   expect(backend.invoke).toHaveBeenCalledOnce();
  });
  it('answers an exam date request in the reply without invoking the model', async () => {
+  backend.invoke.mockResolvedValue({ data: { reply: 'سجل الملزمة' }, error: null });
   render(<MutamayizChat language="ar" />);
   await send('ما الغرض من ربط المتسعات على التوازي وبيا سنة ورد؟');
   expect(await screen.findByText(/2022، الدور الثاني، تطبيقي، صفحة الملف 20/)).toBeVisible();
-  expect(backend.invoke).not.toHaveBeenCalled();
+  expect(backend.invoke).toHaveBeenCalledOnce();
  });
  it('uses the attached PDF pages from the reply and asks for the source after the file is removed', async () => {
   const pages = [{page:7,text:'الزخم حاصل ضرب الكتلة بالسرعة.'}];

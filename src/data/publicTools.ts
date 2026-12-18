@@ -1,3 +1,29 @@
+import { isStudentToolVisible } from "@/lib/premium";
+
+export const APP_MENU_BY_TOOL_SLUG: Record<string, string> = {
+  flashcards: "flashcards",
+  "ministerial-bank": "ministerialBank",
+  mcq: "mcqBank",
+  "mind-map": "mindmap",
+  summaries: "summaries",
+  malazam: "malazam",
+  "video-notes": "videoNotes",
+  sessions: "sessions",
+  leaderboard: "leaderboard",
+  missions: "missions",
+  todo: "todo",
+  "daily-report": "report",
+  "biology-drawings": "biologyDrawings",
+  "biology-sketchpad": "biologySketchpad",
+  "islamic-surahs": "islamicSurahs",
+  "hadith-checker": "hadithChecker",
+  "poems-checker": "poemsChecker",
+  "english-essays": "englishEssays",
+  "english-isqat": "englishIsqat",
+  advices: "advices",
+  news: "news",
+};
+
 export type PublicTool = {
   slug: string;
   /** Page H1 */
@@ -12,7 +38,7 @@ export type PublicTool = {
 
 const openInApp = "افتح الأداة في تميزك";
 
-export const PUBLIC_TOOLS: PublicTool[] = [
+const toolPages: PublicTool[] = [
   {
     slug: "flashcards",
     title: "فلاش كاردات السادس العلمي — مراجعة بالتكرار المتباعد",
@@ -25,7 +51,7 @@ export const PUBLIC_TOOLS: PublicTool[] = [
     sections: [
       { h: "كيف تعمل الفلاش كاردات؟", p: "تعرض البطاقة سؤالاً قصيراً، تجيب من ذاكرتك ثم تكشف الجواب وتقيّم نفسك، والنظام يحسب موعد إعادة البطاقة حسب مدى تذكّرك لها." },
       { h: "المواد المتوفرة", p: "فيزياء، كيمياء، أحياء، إسلامية، لغة عربية وإنكليزي — بطاقات مأخوذة من المنهج والأسئلة الوزارية المتكررة." },
-      { h: "مجاني بالكامل", p: "بدون اشتراك: سجّل دخولك في تميزك وابدأ المراجعة من الهاتف أو الحاسبة." },
+      { h: "مجاني بالكامل", p: "سجّل دخولك في تميزك وابدأ المراجعة من الهاتف أو الحاسبة." },
     ],
     faq: [
       { q: "هل الفلاش كاردات مجانية؟", a: "نعم، فلاش كاردات تميزك متاحة مجاناً لجميع طلاب السادس العلمي." },
@@ -382,6 +408,8 @@ export const PUBLIC_TOOLS: PublicTool[] = [
     ],
   },
 ];
+
+export const PUBLIC_TOOLS = toolPages.filter(tool => isStudentToolVisible(APP_MENU_BY_TOOL_SLUG[tool.slug] ?? null));
 
 export const getPublicTool = (slug: string) => PUBLIC_TOOLS.find((t) => t.slug === slug) ?? null;
 export const PUBLIC_TOOL_SLUGS = PUBLIC_TOOLS.map((t) => t.slug);

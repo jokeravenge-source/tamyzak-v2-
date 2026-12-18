@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Flame, Trophy } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import FeatureFacetCard from "@/components/FeatureFacetCard";
 import PointsExplainer from "@/components/PointsExplainer";
+import { isStudentToolVisible } from "@/lib/premium";
 import RankStone, { rankFromPoints, RANK_LABELS } from "@/components/RankStone";
 import {
   FEATURE_MENU,
@@ -19,10 +20,12 @@ const FeatureUnlocks = ({
   onBack,
   onNav,
   highlight,
+  canOpenTool = isStudentToolVisible,
 }: {
   language: "en" | "ar";
   onBack: () => void;
   onNav: (menu: string) => void;
+  canOpenTool?: (tool: string | null) => boolean;
   highlight?: FeatureKey | null;
 }) => {
   const isAr = language === "ar";
@@ -54,6 +57,8 @@ const FeatureUnlocks = ({
       window.removeEventListener("focus", onUpdate);
     };
   }, []);
+  const visibleTiers = tiers.filter(tier => canOpenTool(FEATURE_MENU[tier.feature_key] ?? null));
+  const visibleUnlocked = visibleTiers.filter(tier => unlocked.includes(tier.feature_key)).length;
   const points = progress.lifetime_points;
   const rank = rankFromPoints(points);
   const Back = isAr ? ArrowRight : ArrowLeft;
@@ -100,13 +105,13 @@ const FeatureUnlocks = ({
               </span>
               <span className="inline-flex items-center gap-1">
                 <Trophy className="h-3.5 w-3.5" />
-                {unlocked.length}/{tiers.length} {isAr ? "مفتوحة" : "unlocked"}
+                {visibleUnlocked}/{visibleTiers.length} {isAr ? "مفتوحة" : "unlocked"}
               </span>
             </div>
           </div>
         </section>
         <div className="space-y-4">
-          {tiers.map((t) => (
+          {visibleTiers.map((t) => (
             <FeatureFacetCard
               key={t.feature_key}
               tier={t}

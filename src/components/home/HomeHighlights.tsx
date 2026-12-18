@@ -1,9 +1,8 @@
 import FeatureIcon3D from "@/components/ui/FeatureIcon3D";
 import HomeDailyReport from "./HomeDailyReport";
 import { useLayoutEffect, useRef, useState, type ReactElement } from "react";
-import { ChevronLeft, ChevronRight, Crown, Timer, Zap } from "lucide-react";
+import { ChevronLeft, ChevronRight, Timer, Zap } from "lucide-react";
 import type { AppLanguage } from "@/components/LanguageGate";
-import { STUDENT_PREMIUM_PLANS } from "../../../supabase/functions/_shared/student-premium-plans";
 import "./homeCards.css";
 
 function getCardOffset(card: Element, start: number, rtl: boolean) {
@@ -34,9 +33,8 @@ function PromoContent({ art, title, description }: { art: ReactElement; title: s
   );
 }
 
-export default function HomeHighlights({ language, onOpenPremium, pointsGuideTitle, onOpenPointsGuide, quickStudyTitle, onOpenQuickStudy, userId, authLoading, onOpenReport }: {
+export default function HomeHighlights({ language, pointsGuideTitle, onOpenPointsGuide, quickStudyTitle, onOpenQuickStudy, userId, authLoading, onOpenReport }: {
   language: AppLanguage;
-  onOpenPremium: () => void;
   pointsGuideTitle: string;
   onOpenPointsGuide: () => void;
   quickStudyTitle: string;
@@ -47,7 +45,7 @@ export default function HomeHighlights({ language, onOpenPremium, pointsGuideTit
 }) {
   const isRTL = language === "ar";
   const trackRef = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState({ index: 0, count: 4 });
+  const [position, setPosition] = useState({ index: 0, count: 3 });
 
   useLayoutEffect(() => {
     const track = trackRef.current;
@@ -113,15 +111,6 @@ export default function HomeHighlights({ language, onOpenPremium, pointsGuideTit
   };
 
   const Direction = isRTL ? ChevronLeft : ChevronRight;
-  const premiumTitle = isRTL ? "اشتراك بريميوم" : "Premium subscription";
-  const amount = new Intl.NumberFormat(isRTL ? "ar-IQ" : "en-GB");
-  const weeklyPrice = amount.format(STUDENT_PREMIUM_PLANS[0].amountIqd);
-  const monthlyPrice = amount.format(STUDENT_PREMIUM_PLANS[1].amountIqd);
-  const premiumPrices = isRTL
-    ? `أسبوعي ${weeklyPrice} د.ع · شهري ${monthlyPrice} د.ع`
-    : `Weekly ${weeklyPrice} IQD · Monthly ${monthlyPrice} IQD`;
-
-
   return (
     <section className="mb-3 min-w-0" aria-labelledby="home-highlights-title">
       <div className="mb-2.5 flex items-center justify-between gap-2">
@@ -134,11 +123,8 @@ export default function HomeHighlights({ language, onOpenPremium, pointsGuideTit
         ref={trackRef}
         className="-mx-3 flex h-[var(--highlight-height,auto)] min-w-0 snap-x snap-mandatory items-start gap-2.5 overflow-x-auto overflow-y-hidden overscroll-x-contain scroll-px-3 px-3 pb-2 pt-0.5 [scrollbar-width:none] md:mx-0 md:grid md:h-auto md:grid-cols-2 xl:grid-cols-3 md:items-stretch md:overflow-visible md:px-0 md:pb-0 [&::-webkit-scrollbar]:hidden [&>*]:min-w-0 [&>*]:shrink-0 [&>*]:basis-[88%] [&>*]:snap-start [&>*]:snap-always [&>*:last-child]:snap-end"
         role="group"
-        aria-label={isRTL ? "عروض تميّزك" : "Tamayzak highlights"}
+        aria-label={isRTL ? "مختارات تميّزك" : "Tamayzak highlights"}
       >
-        <button type="button" data-home-tone="premium" onClick={onOpenPremium} className={promoClass} aria-label={premiumTitle}>
-          <PromoContent art={<FeatureIcon3D icon={Crown} />} title={premiumTitle} description={premiumPrices} />
-        </button>
         <button type="button" id="points-details-trigger" data-home-tone="points" onClick={onOpenPointsGuide} className={promoClass} aria-label={pointsGuideTitle}>
           <PromoContent
             art={

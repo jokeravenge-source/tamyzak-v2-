@@ -80,8 +80,7 @@ import { useWinterAccount, WinterAccount, winterToolFree } from "@/lib/christmas
 import { useSubscription } from "@/hooks/useSubscription";
 import PremiumActivationCelebration from "@/components/PremiumActivationCelebration";
 import TelegramChannelGate from "./components/TelegramChannelGate";
-import { isPremiumTool } from "@/lib/premium";
-import PremiumToolLock from "@/components/PremiumToolLock";
+import { isStudentToolVisible } from "@/lib/premium";
 import StudyRoomActivityProvider from "@/components/StudyRoomActivityProvider";
 import FloatingStudyTimer from "@/components/FloatingStudyTimer";
 import RewardCelebration from "@/components/RewardCelebration";
@@ -102,7 +101,6 @@ const FeatureUnlocks = lazy(() => import("./pages/FeatureUnlocks"));
 import { ensureDailyLogin, fetchUnlockedKeys, isGatedMenu, type FeatureKey } from "@/lib/unlocks";
 const TodoList = lazy(() => import("./pages/TodoList"));
 const News = lazy(() => import("./pages/News"));
-const Premium = lazy(() => import("./pages/Premium"));
 const MinisterialBank = lazy(() => import("./pages/MinisterialBank"));
 const McqBank = lazy(() => import("./pages/McqBank"));
 const McqReviewDashboard = lazy(() => import("./pages/McqReviewDashboard"));
@@ -951,7 +949,13 @@ const StudentApp = () => {
   };
   const { isPremium, loading: subscriptionLoading, userId, activationConfirmed, premiumExpiresAt, subscription } = useSubscription({ watchActivation: true });
   const winter = useWinterAccount(authed && authRole === "student" ? userId : null);
+  const winterPhysicsLaws = winterToolFree("physicsLaws", winter.status);
+  const canOpenTool = useCallback((key: string | null) =>
+    isStudentToolVisible(key, !subscriptionLoading && isPremium, winterPhysicsLaws),
+  [subscriptionLoading, isPremium, winterPhysicsLaws]);
+  const hiddenMenu = !canOpenTool(menuChoice);
   const chooseMenu = useCallback((choice: MenuChoice) => {
+    if (choice === "premium" || (!subscriptionLoading && !canOpenTool(choice))) return;
     setStudyToolScope(null);
     if (choice !== "paperReview" && window.location.pathname.replace(/\/+$/, "") === PAPER_REVIEW_PATH) {
       window.history.replaceState(window.history.state, "", "/");
@@ -961,7 +965,7 @@ const StudentApp = () => {
     recordToolUse(choice);
     // Points-gated tools: send the student to the progress page instead of the tool.
     const gated = isGatedMenu(choice);
-    if (gated && !unlockedKeys.includes(gated) && (!isPremiumTool(choice) || isPremium)) {
+    if (gated && !unlockedKeys.includes(gated) && canOpenTool(choice)) {
       setUnlockHighlight(gated);
       safeLocalStorage.setItem(MENU_STORAGE_KEY, "unlocks");
       setMenuChoice("unlocks");
@@ -970,8 +974,9 @@ const StudentApp = () => {
     if (choice !== "unlocks") setUnlockHighlight(null);
     safeLocalStorage.setItem(MENU_STORAGE_KEY, choice);
     setMenuChoice(choice);
-  }, [unlockedKeys, isPremium]);
+  }, [unlockedKeys, canOpenTool, subscriptionLoading]);
   const openSubjectTool = (choice: MenuChoice, scope?: StudyToolScope) => {
+    if (!canOpenTool(choice)) return;
     if (!scope) { chooseMenu(choice); return; }
     const code = scope.subject;
     if (choice === "mutamayiz") {
@@ -1087,7 +1092,7 @@ const StudentApp = () => {
   useEffect(() => {
     const openTool = (event: Event) => {
       const key = (event as CustomEvent<{ key?: string }>).detail?.key;
-      if (key && isGuideToolKey(key)) { setMutamayizOpen(false); chooseMenu(key as MenuChoice); }
+      if (key && isGuideToolKey(key) && canOpenTool(key)) { setMutamayizOpen(false); chooseMenu(key as MenuChoice); }
     };
     const open = () => setMutamayizOpen(true);
     window.addEventListener("app:mutamayiz-open-tool", openTool);
@@ -1095,7 +1100,7 @@ const StudentApp = () => {
     const schedule = () => { try { safeSessionStorage.setItem("companion:autoSchedule", "1"); } catch { /* optional shortcut */ } setMutamayizOpen(true); };
     window.addEventListener("app:companion-auto-schedule", schedule);
     return () => { window.removeEventListener("app:mutamayiz-open-tool", openTool); window.removeEventListener("app:open-mutamayiz", open); window.removeEventListener("app:companion-auto-schedule", schedule); };
-  }, [chooseMenu]);
+  }, [chooseMenu, canOpenTool]);
 
   const exitSpecialRoute = () => {
     window.history.replaceState({}, "", "/");
@@ -1136,6 +1141,7 @@ const StudentApp = () => {
         <PointsAwardOverlay language={language ?? "en"} />
         <FeatureUnlockCelebration
           language={language ?? "en"}
+          canOpenTool={canOpenTool}
           onOpenFeature={(m) => chooseMenu(m as MenuChoice)}
         />
       {mutamayizOpen && language && (
@@ -1144,8 +1150,9 @@ const StudentApp = () => {
             <MutamayizChat
               language={language}
               onBack={() => setMutamayizOpen(false)}
+              canOpenTool={canOpenTool}
               onOpenTool={(key) => {
-                if (!isGuideToolKey(key)) {
+                if (!isGuideToolKey(key) || !canOpenTool(key)) {
                   toast.error(language === "ar" ? "هذه الميزة غير متاحة حالياً." : "This feature is not available right now.");
                   return;
                 }
@@ -1163,7 +1170,7 @@ const StudentApp = () => {
         <ChallengeInviteWatcher language={language} onAccept={() => chooseMenu("liveBattle" as MenuChoice)} />
       )}
       {authed && language && authRole !== "admin" && (
-        <SearchFAB language={language} onSelect={(c) => chooseMenu(c as MenuChoice)} />
+        <SearchFAB language={language} canOpenTool={canOpenTool} onSelect={(c) => chooseMenu(c as MenuChoice)} />
       )}
       {authed && language && authRole !== "admin" && (
         <WeaknessCheckInAgent language={language} />
@@ -1243,11 +1250,11 @@ const StudentApp = () => {
         <LanguageGate onSelect={selectLanguage} showWelcome={!changingLanguage} />
       ) : !authed ? (
         <Auth onAuthed={() => setAuthed(true)} onLanguageChange={setLanguage} />
-      ) : ["mutamayiz", "companion", "psych", "subjectTutor"].includes(menuChoice ?? "") ? (
-        <div className="h-[calc(100dvh-var(--nav-safe,7rem))]"><MutamayizChat embedded language={language} onBack={resetMenu} onOpenTool={(key) => { if (isGuideToolKey(key)) chooseMenu(key as MenuChoice); }} /></div>
-      ) : isPremiumTool(menuChoice) && !winterToolFree(menuChoice, winter.status) && (subscriptionLoading || !isPremium) ? (
-        <PremiumToolLock language={language} loading={subscriptionLoading} userId={userId} onBack={resetMenu} onPlans={() => chooseMenu("premium")} />
-      ) : !menuChoice || menuChoice === "basics" ? (
+      ) : !hiddenMenu && ["mutamayiz", "companion", "psych", "subjectTutor"].includes(menuChoice ?? "") ? (
+        <div className="h-[calc(100dvh-var(--nav-safe,7rem))]"><MutamayizChat embedded language={language} onBack={resetMenu} canOpenTool={canOpenTool} onOpenTool={(key) => { if (isGuideToolKey(key)) chooseMenu(key as MenuChoice); }} /></div>
+      ) : hiddenMenu && subscriptionLoading && menuChoice !== "premium" ? (
+        <div role="status" className="grid min-h-60 place-items-center">{language === "ar" ? "جاري التحميل…" : "Loading…"}</div>
+      ) : hiddenMenu || !menuChoice || menuChoice === "basics" ? (
         <Basics
           language={language}
           onChangeLanguage={resetLanguage}
@@ -1268,6 +1275,7 @@ const StudentApp = () => {
           onBack={backToBasics}
           onNav={(m) => chooseMenu(m as MenuChoice)}
           highlight={unlockHighlight}
+          canOpenTool={canOpenTool}
         />
       ) : menuChoice === "mcq" ? (
         <MCQ language={language} onBack={resetMenu} initialSubject={studyToolScope?.subject} />
@@ -1276,7 +1284,7 @@ const StudentApp = () => {
       ) : menuChoice === "advices" ? (
         <Advices language={language} onBack={resetMenu} />
       ) : menuChoice === "sessions" ? (
-        <Sessions key={userId} language={language} onBack={resetMenu} currentUserId={userId} />
+        <Sessions key={userId} language={language} onBack={resetMenu} currentUserId={userId} showSpotify={isPremium && !subscriptionLoading} />
       ) : menuChoice === "community" ? (
         <Community language={language} onOpenSessions={() => chooseMenu("sessions")} onOpenFriends={() => chooseMenu("friends")} onOpenChat={() => chooseMenu("communityChat")} onOpenMarket={() => chooseMenu("communityCodeMarket")} />
       ) : menuChoice === "friends" ? (
@@ -1336,7 +1344,6 @@ const StudentApp = () => {
             if (window.location.pathname.replace(/\/+$/, "") === PAPER_REVIEW_PATH) chooseMenu("basics");
             else resetMenu();
           }}
-          onUpgrade={() => chooseMenu("premium")}
         />
       ) : menuChoice === "ministerialBank" ? (
         <MinisterialBank
@@ -1392,7 +1399,7 @@ const StudentApp = () => {
       ) : menuChoice === "physicsProblemSolver" ? (
         <PhysicsProblemSolver language={language} onBack={resetMenu} />
       ) : menuChoice === "problemGenerator" ? (
-        <ProblemGenerator language={language} onBack={resetMenu} onNav={(c) => chooseMenu(c as MenuChoice)} />
+        <ProblemGenerator language={language} onBack={resetMenu} />
       ) : menuChoice === "frenchSynonyms" ? (
         <FrenchSynonyms language={language} onBack={resetMenu} />
       ) : menuChoice === "frenchAntonyms" ? (
@@ -1422,7 +1429,7 @@ const StudentApp = () => {
       ) : menuChoice === "teachers" ? (
         <Teachers language={language} onBack={resetMenu} isAdmin={isAdmin} />
       ) : menuChoice === "ourTeachers" ? (
-        <TeacherDirectory language={language} onBack={backToBasics} onSelect={chooseMenu} />
+        <TeacherDirectory language={language} onBack={backToBasics} onSelect={chooseMenu} canOpenTool={canOpenTool} />
       ) : menuChoice === "adminNotes" ? (
         <AdminNotes language={language} onBack={backToBasics} />
       ) : menuChoice === "studyRace" ? (
@@ -1442,8 +1449,6 @@ const StudentApp = () => {
         <ChallengePage language={language} onBack={resetMenu} isAdmin={isAdmin} />
       ) : menuChoice === "joinTamayzak" ? (
         <JoinTamayzak language={language} onBack={resetMenu} />
-      ) : menuChoice === "premium" ? (
-        <Premium language={language} onBack={resetMenu} />
       ) : menuChoice === "more" ? (
         <Basics
           language={language}
@@ -1460,9 +1465,10 @@ const StudentApp = () => {
         </Suspense>
       ) : !subject ? (
         <Subjects language={language} onChangeLanguage={resetMenu} onSelectSubject={setSubject} />
-      ) : subject === "english" && !englishCategory ? (
+      ) : subject === "english" && (!englishCategory || (!canOpenTool("englishVerbForms") && (englishCategory === "verbs" || englishCategory === "readingPractice"))) ? (
         <EnglishCategoryPage
           language={language}
+          showExtraTools={canOpenTool("englishVerbForms")}
           onBack={resetSubject}
           onSelect={(c) => {
             safeLocalStorage.setItem(ENGLISH_CATEGORY_STORAGE_KEY, c);

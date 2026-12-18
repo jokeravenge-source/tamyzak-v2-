@@ -82,7 +82,7 @@ const messages = [
   ["قبل ما تخلص اليوم، حدّد سؤال واحد تبدي بيه باچر.", "Before you finish today, choose one question to start with tomorrow."],
 ];
 export function giftCopy(gift: ChristmasGift, ar: boolean) {
-  if (gift.reward === "premium") return ar ? "ربحت ٢٤ ساعة بريميوم!" : "You won 24 hours of Premium!";
+  if (gift.reward === "premium") return ar ? "انفتحت لك أدوات إضافية لـ٢٤ ساعة!" : "You unlocked extra tools for 24 hours!";
   if (gift.reward === "bundle") return ar ? "ربحت باقة الشتاء!" : "Winter bundle unlocked!";
   if (gift.reward === "coffee") return ar ? "كوب قهوة لمكتبك الدراسي!" : "A coffee for your study desk!";
   if (gift.reward === "cocoa") return ar ? "هوت چوكليت لمكتبك الدراسي!" : "Hot chocolate for your study desk!";

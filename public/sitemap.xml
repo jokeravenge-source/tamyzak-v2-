@@ -36,11 +36,6 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://tamyzak.lovable.app/tools/mind-map</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
     <loc>https://tamyzak.lovable.app/tools/summaries</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
@@ -101,11 +96,6 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://tamyzak.lovable.app/tools/video-notes</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
     <loc>https://tamyzak.lovable.app/tools/sessions</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
@@ -132,31 +122,6 @@
   </url>
   <url>
     <loc>https://tamyzak.lovable.app/tools/biology-drawings</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://tamyzak.lovable.app/tools/islamic-surahs</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://tamyzak.lovable.app/tools/hadith-checker</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://tamyzak.lovable.app/tools/poems-checker</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://tamyzak.lovable.app/tools/english-essays</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://tamyzak.lovable.app/tools/english-isqat</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>

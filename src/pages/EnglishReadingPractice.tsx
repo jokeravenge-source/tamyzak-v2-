@@ -7,20 +7,18 @@ import {
   CheckCircle2,
   CircleAlert,
   Clock3,
-  Crown,
   FileQuestion,
   Loader2,
   LockKeyhole,
   RefreshCw,
   RotateCcw,
-  Instagram,
   Sparkles,
   XCircle,
 } from "lucide-react";
 import type { AppLanguage } from "@/components/LanguageGate";
 import { supabase } from "@/integrations/supabase/client";
 import { useEnglishReadingAccess } from "@/hooks/useEnglishReadingAccess";
-import { PREMIUM_INSTAGRAM_URL } from "@/lib/premium";
+import { aiErrorNotice } from "@/lib/aiErrorNotice";
 
 type Difficulty = "easy" | "medium" | "hard";
 type QuestionType = "short" | "true_false" | "fill_blank" | "title";
@@ -162,7 +160,7 @@ export default function EnglishReadingPractice({ language, onBack }: { language:
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (requestError) {
       const message = requestError instanceof Error ? requestError.message : "Request failed";
-      setError(message);
+      setError(aiErrorNotice({ message }, language).message);
       if (/3-day|premium/i.test(message)) void readingAccess.refresh();
     } finally {
       setLoading(null);
@@ -187,7 +185,7 @@ export default function EnglishReadingPractice({ language, onBack }: { language:
       window.setTimeout(() => document.getElementById("reading-results")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
     } catch (requestError) {
       const message = requestError instanceof Error ? requestError.message : "Request failed";
-      setError(message);
+      setError(aiErrorNotice({ message }, language).message);
       if (/3-day|premium/i.test(message)) void readingAccess.refresh();
     } finally {
       setLoading(null);
@@ -343,13 +341,7 @@ function ReadingTrialExpired({ language, onBack }: { language: AppLanguage; onBa
         {ar ? <ArrowRight className="h-5 w-5" /> : <ArrowLeft className="h-5 w-5" />}
       </button>
       <div className="mx-auto mt-12 grid h-16 w-16 place-items-center rounded-2xl bg-amber-500/15 text-amber-500"><LockKeyhole className="h-7 w-7" /></div>
-      <p className="mt-5 inline-flex items-center gap-2 rounded-full bg-amber-500/10 px-3 py-1.5 text-xs font-black text-amber-600 dark:text-amber-300"><Crown className="h-4 w-4" />Premium</p>
-      <h1 className="mt-3 text-3xl font-black">{ar ? "انتهت تجربتك المجانية" : "Your free trial has ended"}</h1>
-      <p className="mt-3 text-sm leading-7 text-muted-foreground">{ar ? "استفدت من تدريب القطع لمدة 3 أيام. اشترك في تميّزك Premium حتى تستمر بتوليد القطع وتصحيح الإجابات بدون توقف." : "Your 3-day reading-practice trial is complete. Join Tamayzak Premium to keep generating passages and checking answers."}</p>
-      <a href={PREMIUM_INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" className="mt-7 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-amber-400 to-yellow-300 px-5 font-black text-slate-950 shadow-lg shadow-amber-500/20 transition hover:brightness-105">
-        <Instagram className="h-4 w-4" />{ar ? "تواصل للاشتراك عبر إنستغرام" : "Contact on Instagram"}
-      </a>
-      <p className="mt-3 text-xs font-semibold text-muted-foreground" dir="ltr">@s_o_v_e0</p>
+      <h1 className="mt-3 text-3xl font-black">{ar ? "التدريب غير متاح حالياً" : "Practice is currently unavailable"}</h1>
     </section>,
   );
 }

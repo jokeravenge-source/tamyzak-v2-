@@ -61,8 +61,8 @@ it("requests only a date on explicit opening, then refreshes Premium after the r
     expect(rpc).toHaveBeenCalledTimes(2);
     expect(rpc).toHaveBeenLastCalledWith("christmas_streak_gifts_2026", { _open: sealed.day });
     expect(updated).toHaveBeenCalledTimes(1);
-    expect(screen.getByText(/You won 24/)).toBeVisible();
-    expect(screen.getByText(/Your Premium lasts until/)).toHaveTextContent("14:00");
+    expect(screen.getByText(/You unlocked extra tools for 24/)).toBeVisible();
+    expect(screen.getByText(/Your extra tools are available until/)).toHaveTextContent("14:00");
   } finally {
     window.removeEventListener(PREMIUM_ACCESS_CHANGED_EVENT, updated);
   }

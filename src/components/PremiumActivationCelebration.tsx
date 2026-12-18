@@ -50,9 +50,8 @@ export default function PremiumActivationCelebration({ language, userId, isPremi
             </motion.div>
           </div>
           <motion.div initial={reduced ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: reduced ? 0 : .35 }}>
-            <p className="mt-3 text-xs font-black tracking-[.22em] text-amber-200">TAMAYZAK PREMIUM</p>
-            <Dialog.Title className="mt-3 text-3xl font-black leading-tight">{ar ? "أهلاً بيك بالبريميوم!" : "Welcome to Premium!"}</Dialog.Title>
-            <Dialog.Description className="mt-3 text-sm leading-7 text-white/75">{ar ? "تم تفعيل اشتراكك بنجاح. أدواتك ومميزاتك الجديدة صارت جاهزة." : "Your membership is active. Your Premium tools and perks are ready."}</Dialog.Description>
+            <Dialog.Title className="mt-3 text-3xl font-black leading-tight">{ar ? "انفتحت لك أدوات جديدة!" : "New tools unlocked!"}</Dialog.Title>
+            <Dialog.Description className="mt-3 text-sm leading-7 text-white/75">{ar ? "تگدر تستخدم أدواتك الجديدة هسه." : "Your new study tools are ready to use."}</Dialog.Description>
             {until && <p className="mt-4 rounded-xl border border-amber-300/20 bg-white/5 p-3 text-xs text-amber-100"><Check className="me-1 inline size-4" />{ar ? "صالح لغاية" : "Valid until"} {until} · {ar ? "بتوقيت بغداد" : "Baghdad time"}</p>}
             <Dialog.Close asChild><button type="button" className="mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-300 to-yellow-500 px-4 font-black text-[#2c1807] focus-visible:ring-2 focus-visible:ring-amber-100">{ar ? "خل نبدي!" : "Let's get started"}<ArrowRight className={`size-4 ${ar ? "rotate-180" : ""}`} /></button></Dialog.Close>
           </motion.div>

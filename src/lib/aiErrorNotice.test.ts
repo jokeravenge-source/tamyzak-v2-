@@ -10,11 +10,12 @@ describe("AI error copy without daily limits", () => {
       expect(notice.message).toMatch(language === "ar" ? /طلبات كثيرة/ : /Too many requests/);
     }
   });
-  it.each(["en", "ar"] as const)("keeps membership errors distinct in %s", (language) => {
+  it.each(["en", "ar"] as const)("gives a neutral availability message in %s", (language) => {
     for (const error of [{ message: "Premium membership required. Unlock via Telegram: @ias404." }, { status: 403, upgrade: true }, { code: "PREMIUM_REQUIRED" }]) {
       const notice = aiErrorNotice(error, language);
       expect(notice.premiumRequired).toBe(true);
-      expect(notice.message).toMatch(language === "ar" ? /بريميوم/ : /Premium/);
+      expect(notice.message).toMatch(language === "ar" ? /غير متاحة/ : /unavailable/);
+      expect(notice.message).not.toMatch(/بريميوم|Premium|Instagram/);
     }
   });
   it("does not mislabel a membership lookup failure as an upgrade requirement", () => {

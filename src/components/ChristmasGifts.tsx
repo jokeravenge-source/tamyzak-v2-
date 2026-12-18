@@ -112,8 +112,8 @@ function GiftCard({ userId, days, language, onTimer, onLaws }: Props) {
   }).format(new Date(value));
   const rewardDetail = (gift: ChristmasGift) => {
     if (gift.reward === "premium" && gift.expiresAt) return ar
-      ? `اشتراكك فعّال لغاية ${date(gift.expiresAt, true)} بتوقيت بغداد.`
-      : `Your Premium lasts until ${date(gift.expiresAt, true)} Baghdad time.`;
+      ? `الأدوات الإضافية مفتوحة لغاية ${date(gift.expiresAt, true)} بتوقيت بغداد.`
+      : `Your extra tools are available until ${date(gift.expiresAt, true)} Baghdad time.`;
     if (isDecoration(gift.reward)) return ar
       ? "انضافت الزينة لشجرتك وتبقى لحد نهاية السنة."
       : "Added to your tree through December 31.";

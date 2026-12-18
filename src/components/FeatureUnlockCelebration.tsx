@@ -1,3 +1,4 @@
+import { isStudentToolVisible } from "@/lib/premium";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { toast } from "sonner";
@@ -12,8 +13,10 @@ import { FeatureIcon } from "@/components/FeatureFacetCard";
 const FeatureUnlockCelebration = ({
   language,
   onOpenFeature,
+  canOpenTool = isStudentToolVisible,
 }: {
   language: "en" | "ar";
+  canOpenTool?: (menu: string | null) => boolean;
   onOpenFeature?: (menu: string) => void;
 }) => {
   const isAr = language === "ar";
@@ -27,7 +30,7 @@ const FeatureUnlockCelebration = ({
   useEffect(() => {
     const onUnlock = (e: Event) => {
       const keys = (e as CustomEvent).detail?.features as FeatureKey[] | undefined;
-      if (keys?.length) setQueue((q) => [...q, ...keys]);
+      if (keys?.length) setQueue(q => [...q, ...keys.filter(key => canOpenTool(FEATURE_MENU[key] ?? null))]);
     };
     const onStreak = (e: Event) => {
       const d = (e as CustomEvent).detail as { bonus: number; streak: number };
@@ -44,11 +47,11 @@ const FeatureUnlockCelebration = ({
       window.removeEventListener("app:feature-unlocked", onUnlock);
       window.removeEventListener("app:streak-bonus", onStreak);
     };
-  }, [isAr]);
+  }, [isAr, canOpenTool]);
 
-  const currentKey = queue[0];
+  const currentKey = queue.find(key => canOpenTool(FEATURE_MENU[key] ?? null));
   const tier = tiers.find((t) => t.feature_key === currentKey);
-  const close = () => setQueue((q) => q.slice(1));
+  const close = () => setQueue(q => q.filter((_, index) => index !== q.indexOf(currentKey)));
   const menu = currentKey ? FEATURE_MENU[currentKey] : null;
 
   return (

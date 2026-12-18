@@ -25,7 +25,7 @@ const catalogue = [
 function renderReview(props: Partial<ComponentProps<typeof PaperReview>> = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   return render(<QueryClientProvider client={client}>
-    <PaperReview language="ar" onBack={vi.fn()} onUpgrade={vi.fn()} {...props} />
+    <PaperReview language="ar" onBack={vi.fn()} {...props} />
   </QueryClientProvider>);
 }
 
@@ -159,15 +159,14 @@ describe("Paper Review student flow", () => {
     }));
   });
 
-  it("blocks a new upload for an exhausted account and opens the existing Premium screen", async () => {
+  it("blocks a new upload for an exhausted account and shows the reset time without an upgrade action", async () => {
     backend.invoke.mockResolvedValue({ data: { access: { ...access, remaining: 0 } }, error: null });
-    const onUpgrade = vi.fn();
-    renderReview({ onUpgrade });
+    renderReview();
     await screen.findByText("حصة اليوم استُخدمت");
     expect(screen.getByRole("button", { name: /صوّر أو اختار صورة/ })).toBeDisabled();
     expect(screen.getByRole("button", { name: "حلّل الصورة" })).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: "افتح بريميوم" }));
-    expect(onUpgrade).toHaveBeenCalledOnce();
+    expect(screen.getByText(/حصة الصور تتجدّد بنص الليل/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: /بريميوم|اشتراك/ })).not.toBeInTheDocument();
     expect(backend.invoke).toHaveBeenCalledTimes(1);
   });
 
@@ -177,7 +176,7 @@ describe("Paper Review student flow", () => {
     }));
     vi.spyOn(window, "scrollTo").mockImplementation(() => {});
     const { container } = renderReview();
-    await screen.findByText("بريميوم · صور متعددة");
+    await screen.findByText("تتوفر أكثر من صورة");
     await upload(container);
     fireEvent.click(screen.getByRole("button", { name: "حلّل الصورة" }));
     fireEvent.click(await screen.findByRole("button", { name: "راجع صورة ثانية" }));

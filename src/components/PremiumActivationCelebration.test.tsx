@@ -17,7 +17,7 @@ describe("Premium activation celebration", () => {
     view.rerender(<PremiumActivationCelebration {...base} isPremium />);
     expect(screen.queryByRole("dialog")).toBeNull();
     view.rerender(<PremiumActivationCelebration {...base} isPremium confirmed />);
-    expect(await screen.findByRole("dialog", { name: "Welcome to Premium!" })).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "New tools unlocked!" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Let's get started" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     view.rerender(<PremiumActivationCelebration {...base} isPremium confirmed language="ar" />);
@@ -27,6 +27,6 @@ describe("Premium activation celebration", () => {
     const view = render(<PremiumActivationCelebration {...base} userId="celebration-ui-admin" isPremium confirmed expiresAt={null} subscriptionId={null} />);
     expect(screen.queryByRole("dialog")).toBeNull();
     view.rerender(<PremiumActivationCelebration {...base} userId="celebration-ui-new" isPremium confirmed language="ar" />);
-    expect(await screen.findByRole("dialog", { name: "أهلاً بيك بالبريميوم!" })).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "انفتحت لك أدوات جديدة!" })).toBeInTheDocument();
   });
 });

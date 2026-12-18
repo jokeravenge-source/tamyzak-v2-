@@ -1,3 +1,4 @@
+import { isStudentToolVisible } from "@/lib/premium";
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
@@ -327,9 +328,11 @@ const TeacherDirectory = ({
   language,
   onBack,
   onSelect,
+  canOpenTool = isStudentToolVisible,
 }: {
   language: AppLanguage;
   onBack: () => void;
+  canOpenTool?: (key: MainMenuChoice) => boolean;
   onSelect: (choice: MainMenuChoice) => void;
 }) => {
   const isRTL = language === "ar";
@@ -401,8 +404,8 @@ const TeacherDirectory = ({
   const selectedTools = useMemo(() => {
     if (!selected) return [];
     const assigned = new Set((selected.tools ?? []).filter(isTeacherToolKey));
-    return TEACHER_TOOL_CATALOG.filter((tool) => assigned.has(tool.key));
-  }, [selected]);
+    return TEACHER_TOOL_CATALOG.filter((tool) => assigned.has(tool.key) && canOpenTool(tool.key));
+  }, [selected, canOpenTool]);
 
   const selectedFlashcardLists = useMemo(() => {
     if (!selected) return [];

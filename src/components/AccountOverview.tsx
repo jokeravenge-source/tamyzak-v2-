@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { ArrowUpRight, Crown, Flame, Trophy, UserRound } from "lucide-react";
+import { ArrowUpRight, Flame, Trophy, UserRound } from "lucide-react";
 import { CharacterAvatar, type CharacterTraits, type Gender } from "@/components/CharacterAvatar";
 import type { AppLanguage } from "@/components/LanguageGate";
 import RankStone from "@/components/RankStone";
@@ -15,7 +15,6 @@ type AccountOverviewProps = {
   traits: CharacterTraits | null;
   rank: Rank;
   progress: AccountProgress | null;
-  premium: boolean;
   onLeaderboard?: () => void;
 };
 
@@ -24,7 +23,7 @@ const copy = {
   ar: { student: "طالب", points: "مجموع النقاط", streak: "أيام متتالية", rank: "رتبتك", rankProgress: "التقدّم للرتبة التالية", leaderboard: "لوحة المتصدرين", highest: "وصلت لأعلى رتبة" },
 } as const;
 
-export default function AccountOverview({ language, name, userId, gender, traits, rank, progress, premium, onLeaderboard }: AccountOverviewProps) {
+export default function AccountOverview({ language, name, userId, gender, traits, rank, progress, onLeaderboard }: AccountOverviewProps) {
   const isAr = language === "ar";
   const text = copy[language];
   const number = (value: number) => value.toLocaleString(isAr ? "ar-IQ" : "en");
@@ -48,9 +47,6 @@ export default function AccountOverview({ language, name, userId, gender, traits
             <h2 id="account-overview-name" className="text-2xl font-black leading-tight tracking-tight [overflow-wrap:anywhere] sm:text-4xl" dir="auto">
               {name.trim() || text.student}
             </h2>
-            {premium && <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-amber-200/30 bg-amber-200/10 px-2.5 py-1 text-xs font-bold text-amber-100">
-              <Crown aria-hidden="true" className="size-3.5" />{isAr ? "بريميوم" : "Premium"}
-            </p>}
           </div>
         </div>
 

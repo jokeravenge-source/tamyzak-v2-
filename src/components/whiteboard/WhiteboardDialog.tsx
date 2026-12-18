@@ -1,3 +1,4 @@
+import { mutamayizQuotaMessage } from "../../../supabase/functions/_shared/mutamayizQuota";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { ArrowLeft, ArrowUpRight, BookOpen, FileUp, Loader2, Presentation } from "lucide-react";
@@ -30,7 +31,7 @@ const copy = {
     busy: "طلبات هواي هسه. انتظر دقيقة وبعدين حاول مرة ثانية.",
     incomplete: "وصل نص المصدر، بس الشرح ما اكتمل. تكدر تحاول مرة ثانية على نفس المصدر.",
     unavailable: "خدمة تحضير الشرح ما ردّت بنجاح. تكدر تحاول مرة ثانية على نفس المصدر.",
-    quota: "وصلت للحد اليومي من متميّز (٣ رسائل). يتجدد الحد عند منتصف الليل بتوقيت بغداد.",
+    quota: mutamayizQuotaMessage("ar"),
     retry: "حاول مرة ثانية",
   },
   en: {
@@ -49,7 +50,7 @@ const copy = {
     busy: "Too many requests right now. Wait a minute and try again.",
     incomplete: "The source was read, but the explanation didn’t finish. You can retry with the same source.",
     unavailable: "The lesson service couldn’t respond successfully. You can retry with the same source.",
-    quota: "You have reached your daily Mutamayiz limit (3 messages). Your limit resets at midnight Baghdad time.",
+    quota: mutamayizQuotaMessage("en"),
     retry: "Try again",
   },
 } as const;

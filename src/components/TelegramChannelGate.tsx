@@ -11,7 +11,7 @@ import type { AppLanguage } from "./LanguageGate";
 const TELEGRAM_SUPPORT_USERNAME = "ias404";
 function TelegramGateSupport({ ar }: { ar: boolean }) {
   return <div className="rounded-xl border border-sky-500/25 bg-sky-500/5 p-3 text-center">
-    <p className="text-xs font-medium text-muted-foreground">{ar ? "عندك مشكلة بالاشتراك أو ربط الحساب؟" : "Having trouble joining or connecting your account?"}</p>
+    <p className="text-xs font-medium text-muted-foreground">{ar ? "عندك مشكلة بالانضمام أو ربط الحساب؟" : "Having trouble joining or connecting your account?"}</p>
     <a href={`https://t.me/${TELEGRAM_SUPPORT_USERNAME}`} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-10 flex-wrap items-center justify-center gap-2 rounded-lg px-3 text-sm font-bold text-sky-600 dark:text-sky-400 focus-visible:ring-2 focus-visible:ring-sky-500">
       <Send className="size-4" />{ar ? "تواصل مع الدعم على التليگرام" : "Contact Telegram support"} <span dir="ltr">@{TELEGRAM_SUPPORT_USERNAME}</span>
     </a>
@@ -131,8 +131,8 @@ function VerifiedGate({userId,language,children}:{userId:string;language:AppLang
   return <main dir={ar?"rtl":"ltr"} className="flex min-h-[100dvh] items-center justify-center bg-background p-4">
     <section className="w-full max-w-md space-y-4 rounded-3xl border border-border bg-card p-6 shadow-xl">
       <div className="flex items-center gap-3"><span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-sky-500/15 text-sky-500"><Send className="size-6"/></span>
-        <div><h1 className="text-xl font-black">{ar?"الاشتراك بالقنوات إجباري":"Join both Telegram channels"}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{ar?"اشترك بالقناتين واربط حسابك بالتليگرام حتى تفتح تميّزك.":"Join both channels and connect your Telegram account to unlock Tamayzak."}</p></div></div>
+        <div><h1 className="text-xl font-black">{ar?"انضم للقناتين على تليگرام":"Join both Telegram channels"}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{ar?"انضم للقناتين واربط حسابك بالتليگرام حتى تفتح تميّزك.":"Join both channels and connect your Telegram account to unlock Tamayzak."}</p></div></div>
       {CHANNELS.map(c=>{
         const joined=result?.channels?.some(r=>r.channel===c.channel&&r.ok&&r.joined);
         return <a key={c.channel} href={`https://t.me/${c.channel.slice(1)}`} target="_blank" rel="noopener noreferrer" className={btn+" border border-border bg-muted/50 text-foreground"}>
@@ -148,7 +148,7 @@ function VerifiedGate({userId,language,children}:{userId:string;language:AppLang
       </div> : <TelegramCodeConnect language={language} code={code} busy={checking||linking} onGenerate={()=>void prepare()} />}
       {(linkError||(!checking&&result?.error&&result.error!=="not_linked"))&&<p role="alert" className="rounded-xl bg-destructive/10 p-3 text-xs text-destructive">{result?.error==="bot_not_channel_admin"?(ar?"البوت يحتاج صلاحية أدمن بالقناتين. تواصل مع إدارة تميّزك.":"The bot needs administrator access in both channels. Contact support."):(ar?"تعذّر التحقق حالياً. حاول مرة ثانية.":"Verification unavailable. Please retry.")}</p>}
       {!checking&&result?.linked&&result.ok&&!result.joined&&<p role="status" className="text-sm text-muted-foreground">{ar?"لازم تكون مشترك بالقناتين من نفس الحساب.":"Join both channels from your linked account."}</p>}
-      <button type="button" className={btn+" bg-primary text-primary-foreground"} disabled={checking||linking} onClick={()=>void verify(true)}>{checking?<Loader2 className="size-4 animate-spin"/>:<CheckCircle2 className="size-4"/>}{checking?(ar?"جاري التحقق…":"Checking…"):(ar?"تحقق من اشتراكي":"Verify membership")}</button>
+      <button type="button" className={btn+" bg-primary text-primary-foreground"} disabled={checking||linking} onClick={()=>void verify(true)}>{checking?<Loader2 className="size-4 animate-spin"/>:<CheckCircle2 className="size-4"/>}{checking?(ar?"جاري التحقق…":"Checking…"):(ar?"تحقق من الانضمام":"Verify membership")}</button>
       <TelegramGateSupport ar={ar}/>
       <button type="button" onClick={async()=>{await supabase.auth.signOut();window.location.reload();}} className="flex w-full items-center justify-center gap-2 text-xs text-muted-foreground"><LogOut className="size-4"/>{ar?"تسجيل الخروج":"Sign out"}</button>
     </section>

@@ -1,16 +1,14 @@
 import { useId, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, ArrowUpRight, Crown, Trophy } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, Trophy } from "lucide-react";
 import houdiniArt from "@/assets/houdini-hoodie-icon.png";
 import lightningArt from "@/assets/points-guide-lightning.webp";
 import type { AppLanguage } from "@/components/LanguageGate";
-import { PREMIUM_POINTS_OFFER } from "@/lib/premium";
 import { HOUDINI_STORE_URL, TESLA_STORE_URL } from "@/lib/storeLinks";
 
 const copy = {
   ar: {
     list: "خيارات النقاط",
     tesla: { title: "متجر تيسلا", description: "خصم على التوصيل لكل ١٬٠٠٠ نقطة.", action: "افتح متجر تيسلا" },
-    premium: { title: "بريميوم بالنقاط", detail: "تستخدم مولّد الأسئلة وملاحظات الفيديو بدون حد.", action: "شوف تفاصيل البريميوم" },
     houdini: { title: "هوديني", description: "تصفّح هودي تميّزك واطلبه من متجر هوديني.", action: "افتح متجر هوديني" },
     leaderboard: { title: "لوحة المتصدرين", description: "اجمع نقاط وتنافس ويّه طلاب تميّزك حتى تصعد بالترتيب.", action: "شوف لوحة المتصدرين" },
     rank: "مركزك الحالي",
@@ -18,7 +16,6 @@ const copy = {
   en: {
     list: "Ways to use points",
     tesla: { title: "Tesla Store", description: "Get a delivery discount for every 1,000 points.", action: "Visit Tesla Store" },
-    premium: { title: "Premium with points", detail: "Includes unlimited access to the MCQ Generator and Video to Notes.", action: "View Premium" },
     houdini: { title: "Houdini", description: "Browse and order the Tamayzak hoodie from Houdini.", action: "Visit Houdini" },
     leaderboard: { title: "Leaderboard", description: "Earn points and compete with other Tamayzak students to climb the rankings.", action: "Open leaderboard" },
     rank: "Your current position",
@@ -35,10 +32,9 @@ type GuideCard = {
   icon: ReactNode;
 } & ({ href: string } | { onClick: () => void });
 
-export default function PointsGuideCards({ language, rank, onOpenPremium, onOpenLeaderboard }: {
+export default function PointsGuideCards({ language, rank, onOpenLeaderboard }: {
   language: AppLanguage;
   rank: number | null;
-  onOpenPremium: () => void;
   onOpenLeaderboard: () => void;
 }) {
   const id = useId();
@@ -52,14 +48,6 @@ export default function PointsGuideCards({ language, rank, onOpenPremium, onOpen
       tone: "border-rose-400/40 from-[#991e32] to-[#4d0e20]",
       icon: <img src={lightningArt} width={320} height={320} alt="" className="size-12 object-contain hue-rotate-[162deg]" />,
       href: TESLA_STORE_URL,
-    },
-    {
-      ...t.premium,
-      key: "premium",
-      description: PREMIUM_POINTS_OFFER[language],
-      tone: "border-amber-400/35 from-[#795016] to-[#392309]",
-      icon: <Crown aria-hidden="true" className="size-7 fill-amber-300/25 text-amber-200" />,
-      onClick: onOpenPremium,
     },
     {
       ...t.houdini,

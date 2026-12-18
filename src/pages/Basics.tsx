@@ -8,7 +8,7 @@ import {
   ArrowRight, ArrowLeft, Layers, AlertTriangle, BookMarked, FileText, GraduationCap, Microscope,
   X, ListChecks, Newspaper, Timer, ScrollText, Network, Search,
   Globe, Trophy, Target, HelpCircle, Headphones, Podcast, Lightbulb, Sparkles,
-  Crown, UserCog, BookOpen, Heart, Users, Settings, Moon, PenLine, MousePointerClick, NotebookPen, Youtube, FlaskConical, Swords, Video, Palette, Lock,
+  UserCog, BookOpen, Heart, Users, Settings, Moon, PenLine, MousePointerClick, NotebookPen, Youtube, FlaskConical, Swords, Video, Palette, Lock,
   CalendarCheck, CalendarDays, ChevronLeft, ChevronRight, Grid2X2, Orbit, RefreshCw,
 } from "lucide-react";
 import { dueMistakesCount } from "@/lib/mistakes";
@@ -19,7 +19,7 @@ import type { AppLanguage } from "@/components/LanguageGate";
 import { supabase } from "@/integrations/supabase/client";
 import type { MainMenuChoice } from "@/pages/MainMenu";
 import { useSubscription } from "@/hooks/useSubscription";
-import { isPremiumTool } from "@/lib/premium";
+import { isStudentToolVisible } from "@/lib/premium";
 import { missionsData, missionsOrder } from "@/data/missions";
 import VisitCounter from "@/components/VisitCounter";
 import { useTodos } from "@/lib/todoTopicProgress";
@@ -484,7 +484,8 @@ const Basics = ({
   const [motivationalPhrase] = useState(() => phrases[Math.floor(Math.random() * phrases.length)]);
   const { isPremium, loading: subscriptionLoading, userId } = useSubscription();
   const winter = useWinterGifts(userId);
-  const premiumRequired = (tool: string) => isPremiumTool(tool) && !winterToolFree(tool, winter);
+  const winterPhysicsLaws = winterToolFree("physicsLaws", winter);
+  const showTool = useCallback((tool: string) => isStudentToolVisible(tool, !subscriptionLoading && isPremium, winterPhysicsLaws), [subscriptionLoading, isPremium, winterPhysicsLaws]);
   const canOpenGalaxy = !!userId;
   const fc = FEATURED_COPY[language];
   const [activeKey, setActiveKey] = useState<MainMenuChoice>("flashcards");
@@ -555,11 +556,11 @@ const Basics = ({
   const availableStudyTools = useMemo(() => {
     const seen = new Set<string>();
     return NAV_GROUPS.flatMap((group) => group.items).filter((item) => {
-      if ((item.key === "galaxy" && !canOpenGalaxy) || seen.has(item.key) || hiddenStudyTools.has(item.key)) return false;
+      if ((item.key === "galaxy" && !canOpenGalaxy) || !showTool(item.key) || seen.has(item.key) || hiddenStudyTools.has(item.key)) return false;
       seen.add(item.key);
       return true;
     });
-  }, [hiddenStudyTools, canOpenGalaxy]);
+  }, [hiddenStudyTools, canOpenGalaxy, showTool]);
   const filteredStudyTools = useMemo(() => {
     const query = normalizeStudySearch(toolQuery);
     return availableStudyTools.filter((item) =>
@@ -737,13 +738,7 @@ const Basics = ({
     ? (isRTL ? dailyRecommendedProfile.topicAr : dailyRecommendedProfile.topicEn)
     : weakTopicLabel;
   const navigate = (k: MainMenuChoice) => {
-    if (TEMP_LOCKED_TOOLS.has(k) || (k === "galaxy" && !canOpenGalaxy)) return;
-    if (k === "premium" || (premiumRequired(k) && !isPremium && !subscriptionLoading)) {
-      recordToolUse(k);
-      onNav(k);
-      return;
-    }
-    if (premiumRequired(k) && subscriptionLoading) return;
+    if (TEMP_LOCKED_TOOLS.has(k) || !showTool(k) || (k === "galaxy" && !canOpenGalaxy)) return;
     setActiveKey(k);
     recordToolUse(k);
     // sync active group
@@ -845,7 +840,7 @@ const Basics = ({
   const activeCopy = todoCopy;
   const toolsHeader = { en: "Study tools", ar: "أدوات الدراسة" }[language];
   const recentTools = recentKeys
-    .filter((k) => k !== "liveBattle" && (k !== "galaxy" || canOpenGalaxy) && !hiddenStudyTools.has(k) && TOOL_ICONS[k as MainMenuChoice] && (fc as any)[k])
+    .filter((k) => showTool(k) && k !== "liveBattle" && (k !== "galaxy" || canOpenGalaxy) && !hiddenStudyTools.has(k) && TOOL_ICONS[k as MainMenuChoice] && (fc as any)[k])
     .slice(0, 4)
     .map((k) => ({ key: k as MainMenuChoice, Icon: TOOL_ICONS[k as MainMenuChoice]! }));
   const displayedTools = recentTools
@@ -877,8 +872,9 @@ const Basics = ({
           .filter((g) => g.titleEn !== "Subjects")
           .map((g) => ({
             ...g,
-            items: g.items.filter((it) => (it.key !== "galaxy" || canOpenGalaxy) && (g.titleEn !== "Study" || !hiddenStudyTools.has(it.key))),
+            items: g.items.filter((it) => showTool(it.key) && (it.key !== "galaxy" || canOpenGalaxy) && (g.titleEn !== "Study" || !hiddenStudyTools.has(it.key))),
           }))
+          .filter((g) => g.items.length > 0)
           .map((g) => (
           <div key={g.titleEn}>
             <p className={`mb-2 inline-flex rounded-full border px-2.5 py-1 text-[10px] font-black uppercase tracking-wider ${(TOOL_CATEGORY_TINTS[g.titleEn] ?? DEFAULT_TOOL_CATEGORY_TINT).idle}`}>
@@ -1156,7 +1152,7 @@ const Basics = ({
           </section>
           ) : (
             <PointsGuideCards language={language} rank={boardRank}
-              onOpenPremium={() => navigate("premium")} onOpenLeaderboard={() => navigate("leaderboard")} />
+              onOpenLeaderboard={() => navigate("leaderboard")} />
           )}
         </div>
       </main>
@@ -1435,12 +1431,10 @@ const Basics = ({
                 const meta = (fc as any)[it.key];
                 const tint = HOME_TOOL_TINTS[it.key] ?? DEFAULT_HOME_TINT;
                 const isLocked = TEMP_LOCKED_TOOLS.has(it.key);
-                const premiumLocked = premiumRequired(it.key) && !isPremium;
-                const displayLocked = isLocked || premiumLocked;
                 return (
                   <button
                     key={it.key}
-                    disabled={isLocked || (premiumRequired(it.key) && subscriptionLoading)}
+                    disabled={isLocked}
                     onClick={() => { setShowAllTools(false); navigate(it.key); }}
                     className={`group relative flex min-h-[112px] items-start gap-3 overflow-hidden rounded-2xl border p-4 text-start text-[var(--tmz-ink)] shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tmz-blue)] ${tint.card} ${isLocked ? "cursor-not-allowed opacity-60" : ""}`}
                   >
@@ -1451,12 +1445,11 @@ const Basics = ({
                       <span className="block text-sm font-semibold leading-6">{meta?.title ?? (language === "ar" ? it.labelAr : it.labelEn)}</span>
                       {meta?.subtitle && <span className="mt-1 block line-clamp-2 text-sm leading-5 text-[var(--tmz-muted)]">{meta.subtitle}</span>}
                       <span className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[var(--tmz-muted)]">
-                        {premiumRequired(it.key) && <span className="inline-flex items-center gap-1 rounded-full border border-[var(--tmz-line)] px-2 py-1"><Crown className="h-3 w-3" aria-hidden="true" />{isRTL ? "مميّز" : "Premium"}</span>}
-                        {isLocked ? (language === "ar" ? "مغلق مؤقتاً" : "Temporarily locked") : premiumLocked ? (language === "ar" ? "افتح البريميوم" : "Unlock Premium") : (language === "ar" ? "افتح الأداة" : "Open tool")}
+                        {isLocked ? (language === "ar" ? "مغلق مؤقتاً" : "Temporarily locked") : (language === "ar" ? "افتح الأداة" : "Open tool")}
                       </span>
                     </span>
                     <span className="absolute end-4 top-4 rounded-full bg-background/70 p-1.5 text-[var(--tmz-muted)] shadow-sm backdrop-blur-sm" aria-hidden="true">
-                      {displayLocked ? <Lock className="h-4 w-4" /> : <ArrowRight className={`h-4 w-4 ${isRTL ? "rotate-180" : ""}`} />}
+                      {isLocked ? <Lock className="h-4 w-4" /> : <ArrowRight className={`h-4 w-4 ${isRTL ? "rotate-180" : ""}`} />}
                     </span>
                   </button>
                 );
@@ -1526,7 +1519,6 @@ const Basics = ({
             onOpenPointsGuide={() => openDetail("points")}
             quickStudyTitle={quickStudyTitle}
             onOpenQuickStudy={() => openDetail("quickStudy")}
-            onOpenPremium={() => navigate("premium")}
             userId={userId}
             authLoading={subscriptionLoading}
             onOpenReport={() => navigate("report")}

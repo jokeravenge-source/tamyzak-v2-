@@ -11,7 +11,7 @@ import type { BankSubject } from "@/data/subjectChapters";
 import { useSubscription } from "@/hooks/useSubscription";
 import { useHiddenStudyTools } from "@/lib/studyToolVisibility";
 import { useWinterGifts, winterToolFree } from "@/lib/christmasGifts";
-import { isPremiumTool } from "@/lib/premium";
+import { isPremiumTool, isStudentToolVisible } from "@/lib/premium";
 import { hasDueSubjectMistakes } from "@/lib/mistakes";
 import { readStudySubjectFocus, rememberStudySubjectFocus, subscribeStudySubjectFocus } from "@/lib/studySubjectFocus";
 import { scopedMcqSubject } from "@/lib/studySubjectTools";
@@ -270,15 +270,12 @@ const TOOL_HINTS: Partial<Record<Tool["key"], { en: string; ar: string }>> = {
   malazam: { en: "Read your study booklets", ar: "اقرأ ملازمك الدراسية" },
   mistakes: { en: "Learn from your errors", ar: "تعلّم من أخطائك" },
 };
-function StudyToolCard({ tool, isRTL, isPremium, subscriptionLoading, onClick }: {
-  tool: Tool; isRTL: boolean; isPremium: boolean; subscriptionLoading: boolean; onClick: () => void;
-}) {
-  const premium = !tool.free && isPremiumTool(tool.key);
-  const locked = tool.disabled || (premium && !isPremium);
+function StudyToolCard({ tool, isRTL, onClick }: { tool: Tool; isRTL: boolean; onClick: () => void }) {
+  const locked = !!tool.disabled;
   const name = isRTL ? tool.ar : tool.en;
   const hint = TOOL_HINTS[tool.key];
   const description = isRTL ? (tool.descAr ?? hint?.ar) : (tool.descEn ?? hint?.en);
-  const status = tool.disabled ? (isRTL ? "مقفل" : "LOCKED") : locked ? (isRTL ? "بريميوم" : "PREMIUM") : tool.free ? (isRTL ? "مجاني" : "FREE") : null;
+  const status = tool.disabled ? (isRTL ? "مقفل" : "LOCKED") : tool.free ? (isRTL ? "مجاني" : "FREE") : null;
   const featured = tool.key === "mutamayiz";
   const tone = TOOL_COLOR[tool.key] ?? "blue";
   const statusId = `study-tool-status-${tool.key}`;
@@ -288,7 +285,7 @@ function StudyToolCard({ tool, isRTL, isPremium, subscriptionLoading, onClick }:
       <button type="button" aria-label={name}
         aria-describedby={[description ? descId : "", status ? statusId : ""].filter(Boolean).join(" ") || undefined}
         data-study-tool={tool.key} data-study-tone={tone} data-featured={featured || undefined}
-        onClick={onClick} disabled={tool.disabled || (premium && subscriptionLoading)}
+        onClick={onClick} disabled={tool.disabled}
         style={toneStyle(tone)}
         className={`home-illustrated-card group relative flex h-full w-full min-w-0 gap-3 overflow-hidden rounded-[1.4rem] border p-3.5 text-start motion-safe:hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-70 sm:p-4 ${featured ? "min-h-32 flex-row items-center justify-between" : "min-h-[9.5rem] flex-col justify-between"}`}>
         {!featured && <span className="flex w-full items-start justify-between gap-2">
@@ -357,11 +354,11 @@ const SubjectsHub = ({ language, onBack, onSelect }: {
   }, [open, userId, mistakesVisible]);
   const canReviewDue = mistakesVisible && !!due && due.owner === userId && due.subject === open && due.available;
 
-  const available = (tool: Tool) => !hiddenTools.has(tool.key);
+  const available = (tool: Tool) => !hiddenTools.has(tool.key) &&
+    (tool.free || isStudentToolVisible(tool.key, !subscriptionLoading && isPremium, winterToolFree(tool.key, winter)));
   const handleToolClick = (tool: Tool, startReview = false) => {
     if (!current || !available(tool) || tool.disabled) return;
     const premium = !tool.free && isPremiumTool(tool.key);
-    if (premium && subscriptionLoading) return;
     trackFeature(`tool_${tool.key}`);
     if (premium && isPremium) {
       try {
@@ -474,8 +471,7 @@ const SubjectsHub = ({ language, onBack, onSelect }: {
                     <div key={section.id} className="min-w-0">
                       <h2 className="mb-2.5 text-base font-black tracking-tight sm:text-lg">{isRTL ? section.ar : section.en}</h2>
                       <ul data-study-section={section.id} className="grid grid-cols-2 gap-3 sm:gap-4">
-                        {section.tools.map(tool => <StudyToolCard key={tool.key} tool={tool} isRTL={isRTL} isPremium={isPremium || winterToolFree(tool.key, winter)}
-                          subscriptionLoading={subscriptionLoading} onClick={() => handleToolClick(tool)} />)}
+                        {section.tools.map(tool => <StudyToolCard key={tool.key} tool={tool} isRTL={isRTL} onClick={() => handleToolClick(tool)} />)}
                       </ul>
                     </div>
                   ))}

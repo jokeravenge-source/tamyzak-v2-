@@ -28,7 +28,7 @@ import { PET_DEFINITIONS, getSelectedPets, isPetUnlocked, type PetDefinition } f
 import { RANKS, rankFor } from "@/lib/points";
 
 import { useSubscription } from "@/hooks/useSubscription";
-import { openPremiumInstagram } from "@/lib/premium";
+import { isStudentToolVisible } from "@/lib/premium";
 import { CUSTOMIZABLE_STUDY_TOOLS, saveHiddenStudyTools, useHiddenStudyTools } from "@/lib/studyToolVisibility";
 import { setStudentCharacterShown, useStudentCharacterShown } from "@/lib/studentCharacterVisibility";
 import {
@@ -51,8 +51,8 @@ import {
 import "./accountCenter.css";
 
 const t = {
-  en: { displayName: "Display name", save: "Save", saving: "Saving…", back: "Back", email: "Email", saved: "Profile updated", points: "Your Points", rank: "Rank", nextRank: "to next rank", theme: "Theme", support: "Support", supportDesc: "Contact us on Telegram for help or feedback.", character: "Your Character", male: "Male", female: "Female", pickGender: "Pick your character", skin: "Skin", hairStyle: "Hair style", hairColor: "Hair color", shirt: "Shirt", glasses: "Glasses", crown: "Crown", on: "On", off: "Off", randomize: "Randomize", premiumOnly: "Premium only", upgrade: "Upgrade to unlock", manageSub: "Manage subscription", openingPortal: "Opening…", makeupRoom: "Makeup Room", lipstick: "Lipstick", eyeshadow: "Eyeshadow", musclePack: "Muscle Pack", muscleDesc: "Show off those gains", headband: "Headband", accessories: "Accessories", pets: "Pets", cat: "Cat", necklaceGold: "Gold chain", necklacePearl: "Pearl necklace", none: "None", requestSent: "Name change request submitted — waiting for admin approval", pendingReview: "Pending admin approval", pendingHint: "Your requested name is awaiting admin review.", requestName: "Request name change", noChange: "No change to save", signOut: "Sign out", changeLanguage: "Change language", account: "Account", navBar: "Navigation bar", navBarDesc: "Choose how the bottom nav behaves on every page.", navAlways: "Always visible", navAutoHide: "Hide on scroll down", navSaved: "Navigation preference saved" },
-  ar: { displayName: "اسم العرض", save: "حفظ", saving: "جارٍ الحفظ…", back: "رجوع", email: "البريد الإلكتروني", saved: "تم تحديث الملف", points: "نقاطك", rank: "المرتبة", nextRank: "للمرتبة التالية", theme: "الثيم", support: "الدعم", supportDesc: "تواصل معنا على تيليجرام للمساعدة أو الملاحظات.", character: "شخصيتك", male: "ذكر", female: "أنثى", pickGender: "اختر شخصيتك", skin: "لون البشرة", hairStyle: "تسريحة الشعر", hairColor: "لون الشعر", shirt: "القميص", glasses: "النظارات", crown: "تاج", on: "نعم", off: "لا", randomize: "عشوائي", premiumOnly: "للبريميوم فقط", upgrade: "رقّ لفتح هذه الميزة", manageSub: "إدارة الاشتراك", openingPortal: "جاري الفتح…", makeupRoom: "غرفة المكياج", lipstick: "أحمر الشفاه", eyeshadow: "ظلال العيون", musclePack: "حزمة العضلات", muscleDesc: "أظهر عضلاتك", headband: "عصابة الرأس", accessories: "إكسسوارات", pets: "الحيوانات", cat: "قطة", necklaceGold: "سلسلة ذهبية", necklacePearl: "عقد لؤلؤ", none: "بدون", requestSent: "تم إرسال طلب تغيير الاسم — بانتظار موافقة الإدارة", pendingReview: "بانتظار موافقة الإدارة", pendingHint: "اسمك المطلوب قيد المراجعة من قبل الإدارة.", requestName: "طلب تغيير الاسم", noChange: "لا يوجد تغيير للحفظ", signOut: "تسجيل الخروج", changeLanguage: "تغيير اللغة", account: "الحساب", navBar: "شريط التنقل", navBarDesc: "اختر طريقة ظهور شريط التنقل السفلي في كل الصفحات.", navAlways: "ظاهر دائماً", navAutoHide: "إخفاء عند التمرير للأسفل", navSaved: "تم حفظ تفضيل شريط التنقل" },
+  en: { displayName: "Display name", save: "Save", saving: "Saving…", back: "Back", email: "Email", saved: "Profile updated", points: "Your Points", rank: "Rank", nextRank: "to next rank", theme: "Theme", support: "Support", supportDesc: "Contact us on Telegram for help or feedback.", character: "Your Character", male: "Male", female: "Female", pickGender: "Pick your character", skin: "Skin", hairStyle: "Hair style", hairColor: "Hair color", shirt: "Shirt", glasses: "Glasses", crown: "Crown", on: "On", off: "Off", randomize: "Randomize", makeupRoom: "Makeup Room", lipstick: "Lipstick", eyeshadow: "Eyeshadow", musclePack: "Muscle Pack", muscleDesc: "Show off those gains", headband: "Headband", accessories: "Accessories", pets: "Pets", cat: "Cat", necklaceGold: "Gold chain", necklacePearl: "Pearl necklace", none: "None", requestSent: "Name change request submitted — waiting for admin approval", pendingReview: "Pending admin approval", pendingHint: "Your requested name is awaiting admin review.", requestName: "Request name change", noChange: "No change to save", signOut: "Sign out", changeLanguage: "Change language", account: "Account", navBar: "Navigation bar", navBarDesc: "Choose how the bottom nav behaves on every page.", navAlways: "Always visible", navAutoHide: "Hide on scroll down", navSaved: "Navigation preference saved" },
+  ar: { displayName: "اسم العرض", save: "حفظ", saving: "جارٍ الحفظ…", back: "رجوع", email: "البريد الإلكتروني", saved: "تم تحديث الملف", points: "نقاطك", rank: "المرتبة", nextRank: "للمرتبة التالية", theme: "الثيم", support: "الدعم", supportDesc: "تواصل معنا على تيليجرام للمساعدة أو الملاحظات.", character: "شخصيتك", male: "ذكر", female: "أنثى", pickGender: "اختر شخصيتك", skin: "لون البشرة", hairStyle: "تسريحة الشعر", hairColor: "لون الشعر", shirt: "القميص", glasses: "النظارات", crown: "تاج", on: "نعم", off: "لا", randomize: "عشوائي", makeupRoom: "غرفة المكياج", lipstick: "أحمر الشفاه", eyeshadow: "ظلال العيون", musclePack: "حزمة العضلات", muscleDesc: "أظهر عضلاتك", headband: "عصابة الرأس", accessories: "إكسسوارات", pets: "الحيوانات", cat: "قطة", necklaceGold: "سلسلة ذهبية", necklacePearl: "عقد لؤلؤ", none: "بدون", requestSent: "تم إرسال طلب تغيير الاسم — بانتظار موافقة الإدارة", pendingReview: "بانتظار موافقة الإدارة", pendingHint: "اسمك المطلوب قيد المراجعة من قبل الإدارة.", requestName: "طلب تغيير الاسم", noChange: "لا يوجد تغيير للحفظ", signOut: "تسجيل الخروج", changeLanguage: "تغيير اللغة", account: "الحساب", navBar: "شريط التنقل", navBarDesc: "اختر طريقة ظهور شريط التنقل السفلي في كل الصفحات.", navAlways: "ظاهر دائماً", navAutoHide: "إخفاء عند التمرير للأسفل", navSaved: "تم حفظ تفضيل شريط التنقل" },
 } as const;
 
 const uxText = {
@@ -152,16 +152,6 @@ const AccountCenter = ({
   const { isPremium } = useSubscription();
   const [savedName, setSavedName] = useState("");
   const [pendingRequest, setPendingRequest] = useState<{ id: string; requested_name: string } | null>(null);
-
-  const tryPremium = (apply: () => void) => {
-    if (!isPremium) {
-      toast.error(text.upgrade, {
-        action: { label: language === "ar" ? "تواصل عبر إنستغرام" : "Contact on Instagram", onClick: openPremiumInstagram },
-      });
-      return;
-    }
-    apply();
-  };
 
   const loadAccount = useCallback(async () => {
     setLoading(true);
@@ -402,7 +392,6 @@ const AccountCenter = ({
           traits={effective}
           rank={currentRank}
           progress={progress}
-          premium={isPremium}
           onLeaderboard={onNav ? () => onNav("leaderboard") : undefined}
         />}
 
@@ -596,27 +585,21 @@ const AccountCenter = ({
                     selected={gender === "male" && effective?.variant === SAMAR_VARIANT} onSelect={selectSamar} />
                 </div>
 
-                {/* Crown accessory — Premium only */}
-                <div>
+                {isPremium && <div>
                   <p className="text-[11px] uppercase tracking-wider text-muted-foreground mb-2 flex items-center gap-2">
                     👑 {text.crown}
-                    {!isPremium && (
-                      <span className="text-[10px] px-2 py-0.5 rounded-full border border-amber-400/40 text-amber-300">
-                        {text.premiumOnly}
-                      </span>
-                    )}
                   </p>
                   <div className="flex gap-2">
                     <button
-                      onClick={() => tryPremium(() => updateTraits({ accessory: "crown" }))}
+                      onClick={() => updateTraits({ accessory: "crown" })}
                       className={`flex-1 h-10 rounded-lg text-xs font-semibold border transition ${effective?.accessory === "crown" ? "bg-amber-500/20 border-amber-400 text-amber-200" : "border-white/10 bg-background/40 text-muted-foreground hover:text-foreground"}`}
                     >{text.on}</button>
                     <button
-                      onClick={() => tryPremium(() => updateTraits({ accessory: null }))}
+                      onClick={() => updateTraits({ accessory: null })}
                       className={`flex-1 h-10 rounded-lg text-xs font-semibold border transition ${effective?.accessory !== "crown" ? "bg-primary/15 border-primary text-primary" : "border-white/10 bg-background/40 text-muted-foreground hover:text-foreground"}`}
                     >{text.off}</button>
                   </div>
-                </div>
+                </div>}
                   </>
                 ) : characterTab === "hats" ? (
                   <div>
@@ -817,7 +800,7 @@ const AccountCenter = ({
               </div>
 
               <div className="grid gap-2">
-                {CUSTOMIZABLE_STUDY_TOOLS.map((tool) => {
+                {CUSTOMIZABLE_STUDY_TOOLS.filter(tool => isStudentToolVisible(tool.key, isPremium)).map((tool) => {
                   const hidden = hiddenStudyTools.has(tool.key);
                   return (
                     <div key={tool.key} className="flex min-w-0 items-center justify-between gap-2 rounded-xl border border-border bg-background/60 p-2.5">

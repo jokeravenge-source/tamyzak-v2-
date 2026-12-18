@@ -16,6 +16,7 @@ vi.mock("@/components/StudyStartIntake", () => ({
 
 beforeEach(() => {
   localStorage.clear();
+  test.subscription.isPremium = false;
   window.scrollTo = vi.fn();
   test.fetchDue.mockReset().mockResolvedValue(false);
 });
@@ -96,8 +97,9 @@ it("shows the same general and AI catalog for every subject", async () => {
     const labels = tools.map(tool => tool.textContent ?? "");
     if (baseline === undefined) baseline = labels;
     expect(labels).toEqual(baseline);
-    expect(labels.join(" ")).toContain("Audio Tutor");
-    expect(labels.join(" ")).toContain("Physics Problem Generator");
+    expect(labels.join(" ")).toContain("Paper Review");
+    expect(labels.join(" ")).not.toContain("Audio Tutor");
+    expect(labels.join(" ")).not.toContain("Physics Problem Generator");
     fireEvent.click(screen.getByRole("button", { name: "All Subjects" }));
   }
   test.subscription.userId = "test-student";
@@ -125,11 +127,21 @@ it("groups subject and AI tools in two-column Bento cards without changing avail
   expect(assistant).toHaveAttribute("data-featured", "true");
   expect(assistant.closest("li")).toHaveClass("col-span-full");
   expect(within(general).getByRole("heading", { name: "Practice & exams" })).toBeVisible();
-  expect(within(general).getByRole("heading", { name: "Learn & understand" })).toBeVisible();
+  expect(within(general).queryByRole("heading", { name: "Learn & understand" })).not.toBeInTheDocument();
   expect(within(general).getByRole("heading", { name: "Personal workspace" })).toBeVisible();
   expect(within(general).getByRole("heading", { name: "Study resources" })).toBeVisible();
-  const generator = within(general).getByRole("button", { name: "MCQ Generator" });
-  expect(generator).toBeEnabled(); // App still handles opening its Premium gate.
+  expect(within(general).queryByRole("button", { name: "MCQ Generator" })).not.toBeInTheDocument();
+});
+
+it("shows enabled study tools after the account gains access without showing an upgrade badge", () => {
+  const onSelect = vi.fn();
+  test.subscription.isPremium = true;
+  rememberStudySubjectFocus("physics");
+  render(<SubjectsHub language="en" onBack={vi.fn()} onSelect={onSelect} />);
+  fireEvent.click(screen.getByRole("button", { name: "General and AI tools" }));
+  const generator = screen.getByRole("button", { name: "MCQ Generator" });
+  expect(generator).toBeEnabled();
+  expect(generator).not.toHaveTextContent(/premium|upgrade/i);
   fireEvent.click(generator);
   expect(onSelect).toHaveBeenCalledWith("mcq", { subject: "physics" });
 });

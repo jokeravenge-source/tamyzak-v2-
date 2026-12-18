@@ -2,32 +2,8 @@ import { Helmet } from "react-helmet-async";
 import { useEffect } from "react";
 import { applyTheme, getInitialTheme } from "@/components/ThemePicker";
 import SeoHead from "@/components/SeoHead";
-import { PUBLIC_TOOLS, getPublicTool } from "@/data/publicTools";
+import { APP_MENU_BY_TOOL_SLUG, PUBLIC_TOOLS, getPublicTool } from "@/data/publicTools";
 import { SITE_URL } from "@/lib/siteUrl";
-
-const APP_MENU_BY_TOOL_SLUG: Record<string, string> = {
-  flashcards: "flashcards",
-  "ministerial-bank": "ministerialBank",
-  mcq: "mcqBank",
-  "mind-map": "mindmap",
-  summaries: "summaries",
-  malazam: "malazam",
-  "video-notes": "videoNotes",
-  sessions: "sessions",
-  leaderboard: "leaderboard",
-  missions: "missions",
-  todo: "todo",
-  "daily-report": "report",
-  "biology-drawings": "biologyDrawings",
-  "biology-sketchpad": "biologySketchpad",
-  "islamic-surahs": "islamicSurahs",
-  "hadith-checker": "hadithChecker",
-  "poems-checker": "poemsChecker",
-  "english-essays": "englishEssays",
-  "english-isqat": "englishIsqat",
-  advices: "advices",
-  news: "news",
-};
 
 const getAppHref = (slug: string) => {
   if (slug === "malazam") return "/malazam";

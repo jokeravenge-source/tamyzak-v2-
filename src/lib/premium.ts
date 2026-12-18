@@ -9,28 +9,12 @@ export const PREMIUM_POINTS_OFFER = {
   en: `Every ${PREMIUM_POINTS_COST.toLocaleString("en")} points gives you 3 days of Premium.`,
 } as const;
 
-// One policy for home cards, subject tools, and persisted/deep-linked screens.
-// Flashcards, both question banks, Malazam, and everyday study tracking stay free.
-const PREMIUM_TOOLS = new Set([
-  "mcq", "essay", "videoNotes", "podcastTutor", "mindmap", "textToVideo",
-  "subjectTutor", "physicsProblemSolver", "problemGenerator", "examGenerator",
-  "physicsLaws", "organicEquations", "islamicSurahs",
-  "hadithChecker", "poemsChecker", "englishEssays", "englishIsqat",
-  "englishVerbForms",
-]);
-
-// Free-day promo: every locked tool is open until midnight Baghdad time, Oct 31 2026.
-export const FREE_DAY_ENDS_AT = Date.parse("2026-10-31T21:00:00Z");
+export { FREE_DAY_ENDS_AT, isPremiumTool, isStudentToolVisible } from "../../supabase/functions/_shared/studentToolAccess";
 
 // "المستقبل" campaign: Sunday, Nov 8 2026 at 10:00 AM Baghdad (UTC+3).
 // The database remains the authority; this timestamp only schedules a timely
 // entitlement refresh for students who leave the app open across the deadline.
 export const PREMIUM_PROMO_ENDS_AT = Date.parse("2026-11-08T07:00:00Z");
-
-export function isPremiumTool(menu: string | null, now = Date.now()): boolean {
-  if (now < FREE_DAY_ENDS_AT) return false;
-  return menu !== null && PREMIUM_TOOLS.has(menu);
-}
 
 export function openPremiumInstagram() {
   // Same-tab navigation also works in mobile in-app browsers with popup blocking.

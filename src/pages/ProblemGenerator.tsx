@@ -8,7 +8,6 @@ import { toast } from "sonner";
 import { extractStudyMaterial } from "@/lib/fileText";
 import { handleAiError } from "@/lib/upgradeToast";
 import { useSubscription } from "@/hooks/useSubscription";
-import { openPremiumInstagram } from "@/lib/premium";
 
 const copy = {
   en: {
@@ -32,7 +31,6 @@ const copy = {
     next: "Next",
     regen: "Generate another set",
     empty: "No problems yet — upload a file to start.",
-    premiumOnly: "This tool is available for Premium members only.",
   },
   ar: {
     title: "مولّد المسائل",
@@ -55,7 +53,6 @@ const copy = {
     next: "التالي",
     regen: "توليد مجموعة أخرى",
     empty: "لا توجد مسائل بعد — ارفع ملفاً للبدء.",
-    premiumOnly: "هذه الأداة متاحة للمشتركين في البريميوم فقط.",
   },
 } as const;
 
@@ -67,11 +64,9 @@ const STORAGE_KEY = "app_problem_gen_last_v1";
 const ProblemGenerator = ({
   language,
   onBack,
-  onNav,
 }: {
   language: AppLanguage;
   onBack: () => void;
-  onNav?: (choice: string) => void;
 }) => {
   const t = copy[language];
   const rtl = language === "ar";
@@ -118,9 +113,7 @@ const ProblemGenerator = ({
   const gatePremium = (): boolean => {
     if (subLoading) return false;
     if (!isPremium) {
-      toast.error(t.premiumOnly, {
-        action: { label: rtl ? "تواصل عبر إنستغرام" : "Contact on Instagram", onClick: openPremiumInstagram },
-      });
+      handleAiError({ code: "PREMIUM_REQUIRED" }, { language });
       return false;
     }
     return true;
@@ -177,7 +170,7 @@ const ProblemGenerator = ({
       } catch { /* ignore */ }
     } catch (e: any) {
       toast.dismiss();
-      handleAiError(e, { language, onUpgrade: onNav ? () => onNav("premium") : undefined });
+      handleAiError(e, { language });
     } finally {
       setLoading(false);
     }

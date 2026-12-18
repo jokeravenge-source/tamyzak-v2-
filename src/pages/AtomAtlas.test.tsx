@@ -37,12 +37,10 @@ describe("Atom Atlas", () => {
     expect(screen.getByRole("heading", { name: "أطلس الذرة" })).toBeInTheDocument();
   });
 
-  it.each(["Dictionary", "Lessons"])("locks the %s section for free students", (section) => {
+  it.each(["Dictionary", "Lessons"])("hides the %s section when it is unavailable", (section) => {
     render(<AtomAtlas language="en" onBack={() => undefined} />);
-    fireEvent.click(screen.getByRole("button", { name: `${section} — Premium` }));
-
-    expect(screen.getByRole("heading", { name: "This section is for Premium members" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Contact on Instagram" })).toHaveAttribute("href", "https://www.instagram.com/s_o_v_e0/");
+    expect(screen.queryByRole("button", { name: section })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Contact on Instagram" })).not.toBeInTheDocument();
   });
 
   it("opens Dictionary and Lessons for Premium students", () => {

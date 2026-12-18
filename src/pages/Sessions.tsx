@@ -511,7 +511,7 @@ const T = {
   },
 } as const;
 
-const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; onBack: () => void; currentUserId?: string | null }) => {
+const Sessions = ({ language, onBack, currentUserId, showSpotify = false }: { language: AppLanguage; onBack: () => void; currentUserId?: string | null; showSpotify?: boolean }) => {
   const L = T[language];
   const dir = language === "ar" ? "rtl" : "ltr";
   const [entryMode, setEntryMode] = useState<"rooms" | "flight" | "challenge" | "all_or_nothing" | null>(() => {
@@ -1536,7 +1536,7 @@ const Sessions = ({ language, onBack, currentUserId }: { language: AppLanguage; 
                 <audio ref={audioRef} src={TRACKS[trackIdx]} loop preload="none" />
               </div>
 
-              <SpotifyPlayerBlock language={language} />
+              {showSpotify && <SpotifyPlayerBlock language={language} />}
             </div>
           )}
 

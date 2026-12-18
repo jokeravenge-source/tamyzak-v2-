@@ -7,7 +7,8 @@ import { requireUser } from "../_shared/auth.ts";
 import { handleWhiteboard } from "../_shared/whiteboardTutor.ts";
 import { parseBoardJSON } from "../_shared/whiteboard.ts";
 import { generateChatCompletion, GatewayError } from "npm:@lovable.dev/ai-gateway@0.1.11";
-import { mutamayizBudget, MutamayizQuotaError, MUTAMAYIZ_DAILY_MESSAGES, type MutamayizBudget } from "../_shared/mutamayizBudget.ts";
+import { mutamayizBudget, MutamayizQuotaError, type MutamayizBudget } from "../_shared/mutamayizBudget.ts";
+import { mutamayizQuotaMessage } from "../_shared/mutamayizQuota.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -134,7 +135,7 @@ Keep every confirmed area in each new block and remove one only when the student
 
 function systemFor(mode: string, language: string, compactTools = false): string {
   if (mode === "weakness") return language === "ar" ? SYSTEM_WEAKNESS_AR : SYSTEM_WEAKNESS_EN;
-  return mutamayizSystem(language, compactTools);
+  return mutamayizSystem(language, compactTools, !compactTools);
 }
 
 function safeWeaknessAreas(value: unknown): Array<Record<string, unknown>> {
@@ -188,10 +189,7 @@ Deno.serve(async (req) => {
       if (isBoard) return json200({ error: "auth_required", whiteboard_version: "live-drawing-v1" });
       return json200({ error: "Sign in to use this feature.", reply: ar ? "يرجى تسجيل الدخول." : "Please sign in." });
     }
-    const quotaReply = ar
-      ? `وصلت للحد اليومي من متميّز (${MUTAMAYIZ_DAILY_MESSAGES} رسائل). يتجدد الحد عند منتصف الليل بتوقيت بغداد.`
-      : `You have reached your daily Mutamayiz limit (${MUTAMAYIZ_DAILY_MESSAGES} messages). Your limit resets at midnight Baghdad time.`;
-    const quotaResult = { error: "free_credit_limit", reply: quotaReply, upgrade: false };
+    const quotaResult = { error: "free_credit_limit", reply: mutamayizQuotaMessage(language), upgrade: false };
     let budget: MutamayizBudget;
     try {
       budget = await mutamayizBudget(auth.userId, req.headers.get("Authorization") ?? "");

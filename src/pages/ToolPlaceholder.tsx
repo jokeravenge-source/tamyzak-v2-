@@ -84,14 +84,6 @@ const ToolPlaceholder = ({
                   {isRTL ? "قيد التطوير" : "In development"}
                 </p>
               </div>
-              <div className="rounded-2xl border border-border bg-card/60 p-4">
-                <p className="text-xs uppercase tracking-widest text-muted-foreground mb-1">
-                  {isRTL ? "متاح لـ" : "Available for"}
-                </p>
-                <p className="text-sm font-semibold">
-                  {isRTL ? "أعضاء البريميوم" : "Premium members"}
-                </p>
-              </div>
             </div>
           </div>
         </div>

@@ -1,6 +1,6 @@
 import type { BankSubject } from "@/data/subjectChapters";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { PREMIUM_INSTAGRAM_URL } from "@/lib/premium";
+import { aiErrorNotice } from "@/lib/aiErrorNotice";
 import {
   ArrowRight,
   ChevronLeft,
@@ -116,7 +116,6 @@ export default function PodcastTutor({
   const [currentIndex, setCurrentIndex] = useState(0);
   const [phase, setPhase] = useState<TutorPhase>("idle");
   const [busy, setBusy] = useState(false);
-  const [premiumRequired, setPremiumRequired] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [answerText, setAnswerText] = useState("");
   const [recordPlaying, setRecordPlaying] = useState(false);
@@ -182,7 +181,6 @@ export default function PodcastTutor({
     event.preventDefault();
     setBusy(true);
     setError(null);
-    setPremiumRequired(false);
     try {
       if (!pdfFile) throw new Error("اختَر ملف PDF أولاً.");
       const file = await materializeFile(pdfFile);
@@ -204,8 +202,7 @@ export default function PodcastTutor({
       setSegments([]);
     } catch (e) {
       const message = e instanceof Error ? e.message : "تعذّر إنشاء الجلسة.";
-      setError(message);
-      setPremiumRequired(message.includes("المميز") || message.includes("الاشتراك"));
+      setError(aiErrorNotice({ message }, "ar").message);
     } finally {
       setBusy(false);
     }
@@ -418,7 +415,6 @@ export default function PodcastTutor({
                     </select>
                   </label>
                   {error && <ErrorBanner message={error} />}
-                  {premiumRequired && <a href={PREMIUM_INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" className="flex w-full items-center justify-center gap-2 rounded-2xl border border-amber-300/30 bg-amber-300/10 py-3 text-sm font-black text-amber-100"><Instagram className="h-4 w-4" /> تواصل للاشتراك عبر إنستغرام</a>}
                   <button disabled={busy} className="flex h-14 w-full items-center justify-center gap-3 rounded-2xl bg-gradient-to-l from-cyan-400 to-indigo-500 font-black text-slate-950 shadow-lg shadow-cyan-500/20 transition hover:brightness-110 disabled:opacity-60">
                     {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Sparkles className="h-5 w-5" />}
                     {busy ? "جاري إنشاء الجلسة..." : "أنشئ جلستي الصوتية"}

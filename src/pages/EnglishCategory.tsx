@@ -19,10 +19,12 @@ const copy = {
 
 const EnglishCategory = ({
   language,
+  showExtraTools = false,
   onBack,
   onSelect,
 }: {
   language: AppLanguage;
+  showExtraTools?: boolean;
   onBack: () => void;
   onSelect: (c: EnglishCategory) => void;
 }) => {
@@ -50,7 +52,7 @@ const EnglishCategory = ({
       </header>
 
       <section className="max-w-5xl mx-auto mt-14 md:mt-20 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 z-10 relative">
-        {items.map((s, i) => {
+        {items.filter(({ code }) => showExtraTools || (code !== "verbs" && code !== "readingPractice")).map((s, i) => {
           const Icon = s.Icon;
           return (
             <button

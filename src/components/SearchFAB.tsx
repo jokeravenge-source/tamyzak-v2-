@@ -1,3 +1,4 @@
+import { isStudentToolVisible } from "@/lib/premium";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import type { AppLanguage } from "@/components/LanguageGate";
@@ -33,7 +34,7 @@ const ENTRIES: Entry[] = [
   { key: "problemGenerator", en: { title: "Problem Generator", desc: "Generate practice problems" }, ar: { title: "مولّد المسائل", desc: "ولّد مسائل للتدريب" } },
   { key: "organicEquations", en: { title: "Organic Equations", desc: "Review organic chemistry reactions" }, ar: { title: "تفاعلات العضوية", desc: "راجع تفاعلات الكيمياء العضوية" } },
   { key: "chemistryExperiments", en: { title: "Chemistry Experiments", desc: "Explore chemistry experiments" }, ar: { title: "تجارب الكيمياء", desc: "تعلّم التجارب الكيميائية" } },
-  { key: "atomAtlas", en: { title: "Atom Atlas", desc: "Elements, atoms, molecules and chemistry lessons" }, ar: { title: "أطلس الذرة", desc: "العناصر والذرات والجزيئات ودروس الكيمياء" },
+  { key: "atomAtlas", en: { title: "Atom Atlas", desc: "Elements, atoms and molecules" }, ar: { title: "أطلس الذرة", desc: "العناصر والذرات والجزيئات" },
     keywords: ["periodic table", "elements", "atoms", "molecules", "dictionary", "chemistry", "جدول دوري", "عناصر", "ذرات", "جزيئات", "قاموس", "كيمياء"] },
   { key: "englishVerbForms", en: { title: "English Verb Forms", desc: "Study verb conjugations" }, ar: { title: "تصريف الأفعال", desc: "راجع تصاريف الأفعال الإنكليزية" } },
   { key: "englishReadingPractice", en: { title: "English Reading Practice", desc: "Practise reading comprehension" }, ar: { title: "تدريب القطعة الإنكليزية", desc: "تدرّب على قراءة القطع وفهمها" } },
@@ -109,8 +110,10 @@ const ENTRIES: Entry[] = [
 export default function SearchFAB({
   language,
   onSelect,
+  canOpenTool = isStudentToolVisible,
 }: {
   language: AppLanguage;
+  canOpenTool?: (key: SearchNavChoice) => boolean;
   onSelect: (choice: SearchNavChoice) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -143,7 +146,7 @@ export default function SearchFAB({
 
   const results = useMemo(() => {
     const raw = normalizeStudySearch(q);
-    const entries = ENTRIES.filter((entry) => !hiddenTools.has(entry.key));
+    const entries = ENTRIES.filter((entry) => !hiddenTools.has(entry.key) && canOpenTool(entry.key));
     if (!raw) return entries;
     const stop = new Set(["the", "a", "an", "of", "to", "for", "and", "or", "is", "my", "i", "want", "need", "how", "do", "in", "on", "with", "show", "open", "find", "get", "me", "في", "من", "على", "إلى", "هو", "هي", "كيف", "أريد", "افتح"]);
     const tokens = raw.split(/[\s,;.!?]+/).filter((t) => t.length > 1 && !stop.has(t));
@@ -183,7 +186,7 @@ export default function SearchFAB({
       .sort((a, b) => b.score - a.score);
 
     return scored.map((r) => r.e);
-  }, [q, language, hiddenTools]);
+  }, [q, language, hiddenTools, canOpenTool]);
 
   const pick = (k: SearchNavChoice) => {
     setOpen(false);
