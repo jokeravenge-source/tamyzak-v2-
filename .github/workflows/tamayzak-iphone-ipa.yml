@@ -1,0 +1,21 @@
+name: Build Tamayzak iPhone IPA
+on:
+  push:
+    branches: [build/tamayzak-ios-ipa]
+permissions:
+  contents: read
+jobs:
+  ipa:
+    runs-on: macos-15
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile for iPhone and package
+        run: bash ios-ipa/build.sh
+      - name: Keep the unsigned iPhone app
+        uses: actions/upload-artifact@v4
+        with:
+          name: Tamayzak-iOS
+          path: ios-ipa-out/Tamayzak-Unsigned.ipa
+          if-no-files-found: error
+          retention-days: 7
