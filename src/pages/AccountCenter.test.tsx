@@ -143,6 +143,28 @@ it("does not display Koki as saved when the profile update is rejected", async (
   expect(screen.getByRole("button", { name: "Use Koki" })).toBeEnabled();
 });
 
+it("saves Christmas clothing without replacing the student's hat or character", async () => {
+  api.gender = "female";
+  api.character = { variant: 16, hat: "santa", pets: ["cat"] };
+  const { container } = render(<AccountCenter language="en" onBack={() => {}} />);
+  fireEvent.click(await screen.findByText("Customize your character"));
+
+  expect(screen.getByRole("button", { name: "Match the theme" })).toHaveAttribute("aria-pressed", "true");
+  const coat = screen.getByRole("button", { name: "Elf jacket" });
+  fireEvent.click(coat);
+  await waitFor(() => expect(coat).toBeEnabled());
+  expect(coat).toHaveAttribute("aria-pressed", "true");
+  expect(api.update).toHaveBeenLastCalledWith({ character: expect.objectContaining({
+    variant: 16, hat: "santa", pets: ["cat"], winterOutfit: "elf",
+  }) });
+  expect(container.querySelector('.character-outfit-layer[data-winter-outfit="elf"]:not([data-winter-theme-only])')).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Original outfit" }));
+  await waitFor(() => expect(coat).toBeEnabled());
+  expect(container.querySelector(".character-outfit-layer")).not.toBeInTheDocument();
+  expect(api.update).toHaveBeenLastCalledWith({ character: expect.objectContaining({ winterOutfit: "regular", hat: "santa" }) });
+});
+
 it("lets a free student equip, adjust, and remove the Christmas hats", async () => {
   api.gender = "male";
   api.character = { variant: 17, chain: "gold", pets: ["cat"] };

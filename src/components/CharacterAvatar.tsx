@@ -32,6 +32,7 @@ import goldChain from "@/assets/gold-chain.png.asset.json";
 import { characterHats, type CharacterHat } from "@/lib/characterHats";
 import type { PetKind } from "@/lib/pets";
 import { getAccessoryPlacement, getCharacterBookPlacement, getCharacterVariant, getWornAccessories, type CharacterAccessoryFits } from "@/lib/characterAccessoryFit";
+import { CharacterOutfitLayer, type WinterOutfitPreference } from "./CharacterWinterOutfit";
 import "./CharacterAvatar.css";
 
 export type Gender = "male" | "female";
@@ -66,6 +67,7 @@ export type CharacterTraits = {
   headband?: string | null;
   necklace?: NecklaceKind;
   hat?: HatKind;
+  winterOutfit?: WinterOutfitPreference;
   chain?: ChainKind;
   accessoryFits?: CharacterAccessoryFits;
   /** Legacy single-pet value; kept so existing profiles migrate automatically. */
@@ -167,6 +169,7 @@ function CharacterAvatarComponent({
         }}
         draggable={false}
       />
+      <CharacterOutfitLayer gender={g} variant={variant} preference={appearance.winterOutfit} />
       {getWornAccessories(appearance).map(accessory => {
         const { width, ...placement } = getAccessoryPlacement(g, appearance, accessory);
         const style = { position: "absolute", pointerEvents: "none", ...placement } as const;

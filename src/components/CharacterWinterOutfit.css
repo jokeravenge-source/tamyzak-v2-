@@ -1,0 +1,112 @@
+.character-outfit {
+  --fabric-light: #fa565e;
+  --fabric-mid: #bd2539;
+  --fabric-dark: #701a35;
+  --trim: #fff3e2;
+  --trim-edge: #e1bbc1;
+  position: relative;
+  display: block;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1px rgb(23 12 33 / 48%));
+}
+
+.character-outfit[data-winter-outfit="elf"] {
+  --fabric-light: #63c574;
+  --fabric-mid: #258350;
+  --fabric-dark: #104632;
+  --trim: #f8e58c;
+  --trim-edge: #d28c41;
+}
+
+.character-outfit[data-winter-outfit="snow"] {
+  --fabric-light: #63bbf2;
+  --fabric-mid: #316fbe;
+  --fabric-dark: #203f8e;
+  --trim: #dff7ff;
+  --trim-edge: #8bbcdd;
+}
+
+.character-outfit.character-outfit-layer {
+  position: absolute;
+  z-index: 2;
+  transform: translateX(-50%);
+}
+
+.character-outfit[data-winter-theme-only] {
+  display: none;
+}
+
+.christmas-night .character-outfit[data-winter-theme-only] {
+  display: block;
+}
+
+.character-outfit__fabric {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(92deg, transparent 14%, rgb(255 255 255 / 20%) 24%, transparent 46%, rgb(0 0 0 / 15%) 82%),
+    linear-gradient(155deg, var(--fabric-light), var(--fabric-mid) 52%, var(--fabric-dark));
+  clip-path: polygon(19% 8%, 35% 2%, 50% 13%, 65% 2%, 81% 8%, 100% 54%, 83% 61%, 81% 94%, 68% 99%, 32% 99%, 19% 94%, 17% 61%, 0 54%);
+}
+
+.character-outfit__fabric::before,
+.character-outfit__fabric::after,
+.character-outfit__detail,
+.character-outfit__detail::after {
+  position: absolute;
+  content: "";
+}
+
+.character-outfit__fabric::before {
+  inset: 2% 30% 14%;
+  background: linear-gradient(var(--trim), var(--trim-edge));
+  clip-path: polygon(0 0, 50% 10%, 100% 0, 57% 26%, 57% 100%, 43% 100%, 43% 26%);
+}
+
+.character-outfit__fabric::after {
+  inset: 88% 17% 0;
+  background: linear-gradient(var(--trim), var(--trim-edge));
+}
+
+.character-outfit__detail {
+  inset: 70% 13% 17%;
+  background: linear-gradient(#442536, #231c30);
+}
+
+.character-outfit__detail::after {
+  inset: -27% 40%;
+  background: linear-gradient(135deg, #fff3a3, #c88a27);
+  clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 26% 23%, 26% 77%, 74% 77%, 74% 23%, 26% 23%);
+}
+
+[data-winter-outfit="elf"] .character-outfit__fabric::before {
+  inset: 0 18% 53%;
+  clip-path: polygon(0 0, 100% 0, 92% 72%, 67% 41%, 50% 100%, 33% 41%, 8% 72%);
+}
+
+[data-winter-outfit="elf"] .character-outfit__fabric::after {
+  inset-block-start: 92%;
+}
+
+[data-winter-outfit="snow"] .character-outfit__fabric::before {
+  inset: 1% 30% 78%;
+  border-radius: 0 0 50% 50%;
+  clip-path: none;
+}
+
+[data-winter-outfit="snow"] .character-outfit__fabric::after {
+  background: linear-gradient(#4594d5, #2b599e);
+}
+
+[data-winter-outfit="snow"] .character-outfit__detail {
+  inset: 43% 0 31%;
+  background:
+    repeating-linear-gradient(135deg, var(--trim) 0 4%, transparent 4% 10%) left top / 100% 60% no-repeat,
+    linear-gradient(transparent 77%, var(--trim-edge) 77%);
+}
+
+[data-winter-outfit="snow"] .character-outfit__detail::after {
+  inset: -24% 36% 0;
+  background: var(--trim);
+  clip-path: polygon(50% 0, 62% 32%, 95% 20%, 77% 50%, 95% 80%, 62% 69%, 50% 100%, 38% 69%, 5% 80%, 23% 50%, 5% 20%, 38% 32%);
+}

@@ -20,6 +20,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import ProfileDetailsCard from "@/components/ProfileDetailsCard";
 import AccountOverview, { type AccountProgress } from "@/components/AccountOverview";
 import AccessoryFitEditor from "@/components/AccessoryFitEditor";
+import WinterOutfitPicker from "@/components/WinterOutfitPicker";
 import KokiCharacterCard, { KOKI_VARIANT } from "@/components/KokiCharacterCard";
 import SamarCharacterCard, { SAMAR_VARIANT } from "@/components/SamarCharacterCard";
 import pixelSunglasses from "@/assets/pixel-sunglasses.png.asset.json";
@@ -543,6 +544,9 @@ const AccountCenter = ({
 
                 {characterTab === "appearance" ? (
                   <>
+
+                <WinterOutfitPicker language={language} value={effective?.winterOutfit}
+                  onChange={winterOutfit => updateTraits({ winterOutfit })} />
 
                 {/* Skin */}
                 <div>
