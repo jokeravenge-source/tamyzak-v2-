@@ -51,7 +51,7 @@ info = {
 with open(pathlib.Path(app, 'Info.plist'), 'wb') as f:
     plistlib.dump(info, f, fmt=plistlib.FMT_XML)
 PY
-xcrun lipo -verify_arch arm64 "$app/Tamayzak"
+xcrun lipo "$app/Tamayzak" -verify_arch arm64
 xcrun vtool -show-build "$app/Tamayzak"
 plutil -lint "$app/Info.plist"
 (
