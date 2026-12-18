@@ -59,3 +59,4 @@ plutil -lint "$app/Info.plist"
     zip -qry Tamayzak-Unsigned.ipa Payload
     unzip -tq Tamayzak-Unsigned.ipa
 )
+xcrun dwarfdump --uuid "$app/Tamayzak"
