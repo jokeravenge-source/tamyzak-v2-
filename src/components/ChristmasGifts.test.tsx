@@ -237,7 +237,7 @@ it("opens today's free box first and adds earned decorations to both tree views"
   const view = render(<ChristmasGifts {...props} />, { wrapper: WithGifts });
   await act(async () => {});
   expect(screen.queryByText(/Save a session/)).toBeNull();
-  expect(screen.getByText(/A different gift each day/)).toBeVisible();
+  expect(screen.getByText(/A random gift each day/)).toBeVisible();
   fireEvent.click(screen.getByText("Open your gift (2)"));
   await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
   expect(rpc).toHaveBeenLastCalledWith("christmas_streak_gifts_2026", { _open: today.day });
@@ -246,6 +246,25 @@ it("opens today's free box first and adds earned decorations to both tree views"
   fireEvent.click(screen.getByText("View your tree"));
   expect(document.querySelector('.xmas-editor [data-decoration="snowman"]')).toBeTruthy();
   expect(screen.getByRole("button", { name: "My gifts (1)" })).toBeVisible();
+});
+
+it("keeps the new decorations and a new note in gift history and restores all six ornaments", async () => {
+  vi.setSystemTime(new Date("2026-12-21T11:00:00Z"));
+  const decorationRewards = ["holly", "lantern", "stocking", "mittens", "icicles", "gold_garland"];
+  const status = response([
+    ...decorationRewards.map((reward, index) => ({ ...sealed, day: `2026-12-${15 + index}`, reward })),
+    { ...sealed, day: "2026-12-21", reward: "message", variant: 11 },
+  ]);
+  status.data.today = "2026-12-21";
+  rpc.mockResolvedValue(status);
+  const view = render(<ChristmasGifts {...props} />, { wrapper: WithGifts });
+  await act(async () => {});
+  for (const reward of decorationRewards) {
+    expect(view.container.querySelector(`.xmas-mini [data-decoration="${reward}"]`)).toBeInTheDocument();
+  }
+  fireEvent.click(screen.getByRole("button", { name: "My gifts (7)" }));
+  expect(screen.getByText("Gold garland")).toBeVisible();
+  expect(screen.getByText(/choose one question to start with tomorrow/)).toBeVisible();
 });
 
 it("delivers the final box at Baghdad midnight and ends the calendar at New Year", async () => {

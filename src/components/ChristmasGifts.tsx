@@ -171,7 +171,7 @@ function GiftCard({ userId, days, language, onTimer, onLaws }: Props) {
         </button>
         {pastButton}
       </div>
-      {daily ? <p className="winter-note">{ar ? "هدية مختلفة كل يوم لغاية ٣١ كانون الأول. تتجدّد بنص الليل بتوقيت بغداد." : "A different gift each day through December 31, starting at midnight in Baghdad."}</p>
+      {daily ? <p className="winter-note">{ar ? "هدية عشوائية كل يوم لغاية ٣١ كانون الأول. تتجدّد بنص الليل بتوقيت بغداد." : "A random gift each day through December 31, starting at midnight in Baghdad."}</p>
         : ready && <p className="winter-note">{ar ? "هدية لكل يوم دراسة لغاية ٣١ كانون الأول بتوقيت بغداد." : "One gift per study day through December 31, Baghdad time."}</p>}
       <Dialog open={dialog} onOpenChange={setDialog}>
         <DialogContent dir={ar ? "rtl" : "ltr"} className="winter-dialog max-w-sm rounded-3xl p-5 text-center text-white">

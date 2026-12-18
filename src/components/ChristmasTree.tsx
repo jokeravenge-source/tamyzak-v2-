@@ -95,6 +95,14 @@ export default function ChristmasTree({ colors, ar, change, decorations = [] }: 
         <ellipse cx="120" cy="186" rx="68" ry="7" fill="#143557" opacity=".42"/>
         {tiers.map(([y, width], i) => <use key={i} href={"#"+id+"bough"}
           transform={`translate(120 ${y}) scale(${width} ${.72-i*.055})`}/>)}
+        {has("gold_garland") && <g data-decoration="gold_garland" fill="none" strokeLinecap="round">
+          <path d="M75 125Q125 140 160 114M54 171Q119 197 185 166" stroke="#6a421d" strokeWidth="5"/>
+          <path d="M75 124Q125 139 160 113M54 170Q119 196 185 165" stroke="#ffcf68" strokeWidth="3.5"/>
+          <path d="M75 124Q125 139 160 113M54 170Q119 196 185 165" stroke="#fff4c6" strokeWidth="2" strokeDasharray="1 4"/>
+        </g>}
+        {has("icicles") && <g data-decoration="icicles" fill={ref("snow")} stroke="#cff8ff" strokeWidth=".7">
+          <path d="M64 139l5-1-1 17zM73 138l4-1-1 11zM163 134l5 1-4 13zM171 135l5 2-3 16zM180 138l4 2-2 9z"/>
+        </g>}
         {spots.map(([x,y],i) => <g key={i+"-"+colors[i]} transform={`translate(${x} ${y})`}>
           <g className="xmas-ball">
             <path d="M0-9v-6" stroke="#ffe6a4" strokeWidth="1"/>
@@ -122,6 +130,34 @@ export default function ChristmasTree({ colors, ar, change, decorations = [] }: 
             <path d="M-4 7Q-1 4-1-2a6 6 0 0 1 12 0Q11 4 15 7Q5 11-4 7" fill={ref("gold")} stroke="#bf7537"/>
           </g>)}
           <circle cy="-8" r="4" fill={ref("ball0")}/>
+        </g>}
+        {has("holly") && <g data-decoration="holly" transform="translate(120 62)">
+          <path d="M0 4Q-8 4-10-3L-16-9Q-12-7-9-8L-7-11Q-1-10 0 1Q2-10 8-11L10-8Q13-7 16-9L11-3Q8 4 0 4Z"
+            fill="#198d61" stroke="#8ae5a3"/>
+          <path d="M-10-7L0 2 10-7" fill="none" stroke="#b7ed9e" strokeWidth=".7"/>
+          <g fill={ref("ball0")} stroke="#ff9fa8" strokeWidth=".4">
+            <circle cx="-3" cy="1" r="3"/><circle cx="3" cy="1" r="3"/><circle cy="5" r="3"/>
+          </g>
+        </g>}
+        {has("lantern") && <g data-decoration="lantern" transform="translate(62 122)">
+          <circle cy="2" r="21" fill={ref("glow")}/>
+          <path d="M-3-10v-3a3 3 0 0 1 6 0v3" fill="none" stroke="#ffe1a3"/>
+          <path d="M-9-6 0-12 9-6 6 12H-6Z" fill={ref("gold")} stroke="#653d27" strokeWidth="1.2"/>
+          <path d="M-5-4H5L3 8H-3Z" fill="#fff1aa"/>
+          <path d="M0 7Q-5 4 1-2Q5 5 0 7Z" fill="#f9a742"/>
+        </g>}
+        {has("stocking") && <g data-decoration="stocking" transform="translate(179 119) rotate(16)">
+          <path d="M-3-9v-4h4v4" fill="none" stroke="#ffe1a3"/>
+          <path d="M-6-7H6V7Q6 12 0 12H-10Q-14 10-12 6Q-10 3-6 4Z" fill={ref("ball0")} stroke="#921439"/>
+          <path d="M-12 6Q-8 5-6 12H-10Q-14 10-12 6Z" fill={ref("snow")}/>
+          <rect x="-7" y="-9" width="14" height="5" rx="1.6" fill={ref("snow")}/>
+        </g>}
+        {has("mittens") && <g data-decoration="mittens" transform="translate(141 177)">
+          <path d="M-9-1Q0-14 9-1" fill="none" stroke="#e2e6fd" strokeWidth="1.3"/>
+          {[-1, 1].map(side => <g key={side} transform={`scale(${side} 1) translate(7 0) rotate(-15)`}>
+            <path d="M-4-1H4V5Q4 11 0 11Q-4 11-4 7L-6 5Q-7 2-4 3Z" fill="#9175d7" stroke="#eedeff" strokeWidth=".8"/>
+            <rect x="-5" y="-2" width="10" height="3" rx="1" fill={ref("snow")}/>
+          </g>)}
         </g>}
         <g transform="translate(120 43)">
           <circle className="winter-star" r="36" fill={ref("glow")}/>

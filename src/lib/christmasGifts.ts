@@ -31,6 +31,12 @@ const decorationNames = {
   aurora: ["الشفق القطبي", "Northern lights"],
   stars: ["نجوم فضية", "Silver stars"],
   fireworks: ["ألعاب نارية لرأس السنة", "New Year fireworks"],
+  holly: ["غصن بتوت أحمر", "Holly sprig"],
+  lantern: ["فانوس شتوي", "Winter lantern"],
+  stocking: ["جورب الكريسمس", "Christmas stocking"],
+  mittens: ["قفّازات شتوية", "Winter mittens"],
+  icicles: ["بلّورات ثلجية", "Icicles"],
+  gold_garland: ["شريط ذهبي", "Gold garland"],
 };
 export type TreeDecoration = keyof typeof decorationNames;
 export function isDecoration(reward: ChristmasGift["reward"]): reward is TreeDecoration {
@@ -67,6 +73,10 @@ const messages = [
   ["افتخر بالتزامك، وخذ استراحة تستاهلها.", "Be proud of showing up. Take a well-earned break."],
   ["تذكّر أول موضوع تعبت بيه وصار سهل عليك. الجاي هم تگدر عليه.", "Remember a topic that used to feel hard? You can do it again."],
   ["اكتب إنجاز صغير سويته اليوم وخلّيه أول شي تشوفه باچر.", "Write down one small win today. Put it where you’ll see it tomorrow."],
+  ["سكّر الكتاب دقيقة واكتب اللي تتذكّره. بعدها ارجع وتأكد منه.", "Close the book for a minute, write what you remember, then check it."],
+  ["اختار سؤال غلطت بيه قبل وحلّه من جديد حتى تشوف تقدّمك.", "Pick a question you missed before and try it again to see your progress."],
+  ["إذا موضوع طويل، قسّمه لأجزاء صغيرة وابدأ بأول جزء.", "Break a long topic into smaller pieces and start with the first one."],
+  ["قبل ما تخلص اليوم، حدّد سؤال واحد تبدي بيه باچر.", "Before you finish today, choose one question to start with tomorrow."],
 ];
 export function giftCopy(gift: ChristmasGift, ar: boolean) {
   if (gift.reward === "premium") return ar ? "ربحت ٢٤ ساعة بريميوم!" : "You won 24 hours of Premium!";
