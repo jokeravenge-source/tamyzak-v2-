@@ -77,6 +77,7 @@ const Basics = lazy(() => import("./pages/Basics"));
 import { captureAttribution, syncAttribution, logSignupCompleted, logFirstFeatureTouch } from "@/lib/userEvents";
 import { recordToolUse } from "@/lib/recentTools";
 import { useWinterAccount, WinterAccount, winterToolFree } from "@/lib/christmasGifts";
+import { useEnglishReadingTrialVisibility } from "@/hooks/useEnglishReadingAccess";
 import { useSubscription } from "@/hooks/useSubscription";
 import PremiumActivationCelebration from "@/components/PremiumActivationCelebration";
 import TelegramChannelGate from "./components/TelegramChannelGate";
@@ -950,12 +951,13 @@ const StudentApp = () => {
   const { isPremium, loading: subscriptionLoading, userId, activationConfirmed, premiumExpiresAt, subscription } = useSubscription({ watchActivation: true });
   const winter = useWinterAccount(authed && authRole === "student" ? userId : null);
   const winterPhysicsLaws = winterToolFree("physicsLaws", winter.status);
+  const readingTrial = useEnglishReadingTrialVisibility(authed && authRole === "student" && !isPremium ? userId : null);
   const canOpenTool = useCallback((key: string | null) =>
-    isStudentToolVisible(key, !subscriptionLoading && isPremium, winterPhysicsLaws),
-  [subscriptionLoading, isPremium, winterPhysicsLaws]);
+    isStudentToolVisible(key, !subscriptionLoading && isPremium, winterPhysicsLaws, readingTrial.available),
+  [subscriptionLoading, isPremium, winterPhysicsLaws, readingTrial.available]);
   const hiddenMenu = !canOpenTool(menuChoice);
   const chooseMenu = useCallback((choice: MenuChoice) => {
-    if (choice === "premium" || (!subscriptionLoading && !canOpenTool(choice))) return;
+    if (choice === "premium" || (!subscriptionLoading && !(choice === "englishReadingPractice" && readingTrial.loading) && !canOpenTool(choice))) return;
     setStudyToolScope(null);
     if (choice !== "paperReview" && window.location.pathname.replace(/\/+$/, "") === PAPER_REVIEW_PATH) {
       window.history.replaceState(window.history.state, "", "/");
@@ -974,7 +976,7 @@ const StudentApp = () => {
     if (choice !== "unlocks") setUnlockHighlight(null);
     safeLocalStorage.setItem(MENU_STORAGE_KEY, choice);
     setMenuChoice(choice);
-  }, [unlockedKeys, canOpenTool, subscriptionLoading]);
+  }, [unlockedKeys, canOpenTool, subscriptionLoading, readingTrial.loading]);
   const openSubjectTool = (choice: MenuChoice, scope?: StudyToolScope) => {
     if (!canOpenTool(choice)) return;
     if (!scope) { chooseMenu(choice); return; }
@@ -1252,13 +1254,14 @@ const StudentApp = () => {
         <Auth onAuthed={() => setAuthed(true)} onLanguageChange={setLanguage} />
       ) : !hiddenMenu && ["mutamayiz", "companion", "psych", "subjectTutor"].includes(menuChoice ?? "") ? (
         <div className="h-[calc(100dvh-var(--nav-safe,7rem))]"><MutamayizChat embedded language={language} onBack={resetMenu} canOpenTool={canOpenTool} onOpenTool={(key) => { if (isGuideToolKey(key)) chooseMenu(key as MenuChoice); }} /></div>
-      ) : hiddenMenu && subscriptionLoading && menuChoice !== "premium" ? (
+      ) : hiddenMenu && menuChoice !== "premium" && (subscriptionLoading || (menuChoice === "englishReadingPractice" && readingTrial.loading)) ? (
         <div role="status" className="grid min-h-60 place-items-center">{language === "ar" ? "جاري التحميل…" : "Loading…"}</div>
       ) : hiddenMenu || !menuChoice || menuChoice === "basics" ? (
         <Basics
           language={language}
           onChangeLanguage={resetLanguage}
           onSelect={handleBasicsSelect}
+          canOpenTool={canOpenTool}
           onNav={chooseMenu}
           onCompanionHomeChange={setCompanionHome}
           onPracticeTopic={(target) => {
@@ -1389,7 +1392,7 @@ const StudentApp = () => {
       ) : menuChoice === "liveBattle" ? (
         <LiveBattle language={language} onBack={resetMenu} />
       ) : menuChoice === "subjectsHub" ? (
-        <SubjectsHub language={language} onBack={backToBasics} onSelect={openSubjectTool} />
+        <SubjectsHub language={language} onBack={backToBasics} onSelect={openSubjectTool} canOpenTool={canOpenTool} />
       ) : menuChoice === "textToVideo" ? (
         <TextToVideo language={language} onBack={resetMenu} />
       ) : menuChoice === "physicsLaws" ? (
@@ -1454,6 +1457,7 @@ const StudentApp = () => {
           language={language}
           onChangeLanguage={resetLanguage}
           onSelect={handleBasicsSelect}
+          canOpenTool={canOpenTool}
           onNav={chooseMenu}
           initialShowAllTools
         />
@@ -1465,10 +1469,11 @@ const StudentApp = () => {
         </Suspense>
       ) : !subject ? (
         <Subjects language={language} onChangeLanguage={resetMenu} onSelectSubject={setSubject} />
-      ) : subject === "english" && (!englishCategory || (!canOpenTool("englishVerbForms") && (englishCategory === "verbs" || englishCategory === "readingPractice"))) ? (
+      ) : subject === "english" && (!englishCategory || (englishCategory === "verbs" && !canOpenTool("englishVerbForms")) || (englishCategory === "readingPractice" && !canOpenTool("englishReadingPractice"))) ? (
         <EnglishCategoryPage
           language={language}
           showExtraTools={canOpenTool("englishVerbForms")}
+          showReadingTool={canOpenTool("englishReadingPractice")}
           onBack={resetSubject}
           onSelect={(c) => {
             safeLocalStorage.setItem(ENGLISH_CATEGORY_STORAGE_KEY, c);

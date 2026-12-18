@@ -468,6 +468,7 @@ const Basics = ({
   onChangeLanguage,
   onSelect,
   onNav,
+  canOpenTool,
   onPracticeTopic,
   onCompanionHomeChange,
   initialShowAllTools = false,
@@ -476,6 +477,7 @@ const Basics = ({
   onChangeLanguage: () => void;
   onSelect: (c: BasicsChoice) => void;
   onNav: (c: MainMenuChoice) => void;
+  canOpenTool?: (tool: string) => boolean;
   onPracticeTopic?: (target: TopicPracticeTarget) => void;
   onCompanionHomeChange?: (available: boolean) => void;
   initialShowAllTools?: boolean;
@@ -485,7 +487,7 @@ const Basics = ({
   const { isPremium, loading: subscriptionLoading, userId } = useSubscription();
   const winter = useWinterGifts(userId);
   const winterPhysicsLaws = winterToolFree("physicsLaws", winter);
-  const showTool = useCallback((tool: string) => isStudentToolVisible(tool, !subscriptionLoading && isPremium, winterPhysicsLaws), [subscriptionLoading, isPremium, winterPhysicsLaws]);
+  const showTool = useCallback((tool: string) => canOpenTool?.(tool) ?? isStudentToolVisible(tool, !subscriptionLoading && isPremium, winterPhysicsLaws), [canOpenTool, subscriptionLoading, isPremium, winterPhysicsLaws]);
   const canOpenGalaxy = !!userId;
   const fc = FEATURED_COPY[language];
   const [activeKey, setActiveKey] = useState<MainMenuChoice>("flashcards");

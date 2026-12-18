@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
+const READING_TRIAL_UPDATED = "app:reading-trial-updated";
+
 type ReadingAccess = {
   access: boolean;
   premium: boolean;
@@ -21,6 +23,7 @@ export function useEnglishReadingAccess() {
   const [error, setError] = useState(false);
   const [now, setNow] = useState(Date.now());
   const lastRefresh = useRef(0);
+  const lastReportedTrial = useRef<string | null>(null);
 
   const refresh = useCallback(async () => {
     lastRefresh.current = Date.now();
@@ -30,6 +33,10 @@ export function useEnglishReadingAccess() {
       const { data, error: requestError } = await supabase.rpc("claim_english_reading_access");
       if (requestError || !isReadingAccess(data)) throw requestError ?? new Error("Invalid access response");
       setAccess(data);
+      if (!data.premium && data.expires_at && lastReportedTrial.current !== data.expires_at) {
+        lastReportedTrial.current = data.expires_at;
+        window.dispatchEvent(new Event(READING_TRIAL_UPDATED));
+      }
       setNow(Date.now());
     } catch {
       setError(true);
@@ -80,4 +87,40 @@ export function useEnglishReadingAccess() {
     error,
     refresh,
   }), [access?.premium, error, hasAccess, loading, refresh, remainingMs]);
+}
+
+// Check discovery without claiming or starting the student's three-day trial.
+export function useEnglishReadingTrialVisibility(userId: string | null) {
+  const [trial, setTrial] = useState<{ owner: string; expiresAt: number }>();
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!userId) return;
+    let currentRequest = 0;
+    const refresh = async () => {
+      const request = ++currentRequest;
+      try {
+        const { data, error } = await supabase.from("english_reading_trials")
+          .select("expires_at").eq("user_id", userId).maybeSingle();
+        if (request !== currentRequest) return;
+        setNow(Date.now());
+        setTrial({ owner: userId, expiresAt: error ? 0 : data ? Date.parse(data.expires_at) : Infinity });
+      } catch {
+        if (request === currentRequest) setTrial({ owner: userId, expiresAt: 0 });
+      }
+    };
+    void refresh();
+    window.addEventListener(READING_TRIAL_UPDATED, refresh);
+    return () => {
+      ++currentRequest;
+      window.removeEventListener(READING_TRIAL_UPDATED, refresh);
+    };
+  }, [userId]);
+
+  const expiresAt = trial?.owner === userId ? trial.expiresAt : undefined;
+  useEffect(() => {
+    if (expiresAt === undefined || !Number.isFinite(expiresAt) || expiresAt <= Date.now()) return;
+    const timer = window.setTimeout(() => setNow(Date.now()), expiresAt - Date.now());
+    return () => window.clearTimeout(timer);
+  }, [expiresAt]);
+  return { loading: !!userId && expiresAt === undefined, available: expiresAt !== undefined && expiresAt > now };
 }

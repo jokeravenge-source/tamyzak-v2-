@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FREE_DAY_ENDS_AT, hasActivePremiumSubscription, isPremiumTool, PREMIUM_INSTAGRAM_URL } from "./premium";
+import { FREE_DAY_ENDS_AT, hasActivePremiumSubscription, isPremiumTool, isStudentToolVisible, PREMIUM_INSTAGRAM_URL } from "./premium";
 import { PREMIUM_AI_FEATURES, verifyPremiumAccess } from "../../supabase/functions/_shared/premium-access";
 
 describe("Premium access policy", () => {
@@ -30,6 +30,9 @@ describe("Premium access policy", () => {
   });
   it("lets the reading page manage its own three-day trial gate", () => {
     expect(isPremiumTool("englishReadingPractice", FREE_DAY_ENDS_AT)).toBe(false);
+    expect(isStudentToolVisible("englishReadingPractice")).toBe(false);
+    expect(isStudentToolVisible("englishReadingPractice", false, false, true)).toBe(true);
+    expect(isStudentToolVisible("englishReadingPractice", true)).toBe(true);
   });
   it("keeps biology drawings free", () => {
     expect(isPremiumTool("biologyDrawings", FREE_DAY_ENDS_AT)).toBe(false);

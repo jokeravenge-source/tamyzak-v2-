@@ -1,11 +1,11 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { useEnglishReadingAccess } from "./useEnglishReadingAccess";
+import { useEnglishReadingAccess, useEnglishReadingTrialVisibility } from "./useEnglishReadingAccess";
 
-const mocks = vi.hoisted(() => ({ rpc: vi.fn() }));
+const mocks = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn(), trial: vi.fn() }));
 
 vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { rpc: mocks.rpc },
+  supabase: { rpc: mocks.rpc, from: mocks.from },
 }));
 
 describe("useEnglishReadingAccess", () => {
@@ -63,5 +63,39 @@ describe("useEnglishReadingAccess", () => {
     expect(result.current.error).toBe(false);
     expect(result.current.hasAccess).toBe(true);
     expect(result.current.premium).toBe(true);
+  });
+});
+
+describe("English reading visibility", () => {
+  beforeEach(() => {
+    mocks.rpc.mockReset();
+    mocks.trial.mockReset();
+    mocks.from.mockReturnValue({ select: () => ({ eq: () => ({ maybeSingle: mocks.trial }) }) });
+  });
+
+  it("shows an eligible trial without claiming it", async () => {
+    mocks.trial.mockResolvedValue({ data: null, error: null });
+    const { result } = renderHook(() => useEnglishReadingTrialVisibility("student"));
+    await waitFor(() => expect(result.current).toEqual({ loading: false, available: true }));
+    expect(mocks.from).toHaveBeenCalledWith("english_reading_trials");
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+
+  it("hides an active trial as soon as it expires and isolates account changes", async () => {
+    vi.useFakeTimers();
+    try {
+      mocks.trial.mockResolvedValueOnce({ data: { expires_at: new Date(Date.now() + 5000).toISOString() }, error: null })
+        .mockResolvedValueOnce({ data: { expires_at: new Date(Date.now() - 5000).toISOString() }, error: null });
+      const { result, rerender, unmount } = renderHook(({ id }) => useEnglishReadingTrialVisibility(id), { initialProps: { id: "student" } });
+      await act(async () => {});
+      expect(result.current.available).toBe(true);
+      await act(async () => { await vi.advanceTimersByTimeAsync(5001); });
+      expect(result.current.available).toBe(false);
+      rerender({ id: "another" });
+      await act(async () => {});
+      expect(result.current).toEqual({ loading: false, available: false });
+      expect(mocks.rpc).not.toHaveBeenCalled();
+      unmount();
+    } finally { vi.useRealTimers(); }
   });
 });

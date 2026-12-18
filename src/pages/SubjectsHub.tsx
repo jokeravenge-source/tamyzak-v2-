@@ -309,9 +309,10 @@ function StudyToolCard({ tool, isRTL, onClick }: { tool: Tool; isRTL: boolean; o
   );
 }
 
-const SubjectsHub = ({ language, onBack, onSelect }: {
+const SubjectsHub = ({ language, onBack, onSelect, canOpenTool }: {
   language: AppLanguage;
   onBack: () => void;
+  canOpenTool?: (tool: string) => boolean;
   onSelect: (choice: MainMenuChoice, scope?: StudyToolScope) => void;
 }) => {
   const isRTL = language === "ar";
@@ -355,7 +356,7 @@ const SubjectsHub = ({ language, onBack, onSelect }: {
   const canReviewDue = mistakesVisible && !!due && due.owner === userId && due.subject === open && due.available;
 
   const available = (tool: Tool) => !hiddenTools.has(tool.key) &&
-    (tool.free || isStudentToolVisible(tool.key, !subscriptionLoading && isPremium, winterToolFree(tool.key, winter)));
+    (tool.free || (canOpenTool?.(tool.key) ?? isStudentToolVisible(tool.key, !subscriptionLoading && isPremium, winterToolFree(tool.key, winter))));
   const handleToolClick = (tool: Tool, startReview = false) => {
     if (!current || !available(tool) || tool.disabled) return;
     const premium = !tool.free && isPremiumTool(tool.key);
