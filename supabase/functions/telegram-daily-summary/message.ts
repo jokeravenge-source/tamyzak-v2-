@@ -1,5 +1,5 @@
 export const target = "@a6th_dhs";
-export const site = "https://tamyzak.lovable.app/";
+export const site = "https://tamyzak.lovable.app/summaries?lang=ar";
 const subjects: Record<string, string> = {physics:"الفيزياء",chemistry:"الكيمياء",biology:"الأحياء",math:"الرياضيات",english:"الإنجليزية",french:"الفرنسية",arabic:"العربية",islamic:"التربية الإسلامية"};
 function oneLine(s: string) {
   return s.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g," ").replace(/\s+/g," ").trim();
@@ -19,7 +19,7 @@ export function dailyText(row: {title:string; subject:string; lead:string}) {
     "",
     oneLine(row.lead).slice(0,600),
     "",
-    "📎 افتح تميّزك ← الملخصات، وابحث باسم الملخّص:",
+    "📎 افتح مكتبة الملخصات وابحث عن العنوان أعلاه:",
     site,
     "تميّزك | #ملخص_اليوم"
   ].join("\n");
