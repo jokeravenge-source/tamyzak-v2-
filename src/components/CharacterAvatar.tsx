@@ -36,13 +36,25 @@ import { CharacterOutfitLayer, type WinterOutfitPreference } from "./CharacterWi
 import { getCharacterDressHandClips, isFeminineDress } from "@/lib/characterDressHands";
 import { getCharacterDressBodyFit } from "@/lib/characterDressBodyFit";
 import { CharacterDressBody } from "./CharacterDressBody";
+import { champagneGownArt } from "@/lib/champagneGownArt";
+import { CHAMPAGNE_GOWN_NAME, CHAMPAGNE_GOWN_VARIANT, isChampagneGown } from "@/lib/champagneGownCharacter";
 import "./CharacterAvatar.css";
 
 export type Gender = "male" | "female";
 
 export const MALE_VARIANTS = [boy1, boy2, boy3, boy4, boy5, boy6, boy7, boy8, boy9, boy10, boy11] as const;
 export const FEMALE_VARIANTS = [girl1, girl2, girl3, girl4, girl5, girl6, girl7, girl8.url, girl9.url, girl10, girl11, girl12, girl13, girl14, girl15.url] as const;
-export type CharacterVariant = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17;
+export type CharacterVariant = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18;
+
+export function getSelectableCharacterOptions(gender: Gender) {
+  const entries = (gender === "female" ? FEMALE_VARIANTS : MALE_VARIANTS).map((src, i) => ({
+    src, variant: (i + 1) as CharacterVariant,
+  }));
+  if (gender === "female" && champagneGownArt) {
+    entries.push({ src: champagneGownArt, variant: CHAMPAGNE_GOWN_VARIANT });
+  }
+  return entries;
+}
 
 // Kept for API compatibility with AccountCenter / Leaderboard.
 export const SKIN_COLORS = ["#fff6f1", "#feede6", "#ffe6d5", "#f1cfc5", "#d2b0a2", "#a17c6a"] as const;
@@ -127,12 +139,17 @@ function CharacterAvatarComponent({
   const variant = getCharacterVariant(g, appearance.variant);
   const fallbackSrc = variants[0];
   const isSamar = g === "male" && variant === 17;
+  const prefersChampagneGown = isChampagneGown(g, variant);
+  const champagne = prefersChampagneGown && champagneGownArt;
+  const outfitPreference = prefersChampagneGown ? "regular" : appearance.winterOutfit;
   // Koki is a separate, code-unlocked choice; never add her to the free catalog.
-  const src = g === "female" && variant === 16 ? koki : isSamar ? samar : variants[variant - 1] ?? fallbackSrc;
+  const src = champagne || (g === "female" && variant === 16 ? koki : isSamar ? samar : variants[variant - 1] ?? fallbackSrc);
   const skin = traits?.skin ?? SKIN_COLORS[0];
-  const tinted = useSkinTinted(src, skin, size);
+  // Skin detection would also recolor this illustration's pale gown. Preserve
+  // the original illustration and restore the saved skin on other characters.
+  const tinted = useSkinTinted(src, skin, size, !prefersChampagneGown);
   const avatarSrc = tinted ?? src;
-  const dress = g === "female" && isFeminineDress(appearance.winterOutfit) ? appearance.winterOutfit : null;
+  const dress = g === "female" && isFeminineDress(outfitPreference) ? outfitPreference : null;
   const dressKey = dress ? `${variant}:${dress}` : null;
   const [previousDressKey, setPreviousDressKey] = React.useState(dressKey);
   const [previousAvatarSrc, setPreviousAvatarSrc] = React.useState(avatarSrc);
@@ -155,6 +172,7 @@ function CharacterAvatarComponent({
     <div
       className={className}
       data-character-reading={reading || undefined}
+      data-character-champagne-gown={champagne ? true : undefined}
       data-character-tailored-dress={dressedBody ? true : undefined}
       style={{
         width: size,
@@ -167,7 +185,7 @@ function CharacterAvatarComponent({
     >
       <img
         src={avatarSrc}
-        alt={isSamar ? "Samar character avatar" : g === "female" ? "Female student character avatar" : "Male student character avatar"}
+        alt={champagne ? CHAMPAGNE_GOWN_NAME.en : isSamar ? "Samar character avatar" : g === "female" ? "Female student character avatar" : "Male student character avatar"}
         className={isSamar ? "character-avatar__samar" : undefined}
         width={size}
         height={size}
@@ -197,10 +215,10 @@ function CharacterAvatarComponent({
         draggable={false}
       />
       {dressedBody && dress && <CharacterDressBody variant={variant} src={avatarSrc} skin={skin} dress={dress} />}
-      <CharacterOutfitLayer key={dressKey ?? "regular-body"} gender={g} variant={variant} preference={appearance.winterOutfit}
+      <CharacterOutfitLayer key={dressKey ?? "regular-body"} gender={g} variant={variant} preference={outfitPreference}
         onDressLoad={dressKey ? () => setLoadedDress(dressKey) : undefined}
         onDressError={dressKey ? () => setLoadedDress(null) : undefined} />
-      {g === "female" && isFeminineDress(appearance.winterOutfit) &&
+      {g === "female" && isFeminineDress(outfitPreference) &&
         getCharacterDressHandClips(variant).map((clip, index) => {
           const hand = index === 0 ? dressedBody?.leftHand : dressedBody?.rightHand;
           const palmTop = hand && hand[1] - 1;
@@ -396,9 +414,13 @@ function renderTintedSkin(src: string, skinHex: string, maxDimension: number): P
   return pending;
 }
 
-function useSkinTinted(src: string, skinHex: string, displaySize: number): string | null {
+function useSkinTinted(src: string, skinHex: string, displaySize: number, enabled = true): string | null {
   const [out, setOut] = React.useState<string | null>(null);
   React.useEffect(() => {
+    if (!enabled) {
+      setOut(null);
+      return;
+    }
     let cancelled = false;
     const maxDimension = tintRenderSize(displaySize);
     const cacheKey = `${src}|${skinHex}|${maxDimension}`;
@@ -412,8 +434,8 @@ function useSkinTinted(src: string, skinHex: string, displaySize: number): strin
       .then((url) => { if (!cancelled) setOut(url); })
       .catch(() => { if (!cancelled) setOut(null); });
     return () => { cancelled = true; };
-  }, [src, skinHex, displaySize]);
-  return out;
+  }, [src, skinHex, displaySize, enabled]);
+  return enabled ? out : null;
 }
 
 const tintCache = new Map<string, string>();

@@ -20,6 +20,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import ProfileDetailsCard from "@/components/ProfileDetailsCard";
 import AccountOverview, { type AccountProgress } from "@/components/AccountOverview";
 import AccessoryFitEditor from "@/components/AccessoryFitEditor";
+import { CHAMPAGNE_GOWN_NAME, CHAMPAGNE_GOWN_VARIANT, isChampagneGown } from "@/lib/champagneGownCharacter";
 import WinterOutfitPicker from "@/components/WinterOutfitPicker";
 import KokiCharacterCard, { KOKI_VARIANT } from "@/components/KokiCharacterCard";
 import SamarCharacterCard, { SAMAR_VARIANT } from "@/components/SamarCharacterCard";
@@ -45,9 +46,7 @@ import {
   LIPSTICK_COLORS,
   EYESHADOW_COLORS,
   HEADBAND_COLORS,
-  MALE_VARIANTS,
-  FEMALE_VARIANTS,
-  type CharacterVariant,
+  getSelectableCharacterOptions,
 } from "@/components/CharacterAvatar";
 import "./accountCenter.css";
 
@@ -251,7 +250,7 @@ const AccountCenter = ({
 
   const pickGender = async (g: Gender) => {
     const base = getAvatarStyle(userId || "anon", g);
-    const next = { ...(traits ?? base), ...(((g === "male" && traits?.variant === KOKI_VARIANT) || (g === "female" && traits?.variant === SAMAR_VARIANT)) ? { variant: 1 as const } : {}) };
+    const next = { ...(traits ?? base), ...(((g === "male" && (traits?.variant === KOKI_VARIANT || traits?.variant === CHAMPAGNE_GOWN_VARIANT)) || (g === "female" && traits?.variant === SAMAR_VARIANT)) ? { variant: 1 as const } : {}) };
     try {
       const { data: u } = await supabase.auth.getUser();
       if (!u.user) return;
@@ -545,6 +544,13 @@ const AccountCenter = ({
                 {characterTab === "appearance" ? (
                   <>
 
+                {isChampagneGown(gender, effective?.variant) ? (
+                  <p className="rounded-xl border border-border p-3 text-xs text-muted-foreground">
+                    {language === "ar"
+                      ? "هالفستان جزء من الشخصية. اختَر شخصية ثانية حتى تغيّر الملابس أو لون البشرة."
+                      : "This gown is part of the character. Choose another character to change outfits or skin tone."}
+                  </p>
+                ) : <>
                 <WinterOutfitPicker language={language} value={effective?.winterOutfit}
                   onChange={winterOutfit => updateTraits({ winterOutfit })} />
 
@@ -564,19 +570,21 @@ const AccountCenter = ({
                   </div>
                 </div>
 
+                </>}
+
                 {/* Character style */}
                 <div>
                   <p className="text-[11px] uppercase tracking-wider text-muted-foreground mb-2">{language === "ar" ? "الشخصية" : "Character"}</p>
                   <div className="grid grid-cols-4 gap-2">
-                    {(gender === "female" ? FEMALE_VARIANTS : MALE_VARIANTS).map((src, i) => {
-                      const v = (i + 1) as CharacterVariant;
+                    {getSelectableCharacterOptions(gender).map(({ src, variant: v }) => {
                       const active = (effective?.variant ?? 1) === v;
                       return (
                         <button
-                          key={i}
+                          key={v}
                           onClick={() => updateTraits({ variant: v })}
                           className={`aspect-square rounded-xl border-2 bg-background/40 transition flex items-center justify-center overflow-hidden ${active ? "border-primary scale-105" : "border-white/10 hover:border-white/30"}`}
-                          aria-label={`Style ${v}`}
+                          aria-pressed={active}
+                          aria-label={v === CHAMPAGNE_GOWN_VARIANT ? CHAMPAGNE_GOWN_NAME[language] : `Style ${v}`}
                         >
                           <img src={src} alt="" className="w-full h-full object-contain" draggable={false} />
                         </button>

@@ -273,3 +273,28 @@ it("shows a retry button when loading the session fails and recovers on retry", 
   fireEvent.click(retry);
   expect(await screen.findByRole("textbox", { name: "Display name" })).toHaveValue("Student");
 });
+
+vi.mock("@/lib/champagneGownArt", () => ({ champagneGownArt: "/test/champagne-gown.webp" }));
+
+it("saves the new gown character while retaining the outfit for other characters", async () => {
+  api.gender = "female";
+  api.character = { variant: 1, winterOutfit: "brown-dress", pets: ["cat"] };
+  const visit = render(<AccountCenter language="en" onBack={() => {}} />);
+  fireEvent.click(await screen.findByText("Customize your character"));
+  fireEvent.click(await screen.findByRole("button", { name: "Champagne gown character" }));
+  expect(api.update).toHaveBeenCalledWith({ character: expect.objectContaining({
+    variant: 18, winterOutfit: "brown-dress", pets: ["cat"],
+  }) });
+  expect(screen.getByRole("button", { name: "Champagne gown character" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByText(/This gown is part of the character/)).toBeVisible();
+  visit.unmount();
+
+  api.character = { ...api.character, variant: 18 };
+  render(<AccountCenter language="en" onBack={() => {}} />);
+  fireEvent.click(await screen.findByText("Customize your character"));
+  expect(await screen.findByRole("button", { name: "Champagne gown character" })).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(screen.getByRole("button", { name: "Male" }));
+  await waitFor(() => expect(api.update).toHaveBeenLastCalledWith(expect.objectContaining({
+    gender: "male", character: expect.objectContaining({ variant: 1, winterOutfit: "brown-dress" }),
+  })));
+});
