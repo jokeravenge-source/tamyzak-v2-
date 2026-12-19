@@ -46,3 +46,36 @@ it("fits rectangular art, compact faces, and Koki independently at all display s
   rerender(<CharacterAvatar gender="male" traits={{ ...traits, variant: 8 }} />);
   expect(glasses()).toHaveStyle({ top: "23%", width: "23%" });
 });
+
+it("keeps original covered hands in front of all fitted feminine dresses", () => {
+  const { container, rerender } = render(<CharacterAvatar gender="female" />);
+  for (const winterOutfit of ["brown-dress", "black-midi-dress", "long-brown-dress"] as const) {
+    for (const size of [34, 218]) {
+      for (let index = 0; index < 16; index++) {
+        const variant = (index + 1) as NonNullable<Parameters<typeof CharacterAvatar>[0]["traits"]>["variant"];
+        rerender(<CharacterAvatar gender="female" size={size} traits={{ variant, winterOutfit, hat: "santa" }} reading />);
+        const hands = [...container.querySelectorAll<HTMLImageElement>(".character-avatar__dress-hand")];
+        const outfit = container.querySelector(".character-outfit-layer--fitted")!;
+        const hat = container.querySelector('[data-avatar-accessory="santa"]')!;
+        const sprite = screen.getByRole("img");
+        expect(hands).toHaveLength(variant === 11 ? 1 : 2);
+        for (const hand of hands) {
+          expect(hand.getAttribute("src")).toBe(sprite.getAttribute("src"));
+          expect(hand.style.clipPath).toMatch(/^polygon\(/);
+          expect(outfit.compareDocumentPosition(hand) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+          expect(hand.compareDocumentPosition(hat) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        }
+      }
+    }
+  }
+});
+
+it("does not layer hands over regular clothes, winter outfits, or men's outfits", () => {
+  const { container, rerender } = render(<CharacterAvatar gender="female" traits={{ winterOutfit: "regular" }} />);
+  const handLayers = () => container.querySelectorAll(".character-avatar__dress-hand").length;
+  expect(handLayers()).toBe(0);
+  rerender(<CharacterAvatar gender="female" traits={{ winterOutfit: "elf" }} />);
+  expect(handLayers()).toBe(0);
+  rerender(<CharacterAvatar gender="male" traits={{ winterOutfit: "black-midi-dress" }} />);
+  expect(handLayers()).toBe(0);
+});

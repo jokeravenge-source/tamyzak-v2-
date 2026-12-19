@@ -33,6 +33,7 @@ import { characterHats, type CharacterHat } from "@/lib/characterHats";
 import type { PetKind } from "@/lib/pets";
 import { getAccessoryPlacement, getCharacterBookPlacement, getCharacterVariant, getWornAccessories, type CharacterAccessoryFits } from "@/lib/characterAccessoryFit";
 import { CharacterOutfitLayer, type WinterOutfitPreference } from "./CharacterWinterOutfit";
+import { getCharacterDressHandClips, isFeminineDress } from "@/lib/characterDressHands";
 import "./CharacterAvatar.css";
 
 export type Gender = "male" | "female";
@@ -170,6 +171,18 @@ function CharacterAvatarComponent({
         draggable={false}
       />
       <CharacterOutfitLayer gender={g} variant={variant} preference={appearance.winterOutfit} />
+      {g === "female" && isFeminineDress(appearance.winterOutfit) &&
+        getCharacterDressHandClips(variant).map((clip, index) => (
+          <img key={index}
+            src={tinted ?? src}
+            alt=""
+            aria-hidden="true"
+            draggable={false}
+            decoding="async"
+            className="character-avatar__dress-hand"
+            style={{ clipPath: `polygon(${clip})` }}
+          />
+        ))}
       {getWornAccessories(appearance).map(accessory => {
         const { width, ...placement } = getAccessoryPlacement(g, appearance, accessory);
         const style = { position: "absolute", pointerEvents: "none", ...placement } as const;
