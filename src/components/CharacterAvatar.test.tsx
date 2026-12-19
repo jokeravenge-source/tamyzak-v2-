@@ -113,3 +113,15 @@ it("waits for each mounted dress and restores the original body on an image fail
   fireEvent.error(screen.getByRole("img"));
   expect(dressed()).not.toBeInTheDocument();
 });
+
+it("tailors the midi neckline and tapered arms without obscuring the reading book", () => {
+  const { container } = render(<CharacterAvatar gender="female" size={218}
+    traits={{ variant: 1, winterOutfit: "black-midi-dress" }} reading />);
+  const dress = container.querySelector<HTMLImageElement>(".character-outfit-layer--fitted img")!;
+  fireEvent.load(screen.getByRole("img"));
+  fireEvent.load(dress);
+  expect(dress.style.clipPath).toMatch(/^polygon\(/);
+  expect(container.querySelectorAll(".character-avatar__dress-arms polygon")).toHaveLength(2);
+  expect(container.querySelector(".character-avatar__book")).toBeInTheDocument();
+  expect(container.querySelector(".character-avatar__dress-limbs")).toBeInTheDocument();
+});

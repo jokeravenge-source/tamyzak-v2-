@@ -16,8 +16,8 @@ const bodies = [
 // to the body width as a fixed number of canvas points on every sprite.
 const styles = {
   "brown-dress": [0.97, 0, -1],
-  "black-midi-dress": [1.22, 1, -1],
-  "long-brown-dress": [1.34, 2, 0],
+  "black-midi-dress": [1.22, 1, 1],
+  "long-brown-dress": [1.34, 2, 1.5],
 } as const;
 
 export type FeminineDress = keyof typeof styles;
@@ -28,4 +28,25 @@ export function getFeminineDressFit(variant: number, dress: FeminineDress) {
   const y = neck + collarOffset;
   const hem = [shortHem, midiHem, longHem][length];
   return { x: center, y, width: Math.round(shoulders * scale * 10) / 10, height: hem - y };
+}
+
+// Sleeve landmarks sampled from the worn art, not from the flared hem.
+// The black garment can show a shallow neckline; keep the mock neck on the
+// long brown one and retain the actual opening in the short brown artwork.
+const tailoring = {
+  "brown-dress": { sleeveX: 0.24, sleeveY: 0.20, neckline: undefined },
+  "black-midi-dress": {
+    sleeveX: 0.22, sleeveY: 0.08,
+    neckline: "polygon(0 0,34% 0,38% 4%,44% 6%,50% 7%,56% 6%,62% 4%,66% 0,100% 0,100% 100%,0 100%)",
+  },
+  "long-brown-dress": {
+    sleeveX: 0.18, sleeveY: 0.09,
+    neckline: "polygon(0 0,39% 0,43% 2%,50% 3%,57% 2%,61% 0,100% 0,100% 100%,0 100%)",
+  },
+};
+
+export function getFeminineDressTailoring(variant: number, dress: FeminineDress) {
+  const fit = getFeminineDressFit(variant, dress);
+  const { sleeveX, sleeveY, neckline } = tailoring[dress];
+  return { ...fit, shoulderOffset: fit.width * sleeveX, shoulderY: fit.y + fit.height * sleeveY, neckline };
 }
