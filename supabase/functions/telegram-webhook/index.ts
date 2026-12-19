@@ -69,6 +69,34 @@ Deno.serve(async (req) => {
     testerBindCode: Deno.env.get("TELEGRAM_QUIZ_BIND_CODE"),
     testerBindUsername: Deno.env.get("TELEGRAM_QUIZ_BIND_USERNAME"),
     bindTester: async (player) => await supabase.rpc("telegram_quiz_bind_tester", { _player: player }),
+    attemptLookup: {
+      aliasFor: async (player,attempt) => {
+        const {data,error} = await supabase.from("telegram_quiz_attempts").select("alias")
+          .eq("telegram_id",player).eq("id",attempt).maybeSingle();
+        if (error) throw Error("quiz_attempt_lookup_failed");
+        return typeof data?.alias === "string" ? data.alias : null;
+      },
+      byPrefix: async (player,prefix) => {
+        if (!/^[a-f0-9]{4,12}$/.test(prefix)) return [];
+        const {data,error} = await supabase.from("telegram_quiz_attempts").select("id")
+          .eq("telegram_id",player).like("alias","Player "+prefix+"%").limit(2);
+        if (error) throw Error("quiz_attempt_lookup_failed");
+        return (data ?? []).map((entry: {id:string}) => entry.id);
+      },
+    },
+    verifiedOwner: async (player) => {
+      const {data,error} = await supabase.from("telegram_quiz_tester").select("singleton")
+        .eq("singleton",true).eq("telegram_id",player).maybeSingle();
+      if (error) throw Error("quiz_owner_lookup_failed");
+      return data?.singleton === true;
+    },
+    closePublicRound: async (slug) => {
+      const {data,error} = await supabase.from("telegram_quiz_rounds").update({status:"closed"})
+        .eq("slug",slug).eq("test_only",false).eq("status","published")
+        .lte("opens_at",new Date().toISOString()).gt("closes_at",new Date().toISOString()).select("slug").maybeSingle();
+      if (error) throw Error("quiz_round_close_failed");
+      return data?.slug === slug;
+    },
     step: async (args) => await supabase.rpc("telegram_quiz_step", args),
   })) return new Response(JSON.stringify({ ok: true }));
   const message = update?.message;

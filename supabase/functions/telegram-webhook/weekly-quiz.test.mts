@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatQuizSnapshot, handleWeeklyQuiz, quizAction, quizMembership, quizTester, validQuizBind, quizBindRequest } from "./weekly-quiz.ts";
+import { formatQuizSnapshot, handleWeeklyQuiz, quizAction, quizMembership, quizTester, validQuizBind, quizBindRequest, chooseAttemptCode, ownerCloseAction } from "./weekly-quiz.ts";
 
 const UID = 123;
 const sampleId = "30000000-0000-4000-9000-000000000001";
@@ -10,6 +10,7 @@ const chat = { type: "private", id: UID };
 const question = {state:"question",attempt:sampleId,slug,title:"Biology | Chapter 3 (English)",
   position:0,total:15,limit_seconds:900,stem:"Choose one.", options:["One","Two","Three","Option ".repeat(40)]};
 const request = {message:{chat,from:user,text:"/start tq_" + slug}};
+const lookup = { aliasFor:async()=> "Player 4fe7aaaabbcc", byPrefix:async()=>[sampleId] };
 
 test("quiz commands stay distinct from normal linkage and only operate in own private chat", () => {
   assert.equal(quizAction({message:{chat,from:user,text:"/start"}}), null);
@@ -55,6 +56,7 @@ test("verified participant starts with server-owned player ID", async () => {
   const methods:string[]=[];
   const handled=await handleWeeklyQuiz(request,{
     tg:async(method)=>{methods.push(method);return {ok:true,data:{result:{status:"member"}}};},
+    attemptLookup:lookup,
     step:async(args)=>{assert.equal(args._player,UID);assert.equal(args._slug,slug);return {data:question,error:null};},
   });
   assert.equal(handled,true);
@@ -115,17 +117,20 @@ test("owner handshake requires both private signed sender username and exact opa
 });
 
 test("native answer keyboard taps arrive as ordinary messages and pin attempt, position and choice", async () => {
-  const f = formatQuizSnapshot({...question,position:14},false);
+  const f = formatQuizSnapshot({...question,position:14},false,"4fe7");
   const keys = (f.reply_markup as {keyboard:{text:string}[][]}).keyboard;
   assert.equal(keys.length,2);
   assert.equal(keys.flat().length,4);
+  assert.equal(keys[1][0].text,"C · سؤال 15 · 4fe7");
+  assert.equal(JSON.stringify(keys).includes(sampleId),false);
   const tap = {message:{chat,from:user,text:keys[1][0].text}};
-  assert.deepEqual(quizAction(tap),{chat:UID,player:UID,mode:"answer",attempt:sampleId,position:14,choice:2});
+  assert.deepEqual(quizAction(tap),{chat:UID,player:UID,mode:"answer",attemptCode:"4fe7",position:14,choice:2});
   assert.equal(quizAction({message:{...tap.message,text:"C"}}),null);
   assert.equal(quizAction({message:{...tap.message,chat:{type:"channel",id:UID}}}),null);
   assert.equal(quizAction({message:{...tap.message,text:keys[1][0].text.replace(/.$/,"_")}}),null);
   const methods:string[]=[];
   await handleWeeklyQuiz(tap,{
+    attemptLookup:lookup,
     tg:async(method,body)=>{methods.push(method);assert.deepEqual((body as any).reply_markup,{remove_keyboard:true});
       return {ok:true,data:null};},
     step:async(args)=>{assert.equal(args._attempt,sampleId);assert.equal(args._position,14);assert.equal(args._choice,2);
@@ -146,4 +151,56 @@ test("verify key carries original private-test slug; text resume and optional in
   });
   assert.equal(calls[1].body.reply_markup.inline_keyboard[0][0].url,"https://t.me/Tamayuzak");
   assert.equal(calls[1].body.reply_markup.inline_keyboard[1][0].callback_data,"tq:s:"+privateSlug);
+});
+
+test("short collision extends deterministically while a formerly valid ambiguous label never reaches scoring", async () => {
+  const previous = "40000000-0000-4000-9000-000000000002";
+  const implementation = {
+    aliasFor: async (player:number,id:string) => {assert.equal(player,UID);assert.equal(id,sampleId);return "Player 4fe7aaaabbcc";},
+    byPrefix: async (player:number,code:string)=>{assert.equal(player,UID);return code==="4fe7"?[previous,sampleId]:[sampleId];},
+  };
+  assert.equal(await chooseAttemptCode(implementation,UID,sampleId),"4fe7a");
+  assert.equal(await chooseAttemptCode({...implementation,byPrefix:async()=>[previous,sampleId]},UID,sampleId),undefined);
+  const ambiguous={message:{chat,from:user,text:"A · سؤال 1 · 4fe7"}};
+  let handled=false;
+  await handleWeeklyQuiz(ambiguous,{
+    attemptLookup:implementation,
+    tg:async(method,body)=>{assert.equal(method,"sendMessage");assert.match((body as any).text,/قديم/);handled=true;return {ok:true,data:null};},
+    step:async()=>{throw Error("Ambiguous stale button cannot score");},
+  });
+  assert.equal(handled,true);
+});
+test("old private-test button version remains accepted and resumes with a short label", async () => {
+  const oldVersion=Buffer.from(sampleId.replace(/-/g,""),"hex").toString("base64url");
+  const legacy={message:{chat,from:user,text:"A1·"+oldVersion}};
+  const seen:string[]=[];
+  await handleWeeklyQuiz(legacy,{
+    attemptLookup:lookup,
+    tg:async(_method,body)=>{seen.push((body as any).reply_markup.keyboard[0][0].text);return {ok:true,data:null};},
+    step:async(args)=>{assert.equal(args._attempt,sampleId);assert.equal(args._position,0);return {data:{...question,position:1},error:null};},
+  });
+  assert.deepEqual(seen,["A · سؤال 2 · 4fe7"]);
+});
+test("private owner command requires concrete confirmation and immutable account authorization",async()=>{
+  const call=(line:string,from=user)=>({message:{chat,from,text:line}});
+  assert.equal(ownerCloseAction(call("/quizclose "+slug))?.confirmed,false);
+  assert.equal(ownerCloseAction(call("/quizclose "+slug+" confirm"))?.confirmed,true);
+  assert.equal(ownerCloseAction({message:{chat:{type:"group",id:UID},from:user,text:"/quizclose "+slug+" confirm"}}),null);
+  const messages:string[]=[];let closes=0;
+  const deps={
+    tg:async(_method:string,body:unknown)=>{messages.push((body as any).text);return {ok:true,data:null};},
+    step:async()=>{throw Error("Quiz close is not a player step");},
+    verifiedOwner:async(player:number)=>player===UID,
+    closePublicRound:async(name:string)=>{assert.equal(name,slug);closes++;return closes===1;},
+  };
+  await handleWeeklyQuiz(call("/quizclose "+slug+" confirm"),{...deps,testerTelegramId:"456"});
+  assert.equal(closes,0);
+  await handleWeeklyQuiz(call("/quizclose "+slug),deps);
+  assert.match(messages.at(-1)??"",/confirm/);
+  assert.equal(closes,0);
+  await handleWeeklyQuiz(call("/quizclose "+slug+" confirm"),deps);
+  assert.match(messages.at(-1)??"",/سُدّت/);
+  assert.equal(closes,1);
+  await handleWeeklyQuiz(call("/quizclose "+slug+" confirm"),deps);
+  assert.match(messages.at(-1)??"",/ما تغيّر/);
 });
