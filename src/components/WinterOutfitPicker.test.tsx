@@ -11,7 +11,7 @@ it.each([
   render(<WinterOutfitPicker language={language} value="long-brown-dress" onChange={vi.fn()} />);
   const picker = screen.getByRole("group", { name: legend });
   expect(picker).toHaveAttribute("dir", dir);
-  const selected = within(picker).getByRole("button", { name: dress, exact: true });
+  const selected = within(picker).getByRole("button", { name: dress });
   expect(selected).toHaveAttribute("aria-pressed", "true");
   expect(selected.parentElement).toHaveClass("grid-cols-2");
   const [preview, label] = Array.from(selected.children);
@@ -23,7 +23,7 @@ it.each([
   expect(label).toHaveTextContent(dress);
   expect(label).toHaveClass("break-words");
   expect(preview.contains(label)).toBe(false);
-  expect(within(picker).getByRole("button", { name: winter, exact: true })).toBeVisible();
+  expect(within(picker).getByRole("button", { name: winter })).toBeVisible();
 });
 
 it("continues to save actual outfit selections, and prevents duplicate taps during save", async () => {
@@ -31,7 +31,7 @@ it("continues to save actual outfit selections, and prevents duplicate taps duri
   const save = vi.fn(() => new Promise<void>(resolve => { resolveSave = resolve; }));
   const view = render(<WinterOutfitPicker language="en" value={null} onChange={save} />);
   const old = screen.getByRole("button", { name: "Match the theme" });
-  const dress = screen.getByRole("button", { name: "Brown dress", exact: true });
+  const dress = screen.getByRole("button", { name: "Brown dress" });
   fireEvent.click(old);
   expect(save).not.toHaveBeenCalled();
   fireEvent.click(dress);
