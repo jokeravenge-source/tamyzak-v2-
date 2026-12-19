@@ -2,7 +2,6 @@ import { useEffect, useId, useRef, useState, type CSSProperties, type PointerEve
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { hasWinterBundle, useWinterGifts } from "@/lib/christmasGifts";
 import { Snowflake, BookOpen, Check, Coffee, Heart, Loader2, Pause, Sparkles, Clock3, Brain, MessageCircle, CalendarCheck, ChartNoAxesColumnIncreasing, Shirt, X, Bell, BellOff, RotateCcw } from "lucide-react";
-import { CHAMPAGNE_GOWN_NAME, CHAMPAGNE_GOWN_VARIANT } from "@/lib/champagneGownCharacter";
 import { CharacterAvatar, getSelectableCharacterOptions, SKIN_COLORS, getAvatarStyle, type Gender, type CharacterVariant } from "./CharacterAvatar";
 import type { AppLanguage } from "./LanguageGate";
 import UsageIntroGate from "./UsageIntroGate";
@@ -423,7 +422,7 @@ export default function StudentCharacter({ userId, language, visible, onNeedHelp
         </div>
         <div className="grid max-h-[40dvh] grid-cols-3 gap-2 overflow-y-auto p-1 sm:grid-cols-4">
           {variants.map(({ src, variant: option }) => {
-            return <button key={option} type="button" aria-label={option === CHAMPAGNE_GOWN_VARIANT ? CHAMPAGNE_GOWN_NAME[language] : `${t.choice} ${option}`} aria-pressed={variant === option} disabled={save.isPending}
+            return <button key={option} type="button" aria-label={`${t.choice} ${option}`} aria-pressed={variant === option} disabled={save.isPending}
               className={cn("relative grid min-h-[4.5rem] place-items-center rounded-xl border bg-muted/30 transition-colors hover:border-primary", variant === option ? "border-primary bg-primary/10" : "border-border")}
               onClick={() => { setVariant(option); save.reset(); }}>
               <img src={src} alt="" width={60} height={60} loading="lazy" className="size-[3.75rem] object-contain" />

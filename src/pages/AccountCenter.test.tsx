@@ -35,7 +35,14 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
     let updatedCharacter: Partial<CharacterTraits> | undefined;
     const query = { select: () => query, eq: () => query, order: () => query, limit: () => query,
       update: (patch: { character?: Partial<CharacterTraits> }) => { api.update(patch); updatedCharacter = patch.character; return query; },
-      single: async () => api.saveError ? { data: null, error: new Error("save rejected") } : { data: { user_id: "student" }, error: null },
+      single: async () => {
+        if (api.saveError) return { data: null, error: new Error("save rejected") };
+        if (updatedCharacter?.variant === 18) {
+          api.character = { ...updatedCharacter, champagneGownUnlocked: true };
+          return { data: { user_id: "student", character: api.character }, error: null };
+        }
+        return { data: { user_id: "student" }, error: null };
+      },
       maybeSingle: async () => {
         if (table === "profiles") {
           if (updatedCharacter && api.saveError) return { data: null, error: new Error("save rejected") };
@@ -276,23 +283,39 @@ it("shows a retry button when loading the session fails and recovers on retry", 
 
 vi.mock("@/lib/champagneGownArt", () => ({ champagneGownArt: "/test/champagne-gown.webp" }));
 
-it("saves the new gown character while retaining the outfit for other characters", async () => {
+it("requires authenticated redemption, saves variant 18 and retains the previous outfit", async () => {
   api.gender = "female";
   api.character = { variant: 1, winterOutfit: "brown-dress", pets: ["cat"] };
+  let unlocked = false;
+  api.rpc.mockImplementation(async (name: string) => {
+    if (name === "redeem_champagne_gown_code") {
+      unlocked = true;
+      return { data: { ok: true, character_key: "champagne-gown", user_id: "student" }, error: null };
+    }
+    return { data: name === "character_unlock_status"
+      ? { user_id: "student", unlocked: unlocked ? ["champagne-gown"] : [] }
+      : { lifetime_points: 0 }, error: null };
+  });
   const visit = render(<AccountCenter language="en" onBack={() => {}} />);
   fireEvent.click(await screen.findByText("Customize your character"));
-  fireEvent.click(await screen.findByRole("button", { name: "Champagne gown character" }));
+  const code = await screen.findByLabelText("Champagne gown unlock code");
+  expect(code).toHaveAttribute("type", "password");
+  expect(screen.queryByRole("button", { name: "Use champagne gown" })).toBeNull();
+  fireEvent.change(code, { target: { value: "fixture-input" } });
+  fireEvent.click(screen.getByRole("button", { name: "Unlock champagne gown" }));
+  const use = await screen.findByRole("button", { name: "Use champagne gown" });
+  expect(api.update).not.toHaveBeenCalled();
+  fireEvent.click(use);
+  expect(await screen.findByRole("button", { name: "Champagne gown is your current character" })).toBeDisabled();
   expect(api.update).toHaveBeenCalledWith({ character: expect.objectContaining({
     variant: 18, winterOutfit: "brown-dress", pets: ["cat"],
   }) });
-  expect(screen.getByRole("button", { name: "Champagne gown character" })).toHaveAttribute("aria-pressed", "true");
   expect(screen.getByText(/This gown is part of the character/)).toBeVisible();
   visit.unmount();
 
-  api.character = { ...api.character, variant: 18 };
   render(<AccountCenter language="en" onBack={() => {}} />);
   fireEvent.click(await screen.findByText("Customize your character"));
-  expect(await screen.findByRole("button", { name: "Champagne gown character" })).toHaveAttribute("aria-pressed", "true");
+  expect(await screen.findByRole("button", { name: "Champagne gown is your current character" })).toBeDisabled();
   fireEvent.click(screen.getByRole("button", { name: "Male" }));
   await waitFor(() => expect(api.update).toHaveBeenLastCalledWith(expect.objectContaining({
     gender: "male", character: expect.objectContaining({ variant: 1, winterOutfit: "brown-dress" }),

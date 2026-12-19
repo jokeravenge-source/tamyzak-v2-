@@ -20,7 +20,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import ProfileDetailsCard from "@/components/ProfileDetailsCard";
 import AccountOverview, { type AccountProgress } from "@/components/AccountOverview";
 import AccessoryFitEditor from "@/components/AccessoryFitEditor";
-import { CHAMPAGNE_GOWN_NAME, CHAMPAGNE_GOWN_VARIANT, isChampagneGown } from "@/lib/champagneGownCharacter";
+import { CHAMPAGNE_GOWN_VARIANT, isChampagneGown } from "@/lib/champagneGownCharacter";
+import ChampagneGownCharacterCard from "@/components/ChampagneGownCharacterCard";
 import WinterOutfitPicker from "@/components/WinterOutfitPicker";
 import { getPixelCharacter } from "@/lib/pixelCharacters";
 import KokiCharacterCard, { KOKI_VARIANT } from "@/components/KokiCharacterCard";
@@ -319,6 +320,19 @@ const AccountCenter = ({
     notifyProfileCharacterChanged(userId);
   };
 
+  const selectChampagneGown = async () => {
+    if (!userId || gender !== "female") throw new Error("Character unavailable");
+    const next = { ...(traits ?? getAvatarStyle(userId, "female")), variant: CHAMPAGNE_GOWN_VARIANT };
+    const { data, error } = await supabase.from("profiles").update({ character: next as any })
+      .eq("user_id", userId).select("user_id, character").single();
+    const saved = data?.character as CharacterTraits | null | undefined;
+    if (error || data?.user_id !== userId || saved?.champagneGownUnlocked !== true) {
+      throw new Error("Character was not saved");
+    }
+    setTraits(saved);
+    notifyProfileCharacterChanged(userId);
+  };
+
   // Auto-give Premium users the crown by default — but only once, so if they
   // toggle it off it stays off across reloads.
   useEffect(() => {
@@ -550,7 +564,7 @@ const AccountCenter = ({
                 {characterTab === "appearance" ? (
                   <>
 
-                {isChampagneGown(gender, effective?.variant) ? (
+                {isChampagneGown(gender, effective?.variant) && effective?.champagneGownUnlocked === true ? (
                   <p className="rounded-xl border border-border p-3 text-xs text-muted-foreground">
                     {language === "ar"
                       ? "هالفستان جزء من الشخصية. اختَر شخصية ثانية حتى تغيّر الملابس أو لون البشرة."
@@ -590,13 +604,17 @@ const AccountCenter = ({
                           onClick={() => updateTraits({ variant: v })}
                           className={`aspect-square rounded-xl border-2 bg-background/40 transition flex items-center justify-center overflow-hidden ${active ? "border-primary scale-105" : "border-white/10 hover:border-white/30"}`}
                           aria-pressed={active}
-                          aria-label={v === CHAMPAGNE_GOWN_VARIANT ? CHAMPAGNE_GOWN_NAME[language] : `${language === "ar" ? "الشخصية" : "Style"} ${v}`}
+                          aria-label={`${language === "ar" ? "الشخصية" : "Style"} ${v}`}
                         >
                           <img src={src} alt="" className="w-full h-full object-contain" decoding="async" loading="lazy" draggable={false} />
                         </button>
                       );
                     })}
                   </div>
+                  {gender === "female" && <ChampagneGownCharacterCard key={`champagne:${userId}`}
+                    userId={userId} language={language}
+                    selected={effective?.variant === CHAMPAGNE_GOWN_VARIANT && effective?.champagneGownUnlocked === true}
+                    onSelect={selectChampagneGown} />}
                   <KokiCharacterCard key={userId} userId={userId} language={language}
                     selected={gender === "female" && effective?.variant === KOKI_VARIANT} onSelect={selectKoki} />
                   <SamarCharacterCard key={`samar:${userId}`} userId={userId} language={language}

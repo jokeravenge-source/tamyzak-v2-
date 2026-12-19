@@ -428,21 +428,13 @@ it("briefly celebrates the saved duration for the current account", async () => 
 
 vi.mock("@/lib/champagneGownArt", () => ({ champagneGownArt: "/test/champagne-gown.webp" }));
 
-it("offers the gown to new students and restores its stable feminine variant", async () => {
-  const visit = open();
+it("does not offer the code-gated gown in the initial public catalog", async () => {
+  open();
   const picker = within(await screen.findByRole("dialog", { name: "Choose your character" }));
   expect(picker.queryByRole("button", { name: "Champagne gown character" })).toBeNull();
   fireEvent.click(picker.getByRole("button", { name: "Girl" }));
   expect(picker.queryByRole("button", { name: "Character 16" })).toBeNull();
-  fireEvent.click(picker.getByRole("button", { name: "Champagne gown character" }));
-  fireEvent.click(picker.getByRole("button", { name: "Use this character" }));
-  expect(await screen.findByAltText("Champagne gown character"))
-    .toHaveAttribute("src", "/test/champagne-gown.webp");
-  expect(backend.insert).toHaveBeenCalledWith(expect.objectContaining({
-    gender: "female", character: expect.objectContaining({ variant: 18 }),
-  }));
-  visit.unmount();
-  open();
-  expect(await screen.findByAltText("Champagne gown character")).toBeVisible();
-  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(picker.queryByRole("button", { name: "Character 18" })).toBeNull();
+  expect(picker.queryByRole("button", { name: "Champagne gown character" })).toBeNull();
+  expect(picker.getByRole("button", { name: "Character 19" })).toBeVisible();
 });
