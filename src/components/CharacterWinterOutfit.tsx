@@ -1,10 +1,14 @@
 import type { CSSProperties } from "react";
+import blackDress from "@/assets/character-black-midi-dress.webp";
 import brownDress from "@/assets/character-brown-dress.webp";
+import longBrownDress from "@/assets/character-long-brown-dress.webp";
 import type { Gender } from "./CharacterAvatar";
 import "./CharacterWinterOutfit.css";
 
 export const winterOutfits = {
   "brown-dress": { ar: "الفستان البني", en: "Brown dress" },
+  "black-midi-dress": { ar: "الفستان الأسود", en: "Black midi dress" },
+  "long-brown-dress": { ar: "الفستان البني الطويل", en: "Long brown dress" },
   santa: { ar: "معطف سانتا", en: "Santa coat" },
   elf: { ar: "جاكيت مساعد سانتا", en: "Elf jacket" },
   snow: { ar: "كنزة الثلج", en: "Snow sweater" },
@@ -14,6 +18,12 @@ export type WinterOutfit = keyof typeof winterOutfits;
 export type WinterOutfitPreference = WinterOutfit | "regular" | null;
 
 const seasonalStyles: readonly WinterOutfit[] = ["santa", "elf", "snow"];
+
+const dressArt: Partial<Record<WinterOutfit, { src: string; skirtWidth: number; skirtLength: number }>> = {
+  "brown-dress": { src: brownDress, skirtWidth: 0, skirtLength: 0 },
+  "black-midi-dress": { src: blackDress, skirtWidth: 9, skirtLength: 4 },
+  "long-brown-dress": { src: longBrownDress, skirtWidth: 11, skirtLength: 10 },
+};
 
 type Torso = readonly [x: number, y: number, width: number, height: number];
 
@@ -59,8 +69,10 @@ const dressFits = {
 const samarDress: Torso = [49, 39, 33, 43];
 
 export function getWinterOutfitPreference(value: unknown): WinterOutfitPreference {
-  if (value === "regular" || value === "santa" || value === "elf" || value === "snow" || value === "brown-dress") return value;
-  return null;
+  if (value === "regular") return value;
+  return typeof value === "string" && Object.prototype.hasOwnProperty.call(winterOutfits, value)
+    ? value as WinterOutfit
+    : null;
 }
 
 export function CharacterOutfitLayer({ gender, variant, preference }: {
@@ -71,13 +83,18 @@ export function CharacterOutfitLayer({ gender, variant, preference }: {
   const choice = getWinterOutfitPreference(preference);
   if (choice === "regular") return null;
   const outfit = choice ?? seasonalStyles[(variant - 1) % seasonalStyles.length];
-  const isDress = outfit === "brown-dress";
+  const dress = dressArt[outfit];
   const isSamar = gender === "male" && variant === 17;
-  const fit = isDress
+  const fit = dress
     ? (isSamar ? samarDress : dressFits[gender][variant - 1])
     : (isSamar ? samarTorso : torsos[gender][variant - 1]);
   const [x, y, width, height] = fit;
-  const style = { left: `${x}%`, top: `${y}%`, width: `${width}%`, height: `${height}%` };
+  const style = {
+    left: `${x}%`,
+    top: `${y}%`,
+    width: `${width + (dress?.skirtWidth ?? 0)}%`,
+    height: `${Math.min(97 - y, height + (dress?.skirtLength ?? 0))}%`,
+  };
 
   return <WinterOutfitArt outfit={outfit} className="character-outfit-layer" themeOnly={!choice} style={style} />;
 }
@@ -88,11 +105,12 @@ export function WinterOutfitArt({ outfit, className, themeOnly, style }: {
   themeOnly?: boolean;
   style?: CSSProperties;
 }) {
+  const dress = dressArt[outfit];
   return (
     <span aria-hidden="true" className={`character-outfit ${className ?? ""}`}
       data-winter-outfit={outfit} data-winter-theme-only={themeOnly || undefined} style={style}>
-      {outfit === "brown-dress"
-        ? <img src={brownDress} alt="" decoding="async" draggable={false} className="character-outfit__dress" />
+      {dress
+        ? <img src={dress.src} alt="" decoding="async" draggable={false} className="character-outfit__dress" />
         : <span className="character-outfit__fabric"><span className="character-outfit__detail" /></span>}
     </span>
   );
