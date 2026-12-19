@@ -146,3 +146,25 @@
 [data-character-tailored-dress] > .character-outfit-layer--fitted[data-winter-outfit="brown-dress"]::before {
   content: none;
 }
+
+/* Remove the closed rear rim of the short brown collar. Its original front
+   seam remains at the bottom of the scoop, while the fitted neck joins the
+   chin above it. The unmodified image still renders during asset fallback. */
+[data-character-tailored-dress] > .character-outfit-layer--fitted[data-winter-outfit="brown-dress"] .character-outfit__dress {
+  clip-path: polygon(0 0, 26% 0, 29% 4%, 34% 7.5%, 41% 10%, 50% 11.4%, 59% 10%, 66% 7.5%, 71% 4%, 74% 0, 100% 0, 100% 100%, 0 100%);
+}
+
+.character-avatar__open-dress-neck {
+  stroke: none;
+}
+
+.character-avatar__open-dress-neck-skin {
+  fill: var(--dress-skin, #fff6f1);
+  fill: color-mix(in srgb, var(--dress-skin, #fff6f1) 93%, #b76c57);
+}
+
+.character-avatar__open-dress-neck-shadow {
+  fill: #a96156;
+  fill: color-mix(in srgb, var(--dress-skin, #fff6f1) 72%, #a96156);
+  opacity: 0.65;
+}
