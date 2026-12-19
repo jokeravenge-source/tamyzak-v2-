@@ -35,7 +35,9 @@ test("join CTA never starts an attempt until membership is confirmed", async () 
   });
   assert.equal(started,false);
   assert.equal(calls[0].body.chat_id,"@Tamayuzak");
-  assert.equal(calls[1].body.reply_markup.inline_keyboard[1][0].callback_data,"tq:s:"+slug);
+  assert.equal(calls[1].body.reply_markup.keyboard[0][0].text,"تحقّق وابدأ · "+slug);
+  assert.match(calls[1].body.text,/https:\/\/t\.me\/Tamayuzak/);
+  assert.match(calls[1].body.text,/\/quiz bio_en_ch3_01/);
 });
 test("renders full bank choices, avoids revealing answers, and keeps Telegram callbacks under 64 bytes", async () => {
   const f=formatQuizSnapshot({...question,correct:3});
@@ -110,4 +112,38 @@ test("owner handshake requires both private signed sender username and exact opa
     });
     assert.equal(calls,expectedCalls);
   }
+});
+
+test("native answer keyboard taps arrive as ordinary messages and pin attempt, position and choice", async () => {
+  const f = formatQuizSnapshot({...question,position:14},false);
+  const keys = (f.reply_markup as {keyboard:{text:string}[][]}).keyboard;
+  assert.equal(keys.length,2);
+  assert.equal(keys.flat().length,4);
+  const tap = {message:{chat,from:user,text:keys[1][0].text}};
+  assert.deepEqual(quizAction(tap),{chat:UID,player:UID,mode:"answer",attempt:sampleId,position:14,choice:2});
+  assert.equal(quizAction({message:{...tap.message,text:"C"}}),null);
+  assert.equal(quizAction({message:{...tap.message,chat:{type:"channel",id:UID}}}),null);
+  assert.equal(quizAction({message:{...tap.message,text:keys[1][0].text.replace(/.$/,"_")}}),null);
+  const methods:string[]=[];
+  await handleWeeklyQuiz(tap,{
+    tg:async(method,body)=>{methods.push(method);assert.deepEqual((body as any).reply_markup,{remove_keyboard:true});
+      return {ok:true,data:null};},
+    step:async(args)=>{assert.equal(args._attempt,sampleId);assert.equal(args._position,14);assert.equal(args._choice,2);
+      return {data:{state:"completed",title:question.title,slug,total:15,score:13,elapsed_ms:52010,alias:"Player anon"},error:null};},
+  });
+  assert.deepEqual(methods,["sendMessage"]);
+});
+test("verify key carries original private-test slug; text resume and optional inline mode still work", async () => {
+  const privateSlug="bio_en_ch3_01_test";
+  const verify={message:{chat,from:user,text:"تحقّق وابدأ · "+privateSlug}};
+  assert.equal(quizAction(verify)?.slug,privateSlug);
+  assert.equal(quizAction({message:{chat,from:user,text:"/quiz "+privateSlug}})?.slug,privateSlug);
+  const calls:{method:string;body:any}[]=[];
+  await handleWeeklyQuiz(verify,{
+    inlineCallbacks:true,
+    tg:async (method,body)=>{calls.push({method,body});return {ok:true,data:{result:{status:"left"}}};},
+    step:async()=>{throw Error("No attempt before membership");},
+  });
+  assert.equal(calls[1].body.reply_markup.inline_keyboard[0][0].url,"https://t.me/Tamayuzak");
+  assert.equal(calls[1].body.reply_markup.inline_keyboard[1][0].callback_data,"tq:s:"+privateSlug);
 });

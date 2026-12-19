@@ -64,6 +64,7 @@ Deno.serve(async (req) => {
   const update = await req.json().catch(() => null);
   if (Deno.env.get("TELEGRAM_QUIZ_ENABLED") === "true" && await handleWeeklyQuiz(update, {
     tg,
+    inlineCallbacks: Deno.env.get("TELEGRAM_QUIZ_INLINE_CALLBACKS") === "true",
     testerTelegramId: Deno.env.get("TELEGRAM_QUIZ_TESTER_ID"),
     testerBindCode: Deno.env.get("TELEGRAM_QUIZ_BIND_CODE"),
     testerBindUsername: Deno.env.get("TELEGRAM_QUIZ_BIND_USERNAME"),
