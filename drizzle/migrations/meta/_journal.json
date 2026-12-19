@@ -1156,6 +1156,13 @@
       "when": 1797684843799,
       "tag": "0164_telegram_weekly_quiz_bio_en_pilot",
       "breakpoints": true
+    },
+    {
+      "idx": 165,
+      "version": "7",
+      "when": 1797693600000,
+      "tag": "0165_champagne_gown_character",
+      "breakpoints": true
     }
   ]
 }

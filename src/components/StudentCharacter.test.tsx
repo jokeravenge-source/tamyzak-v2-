@@ -425,3 +425,24 @@ it("briefly celebrates the saved duration for the current account", async () => 
   expect(widget).not.toHaveAttribute("data-session-saved");
   expect(screen.getByRole("status")).toHaveTextContent("Ready to study");
 });
+
+vi.mock("@/lib/champagneGownArt", () => ({ champagneGownArt: "/test/champagne-gown.webp" }));
+
+it("offers the gown to new students and restores its stable feminine variant", async () => {
+  const visit = open();
+  const picker = within(await screen.findByRole("dialog", { name: "Choose your character" }));
+  expect(picker.queryByRole("button", { name: "Champagne gown character" })).toBeNull();
+  fireEvent.click(picker.getByRole("button", { name: "Girl" }));
+  expect(picker.queryByRole("button", { name: "Character 16" })).toBeNull();
+  fireEvent.click(picker.getByRole("button", { name: "Champagne gown character" }));
+  fireEvent.click(picker.getByRole("button", { name: "Use this character" }));
+  expect(await screen.findByAltText("Champagne gown character"))
+    .toHaveAttribute("src", "/test/champagne-gown.webp");
+  expect(backend.insert).toHaveBeenCalledWith(expect.objectContaining({
+    gender: "female", character: expect.objectContaining({ variant: 18 }),
+  }));
+  visit.unmount();
+  open();
+  expect(await screen.findByAltText("Champagne gown character")).toBeVisible();
+  expect(screen.queryByRole("dialog")).toBeNull();
+});

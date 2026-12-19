@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, it } from "vitest";
-import { CharacterAvatar, FEMALE_VARIANTS, MALE_VARIANTS } from "./CharacterAvatar";
+import { afterEach, expect, it, vi } from "vitest";
+import { CharacterAvatar, FEMALE_VARIANTS, MALE_VARIANTS, getSelectableCharacterOptions } from "./CharacterAvatar";
 import koki from "@/assets/character-koki.png";
 import samar from "@/assets/character-samar.webp";
 
@@ -150,4 +150,22 @@ it("opens just the short brown neckline after both layers load and preserves the
     expect(neck()).not.toBeInTheDocument();
     expect(container.querySelector(".character-avatar__dress-neck")).toBeInTheDocument();
   }
+});
+
+vi.mock("@/lib/champagneGownArt", () => ({ champagneGownArt: "/test/champagne-gown.webp" }));
+
+it("adds the champagne gown without renumbering or unlocking existing avatars", () => {
+  expect(getSelectableCharacterOptions("female").map(option => option.variant))
+    .toEqual([...Array.from({ length: 15 }, (_, index) => index + 1), 18]);
+  expect(getSelectableCharacterOptions("male").map(option => option.variant))
+    .toEqual(Array.from({ length: 11 }, (_, index) => index + 1));
+  const { container, rerender } = render(<CharacterAvatar gender="female" size={218}
+    traits={{ variant: 18, winterOutfit: "brown-dress", hat: "santa", skin: "#a17c6a" }} reading />);
+  expect(screen.getByRole("img", { name: "Champagne gown character" })).toHaveAttribute("src", "/test/champagne-gown.webp");
+  expect(container.querySelector("[data-winter-outfit]")).not.toBeInTheDocument();
+  expect(container.querySelector(".character-avatar__dress-hand")).not.toBeInTheDocument();
+  expect(container.querySelector('[data-avatar-accessory="santa"]')).toBeInTheDocument();
+  expect(container.querySelector(".character-avatar__book")).toBeInTheDocument();
+  rerender(<CharacterAvatar gender="female" traits={{ variant: 1, winterOutfit: "brown-dress" }} />);
+  expect(container.querySelector('[data-winter-outfit="brown-dress"]')).toBeInTheDocument();
 });
