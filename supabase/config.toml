@@ -100,3 +100,7 @@ verify_jwt = false
 
 [functions.paper-review]
 verify_jwt = false
+
+# Authenticated by the existing rotating scheduler secret inside the function.
+[functions.telegram-daily-summary]
+verify_jwt = false
