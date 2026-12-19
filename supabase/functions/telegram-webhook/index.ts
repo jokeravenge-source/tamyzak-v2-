@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { callTelegramGateway, TAMAYZAK_BOT_USERNAME, verifyTamayzakBotConnection } from "../_shared/telegram-gateway.ts";
+import { handleWeeklyQuiz } from "./weekly-quiz.ts";
 import { forwardedChannelId } from "../_shared/battle-channel-message.ts";
 import { groupIdCommand } from "../_shared/battle-group-target.ts";
 
@@ -61,6 +62,14 @@ Deno.serve(async (req) => {
   );
 
   const update = await req.json().catch(() => null);
+  if (Deno.env.get("TELEGRAM_QUIZ_ENABLED") === "true" && await handleWeeklyQuiz(update, {
+    tg,
+    testerTelegramId: Deno.env.get("TELEGRAM_QUIZ_TESTER_ID"),
+    testerBindCode: Deno.env.get("TELEGRAM_QUIZ_BIND_CODE"),
+    testerBindUsername: Deno.env.get("TELEGRAM_QUIZ_BIND_USERNAME"),
+    bindTester: async (player) => await supabase.rpc("telegram_quiz_bind_tester", { _player: player }),
+    step: async (args) => await supabase.rpc("telegram_quiz_step", args),
+  })) return new Response(JSON.stringify({ ok: true }));
   const message = update?.message;
   const chatId = message?.chat?.id;
   const chatType = message?.chat?.type;
