@@ -1165,6 +1165,7 @@ export type Database = {
         Row: {
           acknowledged_step: number
           created_at: string
+          custom_exams: Json | null
           full_name: string | null
           interval_days: number
           start_date: string
@@ -1177,6 +1178,7 @@ export type Database = {
         Insert: {
           acknowledged_step?: number
           created_at?: string
+          custom_exams?: Json | null
           full_name?: string | null
           interval_days?: number
           start_date?: string
@@ -1188,6 +1190,7 @@ export type Database = {
         Update: {
           acknowledged_step?: number
           created_at?: string
+          custom_exams?: Json | null
           full_name?: string | null
           interval_days?: number
           start_date?: string
@@ -6202,6 +6205,14 @@ export type Database = {
           telegram_id: number
         }[]
       }
+      claim_custom_course_reminders: {
+        Args: { _at?: string }
+        Returns: {
+          delivery_id: string
+          exams: Json
+          telegram_id: number
+        }[]
+      }
       claim_daily_feature: { Args: { _feature: string }; Returns: boolean }
       claim_daily_feature_limit: {
         Args: { _feature: string; _limit?: number }
@@ -7013,6 +7024,7 @@ export type Database = {
         Returns: Json
       }
       take_study_room_ownership: { Args: { _room: string }; Returns: undefined }
+      valid_custom_course_exams: { Args: { exams: Json }; Returns: boolean }
     }
     Enums: {
       app_role: "admin" | "moderator" | "user"
