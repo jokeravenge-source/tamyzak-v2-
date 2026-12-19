@@ -110,7 +110,7 @@ export default function CourseExamPlanner({ language, userId, onBack, onManage, 
   }
 
   async function save() {
-    if (!plan.data || saving || !exams.length || !curriculum) return;
+    if (!plan.data || saving || (!exams.length && !confirmed) || !curriculum) return;
     if (exams.some(e => !e.date || !e.time)) {
       toast.error(ar ? "حدد تاريخ ووقت كل امتحان." : "Choose a date and time for each exam.");
       return;
@@ -126,7 +126,9 @@ export default function CourseExamPlanner({ language, userId, onBack, onManage, 
       setCurriculum(null);
       setEditing(false);
       pickCourse(null);
-      toast.success(ar ? "تثبّتت خطة امتحاناتك." : "Your exam plan is confirmed.");
+      toast.success(exams.length
+        ? (ar ? "تثبّتت خطة امتحاناتك." : "Your exam plan is confirmed.")
+        : (ar ? "انلغت خطة امتحاناتك." : "Your exam plan was cleared."));
     } catch {
       toast.error(ar ? "تعذّر تثبيت الخطة. جرّب مرة ثانية." : "Couldn't confirm your plan. Try again.");
     } finally {
@@ -230,7 +232,10 @@ export default function CourseExamPlanner({ language, userId, onBack, onManage, 
             </div>)}
           </fieldset>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" className="min-h-11" disabled={saving || !exams.length} onClick={() => void save()}>{ar ? "ثبّت خطة الامتحانات" : "Confirm exam plan"}</Button>
+            <Button type="button" className="min-h-11" disabled={saving || (!exams.length && !confirmed)} onClick={() => void save()}>
+              {!exams.length && confirmed ? (ar ? "إلغاء خطة الامتحانات" : "Clear exam plan")
+                : (ar ? "ثبّت خطة الامتحانات" : "Confirm exam plan")}
+            </Button>
 
           </div>
       </section>}

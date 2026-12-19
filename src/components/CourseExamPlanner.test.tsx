@@ -28,7 +28,7 @@ it("starts with the curriculum, saves the selected subjects and then opens only 
   expect(screen.queryByRole("button", { name: "Physics" })).not.toBeInTheDocument();
   fireEvent.click(arabic);
   expect(screen.queryByRole("button", { name: "French" })).not.toBeInTheDocument();
-  const physics = screen.getByRole("button", { name: "Physics", exact: true });
+  const physics = screen.getByRole("button", { name: "Physics" });
   fireEvent.click(physics);
   expect(physics).toHaveAttribute("aria-pressed", "true");
   expect(screen.queryByRole("heading", { name: /Chapter 1.*Capacitors/i })).not.toBeInTheDocument();
@@ -41,7 +41,7 @@ it("starts with the curriculum, saves the selected subjects and then opens only 
   }));
   const selected = await screen.findByRole("heading", { name: "My selected subjects" });
   const list = within(selected.closest("section")!);
-  expect(list.queryByRole("button", { name: "Chemistry", exact: true })).not.toBeInTheDocument();
+  expect(list.queryByRole("button", { name: "Chemistry" })).not.toBeInTheDocument();
   fireEvent.click(list.getByRole("button", { name: /Physics/ }));
   const capacitors = screen.getByRole("heading", { name: /Chapter 1.*Capacitors/i }).closest("article")!;
   expect(within(capacitors).getByText("Coming soon")).toBeVisible();
@@ -54,7 +54,7 @@ it("shows the saved subjects when returning and keeps previous dates when editin
     custom_exams: [{ subject: "biology", chapter: "bio-3", curriculum: "en", date: "2027-01-14", time: "18:40" }] };
   openPlanner();
   expect(await screen.findByRole("button", { name: /Biology/ })).toBeEnabled();
-  expect(screen.queryByRole("button", { name: "Physics", exact: true })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Physics" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Edit plan" }));
   fireEvent.click(screen.getByRole("button", { name: "المنهج العربي" }));
   expect(screen.getByLabelText("Date")).toHaveValue("2027-01-14");
