@@ -1163,6 +1163,13 @@
       "when": 1797693600000,
       "tag": "0165_champagne_gown_character",
       "breakpoints": true
+    },
+    {
+      "idx": 166,
+      "version": "7",
+      "when": 1797711900000,
+      "tag": "0166_lock_champagne_gown_character",
+      "breakpoints": true
     }
   ]
 }

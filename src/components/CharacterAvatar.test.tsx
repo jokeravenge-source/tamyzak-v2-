@@ -154,13 +154,16 @@ it("opens just the short brown neckline after both layers load and preserves the
 
 vi.mock("@/lib/champagneGownArt", () => ({ champagneGownArt: "/test/champagne-gown.webp" }));
 
-it("adds the champagne gown without renumbering or unlocking existing avatars", () => {
+it("renders the champagne gown only with entitlement without renumbering other avatars", () => {
   expect(getSelectableCharacterOptions("female").filter(option => option.variant < 19).map(option => option.variant))
-    .toEqual([...Array.from({ length: 15 }, (_, index) => index + 1), 18]);
+    .toEqual(Array.from({ length: 15 }, (_, index) => index + 1));
   expect(getSelectableCharacterOptions("male").filter(option => option.variant < 19).map(option => option.variant))
     .toEqual(Array.from({ length: 11 }, (_, index) => index + 1));
-  const { container, rerender } = render(<CharacterAvatar gender="female" size={218}
-    traits={{ variant: 18, winterOutfit: "brown-dress", hat: "santa", skin: "#a17c6a" }} reading />);
+  const { container, rerender } = render(<CharacterAvatar gender="female" traits={{ variant: 18 }} />);
+  expect(screen.queryByRole("img", { name: "Champagne gown character" })).not.toBeInTheDocument();
+  expect(screen.getByRole("img")).toHaveAttribute("src", FEMALE_VARIANTS[0]);
+  rerender(<CharacterAvatar gender="female" size={218}
+    traits={{ variant: 18, champagneGownUnlocked: true, winterOutfit: "brown-dress", hat: "santa", skin: "#a17c6a" }} reading />);
   expect(screen.getByRole("img", { name: "Champagne gown character" })).toHaveAttribute("src", "/test/champagne-gown.webp");
   expect(container.querySelector("[data-winter-outfit]")).not.toBeInTheDocument();
   expect(container.querySelector(".character-avatar__dress-hand")).not.toBeInTheDocument();

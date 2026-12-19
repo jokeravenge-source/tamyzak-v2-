@@ -37,7 +37,7 @@ import { getCharacterDressHandClips, isFeminineDress } from "@/lib/characterDres
 import { getCharacterDressBodyFit } from "@/lib/characterDressBodyFit";
 import { CharacterDressBody } from "./CharacterDressBody";
 import { champagneGownArt } from "@/lib/champagneGownArt";
-import { CHAMPAGNE_GOWN_NAME, CHAMPAGNE_GOWN_VARIANT, isChampagneGown } from "@/lib/champagneGownCharacter";
+import { CHAMPAGNE_GOWN_NAME, isChampagneGown } from "@/lib/champagneGownCharacter";
 import { getPixelCharacter, getPixelCharacterOptions, type PixelCharacterVariant } from "@/lib/pixelCharacters";
 import "./CharacterAvatar.css";
 
@@ -51,9 +51,6 @@ export function getSelectableCharacterOptions(gender: Gender) {
   const entries = (gender === "female" ? FEMALE_VARIANTS : MALE_VARIANTS).map((src, i) => ({
     src, variant: (i + 1) as CharacterVariant,
   }));
-  if (gender === "female" && champagneGownArt) {
-    entries.push({ src: champagneGownArt, variant: CHAMPAGNE_GOWN_VARIANT });
-  }
   return entries.concat(getPixelCharacterOptions(gender));
 }
 
@@ -91,6 +88,8 @@ export type CharacterTraits = {
   pets?: PetKind[];
   showPets?: boolean;
   variant?: CharacterVariant;
+  /** Projected by the profile trigger; never used to authorize writes. */
+  champagneGownUnlocked?: boolean;
 };
 
 export function getAvatarStyle(_seed: string, gender: Gender): CharacterTraits {
@@ -137,7 +136,8 @@ function CharacterAvatarComponent({
   const g: Gender = gender ?? "male";
   const variants = g === "female" ? FEMALE_VARIANTS : MALE_VARIANTS;
   const appearance = traits ?? {};
-  const variant = getCharacterVariant(g, appearance.variant);
+  const savedVariant = getCharacterVariant(g, appearance.variant);
+  const variant = isChampagneGown(g, savedVariant) && appearance.champagneGownUnlocked !== true ? 1 : savedVariant;
   const fallbackSrc = variants[0];
   const isSamar = g === "male" && variant === 17;
   const prefersChampagneGown = isChampagneGown(g, variant);
