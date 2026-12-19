@@ -258,7 +258,6 @@ const McqBankDeepLink = () => {
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => updateUser(session?.user.id ?? null));
     return () => { active = false; listener.subscription.unsubscribe(); };
   }, []);
-  const communityChatUnread = useCommunityChatUnread(authed && authRole === "student" ? userId : null, menuChoice);
   const winter = useWinterAccount(!checking && authed ? userId : null);
   const content = <QueryClientProvider client={queryClient}><WinterAccount.Provider value={winter}><StudyRoomActivityProvider user={!checking && authed ? userId : null} language={language}><TooltipProvider>
     {!checking && authed && userId && <RewardCelebration key={userId} userId={userId} language={language} />}
@@ -959,6 +958,7 @@ const StudentApp = () => {
     safeLocalStorage.removeItem(MENU_STORAGE_KEY);
   };
   const { isPremium, loading: subscriptionLoading, userId, activationConfirmed, premiumExpiresAt, subscription } = useSubscription({ watchActivation: true });
+  const communityChatUnread = useCommunityChatUnread(authed && authRole === "student" ? userId : null, menuChoice);
   const winter = useWinterAccount(authed && authRole === "student" ? userId : null);
   const winterPhysicsLaws = winterToolFree("physicsLaws", winter.status);
   const readingTrial = useEnglishReadingTrialVisibility(authed && authRole === "student" && !isPremium ? userId : null);
