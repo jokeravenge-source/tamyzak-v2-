@@ -1,16 +1,18 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { authenticateCronRequest } from "../_shared/cron-auth.ts";
 import { callTelegramGateway, verifyTamayzakBotConnection } from "../_shared/telegram-gateway.ts";
-import { dailyText, hasPostingRights, inPostingWindow, target } from "./message.ts";
+import { dailyText, hasPostingRights, inPostingWindow, site, target } from "./message.ts";
 
 const json = (data: object, status = 200) => Response.json(data, {status});
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({code:"METHOD_NOT_ALLOWED"},405);
   const denied = authenticateCronRequest(req);
   if (denied) return denied;
-  const checkOnly = new URL(req.url).searchParams.get("check") === "1";
+  const params = new URL(req.url).searchParams;
+  const checkOnly = params.get("check") === "1";
+  const firstOnly = params.get("first") === "1";
   if (!checkOnly && Deno.env.get("TELEGRAM_DAILY_SUMMARY_ENABLED") !== "true") return json({status:"disabled"});
-  if (!checkOnly && !inPostingWindow(new Date())) return json({status:"outside_window"});
+  if (!checkOnly && !firstOnly && !inPostingWindow(new Date())) return json({status:"outside_window"});
   const url = Deno.env.get("SUPABASE_URL"), key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !key) return json({code:"DB_UNAVAILABLE"},503);
 
@@ -26,7 +28,7 @@ Deno.serve(async (req) => {
   if (checkOnly) return json({status:"ready",channel:target});
 
   const db = createClient(url,key);
-  const {data:row,error} = await db.rpc("claim_telegram_daily_summary").maybeSingle<{
+  const {data:row,error} = await db.rpc("claim_telegram_daily_summary", {_first_only:firstOnly}).maybeSingle<{
     summary_id:string; baghdad_day:string; title:string; subject:string; lead:string;
   }>();
   if (error) return json({code:"QUEUE_UNAVAILABLE"},503);
@@ -35,6 +37,7 @@ Deno.serve(async (req) => {
   // Only catalog metadata and owner-approved copy leave the site; no private URLs or PDFs.
   const result = await callTelegramGateway("sendMessage",{
     chat_id:channel.id,text:dailyText(row),link_preview_options:{is_disabled:true},
+    reply_markup:{inline_keyboard:[[{text:"📚 افتح ملخصات تميّزك",url:site}]]},
   });
   const message = result.data?.result as {message_id?:unknown} | undefined;
   // Never auto-retry a reserved send, including an ambiguous transport failure.
