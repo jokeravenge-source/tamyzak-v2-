@@ -66,7 +66,7 @@ const AppleIcon = () => (
 );
 
 // Send people back to an allowlisted page after email confirmation or Google sign-in.
-const RETURN_PATH_PATTERN = /^\/(ministerial-questions|nadia-ministerial-questions|nadia-flashcards|flashcards|mcq-bank|malazam|teachers|enrichments|question-bank|tools|math|room|follow|paper-review)(\/|$)/;
+const RETURN_PATH_PATTERN = /^\/(ministerial-questions|nadia-ministerial-questions|nadia-flashcards|flashcards|mcq-bank|malazam|teachers|enrichments|question-bank|summaries|tools|math|room|follow|paper-review)(\/|$)/;
 const getReturnUrl = () => {
   if (typeof window === "undefined") return "";
   const { origin, pathname, search } = window.location;

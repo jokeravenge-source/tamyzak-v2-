@@ -748,7 +748,7 @@ const StudentApp = () => {
       window.location.pathname.startsWith("/teachers") ||
       window.location.pathname.startsWith("/flashcards") ||
       window.location.pathname.startsWith("/enrichments") ||
-      window.location.pathname.replace(/\/+$/, "") === "/question-bank" ||
+      ["/question-bank", "/summaries"].includes(window.location.pathname.replace(/\/+$/, "")) ||
       window.location.pathname.replace(/\/+$/, "") === "/physics-activities" ||
       getNadiaMinisterialRouteMatch()
     ) {
@@ -858,6 +858,7 @@ const StudentApp = () => {
       return "teachers";
     }
     if (window.location.pathname.replace(/\/+$/, "") === "/question-bank") return "adminNotes";
+    if (window.location.pathname.replace(/\/+$/, "") === "/summaries") return "summaries";
     if (window.location.pathname.startsWith("/enrichments")) return "enrichmentsArchive";
     if (window.location.pathname.replace(/\/+$/, "") === "/study-race") {
       return "studyRace";
@@ -943,7 +944,7 @@ const StudentApp = () => {
   };
   const resetMenu = () => {
     if (sectionHistory.goBack()) return;
-    if (/^\/(enrichments|question-bank)\/?$/.test(window.location.pathname)) {
+    if (/^\/(enrichments|question-bank|summaries)\/?$/.test(window.location.pathname)) {
       window.history.replaceState(window.history.state, "", "/");
     }
     setSubject(null);
@@ -966,7 +967,8 @@ const StudentApp = () => {
     setStudyToolScope(null);
     const currentPath = window.location.pathname.replace(/\/+$/, "");
     if ((currentPath === "/question-bank" && choice !== "adminNotes") ||
-        (currentPath === "/enrichments" && choice !== "enrichmentsArchive")) {
+        (currentPath === "/enrichments" && choice !== "enrichmentsArchive") ||
+         (currentPath === "/summaries" && choice !== "summaries")) {
       window.history.replaceState(window.history.state, "", "/");
     }
     if (choice !== "paperReview" && window.location.pathname.replace(/\/+$/, "") === PAPER_REVIEW_PATH) {
