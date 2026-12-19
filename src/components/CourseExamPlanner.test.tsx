@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import CourseExamPlanner from "./CourseExamPlanner";
 
 const backend = vi.hoisted(() => ({ saved: null as unknown, upsert: vi.fn() }));
@@ -20,7 +20,13 @@ function openPlanner() {
   </QueryClientProvider>);
 }
 
-beforeEach(() => { backend.saved = null; backend.upsert.mockClear(); });
+beforeEach(() => {
+  backend.saved = null;
+  backend.upsert.mockClear();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-19T21:01:00Z"));
+});
+afterEach(() => vi.useRealTimers());
 
 it("starts with the curriculum, saves the selected subjects and then opens only chapter three", async () => {
   openPlanner();
@@ -32,6 +38,11 @@ it("starts with the curriculum, saves the selected subjects and then opens only 
   fireEvent.click(physics);
   expect(physics).toHaveAttribute("aria-pressed", "true");
   expect(screen.queryByRole("heading", { name: /Chapter 1.*Capacitors/i })).not.toBeInTheDocument();
+  expect(screen.getByLabelText("Date")).toHaveAttribute("min", "2026-12-21");
+  expect(screen.getByLabelText("Date")).toHaveValue("2026-12-21");
+  fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2026-12-20" } });
+  fireEvent.click(screen.getByRole("button", { name: "Confirm exam plan" }));
+  expect(backend.upsert).not.toHaveBeenCalled();
   fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2027-01-14" } });
   fireEvent.change(screen.getByLabelText("Time"), { target: { value: "18:40" } });
   fireEvent.click(screen.getByRole("button", { name: "Confirm exam plan" }));

@@ -21,7 +21,17 @@ export function baghdadDate(now = new Date()) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Baghdad", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 }
 
+export function firstCourseExamDate(now = new Date()) {
+  const next = new Date(`${baghdadDate(now)}T00:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  return next.toISOString().slice(0, 10);
+}
+
 export const courseExamKey = ({ subject, chapter, curriculum }: CourseExam) => [subject, chapter, curriculum].join(":");
+
+export function isUnchangedCourseExam(exam: CourseExam, saved: readonly CourseExam[]) {
+  return saved.some(item => courseExamKey(item) === courseExamKey(exam) && item.date === exam.date && item.time === exam.time);
+}
 
 export function courseChapterLabel(exam: CourseExam, language: Curriculum) {
   return missionsData[exam.subject]?.chapters.find(entry => entry.key === exam.chapter)?.[language] ?? exam.chapter;

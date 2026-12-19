@@ -7,8 +7,8 @@ import { missionsData } from "@/data/missions";
 import FeatureIcon3D from "@/components/ui/FeatureIcon3D";
 import { Button } from "@/components/ui/button";
 import {
-  baghdadDate, courseChapterLabel, courseExamKey, courseSubjects, curriculumForTitle, fromLegacyPlan,
-  isCourseChapterOpen, thirdChapters, type CourseExam, type Curriculum,
+  courseChapterLabel, courseExamKey, courseSubjects, curriculumForTitle, firstCourseExamDate, fromLegacyPlan,
+  isCourseChapterOpen, isUnchangedCourseExam, thirdChapters, type CourseExam, type Curriculum,
 } from "@/lib/courseSchedule";
 import { getQuestionBankPdfUrl, listQuestionBankSets, questionBankQueryKey, type QuestionBankPdf, type QuestionBankSet } from "@/lib/questionBankPdfs";
 
@@ -45,7 +45,8 @@ export default function CourseExamPlanner({ language, userId, onBack, onManage, 
   const [draft, setDraft] = useState<CourseExam[] | null>(null);
   const [saving, setSaving] = useState(false);
   const [openingPdf, setOpeningPdf] = useState(false);
-  const today = baghdadDate();
+  const earliestDate = firstCourseExamDate();
+  const dateMessage = ar ? "اختَر موعدًا من باچر فصاعدًا بتوقيت بغداد." : "Choose tomorrow or a later date, Baghdad time.";
   const plan = useQuery({
     queryKey: ["custom-course-plan", userId],
     enabled: Boolean(userId),
@@ -68,6 +69,7 @@ export default function CourseExamPlanner({ language, userId, onBack, onManage, 
     return row?.custom_exams ?? (row ? fromLegacyPlan(row.subjects, row.start_date, language) : []);
   }, [plan.data, language]);
   const confirmed = Boolean(plan.data?.row?.custom_exams?.length);
+  const persistedExams = plan.data?.row?.custom_exams ?? [];
   const setup = editing || !confirmed;
   const exams = draft ?? [];
   const selectedSubjects = [...new Set(saved.map(item => item.subject))].filter(item => courseSubjects.includes(item));
@@ -83,7 +85,9 @@ export default function CourseExamPlanner({ language, userId, onBack, onManage, 
       const chaptersForSubject = thirdChapters[exam.subject];
       if (!chaptersForSubject?.length) return [];
       const nextChapter = chaptersForSubject.includes(exam.chapter) ? exam.chapter : chaptersForSubject[0];
-      return [{ ...exam, chapter: nextChapter, curriculum: next }];
+      const nextExam = { ...exam, chapter: nextChapter, curriculum: next };
+      return [nextExam.date < earliestDate && !isUnchangedCourseExam(nextExam, persistedExams)
+        ? { ...nextExam, date: earliestDate } : nextExam];
     }));
     setCurriculum(next);
   }
@@ -97,7 +101,7 @@ export default function CourseExamPlanner({ language, userId, onBack, onManage, 
     if (!curriculum) return;
     setDraft(exams.some(exam => exam.subject === nextSubject)
       ? exams.filter(exam => exam.subject !== nextSubject)
-      : [...exams, { subject: nextSubject, chapter: thirdChapters[nextSubject][0], curriculum, date: today, time: "21:00" }]);
+      : [...exams, { subject: nextSubject, chapter: thirdChapters[nextSubject][0], curriculum, date: firstCourseExamDate(), time: "21:00" }]);
   }
 
   function leave() {
@@ -115,9 +119,14 @@ export default function CourseExamPlanner({ language, userId, onBack, onManage, 
       toast.error(ar ? "حدد تاريخ ووقت كل امتحان." : "Choose a date and time for each exam.");
       return;
     }
+    const minimum = firstCourseExamDate();
+    if (exams.some(exam => exam.date < minimum && !isUnchangedCourseExam(exam, persistedExams))) {
+      toast.error(dateMessage);
+      return;
+    }
     setSaving(true);
     try {
-      const earliest = exams.map(e => e.date).sort()[0] ?? today;
+      const earliest = exams.map(e => e.date).sort()[0] ?? minimum;
       const { error } = await plans().upsert({ user_id: plan.data.userId, custom_exams: exams, subjects: [], start_date: earliest });
       if (error) throw error;
       const refreshed = await plan.refetch();
@@ -129,8 +138,10 @@ export default function CourseExamPlanner({ language, userId, onBack, onManage, 
       toast.success(exams.length
         ? (ar ? "تثبّتت خطة امتحاناتك." : "Your exam plan is confirmed.")
         : (ar ? "انلغت خطة امتحاناتك." : "Your exam plan was cleared."));
-    } catch {
-      toast.error(ar ? "تعذّر تثبيت الخطة. جرّب مرة ثانية." : "Couldn't confirm your plan. Try again.");
+    } catch (error) {
+      const message = (error as { message?: string } | null)?.message;
+      toast.error(message === "course_exam_date_too_early" ? dateMessage
+        : (ar ? "تعذّر تثبيت الخطة. جرّب مرة ثانية." : "Couldn't confirm your plan. Try again."));
     } finally {
       setSaving(false);
     }
@@ -223,11 +234,14 @@ export default function CourseExamPlanner({ language, userId, onBack, onManage, 
             ? (ar ? "يوصلك ملخص امتحانات اليوم عبر بوت تميّزك ابتداءً من ٧ صباحاً بتوقيت بغداد." : "Get your daily exam list from the Tamayzak bot starting at 7 AM Baghdad time.")
             : (ar ? "اربط حسابك ببوت تميّزك حتى توصلك تنبيهات الامتحانات." : "Link the Tamayzak bot to receive exam reminders.")}</p>
           {exams.length === 0 && <p className="text-sm">{ar ? "اختَر مادة من البطاقات أعلاه حتى تحدد موعد الامتحان." : "Choose a subject above to set its exam date."}</p>}
+          {exams.length > 0 && <p id="course-exam-date-rule" className="text-sm text-muted-foreground">{dateMessage}</p>}
           <fieldset disabled={saving} className="space-y-2">
             {exams.map((exam, index) => <div key={courseExamKey(exam)} className="grid gap-2 rounded-xl border border-border p-3 sm:grid-cols-[1fr_10rem_8rem_auto] sm:items-end">
               <p className="self-center text-sm font-bold">{missionsData[exam.subject][language]} · {courseChapterLabel(exam, language)} · {exam.curriculum === "ar" ? "عربي" : "English"}</p>
-              <label className="text-xs font-bold">{ar ? "التاريخ" : "Date"}<input className={field} type="date" value={exam.date} onChange={e => setDraft(exams.map((item, i) => i === index ? { ...item, date: e.target.value } : item))} /></label>
-              <label className="text-xs font-bold">{ar ? "الوقت" : "Time"}<input className={field} type="time" value={exam.time} onChange={e => setDraft(exams.map((item, i) => i === index ? { ...item, time: e.target.value } : item))} /></label>
+              <label className="text-xs font-bold">{ar ? "التاريخ" : "Date"}<input className={field} type="date" min={earliestDate}
+                aria-describedby="course-exam-date-rule" value={exam.date} onChange={e => setDraft(exams.map((item, i) => i === index ? { ...item, date: e.target.value } : item))} /></label>
+              <label className="text-xs font-bold">{ar ? "الوقت" : "Time"}<input className={field} type="time" value={exam.time} disabled={Boolean(exam.date && exam.date < earliestDate)}
+                onChange={e => setDraft(exams.map((item, i) => i === index ? { ...item, time: e.target.value } : item))} /></label>
               <Button type="button" variant="ghost" className="min-h-11" onClick={() => setDraft(exams.filter((_, i) => i !== index))}>{ar ? "احذف" : "Remove"}</Button>
             </div>)}
           </fieldset>
