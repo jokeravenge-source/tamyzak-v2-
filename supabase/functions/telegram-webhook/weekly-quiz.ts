@@ -13,6 +13,12 @@ type Gateway = (method: string, body: unknown) => Promise<{ ok: boolean; data: R
 type Dependencies = {
   tg: Gateway;
   inlineCallbacks?: boolean;
+  attemptLookup?: {
+    aliasFor: (owner: number, attempt: string) => Promise<string | null>;
+    byPrefix: (owner: number, prefix: string) => Promise<string[]>;
+  };
+  verifiedOwner?: (player: number) => Promise<boolean>;
+  closePublicRound?: (slug: string) => Promise<boolean>;
   testerTelegramId?: string;
   testerBindCode?: string;
   testerBindUsername?: string;
@@ -31,6 +37,8 @@ const startPattern = new RegExp("^/start(?:@[a-zA-Z0-9_]+)?[ \\t]+tq_(" + slugPa
 const quizPattern = new RegExp("^/(quiz|quizboard)(?:@[a-zA-Z0-9_]+)?(?:[ \\t]+(" + slugPattern + "))?$");
 
 
+const humanAnswerPattern = /^([A-D]) · سؤال ([1-9]|[12][0-9]|30) · ([a-f0-9]{4,12})$/;
+const closePattern = new RegExp("^/quizclose(?:@[a-zA-Z0-9_]+)?[ \\t]+(" + slugPattern + ")(?:[ \\t]+(confirm))?$");
 const replyAnswerPattern = /^([A-D])([1-9]|[12][0-9]|30)·([A-Za-z0-9_-]{22})$/;
 const replyVerifyPattern = new RegExp("^(تحقّق وابدأ|تحقّق واعرض النتائج) · (" + slugPattern + "|-)$");
 const REMOVE_KEYBOARD = {remove_keyboard:true};
@@ -50,15 +58,15 @@ function decodeAttempt(token: string): string | null {
   return encodeAttempt(uuid) === token ? uuid : null;
 }
 
-function answerKeyboard(attempt: string, position: number) {
-  const key = encodeAttempt(attempt);
-  const labels = choices.map(choice => ({text:choice + (position+1) + "·" + key}));
+function answerKeyboard(code: string, position: number) {
+  if (!/^[a-f0-9]{4,12}$/.test(code)) throw Error("Invalid displayed quiz round code");
+  const labels = choices.map(choice => ({text:choice + " · سؤال " + (position+1) + " · " + code}));
   return {keyboard:[[labels[0],labels[1]],[labels[2],labels[3]]], resize_keyboard:true};
 }
 
 type Action = {
   chat: number; player: number; mode: "start" | "board" | "answer";
-  slug?: string; attempt?: string; position?: number; choice?: number;
+  slug?: string; attempt?: string; attemptCode?: string; position?: number; choice?: number;
   callback?: string; originalMessage?: number;
 };
 
@@ -86,6 +94,9 @@ export function quizAction(update: Update): Action | null {
   const player = privatePlayer(m, m?.from);
   if (!player || typeof m?.text !== "string") return null;
   const input = m.text.trim();
+  const human = humanAnswerPattern.exec(input);
+  if (human) return {chat:player, player, mode:"answer", attemptCode:human[3],
+    position:Number(human[2])-1, choice:choices.indexOf(human[1])};
   const button = replyAnswerPattern.exec(input);
   if (button) {
     const attempt = decodeAttempt(button[3]);
@@ -99,6 +110,35 @@ export function quizAction(update: Update): Action | null {
   if (start) return { chat: player, player, mode: "start", slug: start[1] };
   const quiz = quizPattern.exec(input);
   return quiz ? { chat: player, player, mode: quiz[1] === "quiz" ? "start" : "board", slug: quiz[2] } : null;
+}
+
+
+export function uniqueAttempt(matches: string[] | undefined): string | undefined {
+  return matches?.length === 1 && UUID_FULL.test(matches[0]) ? matches[0] : undefined;
+}
+
+export async function chooseAttemptCode(lookup: Dependencies["attemptLookup"], player: number, attempt: string): Promise<string | undefined> {
+  if (!lookup) return undefined;
+  const alias = await lookup.aliasFor(player,attempt);
+  const code = /^Player ([a-f0-9]{12})$/.exec(alias ?? "")?.[1];
+  if (!code) return undefined;
+  // Always include past and closed attempts in the owner-scoped lookup. Seen
+  // buttons can never silently become an answer in a different round.
+  for (let length=4;length<=code.length;length++) {
+    const prefix = code.slice(0,length);
+    const matches = await lookup.byPrefix(player,prefix);
+    if (uniqueAttempt(matches) === attempt) return prefix;
+  }
+  // Full-alias collision: do not fall back to publishing a raw attempt ID.
+  return undefined;
+}
+
+export function ownerCloseAction(update: Update): { player: number; slug: string; confirmed: boolean } | null {
+  const m = update?.message;
+  const player = privatePlayer(m,m?.from);
+  if (!player || typeof m?.text !== "string") return null;
+  const input = closePattern.exec(m.text.trim());
+  return input ? {player,slug:input[1],confirmed:input[2] === "confirm"} : null;
 }
 
 export function quizMembership(result: {ok: boolean; data: Record<string, unknown> | null}): "member" | "not_member" | "unavailable" {
@@ -123,7 +163,7 @@ function formatTime(ms: number) {
     + "." + String(n % 1000).padStart(3, "0");
 }
 
-export function formatQuizSnapshot(data: unknown, inline = true): { text: string; reply_markup?: unknown } {
+export function formatQuizSnapshot(data: unknown, inline = true, code?: string): { text: string; reply_markup?: unknown } {
   const state = (data as {state?: string} | null)?.state;
   if (state === "question") {
     const q = data as Question;
@@ -133,7 +173,7 @@ export function formatQuizSnapshot(data: unknown, inline = true): { text: string
         + q.options.map((option,i) => choices[i] + ". " + option).join("\n"),
       reply_markup: inline ? { inline_keyboard: [choices.map((label, i) => ({
         text: label, callback_data: "tq:a:" + q.attempt + ":" + q.position + ":" + i,
-      }))] } : answerKeyboard(q.attempt,q.position),
+      }))] } : code ? answerKeyboard(code,q.position) : REMOVE_KEYBOARD,
     };
   }
   if (state === "completed") {
@@ -183,7 +223,28 @@ export function quizTester(player: number, configuredId: string | undefined): bo
 }
 
 export async function handleWeeklyQuiz(update: Update, dependencies: Dependencies): Promise<boolean> {
-  const {tg,step,testerTelegramId,testerBindCode,testerBindUsername,bindTester} = dependencies;
+  const {tg,step,testerTelegramId,testerBindCode,testerBindUsername,bindTester,attemptLookup,
+    verifiedOwner,closePublicRound} = dependencies;
+  const close = ownerCloseAction(update);
+  if (close) {
+    const say = (text: string) => tg("sendMessage",{chat_id:close.player,text});
+    try {
+      const allowed = testerTelegramId !== undefined
+        ? quizTester(close.player,testerTelegramId) : await verifiedOwner?.(close.player);
+      if (!allowed || !closePublicRound) {
+        await say("هذا أمر خاص بصاحب المسابقة.");
+      } else if (!close.confirmed) {
+        await say("إذا تريد تسد الجولة العامة هسه، أرسل:\n/quizclose " + close.slug + " confirm");
+      } else if (await closePublicRound(close.slug)) {
+        await say("✅ سُدّت الجولة العامة. ما انرسل شي للقناة.\nتشوف النتائج من هنا: /quizboard " + close.slug);
+      } else {
+        await say("ماكو جولة عامة مفتوحة بهالاسم، أو هي مسدودة أصلًا. ما تغيّر شي.");
+      }
+    } catch {
+      await say("تعذّر تأكيد حالة الإغلاق هسه. افحص الجولة قبل تكرار الأمر.");
+    }
+    return true;
+  }
   const binding = quizBindRequest(update);
   if (binding) {
     const result = !testerTelegramId && bindTester && validQuizBind(binding,testerBindUsername,testerBindCode)
@@ -230,15 +291,34 @@ export async function handleWeeklyQuiz(update: Update, dependencies: Dependencie
         return true;
       }
     }
+    let targetAttempt = action.attempt;
+    if (action.attemptCode) {
+      const matches = await attemptLookup?.byPrefix(action.player,action.attemptCode);
+      targetAttempt = uniqueAttempt(matches);
+      if (!targetAttempt) {
+        await reply("هذا الزر قديم أو ما عاد يميّز محاولة وحدة. افتح رابط جولتك مرة ثانية حتى تجيك الأزرار الحالية.");
+        return true;
+      }
+    }
     const {data,error} = await step({ _player: action.player, _mode: action.mode, _slug: action.slug ?? null,
-      _attempt: action.attempt ?? null, _position: action.position ?? null, _choice: action.choice ?? null,
+      _attempt: targetAttempt ?? null, _position: action.position ?? null, _choice: action.choice ?? null,
       _allow_test: quizTester(action.player, testerTelegramId) });
     if (error || data === null) {
       await reply("تعذّر تحميل المسابقة حاليًا. جرّب /quiz مرة ثانية.");
       return true;
     }
-    const message = formatQuizSnapshot(data,inline);
     const state = (data as {state?: string})?.state;
+    let code: string | undefined;
+    if (!inline && state === "question") {
+      const id = (data as Question).attempt;
+      code = action.attemptCode && id === targetAttempt ? action.attemptCode
+        : await chooseAttemptCode(attemptLookup,action.player,id);
+      if (!code) {
+        await reply("تعذّر تجهيز أزرار قصيرة لهالمحاولة. افتح رابط الجولة حتى تستأنف.",REMOVE_KEYBOARD);
+        return true;
+      }
+    }
+    const message = formatQuizSnapshot(data,inline,code);
     if (action.mode === "answer" && action.originalMessage && (state === "question" || state === "completed")) {
       const edit = await tg("editMessageText", { chat_id: action.chat, message_id: action.originalMessage,
         ...message, reply_markup: message.reply_markup ?? { inline_keyboard: [] } });
@@ -246,6 +326,9 @@ export async function handleWeeklyQuiz(update: Update, dependencies: Dependencie
     } else {
       await reply(message.text, message.reply_markup);
     }
+    return true;
+  } catch {
+    await reply("تعذّر تأكيد هالخطوة هسه. افتح رابط الجولة حتى تستأنف بأمان.");
     return true;
   } finally {
     await ack;
