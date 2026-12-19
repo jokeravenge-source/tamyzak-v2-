@@ -5,8 +5,8 @@ describe("feminine avatar dress fit", () => {
   it("adjusts collar height and lateral center to the source sprite", () => {
     expect(getFeminineDressFit(1, "brown-dress")).toEqual({ x: 50, y: 51, width: 27.2, height: 34 });
     expect(getFeminineDressFit(13, "brown-dress").x).toBe(52);
-    expect(getFeminineDressFit(16, "long-brown-dress").y).toBe(53);
-    expect(getFeminineDressFit(15, "long-brown-dress").y).toBe(30);
+    expect(getFeminineDressFit(16, "long-brown-dress").y).toBe(54.5);
+    expect(getFeminineDressFit(15, "long-brown-dress").y).toBe(31.5);
   });
 
   it("keeps all catalogue hems ordered and inside the canvas", () => {

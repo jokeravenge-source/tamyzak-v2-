@@ -35,7 +35,6 @@ import { getAccessoryPlacement, getCharacterBookPlacement, getCharacterVariant, 
 import { CharacterOutfitLayer, type WinterOutfitPreference } from "./CharacterWinterOutfit";
 import { getCharacterDressHandClips, isFeminineDress } from "@/lib/characterDressHands";
 import { getCharacterDressBodyFit } from "@/lib/characterDressBodyFit";
-import { getFeminineDressFit } from "@/lib/feminineDressFit";
 import { CharacterDressBody } from "./CharacterDressBody";
 import "./CharacterAvatar.css";
 
@@ -151,11 +150,12 @@ function CharacterAvatarComponent({
   }
   const dressedBody = previousDressKey === dressKey && previousAvatarSrc === avatarSrc && dressKey && loadedDress === dressKey && loadedAvatar === avatarSrc
     ? getCharacterDressBodyFit(variant) : undefined;
-  const dressFit = dress ? getFeminineDressFit(variant, dress) : undefined;
+
   return (
     <div
       className={className}
       data-character-reading={reading || undefined}
+      data-character-tailored-dress={dressedBody ? true : undefined}
       style={{
         width: size,
         height: size,
@@ -196,8 +196,7 @@ function CharacterAvatarComponent({
         }}
         draggable={false}
       />
-      {dressedBody && dressFit && <CharacterDressBody variant={variant} src={avatarSrc} skin={skin}
-        hem={dressFit.y + dressFit.height} />}
+      {dressedBody && dress && <CharacterDressBody variant={variant} src={avatarSrc} skin={skin} dress={dress} />}
       <CharacterOutfitLayer key={dressKey ?? "regular-body"} gender={g} variant={variant} preference={appearance.winterOutfit}
         onDressLoad={dressKey ? () => setLoadedDress(dressKey) : undefined}
         onDressError={dressKey ? () => setLoadedDress(null) : undefined} />

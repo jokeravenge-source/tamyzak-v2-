@@ -124,19 +124,25 @@
 .character-avatar__dress-limbs {
   fill: none;
   stroke: var(--dress-skin, #fff6f1);
+  stroke: color-mix(in srgb, var(--dress-skin, #fff6f1) 90%, #b76c57);
   stroke-linejoin: round;
   shape-rendering: geometricPrecision;
 }
 
-.character-avatar__dress-neck { stroke-width: 7; }
-.character-avatar__dress-arms { stroke-width: 4.8; }
+.character-avatar__dress-neck { stroke-width: 8; }
+.character-avatar__dress-arms {
+  fill: var(--dress-skin, #fff6f1);
+  stroke: #b18573;
+  fill: color-mix(in srgb, var(--dress-skin, #fff6f1) 91%, #b76c57);
+  stroke: color-mix(in srgb, var(--dress-skin, #fff6f1) 59%, #965a51);
+  stroke-width: 0.43;
+}
 .character-avatar__dress-legs { stroke-width: 6; }
 .character-avatar__dress-shoes { z-index: 1; }
 .character-avatar__dress-preserved { z-index: 2; }
 
-.character-avatar__dress-limb-outline {
-  stroke: color-mix(in srgb, var(--dress-skin, #fff6f1) 67%, #8f5546);
+/* Use the real transparent neckline once there is skin beneath it; keep
+   the original backing in place while the complete base sprite is visible. */
+[data-character-tailored-dress] > .character-outfit-layer--fitted[data-winter-outfit="brown-dress"]::before {
+  content: none;
 }
-.character-avatar__dress-limb-outline .character-avatar__dress-neck { stroke-width: 8; }
-.character-avatar__dress-limb-outline .character-avatar__dress-arms { stroke-width: 5.8; }
-.character-avatar__dress-limb-outline .character-avatar__dress-legs { stroke-width: 7; }

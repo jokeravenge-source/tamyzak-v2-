@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 import blackDress from "@/assets/character-black-midi-dress.webp";
 import brownDress from "@/assets/character-brown-dress.webp";
 import longBrownDress from "@/assets/character-long-brown-dress.webp";
-import { getFeminineDressFit, type FeminineDress } from "@/lib/feminineDressFit";
+import { getFeminineDressTailoring, type FeminineDress } from "@/lib/feminineDressFit";
 import type { Gender } from "./CharacterAvatar";
 import "./CharacterWinterOutfit.css";
 
@@ -81,9 +81,9 @@ export function CharacterOutfitLayer({ gender, variant, preference, onDressLoad,
   const outfit = choice ?? seasonalStyles[(variant - 1) % seasonalStyles.length];
   const dress = isDress(outfit) ? dressArt[outfit] : null;
   if (gender === "female" && isDress(outfit)) {
-    const { x, y, width, height } = getFeminineDressFit(variant, outfit);
+    const { x, y, width, height, neckline } = getFeminineDressTailoring(variant, outfit);
     return <WinterOutfitArt
-      outfit={outfit} onDressLoad={onDressLoad} onDressError={onDressError}
+      outfit={outfit} dressClip={neckline} onDressLoad={onDressLoad} onDressError={onDressError}
       className="character-outfit-layer character-outfit-layer--fitted"
       style={{ left: `${x}%`, top: `${y}%`, width: `${width}%`, height: `${height}%` }}
     />;
@@ -103,11 +103,12 @@ export function CharacterOutfitLayer({ gender, variant, preference, onDressLoad,
   return <WinterOutfitArt outfit={outfit} className="character-outfit-layer" themeOnly={!choice} style={style} />;
 }
 
-export function WinterOutfitArt({ outfit, className, themeOnly, style, onDressLoad, onDressError }: {
+export function WinterOutfitArt({ outfit, className, themeOnly, style, dressClip, onDressLoad, onDressError }: {
   outfit: WinterOutfit;
   className?: string;
   themeOnly?: boolean;
   style?: CSSProperties;
+  dressClip?: string;
   onDressLoad?: () => void;
   onDressError?: () => void;
 }) {
@@ -116,7 +117,7 @@ export function WinterOutfitArt({ outfit, className, themeOnly, style, onDressLo
     <span aria-hidden="true" className={`character-outfit ${className ?? ""}`}
       data-winter-outfit={outfit} data-winter-theme-only={themeOnly || undefined} style={style}>
       {dress
-        ? <img src={dress.src} onLoad={onDressLoad} onError={onDressError} alt="" decoding="async" draggable={false} className="character-outfit__dress" />
+        ? <img src={dress.src} style={dressClip ? { clipPath: dressClip } : undefined} onLoad={onDressLoad} onError={onDressError} alt="" decoding="async" draggable={false} className="character-outfit__dress" />
         : <span className="character-outfit__fabric"><span className="character-outfit__detail" /></span>}
     </span>
   );
