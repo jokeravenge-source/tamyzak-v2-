@@ -20,7 +20,7 @@ export default function WinterOutfitPicker({ language, value, onChange }: {
 
   return (
     <fieldset disabled={saving}>
-      <legend className="mb-2 text-sm font-bold text-foreground">{ar ? "ملابس الكريسمس" : "Christmas outfits"}</legend>
+      <legend className="mb-2 text-sm font-bold text-foreground">{ar ? "ملابس الشخصية" : "Character outfits"}</legend>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {options.map(({ value: choice, label }) => (
           <button key={choice ?? "auto"} type="button" aria-pressed={selected === choice}
