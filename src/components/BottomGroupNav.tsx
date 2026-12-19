@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { createPortal } from "react-dom";
-import { Ellipsis, Gamepad2, GraduationCap, Home, UserRound, UsersRound, Zap } from "lucide-react";
+import { LibraryBig, Ellipsis, Gamepad2, GraduationCap, Home, UserRound, UsersRound, Zap } from "lucide-react";
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "framer-motion";
 import type { AppLanguage } from "@/components/LanguageGate";
 import MutamayizMascot from "@/components/MutamayizMascot";
@@ -29,6 +29,7 @@ type OverflowItem =
 const PRIMARY_NAV_ITEMS: NavItem[] = [
   { key: "basics", labelAr: "الرئيسية", labelEn: "Home", Icon: Home },
   { key: "more", labelAr: "الدراسة", labelEn: "Study", Icon: GraduationCap },
+  { key: "banks", labelAr: "البنوك", labelEn: "Banks", Icon: LibraryBig },
   { key: "community", labelAr: "المجتمع", labelEn: "Community", Icon: UsersRound },
 ];
 
@@ -110,10 +111,12 @@ const BottomGroupNav = ({
   }, [moreOpen]);
 
   const isItemActive = (key: NavItem["key"]) => {
+    const banksAreActive = active === "banks" || active === "malazam" || active === "summaries";
+    if (key === "banks") return banksAreActive;
     if (key === "basics") return active === null || active === "basics";
     if (key === "community") return communityIsActive;
     if (key === "more") {
-      return Boolean(active && active !== "basics" && !communityIsActive && !overflowIsActive);
+      return Boolean(active && active !== "basics" && !communityIsActive && !overflowIsActive && !banksAreActive);
     }
     return active === key;
   };
@@ -212,7 +215,7 @@ const BottomGroupNav = ({
           aria-label={isRtl ? "التنقل الرئيسي" : "Primary navigation"}
         >
           <LayoutGroup id="primary-bottom-navigation">
-            <div className="grid grid-cols-[1fr_1.2fr_1fr_1.2fr_1fr] items-end gap-1 min-[375px]:grid-cols-5">
+            <div className="grid grid-cols-6 items-end gap-0.5 min-[375px]:gap-1">
               {PRIMARY_NAV_ITEMS.slice(0, 2).map(({ key, labelAr, labelEn, Icon }) => {
                 const selected = isItemActive(key);
                 const label = isRtl ? labelAr : labelEn;
@@ -237,7 +240,7 @@ const BottomGroupNav = ({
                 aria-label={isRtl ? "افتح متميز" : "Open متميز"}
                 className="mutamayiz-mascot-trigger relative -mt-7 flex min-h-[4.25rem] flex-col items-center justify-end gap-1 rounded-2xl pb-1 text-[10px] font-extrabold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
               >
-                <MutamayizMascot className="absolute top-0 size-12 rounded-full border-2 border-card bg-card shadow-[0_12px_30px_-12px_hsl(var(--primary)/0.9)]" />
+                <MutamayizMascot className="absolute top-0 size-10 rounded-full min-[375px]:size-12 border-2 border-card bg-card shadow-[0_12px_30px_-12px_hsl(var(--primary)/0.9)]" />
                 <span>{"متميز"}</span>
               </motion.button>
 
