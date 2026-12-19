@@ -29,10 +29,25 @@ export function CharacterDressBody({ variant, src, skin, dress }: {
     return <polygon key={side} points={points} />;
   };
   const neckBottom = Math.max(collar + 5, garment.y + garment.height * 0.15);
+  const shortBrown = dress === "brown-dress";
+  const shoulder = garment.width * 0.20;
+  const chin = garment.y - 0.8;
+  const neckSpread = garment.y + garment.height * 0.115;
   return <>
     <svg aria-hidden="true" className="character-avatar__dress-limbs" viewBox="0 0 100 100"
       style={{ "--dress-skin": skin } as CSSProperties}>
-      <path className="character-avatar__dress-neck" d={`M${center} ${collar - 2}V${neckBottom}`} />
+      {shortBrown ? (
+        <g className="character-avatar__open-dress-neck">
+          <path className="character-avatar__open-dress-neck-skin" d={
+            `M${center - 3} ${chin}H${center + 3}Q${center + 3} ${neckSpread} ${center + shoulder} ${neckSpread + 1}V${neckBottom}H${center - shoulder}V${neckSpread + 1}Q${center - 3} ${neckSpread} ${center - 3} ${chin}Z`
+          } />
+          <path className="character-avatar__open-dress-neck-shadow" d={
+            `M${center - 3} ${chin}H${center + 3}V${chin + 1.8}Q${center} ${chin + 3.3} ${center - 3} ${chin + 1.8}Z`
+          } />
+        </g>
+      ) : (
+        <path className="character-avatar__dress-neck" d={`M${center} ${collar - 2}V${neckBottom}`} />
+      )}
       <g className="character-avatar__dress-arms">
         {arm(leftHand, -1)}
         {rightHand && arm(rightHand, 1)}

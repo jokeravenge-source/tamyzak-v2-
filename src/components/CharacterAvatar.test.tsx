@@ -125,3 +125,29 @@ it("tailors the midi neckline and tapered arms without obscuring the reading boo
   expect(container.querySelector(".character-avatar__book")).toBeInTheDocument();
   expect(container.querySelector(".character-avatar__dress-limbs")).toBeInTheDocument();
 });
+
+it("opens just the short brown neckline after both layers load and preserves the fallback", () => {
+  const { container, rerender } = render(<CharacterAvatar gender="female"
+    traits={{ variant: 1, winterOutfit: "brown-dress" }} />);
+  const neck = () => container.querySelector(".character-avatar__open-dress-neck");
+  const dress = () => container.querySelector(".character-outfit-layer--fitted img")!;
+  for (const variant of [1, 3, 9, 16] as const) {
+    rerender(<CharacterAvatar gender="female" size={218} traits={{ variant, winterOutfit: "brown-dress" }} reading />);
+    expect(neck()).not.toBeInTheDocument();
+    fireEvent.load(screen.getByRole("img"));
+    expect(neck()).not.toBeInTheDocument();
+    fireEvent.load(dress());
+    expect(neck()).toBeInTheDocument();
+    expect(container.querySelector(".character-avatar__open-dress-neck-shadow")).toBeInTheDocument();
+    expect(container.querySelector(".character-avatar__book")).toBeInTheDocument();
+    fireEvent.error(dress());
+    expect(neck()).not.toBeInTheDocument();
+  }
+  for (const winterOutfit of ["black-midi-dress", "long-brown-dress"] as const) {
+    rerender(<CharacterAvatar gender="female" size={34} traits={{ variant: 1, winterOutfit }} />);
+    fireEvent.load(screen.getByRole("img"));
+    fireEvent.load(dress());
+    expect(neck()).not.toBeInTheDocument();
+    expect(container.querySelector(".character-avatar__dress-neck")).toBeInTheDocument();
+  }
+});
