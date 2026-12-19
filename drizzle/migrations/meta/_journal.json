@@ -1142,6 +1142,20 @@
       "when": 1797679026216,
       "tag": "0162_daily_telegram_summaries",
       "breakpoints": true
+    },
+    {
+      "idx": 163,
+      "version": "7",
+      "when": 1797684831019,
+      "tag": "0163_telegram_weekly_quiz",
+      "breakpoints": true
+    },
+    {
+      "idx": 164,
+      "version": "7",
+      "when": 1797684843799,
+      "tag": "0164_telegram_weekly_quiz_bio_en_pilot",
+      "breakpoints": true
     }
   ]
 }

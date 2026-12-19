@@ -5444,6 +5444,113 @@ export type Database = {
         }
         Relationships: []
       }
+      telegram_quiz_attempts: {
+        Row: {
+          alias: string
+          answers: NonNullable<Json>
+          correct_count: number
+          elapsed_ms: number | null
+          finished_at: string | null
+          id: string
+          round_id: string
+          shuffled: NonNullable<Json>
+          started_at: string
+          telegram_id: number
+        }
+        ComputedFields: never
+        Insert: {
+          alias?: string
+          answers?: NonNullable<Json>
+          correct_count?: number
+          elapsed_ms?: number | null
+          finished_at?: string | null
+          id?: string
+          round_id: string
+          shuffled: NonNullable<Json>
+          started_at?: string
+          telegram_id: number
+        }
+        Update: {
+          alias?: string
+          answers?: NonNullable<Json>
+          correct_count?: number
+          elapsed_ms?: number | null
+          finished_at?: string | null
+          id?: string
+          round_id?: string
+          shuffled?: NonNullable<Json>
+          started_at?: string
+          telegram_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "telegram_quiz_attempts_round_id_fkey"
+            columns: ["round_id"]
+            isOneToOne: false
+            referencedRelation: "telegram_quiz_rounds"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      telegram_quiz_rounds: {
+        Row: {
+          attempt_seconds: number
+          closes_at: string | null
+          id: string
+          opens_at: string | null
+          question_count: number
+          questions: NonNullable<Json>
+          slug: string
+          status: string
+          test_only: boolean
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempt_seconds?: number
+          closes_at?: string | null
+          id?: string
+          opens_at?: string | null
+          question_count?: number
+          questions: NonNullable<Json>
+          slug: string
+          status?: string
+          test_only?: boolean
+          title: string
+        }
+        Update: {
+          attempt_seconds?: number
+          closes_at?: string | null
+          id?: string
+          opens_at?: string | null
+          question_count?: number
+          questions?: NonNullable<Json>
+          slug?: string
+          status?: string
+          test_only?: boolean
+          title?: string
+        }
+        Relationships: []
+      }
+      telegram_quiz_tester: {
+        Row: {
+          bound_at: string
+          singleton: boolean
+          telegram_id: number
+        }
+        ComputedFields: never
+        Insert: {
+          bound_at?: string
+          singleton?: boolean
+          telegram_id: number
+        }
+        Update: {
+          bound_at?: string
+          singleton?: boolean
+          telegram_id?: number
+        }
+        Relationships: []
+      }
       telegram_summary_delivery: {
         Row: {
           baghdad_day: string
@@ -7024,6 +7131,20 @@ export type Database = {
         Returns: Json
       }
       take_study_room_ownership: { Args: { _room: string }; Returns: undefined }
+      telegram_quiz_bind_tester: { Args: { _player: number }; Returns: boolean }
+      telegram_quiz_shuffle: { Args: { _questions: Json }; Returns: Json }
+      telegram_quiz_step: {
+        Args: {
+          _allow_test?: boolean
+          _attempt?: string
+          _choice?: number
+          _mode: string
+          _player: number
+          _position?: number
+          _slug?: string
+        }
+        Returns: Json
+      }
       valid_custom_course_exams: { Args: { exams: Json }; Returns: boolean }
     }
     Enums: {
