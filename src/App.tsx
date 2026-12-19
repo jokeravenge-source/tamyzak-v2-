@@ -31,6 +31,7 @@ import { readOAuthCallback } from "@/lib/oauthCallback";
 const Missions = lazy(() => import("./pages/Missions"));
 const MCQ = lazy(() => import("./pages/MCQ"));
 const StudyRace = lazy(() => import("./pages/StudyRace"));
+const Banks = lazy(() => import("./pages/Banks"));
 const Summaries = lazy(() => import("./pages/Summaries"));
 const MalazamLibrary = lazy(() => import("./pages/MalazamLibrary"));
 const Advices = lazy(() => import("./pages/Advices"));
@@ -1300,6 +1301,8 @@ const StudentApp = () => {
         />
       ) : menuChoice === "mcq" ? (
         <MCQ language={language} onBack={resetMenu} initialSubject={studyToolScope?.subject} />
+      ) : menuChoice === "banks" ? (
+        <Banks language={language} onBack={resetMenu} onSelect={chooseMenu} />
       ) : menuChoice === "summaries" ? (
         <Summaries language={language} onBack={resetMenu} />
       ) : menuChoice === "advices" ? (

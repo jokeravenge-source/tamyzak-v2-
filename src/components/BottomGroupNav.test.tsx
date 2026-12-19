@@ -17,12 +17,16 @@ it("puts Study second and keeps Community selected while its pages are open", ()
   const study = nav.getByRole("button", { name: "Study" });
   const community = nav.getByRole("button", { name: "Community" });
   expect(nav.getAllByRole("button")[1]).toBe(study);
-  expect(nav.getAllByRole("button")[3]).toBe(community);
+  expect(nav.getAllByRole("button")[2]).toHaveAccessibleName("Open متميز");
+  const banks = nav.getByRole("button", { name: "Banks" });
+  expect(nav.getAllByRole("button")[3]).toBe(banks);
+  expect(nav.getAllByRole("button")[4]).toBe(community);
   localStorage.setItem("app_subject_focus_v1", "physics");
   fireEvent.click(study);
   expect(localStorage.getItem("app_subject_focus_v1")).toBeNull();
+  fireEvent.click(banks);
   fireEvent.click(community);
-  expect(onSelect.mock.calls).toEqual([["subjectsHub"], ["community"]]);
+  expect(onSelect.mock.calls).toEqual([["subjectsHub"], ["banks"], ["community"]]);
   for (const active of ["community", "friends", "sessions", "communityChat"] as const) {
     view.rerender(<BottomGroupNav {...props} active={active} />);
     expect(community).toHaveAttribute("aria-current", "page");
