@@ -109,6 +109,9 @@ describe("room timer synchronization", () => {
     expect(backend.rpc).toHaveBeenLastCalledWith("checkpoint_study_timer", expect.objectContaining({
       _timer_id: activeSession.timerId, _elapsed_seconds: 20, _is_running: true,
       _focus_periods: focusRange(now - 20_000, now),
+      _notice_start: new Date(now - 20_000).toISOString(),
+      _notice_end: new Date(now + 2_980_000).toISOString(),
+      _notice_reason: "break",
     }));
     localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify({
       ...activeSession, running: false, accumulated: 20, startedAt: null, focusPeriods: [[now - 20_000, now]],
@@ -184,8 +187,20 @@ describe("room timer synchronization", () => {
     expect(backend.rpc).toHaveBeenLastCalledWith("checkpoint_study_timer", expect.objectContaining({ _elapsed_seconds: 23 }));
   });
 
-  it("uses the original server sync while the checkpoint migration is pending", async () => {
+  it("falls back to an ordered checkpoint while Telegram scheduling is pending", async () => {
     backend.rpc.mockResolvedValueOnce({ data: null, error: { code: "PGRST202" } });
+    localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify(activeSession));
+    await mountPublisher();
+    expect(backend.rpc).toHaveBeenLastCalledWith("checkpoint_study_timer", expect.objectContaining({
+      _sampled_at: new Date(now).toISOString(),
+    }));
+    expect(backend.rpc.mock.lastCall?.[1]).not.toHaveProperty("_notice_start");
+  });
+
+  it("uses the original server sync while the checkpoint migration is pending", async () => {
+    backend.rpc
+      .mockResolvedValueOnce({ data: null, error: { code: "PGRST202" } })
+      .mockResolvedValueOnce({ data: null, error: { code: "PGRST202" } });
     localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify(activeSession));
     await mountPublisher();
     expect(backend.rpc).toHaveBeenLastCalledWith("sync_study_timer", expect.objectContaining({
@@ -214,6 +229,10 @@ describe("room timer synchronization", () => {
       ...activeSession, accumulated: 7_198, startedAt: now, pomodoro: false, lastCheckInSeconds: 0,
     }));
     await mountPublisher();
+    expect(backend.rpc).toHaveBeenLastCalledWith("checkpoint_study_timer", expect.objectContaining({
+      _notice_end: new Date(now + 2000).toISOString(),
+      _notice_reason: "check_in",
+    }));
     await act(async () => { vi.advanceTimersByTime(1999); });
     expect(backend.alarm).not.toHaveBeenCalled();
     await act(async () => { vi.advanceTimersByTime(1); });

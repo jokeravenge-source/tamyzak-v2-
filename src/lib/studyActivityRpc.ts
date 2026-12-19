@@ -20,6 +20,8 @@ type TimerHeartbeat = TimerArgs & {
   _subject: string; _mission: string; _elapsed_seconds: number; _is_running: boolean;
 };
 type TimerProgress = TimerHeartbeat & { _focus_periods: string; _mission_completed: boolean };
+type TimerCheckpoint = TimerProgress & { _sampled_at: string };
+type TimerStopPlan = { start: number; end: number; reason: "check_in" | "break" | "limit" };
 type TimerSync = { active: boolean; saved: StudyTimerReceipt | null };
 type StudyRoom = { id: string; code: string; name: string; owner_id: string; is_public: boolean; subject: string | null };
 type StudyActivityCalls = {
@@ -28,7 +30,9 @@ type StudyActivityCalls = {
   discard_study_timer: [TimerArgs, null];
   heartbeat_study_timer: [TimerHeartbeat, boolean];
   sync_study_timer: [TimerProgress, TimerSync];
-  checkpoint_study_timer: [TimerProgress & { _sampled_at: string }, TimerSync];
+  checkpoint_study_timer: [TimerCheckpoint & {
+    _notice_start?: string; _notice_end?: string; _notice_reason?: TimerStopPlan["reason"];
+  }, TimerSync];
   finish_study_timer: [TimerArgs & {
     _subject: string; _mission: string; _duration_seconds: number; _mission_completed: boolean; _periods: string;
   }, StudyTimerReceipt];
@@ -69,12 +73,22 @@ async function sendTimerCheckpoint<Name extends TimerCheckpointRpc>(
   return { data: null, error };
 }
 
-export async function syncStudyTimerProgress(progress: TimerProgress, sampledAt: number, accessToken?: string): Promise<TimerSync | null> {
+export async function syncStudyTimerProgress(
+  progress: TimerProgress, sampledAt: number, accessToken?: string, stopPlan?: TimerStopPlan,
+): Promise<TimerSync | null> {
   // On page exit use the authenticated request directly so dispatch does not
   // have to wait for the SDK's session lookup before the browser suspends it.
-  const ordered = await sendTimerCheckpoint("checkpoint_study_timer", {
-    ...progress, _sampled_at: new Date(sampledAt).toISOString(),
-  }, accessToken);
+  const checkpoint = { ...progress, _sampled_at: new Date(sampledAt).toISOString() };
+  if (stopPlan) {
+    const planned = await sendTimerCheckpoint("checkpoint_study_timer", {
+      ...checkpoint,
+      _notice_start: new Date(stopPlan.start).toISOString(),
+      _notice_end: new Date(stopPlan.end).toISOString(),
+      _notice_reason: stopPlan.reason,
+    }, accessToken);
+    if (planned.error?.code !== "PGRST202") return planned.data;
+  }
+  const ordered = await sendTimerCheckpoint("checkpoint_study_timer", checkpoint, accessToken);
   if (ordered.error?.code !== "PGRST202") return ordered.data;
 
   const original = await sendTimerCheckpoint("sync_study_timer", progress, accessToken);

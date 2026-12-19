@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { syncStudyTimerProgress } from "@/lib/studyActivityRpc";
 import { appendFocusRun, focusPeriodsMultirange } from "@/lib/studyFocusPeriods";
 import { notifyCompanionSessionSaved } from "@/lib/studyCompanion";
+import { MAX_SESSION_SECONDS } from "@/lib/sessionPresenceClock";
 import { playStudyTimerAlarm } from "@/lib/studyTimerAudio";
 import { clearStudyTimerSnapshot, readStudyTimerLease, readStudyTimerSnapshot, STUDY_TIMER_LEASE_LOST } from "@/lib/studyTimerLease";
 import {
@@ -170,6 +171,7 @@ export function StudyTimerPresenceSync() {
       lastHeartbeat = { id: lease.id, subject: saved.subject, isRunning, checkIn, at: now, sampledAt };
 
       const focus = timer.focus;
+      const run = isRunning ? focus?.run : null;
       const periods = [...(focus?.periods ?? [])];
       if (focus?.run) {
         const [start, limit] = focus.run;
@@ -185,7 +187,11 @@ export function StudyTimerPresenceSync() {
         _is_running: isRunning,
         _focus_periods: focusPeriodsMultirange(periods, lease.clockOffsetMs),
         _mission_completed: saved.completed === true,
-      }, sampledAt, accessToken).then(data => {
+      }, sampledAt, accessToken, run ? {
+        start: run[0] + lease.clockOffsetMs,
+        end: run[1] + lease.clockOffsetMs,
+        reason: timer.checkInDeadline !== null ? "check_in" : timer.focusLimit === MAX_SESSION_SECONDS ? "limit" : "break",
+      } : undefined).then(data => {
         if (!mounted || ownerId !== userId || !data) return;
         const latest = readSnapshot();
         if (readStudyTimerLease(latest, userId)?.id !== lease.id) return;
