@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatQuizSnapshot, handleWeeklyQuiz, quizAction, quizMembership } from "./weekly-quiz.ts";
+import { formatQuizSnapshot, handleWeeklyQuiz, quizAction, quizMembership, quizTester, validQuizBind, quizBindRequest } from "./weekly-quiz.ts";
 
 const UID = 123;
 const sampleId = "30000000-0000-4000-9000-000000000001";
@@ -63,7 +63,7 @@ test("answer acknowledges callback, sends only choice and position to locked RPC
   await handleWeeklyQuiz({callback_query:{id:"y",from:user,data:"tq:a:"+sampleId+":0:3",message:{chat,message_id:70}}},{
     tg:async(method,body)=>{methods.push(method);if(method==="editMessageText")assert.equal((body as any).message_id,70);
       return {ok:true,data:null};},
-    step:async(args)=>{assert.deepEqual(args,{_player:UID,_mode:"answer",_slug:null,_attempt:sampleId,_position:0,_choice:3});return {data:{...question,position:1},error:null};},
+    step:async(args)=>{assert.deepEqual(args,{_player:UID,_mode:"answer",_slug:null,_attempt:sampleId,_position:0,_choice:3,_allow_test:false});return {data:{...question,position:1},error:null};},
   });
   assert.deepEqual(methods,["answerCallbackQuery","editMessageText"]);
 });
@@ -74,4 +74,40 @@ test("renders server rank, elapsed and public alias only", () => {
   assert.match(f.text,/1\. Player a12345678901 · 15 \/ 15 · 0:31\.234/);
   assert.match(f.text,/1\. Player b12345678901/);
   assert.match(f.text,/مركزك: 12/);
+});
+
+test("private pilot privilege derives only from the signed update's permanent numeric ID", async () => {
+  assert.equal(quizTester(UID, "123"), true);
+  assert.equal(quizTester(UID, "124"), false);
+  assert.equal(quizTester(UID, "ias404"), false);
+  assert.equal(quizTester(UID, undefined), false);
+  assert.equal(quizTester(UID, "0123"), false);
+  for (const [settings,allowed] of [["123",true],["456",false],[undefined,false]] as const) {
+    await handleWeeklyQuiz({message:{chat,from:user,text:"/start tq_bio_en_ch3_01_test"}},{
+      testerTelegramId:settings,
+      tg:async()=>({ok:true,data:{result:{status:"member"}}}),
+      step:async(args)=>{assert.equal(args._allow_test,allowed);assert.equal(args._slug,"bio_en_ch3_01_test");return {data:{state:"unavailable"},error:null};},
+    });
+  }
+});
+
+test("owner handshake requires both private signed sender username and exact opaque capability", async () => {
+  const sample = "fictional_quiz_test_secret_000000000";
+  const req={message:{chat,from:{id:UID,username:"ias404"},text:"/start tqbind_"+sample}};
+  assert.equal(validQuizBind(quizBindRequest(req),"ias404",sample),true);
+  assert.equal(validQuizBind(quizBindRequest(req),"alternate",sample),false);
+  assert.equal(validQuizBind(quizBindRequest(req),"ias404",sample.slice(0,-1)+"1"),false);
+  assert.equal(quizBindRequest({message:{...req.message,chat:{id:UID,type:"supergroup"}}}),null);
+  assert.equal(quizBindRequest({message:{...req.message,chat:{id:UID+1,type:"private"}}}),null);
+  let calls=0;
+  for (const [configuredId,expectedCalls] of [[undefined,1],["456",0]] as const) {
+    calls=0;
+    await handleWeeklyQuiz(req,{
+      testerTelegramId:configuredId,testerBindCode:sample,testerBindUsername:"ias404",
+      tg:async(method,body)=>{assert.equal(method,"sendMessage");assert.equal((body as any).chat_id,UID);return {ok:true,data:null};},
+      bindTester:async(id)=>{assert.equal(id,UID);calls++;return {data:true,error:null};},
+      step:async()=>{throw Error("Binding must not create a contest attempt");},
+    });
+    assert.equal(calls,expectedCalls);
+  }
 });

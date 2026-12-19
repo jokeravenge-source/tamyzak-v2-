@@ -1,7 +1,7 @@
 /** The existing webhook calls this only after validating Telegram's secret and bot identity. */
 type Message = {
   chat?: { id?: number; type?: string };
-  from?: { id?: number; is_bot?: boolean };
+  from?: { id?: number; is_bot?: boolean; username?: string };
   text?: string;
   message_id?: number;
 };
@@ -12,6 +12,10 @@ type Update = {
 type Gateway = (method: string, body: unknown) => Promise<{ ok: boolean; data: Record<string, unknown> | null; error?: string | null }>;
 type Dependencies = {
   tg: Gateway;
+  testerTelegramId?: string;
+  testerBindCode?: string;
+  testerBindUsername?: string;
+  bindTester?: (player: number) => Promise<{ data: unknown; error: unknown }>;
   step: (args: Record<string, unknown>) => Promise<{ data: unknown; error: unknown }>;
 };
 
@@ -115,7 +119,45 @@ export function formatQuizSnapshot(data: unknown): { text: string; reply_markup?
   return { text: "ماكو مسابقة مفتوحة بهالرابط حاليًا." };
 }
 
-export async function handleWeeklyQuiz(update: Update, {tg,step}: Dependencies): Promise<boolean> {
+// This capability is sent only in the owner's already verified Saved Messages.
+// Never log the token or turn a mutable username alone into tester privilege.
+const bindPattern = /^\/start(?:@[a-zA-Z0-9_]+)?[ \t]+tqbind_([A-Za-z0-9_-]{32,48})$/;
+export function quizBindRequest(update: Update): { player: number; username: string; code: string } | null {
+  const m = update?.message;
+  const player = privatePlayer(m, m?.from);
+  if (!player || typeof m?.text !== "string") return null;
+  const found = bindPattern.exec(m.text.trim());
+  if (!found) return null;
+  return { player, username: m.from?.username?.toLowerCase() ?? "", code: found[1] };
+}
+
+export function validQuizBind(request: ReturnType<typeof quizBindRequest>, username?: string, code?: string): boolean {
+  if (!request || !username || !code || !/^[A-Za-z0-9_-]{32,48}$/.test(code)
+      || !/^[a-zA-Z0-9_]{5,32}$/.test(username)
+      || request.username !== username.toLowerCase() || request.code.length !== code.length) return false;
+  let difference = 0;
+  for (let i = 0; i < code.length; i++) difference |= request.code.charCodeAt(i) ^ code.charCodeAt(i);
+  return difference === 0;
+}
+
+export function quizTester(player: number, configuredId: string | undefined): boolean {
+  const id = configuredId?.trim();
+  return Boolean(id && /^[1-9][0-9]{0,15}$/.test(id) && Number.isSafeInteger(player) && String(player) === id);
+}
+
+export async function handleWeeklyQuiz(update: Update, dependencies: Dependencies): Promise<boolean> {
+  const {tg,step,testerTelegramId,testerBindCode,testerBindUsername,bindTester} = dependencies;
+  const binding = quizBindRequest(update);
+  if (binding) {
+    const result = !testerTelegramId && bindTester && validQuizBind(binding,testerBindUsername,testerBindCode)
+      ? await bindTester(binding.player) : null;
+    if (!result?.error && result?.data === true) {
+      await tg("sendMessage", { chat_id: binding.player, text: "✅ تفعّل وصولك للاختبار الخاص. محاولتك ما تدخل بنتائج المسابقة العامة." });
+    } else {
+      await tg("sendMessage", { chat_id: binding.player, text: "رابط التحقّق الخاص غير صالح أو استُخدم من قبل." });
+    }
+    return true;
+  }
   const action = quizAction(update);
   if (!action) return false;
   // Acknowledge immediately; answer commits and duplicate protection remain server-side.
@@ -134,14 +176,15 @@ export async function handleWeeklyQuiz(update: Update, {tg,step}: Dependencies):
       if (status === "not_member") {
         await reply("أول شي اشترك بقناة تميّزك، بعدها اضغط تحقّق.", {
           inline_keyboard: [[{ text: "📢 اشترك بالقناة", url: CHANNEL_URL }], [
-            { text: "تحقّق وابدأ", callback_data: "tq:" + (action.mode === "board" ? "b" : "s") + ":" + (action.slug ?? "-") },
+            { text: action.mode === "board" ? "تحقّق واعرض النتائج" : "تحقّق وابدأ", callback_data: "tq:" + (action.mode === "board" ? "b" : "s") + ":" + (action.slug ?? "-") },
           ]],
         });
         return true;
       }
     }
     const {data,error} = await step({ _player: action.player, _mode: action.mode, _slug: action.slug ?? null,
-      _attempt: action.attempt ?? null, _position: action.position ?? null, _choice: action.choice ?? null });
+      _attempt: action.attempt ?? null, _position: action.position ?? null, _choice: action.choice ?? null,
+      _allow_test: quizTester(action.player, testerTelegramId) });
     if (error || data === null) {
       await reply("تعذّر تحميل المسابقة حاليًا. جرّب /quiz مرة ثانية.");
       return true;

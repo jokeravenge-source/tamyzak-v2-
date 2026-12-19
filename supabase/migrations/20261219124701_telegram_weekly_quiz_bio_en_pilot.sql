@@ -225,5 +225,7 @@ begin
   if jsonb_array_length(snapshot)<>15 then raise exception 'Cannot stage incomplete English Biology draft'; end if;
   insert into public.telegram_quiz_rounds(slug,title,questions,question_count,attempt_seconds,status)
   values ('bio_en_ch3_01','تحدّي تميّزك | Biology Chapter 3 (English)',snapshot,15,900,'draft');
+  insert into public.telegram_quiz_rounds(slug,title,questions,question_count,attempt_seconds,status,test_only)
+  values ('bio_en_ch3_01_test','اختبار خاص | Biology Chapter 3 (English)',snapshot,15,900,'draft',true);
 end
 $quiz_seed$;

@@ -15,8 +15,8 @@ declare
   done_b jsonb;
   source uuid;
 begin
-  if has_function_privilege('anon','public.telegram_quiz_step(bigint,text,text,uuid,integer,integer)','execute')
-      or has_function_privilege('authenticated','public.telegram_quiz_step(bigint,text,text,uuid,integer,integer)','execute')
+  if has_function_privilege('anon','public.telegram_quiz_step(bigint,text,text,uuid,integer,integer,boolean)','execute')
+      or has_function_privilege('authenticated','public.telegram_quiz_step(bigint,text,text,uuid,integer,integer,boolean)','execute')
       or has_table_privilege('authenticated','public.telegram_quiz_attempts','select')
       or has_table_privilege('anon','public.telegram_quiz_rounds','select')
   then raise exception 'Untrusted roles may not read/score quiz state'; end if;
@@ -32,13 +32,33 @@ begin
   a := public.telegram_quiz_step(9990001,'start','weekly_quiz_sql_test');
   repeat_a := public.telegram_quiz_step(9990001,'start','weekly_quiz_sql_test');
   b := public.telegram_quiz_step(9990002,'start','weekly_quiz_sql_test');
+  insert into public.telegram_quiz_rounds (slug,title,questions,question_count,attempt_seconds,test_only,status,opens_at,closes_at)
+    values ('weekly_quiz_sql_private_test','Private fixture',sample_q,2,300,true,'published',
+            clock_timestamp()-interval '10 minutes',clock_timestamp()+interval '1 hour');
+  if public.telegram_quiz_step(9990001,'start','weekly_quiz_sql_private_test')->>'state' <> 'unavailable'
+     or public.telegram_quiz_step(9990001,'board','weekly_quiz_sql_private_test')->>'state' <> 'unavailable'
+    then raise exception 'Owner-only test was accessible to an ordinary participant'; end if;
+  stale := public.telegram_quiz_step(9990001,'start','weekly_quiz_sql_private_test',null,null,null,true);
+  if stale->>'state' <> 'question'
+     or stale->>'attempt'=a->>'attempt'
+     or public.telegram_quiz_step(9990001,'start',null,null,null,null,true)->>'attempt' <> a->>'attempt'
+     or public.telegram_quiz_step(9990001,'answer',null,(stale->>'attempt')::uuid,0,0,false)->>'state' <> 'unavailable'
+    then raise exception 'Private attempt was not isolated or access gate failed'; end if;
+  if has_function_privilege('authenticated','public.telegram_quiz_bind_tester(bigint)','execute')
+     or has_table_privilege('anon','public.telegram_quiz_tester','select')
+     or not public.telegram_quiz_bind_tester(9990003)
+     or public.telegram_quiz_bind_tester(9990004)
+     or public.telegram_quiz_bind_tester(9990003)
+     or public.telegram_quiz_step(9990003,'start','weekly_quiz_sql_private_test')->>'state' <> 'question'
+     or public.telegram_quiz_step(9990004,'start','weekly_quiz_sql_private_test')->>'state' <> 'unavailable'
+    then raise exception 'Owner handshake was not private, one-use or durable'; end if;
   if a is distinct from repeat_a or a ? 'correct' or a ? 'source' or a->>'state' <> 'question'
     then raise exception 'Initial state unstable or leaked'; end if;
   aid := (a->>'attempt')::uuid; bid := (b->>'attempt')::uuid;
   if public.telegram_quiz_step(9990002,'answer',null,aid,0,0)->>'state' <> 'unavailable'
     then raise exception 'Another user could answer this attempt'; end if;
   for q in select value from jsonb_array_elements((select shuffled from public.telegram_quiz_attempts where id=aid)) loop
-    if (q->'options'->>((q->>'correct')::int)) is distinct from case q->>'stem' when 'Unique Q1' then 'three' else 'six' end
+    if (q->'options'->>((q->>'correct')::int)) is distinct from (case q->>'stem' when 'Unique Q1' then 'three' else 'six' end)
       then raise exception 'Shuffling separated right option from answer index'; end if;
   end loop;
   select shuffled->0 into q from public.telegram_quiz_attempts where id=aid;
