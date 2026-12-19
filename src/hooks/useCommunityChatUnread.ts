@@ -57,7 +57,7 @@ export function useCommunityChatUnread(userId: string | null, destination: strin
           return Number.isFinite(value) ? [value] : [];
         }));
         readStored();
-        if (seen === null || (route.current === "communityChat" && document.visibilityState !== "hidden")) markRead(latest);
+        if (seen === null || (route.current === "communityChat" && document.visibilityState === "visible")) markRead(latest);
         publish();
       } catch { /* Failed reads do not clear an existing badge. */ }
       finally {
