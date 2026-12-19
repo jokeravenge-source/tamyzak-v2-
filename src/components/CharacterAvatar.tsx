@@ -172,6 +172,7 @@ function CharacterAvatarComponent({
     <div
       className={className}
       data-character-reading={reading || undefined}
+      data-character-champagne-gown={champagne ? true : undefined}
       data-character-tailored-dress={dressedBody ? true : undefined}
       style={{
         width: size,
@@ -256,7 +257,7 @@ function CharacterAvatarComponent({
       })}
       {reading && (
         <span aria-hidden="true" className="character-avatar__book"
-          style={{ fontSize: size, ...getCharacterBookPlacement(g, variant), "--character-avatar-hand": prefersChampagneGown ? "#fcc9b2" : skin } as React.CSSProperties}>
+          style={{ fontSize: size, ...getCharacterBookPlacement(g, variant), "--character-avatar-hand": skin } as React.CSSProperties}>
           <span className="character-avatar__page character-avatar__page--left" />
           <span className="character-avatar__page character-avatar__page--right" />
           <span className="character-avatar__page character-avatar__page--turning" />
