@@ -1,3 +1,5 @@
+import { getPixelCharacter } from "./pixelCharacters";
+
 // Coordinates are percentages of the square avatar canvas (object-fit: contain).
 // Measure the collar, sleeve span and shoes on each catalogue sprite, not on its
 // outer bounding box: hats, hair and Koki's pet can extend beyond the shoulders.
@@ -23,7 +25,10 @@ const styles = {
 export type FeminineDress = keyof typeof styles;
 
 export function getFeminineDressFit(variant: number, dress: FeminineDress) {
-  const [center, neck, shoulders, shortHem, midiHem, longHem] = bodies[variant - 1] ?? bodies[0];
+  const pixelCharacter = getPixelCharacter(variant);
+  const [center, neck, shoulders, shortHem, midiHem, longHem] = pixelCharacter
+    ? [pixelCharacter.landmarks[2][0], pixelCharacter.landmarks[2][1], pixelCharacter.shoulders, 77, 85, 91]
+    : bodies[variant - 1] ?? bodies[0];
   const [scale, length, collarOffset] = styles[dress];
   const y = neck + collarOffset;
   const hem = [shortHem, midiHem, longHem][length];

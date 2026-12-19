@@ -22,6 +22,7 @@ import AccountOverview, { type AccountProgress } from "@/components/AccountOverv
 import AccessoryFitEditor from "@/components/AccessoryFitEditor";
 import { CHAMPAGNE_GOWN_NAME, CHAMPAGNE_GOWN_VARIANT, isChampagneGown } from "@/lib/champagneGownCharacter";
 import WinterOutfitPicker from "@/components/WinterOutfitPicker";
+import { getPixelCharacter } from "@/lib/pixelCharacters";
 import KokiCharacterCard, { KOKI_VARIANT } from "@/components/KokiCharacterCard";
 import SamarCharacterCard, { SAMAR_VARIANT } from "@/components/SamarCharacterCard";
 import pixelSunglasses from "@/assets/pixel-sunglasses.png.asset.json";
@@ -250,7 +251,12 @@ const AccountCenter = ({
 
   const pickGender = async (g: Gender) => {
     const base = getAvatarStyle(userId || "anon", g);
-    const next = { ...(traits ?? base), ...(((g === "male" && (traits?.variant === KOKI_VARIANT || traits?.variant === CHAMPAGNE_GOWN_VARIANT)) || (g === "female" && traits?.variant === SAMAR_VARIANT)) ? { variant: 1 as const } : {}) };
+    const pixelCharacter = getPixelCharacter(traits?.variant);
+    const belongsToOtherGender = pixelCharacter
+      ? pixelCharacter.gender !== g
+      : (g === "male" && (traits?.variant === KOKI_VARIANT || traits?.variant === CHAMPAGNE_GOWN_VARIANT))
+        || (g === "female" && traits?.variant === SAMAR_VARIANT);
+    const next = { ...(traits ?? base), ...(belongsToOtherGender ? { variant: 1 as const } : {}) };
     try {
       const { data: u } = await supabase.auth.getUser();
       if (!u.user) return;
@@ -584,9 +590,9 @@ const AccountCenter = ({
                           onClick={() => updateTraits({ variant: v })}
                           className={`aspect-square rounded-xl border-2 bg-background/40 transition flex items-center justify-center overflow-hidden ${active ? "border-primary scale-105" : "border-white/10 hover:border-white/30"}`}
                           aria-pressed={active}
-                          aria-label={v === CHAMPAGNE_GOWN_VARIANT ? CHAMPAGNE_GOWN_NAME[language] : `Style ${v}`}
+                          aria-label={v === CHAMPAGNE_GOWN_VARIANT ? CHAMPAGNE_GOWN_NAME[language] : `${language === "ar" ? "الشخصية" : "Style"} ${v}`}
                         >
-                          <img src={src} alt="" className="w-full h-full object-contain" draggable={false} />
+                          <img src={src} alt="" className="w-full h-full object-contain" decoding="async" loading="lazy" draggable={false} />
                         </button>
                       );
                     })}

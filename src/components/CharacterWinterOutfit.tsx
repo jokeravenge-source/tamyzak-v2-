@@ -3,6 +3,7 @@ import blackDress from "@/assets/character-black-midi-dress.webp";
 import brownDress from "@/assets/character-brown-dress.webp";
 import longBrownDress from "@/assets/character-long-brown-dress.webp";
 import { getFeminineDressTailoring, type FeminineDress } from "@/lib/feminineDressFit";
+import { getPixelCharacter } from "@/lib/pixelCharacters";
 import type { Gender } from "./CharacterAvatar";
 import "./CharacterWinterOutfit.css";
 
@@ -89,10 +90,13 @@ export function CharacterOutfitLayer({ gender, variant, preference, onDressLoad,
     />;
   }
   const isSamar = gender === "male" && variant === 17;
+  const pixelCharacter = getPixelCharacter(variant);
   const fit = dress
     ? (isSamar ? samarDress : maleDressFits[variant - 1])
     : (isSamar ? samarTorso : torsos[gender][variant - 1]);
-  const [x, y, width, height] = fit;
+  const [x, y, width, height] = pixelCharacter
+    ? [pixelCharacter.landmarks[2][0], pixelCharacter.landmarks[2][1], pixelCharacter.shoulders, dress ? 34 : 25]
+    : fit;
   const style = {
     left: `${x}%`,
     top: `${y}%`,

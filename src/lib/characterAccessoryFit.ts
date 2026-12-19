@@ -1,6 +1,7 @@
 import { isChampagneGown } from "./champagneGownCharacter";
 import type { CharacterTraits, Gender } from "@/components/CharacterAvatar";
 import { isCharacterHat, type CharacterHat } from "@/lib/characterHats";
+import { getPixelCharacter } from "./pixelCharacters";
 
 export type AvatarAccessory = CharacterHat | "crown" | "glasses" | "gold-chain";
 export type AccessoryAdjustment = { x: number; y: number; scale: number; rotation: number };
@@ -75,6 +76,8 @@ const fit = {
 export function getCharacterVariant(gender: Gender, requested: CharacterTraits["variant"]): number {
   const variant = Math.trunc(Number(requested ?? 1));
   if (!Number.isFinite(variant)) return 1;
+  const pixelCharacter = getPixelCharacter(variant);
+  if (pixelCharacter) return pixelCharacter.gender === gender ? variant : 1;
   if (isChampagneGown(gender, variant) || (gender === "female" && variant === 16) || (gender === "male" && variant === 17)) return variant;
   const regularVariants = gender === "female" ? landmarks.female.length - 1 : landmarks.male.length - 1;
   return Math.max(1, Math.min(regularVariants, variant));
@@ -84,6 +87,8 @@ export function getCharacterVariant(gender: Gender, requested: CharacterTraits["
 const champagneLandmarks: Landmarks = [[49.5, 15, 29], [49.5, 24.3, 24], [49.5, 37.2, 20]];
 
 function getLandmarks(gender: Gender, variant: number): Landmarks {
+  const pixelCharacter = getPixelCharacter(variant);
+  if (pixelCharacter?.gender === gender) return pixelCharacter.landmarks;
   if (isChampagneGown(gender, variant)) return champagneLandmarks;
   return landmarks[gender][gender === "male" && variant === 17 ? 11 : variant - 1];
 }
