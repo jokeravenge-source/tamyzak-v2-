@@ -1,5 +1,6 @@
 import { requireUser } from "../_shared/auth.ts";
 import { protect, checkBodySize } from "../_shared/guard.ts";
+import { pausedVoiceRequest } from "../_shared/studyVoice.ts";
 import { readPodcastPdf, type PodcastPdfSource } from "../_shared/podcastPdfSource.ts";
 import {
   adminClient,
@@ -56,6 +57,8 @@ async function processSession(
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed." }, 405);
+  const paused = pausedVoiceRequest("create-podcast-session");
+  if (paused) return json({ error: paused.error }, paused.status);
   const size = checkBodySize(req, 20 * 1024 * 1024);
   if (!size.ok) return json({ error: size.error }, size.status);
 

@@ -4,6 +4,7 @@ import type { AppLanguage } from "@/components/LanguageGate";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useWhiteboardPlayback } from "@/hooks/useWhiteboardPlayback";
+import { STUDY_VOICE_PAUSED, studyVoicePausedMessage } from "../../../supabase/functions/_shared/studyVoice";
 import { BOARD_QUESTION_MAX, parseBoardAnswer, type BoardAnswer, type BoardError, type BoardInput, type BoardLesson, type BoardReference, type BoardSource } from "../../../supabase/functions/_shared/whiteboard";
 import { mutamayizQuotaMessage } from "../../../supabase/functions/_shared/mutamayizQuota";
 import { reviewedDielectricAnswer } from "../../../supabase/functions/_shared/whiteboardDielectric";
@@ -99,7 +100,7 @@ export default function WhiteboardPlayer({ lesson, input, language, ownerId }: {
   const questionStep = lesson.steps[questionStepIndex];
   const questionSource = lesson.sources.find(({ id }) => id === questionStep.reference.sourceId);
   const sounding = status === "playing" || status === "loading";
-  const canContinue = status === "paused" || status === "blocked";
+  const canContinue = !STUDY_VOICE_PAUSED && (status === "paused" || status === "blocked");
   const showQuiz = lesson.template === "parallel-plates" && index === lesson.steps.length - 1 && progress >= 1;
   const number = (value: number) => value.toLocaleString(ar ? "ar-IQ" : "en");
 
@@ -131,6 +132,7 @@ export default function WhiteboardPlayer({ lesson, input, language, ownerId }: {
   };
 
   const play = (replay = false) => {
+    if (STUDY_VOICE_PAUSED) return;
     dismissAnswer();
     if (part) setQuestion("");
     setPart(null);
@@ -236,25 +238,27 @@ export default function WhiteboardPlayer({ lesson, input, language, ownerId }: {
                     </Button>
                   </div>
                 )}
-                <div role="progressbar" aria-label={text.audioProgress} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)} className="h-1.5 overflow-hidden rounded-full bg-muted">
+                {!STUDY_VOICE_PAUSED && <div role="progressbar" aria-label={text.audioProgress} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)} className="h-1.5 overflow-hidden rounded-full bg-muted">
                   <div className="h-full rounded-full bg-primary" style={{ width: (progress * 100) + "%" }} />
-                </div>
+                </div>}
                 {!sounding && player.hasNextMark && <Button variant="ghost" type="button" disabled={asking}
                   onClick={() => { dismissAnswer(); if (part) setQuestion(""); setPart(null); player.advanceDrawing(); }}
                   className="min-h-9 gap-2 rounded-lg px-2 text-xs text-muted-foreground">
                   <PenLine aria-hidden="true" className="size-3.5" />{text.nextMark}
                 </Button>}
-                <div className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-1.5 sm:gap-2">
+                <div className={STUDY_VOICE_PAUSED ? "flex items-center justify-between gap-2" : "grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-1.5 sm:gap-2"}>
                   <Button type="button" variant="outline" size="icon" disabled={index === 0} aria-label={text.prev} onClick={() => goTo(index - 1)} className="size-11 rounded-xl">
                     <ChevronLeft className={ar ? "rotate-180" : undefined} />
                   </Button>
-                  <Button type="button" disabled={asking} onClick={() => sounding ? player.pause() : play()} className="min-h-11 rounded-xl px-1.5 font-bold sm:px-3">
-                    {status === "loading" ? <Loader2 className="animate-spin" /> : sounding ? <Pause /> : <Play />}
-                    {sounding ? text.pause : canContinue ? text.resume : text.play}
-                  </Button>
-                  <Button type="button" variant="outline" size="icon" disabled={asking} aria-label={text.replay} onClick={() => play(true)} className="size-11 rounded-xl">
-                    <RotateCcw />
-                  </Button>
+                  {STUDY_VOICE_PAUSED ? <p className="text-center text-xs text-muted-foreground">{studyVoicePausedMessage[language]}</p> : <>
+                    <Button type="button" disabled={asking} onClick={() => sounding ? player.pause() : play()} className="min-h-11 rounded-xl px-1.5 font-bold sm:px-3">
+                      {status === "loading" ? <Loader2 className="animate-spin" /> : sounding ? <Pause /> : <Play />}
+                      {sounding ? text.pause : canContinue ? text.resume : text.play}
+                    </Button>
+                    <Button type="button" variant="outline" size="icon" disabled={asking} aria-label={text.replay} onClick={() => play(true)} className="size-11 rounded-xl">
+                      <RotateCcw />
+                    </Button>
+                  </>}
                   <Button type="button" variant="outline" size="icon" disabled={index === lesson.steps.length - 1} aria-label={text.next} onClick={() => goTo(index + 1)} className="size-11 rounded-xl">
                     <ChevronRight className={ar ? "rotate-180" : undefined} />
                   </Button>

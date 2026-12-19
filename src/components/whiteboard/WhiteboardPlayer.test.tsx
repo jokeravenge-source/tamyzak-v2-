@@ -8,7 +8,11 @@ import { setAssistantOwner } from "@/lib/mutamayizConversation";
 import { drawingFrame } from "./BoardDrawing";
 import WhiteboardPlayer from "./WhiteboardPlayer";
 
-const backend = vi.hoisted(() => ({ invoke: vi.fn() }));
+const backend = vi.hoisted(() => ({ invoke: vi.fn(), voicePaused: false }));
+vi.mock("../../../supabase/functions/_shared/studyVoice", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../../../supabase/functions/_shared/studyVoice")>();
+  return { ...original, get STUDY_VOICE_PAUSED() { return backend.voicePaused; } };
+});
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     functions: { invoke: backend.invoke },
@@ -50,6 +54,7 @@ const input = { question: "اشرح سعة المتسعة ذات اللوحين"
 
 beforeEach(() => {
   backend.invoke.mockReset();
+  backend.voicePaused = false;
   setAssistantOwner(null);
   AudioClip.clips = [];
   frames.clear();
@@ -75,6 +80,17 @@ function tick(audio: AudioClip, time: number) {
 }
 
 describe("whiteboard playback", () => {
+  it("keeps the transcript and diagrams usable without requesting audio while voice is paused", () => {
+    backend.voicePaused = true;
+    render(<WhiteboardPlayer lesson={lesson} input={input} language="en" />);
+    expect(screen.getByText("Voice features are temporarily paused.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Play explanation" })).not.toBeInTheDocument();
+    expect(screen.getByText(lesson.steps[0].narration)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Next step" }));
+    expect(screen.getByRole("math", { name: "C = εA/d" })).toBeVisible();
+    expect(backend.invoke).not.toHaveBeenCalled();
+  });
+
   it("plays the full pilot from signed-in chat, pauses for a question, and returns to the conversation", async () => {
     const reference = lesson.steps[1].reference;
     const studyReply = "خل نشرح شلون المسافة تأثر على سعة المتسعة.";

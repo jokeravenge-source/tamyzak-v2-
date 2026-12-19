@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
+import { pausedVoiceRequest } from "./studyVoice.ts";
 
 export type GuardResult = { ok: true } | { ok: false; status: number; error: string };
 
@@ -75,6 +76,8 @@ export async function protect(
   feature: string,
   opts: { max?: number; windowSeconds?: number; maxBytes?: number } = {},
 ): Promise<GuardResult> {
+  const paused = pausedVoiceRequest(feature);
+  if (paused) return paused;
   const size = checkBodySize(req, opts.maxBytes);
   if (!size.ok) return size;
   return await guardRequest(req, feature, opts.max ?? 10, opts.windowSeconds ?? 60);

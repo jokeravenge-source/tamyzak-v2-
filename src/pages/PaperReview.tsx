@@ -4,6 +4,7 @@ import { ArrowLeft, BookOpen, Camera, CheckCircle2, ChevronDown, CircleHelp, Fil
 import type { AppLanguage } from "@/components/LanguageGate";
 import { Button } from "@/components/ui/button";
 import { usePodcastSpeech } from "@/hooks/usePodcastSpeech";
+import { STUDY_VOICE_PAUSED } from "../../supabase/functions/_shared/studyVoice";
 import { supabase } from "@/integrations/supabase/client";
 import { edgeErrorMessage } from "@/lib/edgeError";
 import { PREMIUM_ACCESS_CHANGED_EVENT } from "@/lib/premium";
@@ -375,7 +376,7 @@ export default function PaperReview({ language, initialSubject, initialChapter, 
                 {activeFinding && <div className="space-y-2 rounded-xl border border-primary/20 bg-primary/5 p-3">
                   <p className="text-xs font-bold text-primary">{activeFinding.kind === "teacher-mark" ? text.teacherMark : text.suggestion}</p>
                   <p className="text-sm leading-7 [overflow-wrap:anywhere]" dir="auto">{activeFinding.explanation}</p>
-                  {ar && <Button type="button" variant="outline" onClick={toggleSpeech} className="min-h-11 rounded-xl">
+                  {ar && !STUDY_VOICE_PAUSED && <Button type="button" variant="outline" onClick={toggleSpeech} className="min-h-11 rounded-xl">
                     {speech.active && !speech.paused ? <Pause /> : <Volume2 />}
                     {speech.paused ? text.resume : speech.active ? text.pause : text.listen}
                   </Button>}

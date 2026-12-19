@@ -1,6 +1,7 @@
 import { isStudentToolVisible } from "@/lib/premium";
 import { useState } from "react";
-import { ArrowRight, Search, BookOpen } from "lucide-react";
+import { ArrowRight, Search, BookOpen, Lock } from "lucide-react";
+import { isPausedVoiceTool, studyVoicePausedMessage } from "../../supabase/functions/_shared/studyVoice";
 import type { AppLanguage } from "@/components/LanguageGate";
 import type { MainMenuChoice } from "@/pages/MainMenu";
 import { useHiddenStudyTools } from "@/lib/studyToolVisibility";
@@ -308,15 +309,19 @@ const More = ({ language, onSelect, onNav }: {
           <section key={group.en} className="mb-8">
             <h2 className="mb-3 text-xl font-bold">{isRTL ? group.ar : group.en}</h2>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {group.items.map(([key, en, ar, descEn, descAr]) => (
-                <button key={key} type="button" onClick={() => onSelect(key)}
-                  className="group flex min-h-28 items-start gap-3 rounded-2xl border border-border bg-background p-4 text-start text-foreground transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-                  <BookOpen className="mt-1 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
-                  <span className="min-w-0 flex-1"><span className="block font-bold leading-7">{isRTL ? ar : en}</span>
-                    <span className="mt-1 block text-sm leading-6 text-muted-foreground">{isRTL ? descAr : descEn}</span></span>
-                  <ArrowRight className={`mt-1 h-4 w-4 shrink-0 text-primary ${isRTL ? "rotate-180" : ""}`} aria-hidden="true" />
-                </button>
-              ))}
+              {group.items.map(([key, en, ar, descEn, descAr]) => {
+                const locked = isPausedVoiceTool(key);
+                const Icon = locked ? Lock : BookOpen;
+                return (
+                  <button key={key} type="button" onClick={() => onSelect(key)}
+                    className="group flex min-h-28 items-start gap-3 rounded-2xl border border-border bg-background p-4 text-start text-foreground transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                    <Icon className="mt-1 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+                    <span className="min-w-0 flex-1"><span className="block font-bold leading-7">{isRTL ? ar : en}</span>
+                      <span className="mt-1 block text-sm leading-6 text-muted-foreground">{locked ? studyVoicePausedMessage[language] : isRTL ? descAr : descEn}</span></span>
+                    <ArrowRight className={`mt-1 h-4 w-4 shrink-0 text-primary ${isRTL ? "rotate-180" : ""}`} aria-hidden="true" />
+                  </button>
+                );
+              })}
             </div>
           </section>
         ))}

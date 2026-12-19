@@ -86,6 +86,8 @@ import StudyRoomActivityProvider from "@/components/StudyRoomActivityProvider";
 import FloatingStudyTimer from "@/components/FloatingStudyTimer";
 import RewardCelebration from "@/components/RewardCelebration";
 import { PAPER_REVIEW_PATH } from "../supabase/functions/_shared/paperReview";
+import { isPausedVoiceTool, voiceOnlyTools } from "../supabase/functions/_shared/studyVoice";
+import PausedVoiceTool from "./components/PausedVoiceTool";
 const BiologyDrawings = lazy(() => import("./pages/BiologyDrawings"));
 const BiologySketchpad = lazy(() => import("./pages/BiologySketchpad"));
 const BiologySchemes = lazy(() => import("./pages/BiologySchemes"));
@@ -971,8 +973,10 @@ const StudentApp = () => {
       window.history.replaceState(window.history.state, "", "/");
     }
     if (choice !== "mcqBank") setPracticeReturnTarget(null);
-    logFirstFeatureTouch(choice);
-    recordToolUse(choice);
+    if (!isPausedVoiceTool(choice)) {
+      logFirstFeatureTouch(choice);
+      recordToolUse(choice);
+    }
     // Points-gated tools: send the student to the progress page instead of the tool.
     const gated = isGatedMenu(choice);
     if (gated && !unlockedKeys.includes(gated) && canOpenTool(choice)) {
@@ -1264,6 +1268,8 @@ const StudentApp = () => {
         <div className="h-[calc(100dvh-var(--nav-safe,7rem))]"><MutamayizChat embedded language={language} onBack={resetMenu} canOpenTool={canOpenTool} onOpenTool={(key) => { if (isGuideToolKey(key)) chooseMenu(key as MenuChoice); }} /></div>
       ) : hiddenMenu && menuChoice !== "premium" && (subscriptionLoading || (menuChoice === "englishReadingPractice" && readingTrial.loading)) ? (
         <div role="status" className="grid min-h-60 place-items-center">{language === "ar" ? "جاري التحميل…" : "Loading…"}</div>
+      ) : !hiddenMenu && isPausedVoiceTool(menuChoice) ? (
+        <PausedVoiceTool title={voiceOnlyTools[menuChoice][language]} language={language} onBack={resetMenu} />
       ) : hiddenMenu || !menuChoice || menuChoice === "basics" ? (
         <Basics
           language={language}

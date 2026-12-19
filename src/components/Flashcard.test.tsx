@@ -57,8 +57,8 @@ describe("Ahmed CH3 in the shared flashcard viewer", () => {
     expect(screen.getByText((_, element) => element?.tagName === "P" && element.textContent === source.q)).toBeInTheDocument();
     expect(screen.getByText((_, element) => element?.tagName === "P" && element.textContent === source.a)).toBeInTheDocument();
     expect(container.querySelector(".flashcard-reading-scroll .space-y-4")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Record your voice" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Hear the answer" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Record your voice" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Hear the answer" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Good/ })).toBeNull();
     const flip = screen.getByRole("button", { name: "Flip card" });
     fireEvent.click(flip);

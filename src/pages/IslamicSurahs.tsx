@@ -4,6 +4,7 @@ import type { AppLanguage } from "@/components/LanguageGate";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
+import { STUDY_VOICE_PAUSED, studyVoicePausedMessage } from "../../supabase/functions/_shared/studyVoice";
 import audioAsset from "@/assets/surah-al-imran-90-94.mp3.asset.json";
 import audioBaqarah from "@/assets/surah-al-baqarah-153-157.mp3.asset.json";
 import audioAnbiya from "@/assets/surah-al-anbiya-1-7.mp3.asset.json";
@@ -331,7 +332,7 @@ const IslamicSurahs = ({ language, onBack }: { language: AppLanguage; onBack: ()
                 mode === "listen" ? "bg-primary text-primary-foreground border-primary" : "bg-secondary/50 text-muted-foreground border-border hover:text-foreground hover:border-primary/40"
               }`}
             >
-              <Headphones className="w-3.5 h-3.5" /> {t.listen}
+              {STUDY_VOICE_PAUSED ? (language === "ar" ? "قراءة" : "Read") : <><Headphones className="w-3.5 h-3.5" /> {t.listen}</>}
             </button>
             <button
               onClick={() => setMode("write")}
@@ -345,69 +346,73 @@ const IslamicSurahs = ({ language, onBack }: { language: AppLanguage; onBack: ()
 
           {/* Player */}
           <div className="p-6 md:p-8 border-b border-border" dir="ltr">
-            <audio
-              ref={audioRef}
-              src={surah.url}
-              preload="metadata"
-              onPlay={() => setPlaying(true)}
-              onPause={() => setPlaying(false)}
-              onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
-              onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
-              onEnded={() => setPlaying(false)}
-            />
+            {STUDY_VOICE_PAUSED ? (
+              <p dir="auto" className="text-center text-sm text-muted-foreground">{studyVoicePausedMessage[language]}</p>
+            ) : <>
+              <audio
+                ref={audioRef}
+                src={surah.url}
+                preload="metadata"
+                onPlay={() => setPlaying(true)}
+                onPause={() => setPlaying(false)}
+                onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
+                onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
+                onEnded={() => setPlaying(false)}
+              />
 
-            <div className="flex items-center gap-4">
-              <button
-                onClick={restart}
-                aria-label="Restart"
-                className="w-11 h-11 rounded-full border border-border bg-secondary/50 flex items-center justify-center text-muted-foreground hover:text-foreground hover:border-primary/40 transition"
-              >
-                <SkipBack className="w-4 h-4" />
-              </button>
+              <div className="flex items-center gap-4">
+                <button
+                  onClick={restart}
+                  aria-label="Restart"
+                  className="w-11 h-11 rounded-full border border-border bg-secondary/50 flex items-center justify-center text-muted-foreground hover:text-foreground hover:border-primary/40 transition"
+                >
+                  <SkipBack className="w-4 h-4" />
+                </button>
 
-              <button
-                onClick={toggle}
-                aria-label={playing ? "Pause" : "Play"}
-                className="w-14 h-14 rounded-full bg-primary text-primary-foreground shadow-[0_10px_30px_-8px_hsl(var(--primary)/0.6)] flex items-center justify-center hover:scale-105 active:scale-95 transition"
-              >
-                {playing ? <Pause className="w-6 h-6" /> : <Play className="w-6 h-6 translate-x-0.5" />}
-              </button>
+                <button
+                  onClick={toggle}
+                  aria-label={playing ? "Pause" : "Play"}
+                  className="w-14 h-14 rounded-full bg-primary text-primary-foreground shadow-[0_10px_30px_-8px_hsl(var(--primary)/0.6)] flex items-center justify-center hover:scale-105 active:scale-95 transition"
+                >
+                  {playing ? <Pause className="w-6 h-6" /> : <Play className="w-6 h-6 translate-x-0.5" />}
+                </button>
 
-              <div className="flex-1 flex items-center gap-3">
-                <span className="text-xs font-mono text-muted-foreground w-10 text-right">{fmt(time)}</span>
-                <input
-                  type="range"
-                  min={0}
-                  max={duration || 0}
-                  step={0.01}
-                  value={time}
-                  onChange={(e) => seek(parseFloat(e.target.value))}
-                  className="flex-1 h-1.5 rounded-full appearance-none bg-secondary accent-primary cursor-pointer"
-                  style={{
-                    background: `linear-gradient(to right, hsl(var(--primary)) 0%, hsl(var(--primary)) ${(time / (duration || 1)) * 100}%, hsl(var(--secondary)) ${(time / (duration || 1)) * 100}%, hsl(var(--secondary)) 100%)`,
-                  }}
-                />
-                <span className="text-xs font-mono text-muted-foreground w-10">{fmt(duration)}</span>
+                <div className="flex-1 flex items-center gap-3">
+                  <span className="text-xs font-mono text-muted-foreground w-10 text-right">{fmt(time)}</span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={duration || 0}
+                    step={0.01}
+                    value={time}
+                    onChange={(e) => seek(parseFloat(e.target.value))}
+                    className="flex-1 h-1.5 rounded-full appearance-none bg-secondary accent-primary cursor-pointer"
+                    style={{
+                      background: `linear-gradient(to right, hsl(var(--primary)) 0%, hsl(var(--primary)) ${(time / (duration || 1)) * 100}%, hsl(var(--secondary)) ${(time / (duration || 1)) * 100}%, hsl(var(--secondary)) 100%)`,
+                    }}
+                  />
+                  <span className="text-xs font-mono text-muted-foreground w-10">{fmt(duration)}</span>
+                </div>
+
+                <div className="hidden sm:flex items-center gap-2 w-32">
+                  <Volume2 className="w-4 h-4 text-muted-foreground" />
+                  <input
+                    type="range"
+                    min={0}
+                    max={1}
+                    step={0.01}
+                    value={volume}
+                    onChange={(e) => {
+                      const v = parseFloat(e.target.value);
+                      setVolume(v);
+                      if (audioRef.current) audioRef.current.volume = v;
+                    }}
+                    className="flex-1 h-1 accent-primary cursor-pointer"
+                  />
+                </div>
               </div>
 
-              <div className="hidden sm:flex items-center gap-2 w-32">
-                <Volume2 className="w-4 h-4 text-muted-foreground" />
-                <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.01}
-                  value={volume}
-                  onChange={(e) => {
-                    const v = parseFloat(e.target.value);
-                    setVolume(v);
-                    if (audioRef.current) audioRef.current.volume = v;
-                  }}
-                  className="flex-1 h-1 accent-primary cursor-pointer"
-                />
-              </div>
-            </div>
-
+            </>}
             <div className="mt-5 flex flex-wrap items-center gap-2" dir={language === "ar" ? "rtl" : "ltr"}>
               {SURAHS.map((s, i) => (
                 <button
@@ -442,14 +447,14 @@ const IslamicSurahs = ({ language, onBack }: { language: AppLanguage; onBack: ()
               style={{ fontFamily: "'Amiri', 'Scheherazade New', serif" }}
             >
               {LINES.map((line, i) => {
-                const isActive = i === activeIdx;
-                const isPast = i < activeIdx;
+                const isActive = !STUDY_VOICE_PAUSED && i === activeIdx;
+                const isPast = !STUDY_VOICE_PAUSED && i < activeIdx;
                 return (
                   <li
                     key={i}
                     ref={(el) => { lineRefs.current[i] = el; }}
-                    onClick={() => jumpToLine(line.t)}
-                    className={`text-center cursor-pointer transition-all duration-500 leading-loose select-none ${
+                    onClick={STUDY_VOICE_PAUSED ? undefined : () => jumpToLine(line.t)}
+                    className={`text-center ${STUDY_VOICE_PAUSED ? "" : "cursor-pointer select-none"} transition-all duration-500 leading-loose ${
                       isActive
                         ? "text-primary font-bold text-2xl md:text-3xl scale-[1.04]"
                         : isPast
@@ -566,7 +571,7 @@ const IslamicSurahs = ({ language, onBack }: { language: AppLanguage; onBack: ()
           )}
         </div>
 
-        {mode === "listen" && (
+        {!STUDY_VOICE_PAUSED && mode === "listen" && (
           <p className="text-center text-xs text-muted-foreground mt-6">
             {language === "ar" ? "اضغط على أي آية للانتقال إليها مباشرة" : "Tap any verse to jump to it"}
           </p>

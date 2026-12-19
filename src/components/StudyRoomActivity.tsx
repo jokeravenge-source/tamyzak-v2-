@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { setStudyRoomMic, type useStudyRoomActivity } from "@/hooks/useStudyRoomActivity";
 import { useStudyRoomVoice } from "@/hooks/useStudyRoomVoice";
+import { STUDY_VOICE_PAUSED, studyVoicePausedMessage } from "../../supabase/functions/_shared/studyVoice";
 import { studyRoomActivityRpc } from "@/lib/studyRoomActivityRpc";
 import { censorText } from "@/lib/censor";
 
@@ -74,7 +75,7 @@ export default function StudyRoomActivity({ room, user, members, language, activ
   const { data, failed, refresh, voiceReady, voiceListener } = activity;
   const t = copy[language];
   const speaker = failed ? null : data?.speaker ?? null;
-  const voice = useStudyRoomVoice({ room, speaker, members, ready: voiceReady && !failed, signal: voiceListener, refresh });
+  const voice = useStudyRoomVoice({ room, speaker, members, ready: !STUDY_VOICE_PAUSED && voiceReady && !failed, signal: voiceListener, refresh });
   const [busy, setBusy] = useState(false);
 
   const actOnMic = async (action: "request" | "approve" | "decline" | "revoke", requester?: string) => {
@@ -121,7 +122,9 @@ export default function StudyRoomActivity({ room, user, members, language, activ
         </div>
       )}
 
-      <div className="space-y-2 rounded-xl border border-primary/20 bg-background/60 p-3">
+      {STUDY_VOICE_PAUSED ? (
+        <p className="px-1 text-xs text-muted-foreground">{studyVoicePausedMessage[language]}</p>
+      ) : <div className="space-y-2 rounded-xl border border-primary/20 bg-background/60 p-3">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="me-auto flex items-center gap-2 text-sm font-semibold">
             <Mic aria-hidden className="size-4 text-primary" />{t.voice}
@@ -176,7 +179,7 @@ export default function StudyRoomActivity({ room, user, members, language, activ
           </div>
         )}
         <audio ref={voice.audio} />
-      </div>
+      </div>}
     </div>
   );
 }

@@ -48,6 +48,7 @@ import { formatStudyTimer as fmt, studyTimerDisplay, STUDY_SESSION_STORAGE_KEY }
 import { appendFocusRun, elapsedStudySeconds, focusPeriodsMultirange, restoreFocusPeriods, restoreStudyCheckIn, STUDY_CHECK_IN_SECONDS, studyRunLimit, trimFocusRuns, type StudyFocusPeriod } from "@/lib/studyFocusPeriods";
 import { MAX_SESSION_SECONDS as MAX_SECONDS } from "@/lib/sessionPresenceClock";
 import { playStudyTimerAlarm, unlockStudyTimerAudio } from "@/lib/studyTimerAudio";
+import { STUDY_VOICE_PAUSED } from "../../supabase/functions/_shared/studyVoice";
 import {
   matchingPomodoroPreset,
   POMODORO_PRESETS,
@@ -1520,7 +1521,7 @@ const Sessions = ({ language, onBack, currentUserId, showSpotify = false }: { la
                 <Music className="h-5 w-5 text-primary" />
                 <div className="flex overflow-hidden rounded-full border border-white/10 text-xs">
                   <button onClick={() => switchPlaylist("music")} className={`px-3 py-1 ${playlist === "music" ? "bg-primary text-primary-foreground" : "bg-transparent text-muted-foreground"}`}>{language === "ar" ? "موسيقى" : "Music"}</button>
-                  <button onClick={() => switchPlaylist("quran")} className={`px-3 py-1 ${playlist === "quran" ? "bg-primary text-primary-foreground" : "bg-transparent text-muted-foreground"}`}>{language === "ar" ? "سور القرآن الكريم" : "Quran Surahs"}</button>
+                  {!STUDY_VOICE_PAUSED && <button onClick={() => switchPlaylist("quran")} className={`px-3 py-1 ${playlist === "quran" ? "bg-primary text-primary-foreground" : "bg-transparent text-muted-foreground"}`}>{language === "ar" ? "سور القرآن الكريم" : "Quran Surahs"}</button>}
                 </div>
                 <span className="text-sm font-medium">
                   {playlist === "quran"

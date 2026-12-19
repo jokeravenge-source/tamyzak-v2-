@@ -3,6 +3,7 @@ import { useRef } from "react";
 import { ChevronDown, Mic, Square, Play, Volume2, VolumeX } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import type { SrsRating } from "@/lib/srs";
+import { STUDY_VOICE_PAUSED } from "../../supabase/functions/_shared/studyVoice";
 
 interface FlashcardProps {
   question: string;
@@ -269,76 +270,80 @@ export const Flashcard = ({ question, answer, index, total, direction, language 
         </div>
       </button>
 
-      <div className="flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-border bg-card/80 p-2 shadow-sm backdrop-blur" dir={language === "ar" ? "rtl" : "ltr"}>
-        {onRate && flipped && (
-          <div className="w-full grid grid-cols-4 gap-2 mb-1">
-            {([
-              { r: "forgot" as const, ar: "نسيت", en: "Forgot", cls: "border-destructive/60 text-destructive hover:bg-destructive/10" },
-              { r: "hard" as const, ar: "صعبة", en: "Hard", cls: "border-border text-foreground hover:bg-accent" },
-              { r: "good" as const, ar: "جيدة", en: "Good", cls: "border-primary/60 text-primary hover:bg-primary/10" },
-              { r: "easy" as const, ar: "سهلة", en: "Easy", cls: "border-primary bg-primary text-primary-foreground hover:opacity-90" },
-            ]).map((b) => (
+      {(!STUDY_VOICE_PAUSED || (onRate && flipped)) && (
+        <div className="flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-border bg-card/80 p-2 shadow-sm backdrop-blur" dir={language === "ar" ? "rtl" : "ltr"}>
+          {onRate && flipped && (
+            <div className="w-full grid grid-cols-4 gap-2 mb-1">
+              {([
+                { r: "forgot" as const, ar: "نسيت", en: "Forgot", cls: "border-destructive/60 text-destructive hover:bg-destructive/10" },
+                { r: "hard" as const, ar: "صعبة", en: "Hard", cls: "border-border text-foreground hover:bg-accent" },
+                { r: "good" as const, ar: "جيدة", en: "Good", cls: "border-primary/60 text-primary hover:bg-primary/10" },
+                { r: "easy" as const, ar: "سهلة", en: "Easy", cls: "border-primary bg-primary text-primary-foreground hover:opacity-90" },
+              ]).map((b) => (
+                <button
+                  key={b.r}
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); onRate(b.r); }}
+                  className={`flex flex-col items-center justify-center gap-0.5 rounded-2xl border px-2 py-2 text-sm font-semibold transition-colors ${b.cls}`}
+                >
+                  <span>{language === "ar" ? b.ar : b.en}</span>
+                  {intervalHints?.[b.r] && (
+                    <span className="text-[10px] font-normal opacity-70 tabular-nums">{intervalHints[b.r]}</span>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {!STUDY_VOICE_PAUSED && <>
+            {!recording ? (
               <button
-                key={b.r}
                 type="button"
-                onClick={(e) => { e.stopPropagation(); onRate(b.r); }}
-                className={`flex flex-col items-center justify-center gap-0.5 rounded-2xl border px-2 py-2 text-sm font-semibold transition-colors ${b.cls}`}
+                onClick={startRecording}
+                className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-accent transition-colors"
               >
-                <span>{language === "ar" ? b.ar : b.en}</span>
-                {intervalHints?.[b.r] && (
-                  <span className="text-[10px] font-normal opacity-70 tabular-nums">{intervalHints[b.r]}</span>
-                )}
+                <Mic className="size-4" /> {labels.record}
               </button>
-            ))}
-          </div>
-        )}
+            ) : (
+              <button
+                type="button"
+                onClick={stopRecording}
+                className="inline-flex items-center gap-2 rounded-full border border-destructive bg-destructive/10 text-destructive px-4 py-2 text-sm font-medium animate-pulse"
+              >
+                <Square className="size-4" /> {labels.stop}
+              </button>
+            )}
 
-        {!recording ? (
-          <button
-            type="button"
-            onClick={startRecording}
-            className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-accent transition-colors"
-          >
-            <Mic className="size-4" /> {labels.record}
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={stopRecording}
-            className="inline-flex items-center gap-2 rounded-full border border-destructive bg-destructive/10 text-destructive px-4 py-2 text-sm font-medium animate-pulse"
-          >
-            <Square className="size-4" /> {labels.stop}
-          </button>
-        )}
+            {recordedUrl && !recording && (
+              <button
+                type="button"
+                onClick={playRecording}
+                className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-accent transition-colors"
+              >
+                <Play className="size-4" /> {labels.play}
+              </button>
+            )}
 
-        {recordedUrl && !recording && (
-          <button
-            type="button"
-            onClick={playRecording}
-            className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-accent transition-colors"
-          >
-            <Play className="size-4" /> {labels.play}
-          </button>
-        )}
-
-        {!speaking ? (
-          <button
-            type="button"
-            onClick={speakAnswer}
-            className="inline-flex items-center gap-2 rounded-full border border-primary bg-primary text-primary-foreground px-4 py-2 text-sm font-medium hover:opacity-90 transition-opacity"
-          >
-            <Volume2 className="size-4" /> {labels.listen}
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={stopSpeaking}
-            className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-accent transition-colors"
-          >
-            <VolumeX className="size-4" /> {labels.stopAudio}
-          </button>
-        )}
-      </div>
+            {!speaking ? (
+              <button
+                type="button"
+                onClick={speakAnswer}
+                className="inline-flex items-center gap-2 rounded-full border border-primary bg-primary text-primary-foreground px-4 py-2 text-sm font-medium hover:opacity-90 transition-opacity"
+              >
+                <Volume2 className="size-4" /> {labels.listen}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={stopSpeaking}
+                className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-accent transition-colors"
+              >
+                <VolumeX className="size-4" /> {labels.stopAudio}
+              </button>
+            )}
+          </>}
+        </div>
+      )}
     </div>
   );
 };
