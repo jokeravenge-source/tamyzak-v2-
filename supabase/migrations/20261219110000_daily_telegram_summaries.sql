@@ -17,7 +17,7 @@ alter table public.telegram_summary_delivery enable row level security;
 revoke all on public.telegram_summary_queue, public.telegram_summary_delivery from public, anon, authenticated;
 grant select, insert, update, delete on public.telegram_summary_queue, public.telegram_summary_delivery to service_role;
 
-create function public.claim_telegram_daily_summary()
+create function public.claim_telegram_daily_summary(_first_only boolean default false)
 returns table(summary_id uuid, baghdad_day date, title text, subject text, lead text)
 language sql
 set search_path = ''
@@ -27,6 +27,7 @@ as $$
     from public.telegram_summary_queue q
     join public.summaries s on s.id = q.summary_id
     where s.approved = true
+      and (not _first_only or not exists (select 1 from public.telegram_summary_delivery))
       and not exists (select 1 from public.telegram_summary_delivery d where d.summary_id = s.id)
     order by q.enqueued_at, s.id limit 1
   ), inserted as (
@@ -37,5 +38,5 @@ as $$
   select i.summary_id, i.baghdad_day, c.name, c.subject, c.lead
   from inserted i join candidate c on c.id = i.summary_id;
 $$;
-revoke all on function public.claim_telegram_daily_summary() from public, anon, authenticated;
-grant execute on function public.claim_telegram_daily_summary() to service_role;
+revoke all on function public.claim_telegram_daily_summary(boolean) from public, anon, authenticated;
+grant execute on function public.claim_telegram_daily_summary(boolean) to service_role;
