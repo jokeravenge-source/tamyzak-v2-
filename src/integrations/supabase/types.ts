@@ -3832,6 +3832,34 @@ export type Database = {
         }
         Relationships: []
       }
+      question_bank_pdfs: {
+        Row: {
+          chapter_key: string | null
+          created_at: string
+          id: string
+          is_published: boolean
+          subject: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          chapter_key?: string | null
+          created_at?: string
+          id?: string
+          is_published?: boolean
+          subject: string
+          title: string
+        }
+        Update: {
+          chapter_key?: string | null
+          created_at?: string
+          id?: string
+          is_published?: boolean
+          subject?: string
+          title?: string
+        }
+        Relationships: []
+      }
       referral_codes: {
         Row: {
           code: string
@@ -5075,6 +5103,43 @@ export type Database = {
         }
         Relationships: []
       }
+      study_timer_telegram_stops: {
+        Row: {
+          due_at: string
+          id: number
+          next_attempt_at: string | null
+          reason: string
+          resolved_at: string | null
+          run_started_at: string
+          telegram_message_id: number | null
+          timer_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          due_at: string
+          id?: never
+          next_attempt_at?: string | null
+          reason: string
+          resolved_at?: string | null
+          run_started_at: string
+          telegram_message_id?: number | null
+          timer_id: string
+          user_id: string
+        }
+        Update: {
+          due_at?: string
+          id?: never
+          next_attempt_at?: string | null
+          reason?: string
+          resolved_at?: string | null
+          run_started_at?: string
+          telegram_message_id?: number | null
+          timer_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       subject_file_text: {
         Row: {
           chapter: string
@@ -6047,19 +6112,36 @@ export type Database = {
         }
         Returns: boolean
       }
-      checkpoint_study_timer: {
-        Args: {
-          _elapsed_seconds: number
-          _focus_periods: unknown
-          _is_running: boolean
-          _mission: string
-          _mission_completed: boolean
-          _sampled_at: string
-          _subject: string
-          _timer_id: string
-        }
-        Returns: Json
-      }
+      checkpoint_study_timer:
+        | {
+            Args: {
+              _elapsed_seconds: number
+              _focus_periods: unknown
+              _is_running: boolean
+              _mission: string
+              _mission_completed: boolean
+              _sampled_at: string
+              _subject: string
+              _timer_id: string
+            }
+            Returns: Json
+          }
+        | {
+            Args: {
+              _elapsed_seconds: number
+              _focus_periods: unknown
+              _is_running: boolean
+              _mission: string
+              _mission_completed: boolean
+              _notice_end: string
+              _notice_reason: string
+              _notice_start: string
+              _sampled_at: string
+              _subject: string
+              _timer_id: string
+            }
+            Returns: Json
+          }
       christmas_streak_gifts_2026: { Args: { _open?: string }; Returns: Json }
       claim_channel_battle: { Args: { _id: string }; Returns: Json }
       claim_code_market_dm_batch: {
@@ -6091,6 +6173,15 @@ export type Database = {
           reminder_type: string
           study_seconds: number
           user_id: string
+        }[]
+      }
+      claim_study_timer_telegram_stops: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          claimed_at: string
+          id: number
+          reason: string
+          telegram_id: number
         }[]
       }
       claim_study_today_push: {
