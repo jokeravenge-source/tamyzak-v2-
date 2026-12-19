@@ -18,13 +18,27 @@ afterEach(() => { cleanup(); vi.resetAllMocks(); });
 it.each([
   { language: "en", title: "Community", session: "Sessions", friends: "Friends", chat: "Chat", market: "Code marketplace" },
   { language: "ar", title: "المجتمع", session: "الجلسات", friends: "الأصدقاء", chat: "الدردشة", market: "بيع الكودات" },
-] as const)("opens all four Community destinations in $language", ({ language, title, session, friends, chat, market }) => {
+] as const)("keeps the two-column Community grid and opens its four destinations in $language", ({ language, title, session, friends, chat, market }) => {
   const openSessions = vi.fn();
   const openFriends = vi.fn();
   const openChat = vi.fn();
   const openMarket = vi.fn();
   render(<Community language={language} onOpenSessions={openSessions} onOpenFriends={openFriends} onOpenChat={openChat} onOpenMarket={openMarket} />);
   expect(screen.getByRole("heading", { name: title })).toBeVisible();
+  expect(screen.getByRole("main")).toHaveAttribute("dir", language === "ar" ? "rtl" : "ltr");
+  const grid = screen.getByRole("region", { name: title });
+  expect(grid).toHaveClass("grid", "grid-cols-2");
+  const cards = within(grid).getAllByRole("button");
+  expect(cards).toHaveLength(4);
+  expect(Array.from(grid.children)).toEqual(cards);
+  const destinations = ["sessions", "friends", "chat", "market"];
+  const tones = ["league", "challenge", "report", "points"];
+  [session, friends, chat, market].forEach((label, index) => {
+    expect(cards[index]).toHaveAccessibleName(new RegExp(`^${label}`));
+    expect(cards[index]).toHaveAttribute("data-community-destination", destinations[index]);
+    expect(cards[index]).toHaveAttribute("data-home-tone", tones[index]);
+    expect(cards[index].className).not.toMatch(/col-span-|col-start-/);
+  });
   fireEvent.click(screen.getByRole("button", { name: new RegExp(session) }));
   fireEvent.click(screen.getByRole("button", { name: new RegExp(friends) }));
   expect(openSessions).toHaveBeenCalledOnce();
