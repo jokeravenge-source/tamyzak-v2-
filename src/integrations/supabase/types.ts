@@ -5441,6 +5441,58 @@ export type Database = {
         }
         Relationships: []
       }
+      telegram_summary_delivery: {
+        Row: {
+          baghdad_day: string
+          created_at: string
+          state: string
+          summary_id: string
+          telegram_message_id: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          baghdad_day: string
+          created_at?: string
+          state?: string
+          summary_id: string
+          telegram_message_id?: number | null
+        }
+        Update: {
+          baghdad_day?: string
+          created_at?: string
+          state?: string
+          summary_id?: string
+          telegram_message_id?: number | null
+        }
+        Relationships: []
+      }
+      telegram_summary_queue: {
+        Row: {
+          enqueued_at: string
+          lead: string
+          summary_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          enqueued_at?: string
+          lead: string
+          summary_id: string
+        }
+        Update: {
+          enqueued_at?: string
+          lead?: string
+          summary_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "telegram_summary_queue_summary_id_fkey"
+            columns: ["summary_id"]
+            isOneToOne: true
+            referencedRelation: "summaries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       telegram_verifications: {
         Row: {
           connected_at: string | null
@@ -6188,6 +6240,16 @@ export type Database = {
         Args: { _batch_id: string; _limit?: number }
         Returns: {
           user_id: string
+        }[]
+      }
+      claim_telegram_daily_summary: {
+        Args: { _first_only?: boolean }
+        Returns: {
+          baghdad_day: string
+          lead: string
+          subject: string
+          summary_id: string
+          title: string
         }[]
       }
       claim_username_request_telegram: {

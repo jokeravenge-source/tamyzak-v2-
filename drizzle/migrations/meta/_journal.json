@@ -1135,6 +1135,13 @@
       "when": 1797584359972,
       "tag": "0161_refresh_dec18_tree_gifts",
       "breakpoints": true
+    },
+    {
+      "idx": 162,
+      "version": "7",
+      "when": 1797679026216,
+      "tag": "0162_daily_telegram_summaries",
+      "breakpoints": true
     }
   ]
 }
