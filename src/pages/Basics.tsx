@@ -216,7 +216,7 @@ const NAV_GROUPS: { titleEn: string; titleAr: string; items: NavItem[] }[] = [
     titleAr: "المواد",
     items: [
       { key: "subjectsHub", labelEn: "All Subjects", labelAr: "كل المواد", Icon: BookOpen },
-      { key: "ourCourses", labelEn: "Our Courses", labelAr: "دوراتنا", Icon: GraduationCap },
+      { key: "ourCourses", labelEn: "Tamayzak Courses", labelAr: "دورات تميّزك", Icon: GraduationCap },
     ],
   },
   {
@@ -1511,6 +1511,15 @@ const Basics = ({
           )}
 
           {userId && <EidiytakCard language={language} userId={userId} onOpen={() => navigate("eidiytak")} />}
+
+          <button type="button" data-home-tone="schedule" onClick={() => navigate("ourCourses")}
+            className="home-illustrated-card group flex min-h-24 w-full items-center justify-between gap-3 rounded-[1.4rem] border p-4 text-start sm:p-5">
+            <span>
+              <span className="block text-xl font-black">{isRTL ? "دورات تميّزك" : "Tamayzak Courses"}</span>
+              <span className="home-card-muted mt-1 block text-sm">{isRTL ? "اختَر موادك وثبّت جدول امتحاناتك" : "Choose your subjects and confirm your exam plan"}</span>
+            </span>
+            <span className="w-14 shrink-0 sm:w-16"><FeatureIcon3D icon={GraduationCap} /></span>
+          </button>
 
           <HomeHighlights
             language={language}

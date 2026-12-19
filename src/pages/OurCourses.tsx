@@ -6,6 +6,9 @@ import { Textarea } from "@/components/ui/textarea";
 import type { AppLanguage } from "@/components/LanguageGate";
 import { supabase } from "@/integrations/supabase/client";
 import ExamPlanPanel from "@/components/ExamPlanPanel";
+import CourseExamPlanner from "@/components/CourseExamPlanner";
+import { curriculumForTitle, type Curriculum } from "@/lib/courseSchedule";
+import { missionsData } from "@/data/missions";
 import geneticsImg from "@/assets/course-genetics.jpg";
 import organicImg from "@/assets/course-organic.jpg";
 import geometryImg from "@/assets/course-geometry.jpg";
@@ -144,7 +147,7 @@ const embedSrc = (pl: PlaylistRow): string =>
     ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(pl.video_id)}?rel=0&modestbranding=1`
     : `https://www.youtube-nocookie.com/embed/videoseries?list=${encodeURIComponent(pl.playlist_id ?? "")}&rel=0&modestbranding=1`;
 
-const OurCourses = ({ language, onBack }: { language: AppLanguage; onBack: () => void }) => {
+export const LegacyCourses = ({ language, onBack }: { language: AppLanguage; onBack: () => void }) => {
   const isAr = language === "ar";
   const [isAdmin, setIsAdmin] = useState(false);
   const [counts, setCounts] = useState<Record<string, number>>({});
@@ -831,7 +834,56 @@ function ManageModal({
   );
 }
 
-export default OurCourses;
+export default function OurCourses({ language, onBack }: { language: AppLanguage; onBack: () => void }) {
+  const [admin, setAdmin] = useState(false);
+  const [manage, setManage] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [opened, setOpened] = useState<{ course: Course; exams: ExamRow[]; curriculum: Curriculum } | null>(null);
+  useEffect(() => {
+    let active = true;
+    void supabase.auth.getUser().then(async ({ data: { user } }) => {
+      if (!user) return;
+      const { data } = await supabase.from("user_roles").select("role").eq("user_id", user.id).eq("role", "admin").maybeSingle();
+      if (active) setAdmin(Boolean(data));
+    });
+    return () => { active = false; };
+  }, []);
+
+  async function openCourseExams(subject: string, chapter: string, curriculum: Curriculum) {
+    if (loading) return;
+    setLoading(true);
+    try {
+      const { data, error } = await supabase.from("course_exams").select("id,course_id,title,exam_path,created_at,chapter")
+        .eq("course_id", subject).order("created_at", { ascending: false });
+      if (error) throw error;
+      const catalog = missionsData[subject];
+      const label = catalog.chapters.find(entry => entry.key === chapter);
+      const normalize = (value: string) => value.toLowerCase().replace(/[٠-٩]/g, digit => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit))).trim();
+      const chapterNumber = chapter === "phys-1" ? 1 : 3;
+      const matches = (value: string) => {
+        const raw = normalize(value);
+        return raw === chapter || raw === String(chapterNumber) || Boolean(label && [label.en, label.ar].some(name => raw.includes(normalize(name)))) ||
+          (chapter === "eng-g3" || chapter === "eng-r3" || !chapter.startsWith("eng-")) &&
+            (new RegExp(`^(?:chapter|unit|الفصل|الوحدة) *${chapterNumber}(?:\\D|$)`, "i").test(raw) ||
+              (chapterNumber === 3 ? /^(?:الفصل الثالث|الوحدة الثالثة)/.test(raw) : /^(?:الفصل الأول|الوحدة الأولى)/.test(raw)));
+      };
+      const exams = (data ?? []).filter(exam => matches(exam.chapter) &&
+        curriculumForTitle(exam.title + (/en|english|إنكليزي|انكليزي|عربي/i.test(exam.chapter) ? " " + exam.chapter : "")) === curriculum);
+      const fallback = { id: subject, titleAr: catalog.ar, titleEn: catalog.en, descAr: "", descEn: "", Icon: FileText, accent: "220 85% 60%", cover: geometryImg };
+      setOpened({ course: COURSES.find(item => item.id === subject) ?? fallback, exams, curriculum });
+    } catch {
+      toast.error(language === "ar" ? "تعذّر تحميل امتحانات الدورة." : "Couldn't load the course exams.");
+    } finally { setLoading(false); }
+  }
+
+  if (manage && admin) return <LegacyCourses language={language} onBack={() => setManage(false)} />;
+  return <>
+    <CourseExamPlanner language={language} onBack={onBack} onManage={admin ? () => setManage(true) : undefined} onCourseExams={openCourseExams} />
+    {loading && <p role="status" className="sr-only">{language === "ar" ? "جاري تحميل الامتحانات…" : "Loading exams…"}</p>}
+    {opened && <CourseRunner course={opened.course} exams={opened.exams} isAr={opened.curriculum === "ar"}
+      playlists={[]} isAdmin={false} onDeletePlaylist={() => {}} onClose={() => setOpened(null)} />}
+  </>;
+}
 
 function PlaylistOnlyModal({
   course,
