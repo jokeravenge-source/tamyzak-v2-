@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { STUDY_SESSION_STORAGE_KEY } from "@/lib/studyTimerDisplay";
@@ -42,6 +42,10 @@ vi.mock("@/components/StudyRoom", () => ({
   default: ({ timerSeconds }: { timerSeconds: number }) => <output data-testid="subject-room-clock">{timerSeconds}</output>,
 }));
 
+vi.mock("@/features/trip/TripApp", () => ({
+  TripApp: ({ onExit }: { onExit: () => void }) => <button type="button" onClick={onExit}>Exit flight</button>,
+}));
+
 import Sessions from "./Sessions";
 
 const timerLease = { userId: "self", timerId: "00000000-0000-4000-8000-000000000001", clockOffsetMs: 0 };
@@ -53,6 +57,8 @@ function StudyStatus() {
 
 beforeEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
+  window.history.replaceState({}, "", "/");
   backend.save.mockReset();
   backend.start.mockReset().mockImplementation(async () => ({ data: new Date().toISOString(), error: null }));
   backend.activity.mockReset().mockResolvedValue({ data: freeActivity, error: null });
@@ -79,7 +85,8 @@ describe("the session's one visible timer", () => {
     try {
       render(<><StudyStatus /><Sessions language="en" onBack={vi.fn()} /></>);
       await act(async () => {});
-      fireEvent.click(screen.getByRole("button", { name: /Join study rooms/i }));
+      fireEvent.click(screen.getByRole("button", { name: "Sessions" }));
+      fireEvent.click(screen.getByRole("button", { name: "Room" }));
       expect(screen.queryByRole("timer")).toBeNull();
       expect(screen.getByTestId("character-status")).toHaveTextContent("ready");
       await act(async () => fireEvent.click(screen.getByRole("button", { name: "Chemistry" })));
@@ -121,8 +128,11 @@ describe("the two-hour study check-in", () => {
   async function openStudyRooms() {
     const view = render(<Sessions language="en" onBack={vi.fn()} />);
     await act(async () => {});
-    const rooms = screen.queryByRole("button", { name: /Join study rooms/i });
-    if (rooms) fireEvent.click(rooms);
+    const sessions = screen.queryByRole("button", { name: "Sessions" });
+    if (sessions) {
+      fireEvent.click(sessions);
+      fireEvent.click(screen.getByRole("button", { name: "Room" }));
+    }
     return view;
   }
 
@@ -251,15 +261,18 @@ describe("account-wide study activity", () => {
     backend.activity.mockResolvedValue({ data: { ...freeActivity, flightActive: true }, error: null });
     render(<Sessions language="en" onBack={vi.fn()} currentUserId="self" />);
     await act(async () => {});
-    expect(screen.getByRole("button", { name: /Join study rooms/i })).toBeDisabled();
-    expect(screen.getByRole("button", { name: /Resume your flight/i })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Sessions" }));
+    expect(screen.getByRole("button", { name: "Room" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Flight" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Flight" })).toHaveTextContent("Resume your current flight");
   });
 
   it("keeps flight entry locked while joined to a room on another device", async () => {
     backend.activity.mockResolvedValue({ data: { ...freeActivity, roomId: "other-device-room" }, error: null });
     render(<Sessions language="en" onBack={vi.fn()} currentUserId="self" />);
     await act(async () => {});
-    const flight = screen.getByRole("button", { name: /Study while flying/i });
+    fireEvent.click(screen.getByRole("button", { name: "Sessions" }));
+    const flight = screen.getByRole("button", { name: "Flight" });
     expect(flight).toBeDisabled();
     expect(flight).toHaveTextContent("Leave your study room before starting a flight.");
   });
@@ -271,12 +284,71 @@ describe("account-wide study activity", () => {
     });
     render(<Sessions language="en" onBack={vi.fn()} currentUserId="self" />);
     await act(async () => {});
-    fireEvent.click(screen.getByRole("button", { name: /Join study rooms/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Sessions" }));
+    fireEvent.click(screen.getByRole("button", { name: "Room" }));
     fireEvent.click(screen.getByRole("button", { name: "Chemistry" }));
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Start" })));
     expect(screen.getByRole("button", { name: "Start" })).toBeDisabled();
     expect(screen.getByRole("timer")).toHaveTextContent("00:00:00");
     expect(screen.getByText(/Your timer is active on another device/)).toBeVisible();
     expect(localStorage.getItem(STUDY_SESSION_STORAGE_KEY)).toBeNull();
+  });
+});
+
+describe("the Sessions entry", () => {
+  it("shows the two Arabic sections, and Room and Flight go back to Sessions", async () => {
+    localStorage.removeItem(STUDY_SESSION_STORAGE_KEY);
+    const onBack = vi.fn();
+    render(<Sessions language="ar" onBack={onBack} />);
+    await act(async () => {});
+    const entry = screen.getByRole("region", { name: "شلون تريد تدرس اليوم؟" });
+    expect(entry.closest("main")).toHaveAttribute("dir", "rtl");
+    expect(within(entry).getAllByRole("button")).toHaveLength(2);
+    fireEvent.click(within(entry).getByRole("button", { name: "سشنات" }));
+    const sessions = () => screen.getByRole("region", { name: "سشنات" });
+    expect(within(sessions()).getAllByRole("button")).toHaveLength(2);
+    fireEvent.click(within(sessions()).getByRole("button", { name: "الغرفة" }));
+    expect(screen.getByTestId("private-room-clock")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "رجوع" }));
+    fireEvent.click(within(sessions()).getByRole("button", { name: "الطيارة" }));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Exit flight" })));
+    expect(sessions()).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "رجوع" }));
+    expect(screen.getByRole("button", { name: "تحديات" })).toBeInTheDocument();
+    expect(onBack).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "رجوع" }));
+    expect(onBack).toHaveBeenCalledOnce();
+  });
+
+  it("preserves the public and friends hub, the separate All or Nothing hub, and both Back paths", async () => {
+    localStorage.removeItem(STUDY_SESSION_STORAGE_KEY);
+    render(<Sessions language="en" onBack={vi.fn()} />);
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("button", { name: "Challenges" }));
+    const choices = () => screen.getByRole("region", { name: "Challenges" });
+    expect(within(choices()).getAllByRole("button")).toHaveLength(2);
+    await act(async () => fireEvent.click(within(choices()).getByRole("button", { name: "Public challenges" })));
+    expect(screen.getAllByRole("button", { name: "Create challenge" }).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    await act(async () => fireEvent.click(within(choices()).getByRole("button", { name: "All or Nothing" })));
+    expect(screen.getByRole("heading", { name: "All or Nothing" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(choices()).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(screen.getByRole("button", { name: "Sessions" })).toBeInTheDocument();
+  });
+
+  it("keeps a direct challenge entry and a room code link direct", async () => {
+    localStorage.removeItem(STUDY_SESSION_STORAGE_KEY);
+    sessionStorage.setItem("tmz:sessions-entry", "challenge");
+    const direct = render(<Sessions language="en" onBack={vi.fn()} />);
+    await act(async () => {});
+    expect(screen.getAllByRole("button", { name: "Create challenge" }).length).toBeGreaterThan(0);
+    expect(sessionStorage.getItem("tmz:sessions-entry")).toBeNull();
+    direct.unmount();
+    window.history.replaceState({}, "", "/room?code=ABC123");
+    render(<Sessions language="en" onBack={vi.fn()} />);
+    await act(async () => {});
+    expect(screen.getByTestId("private-room-clock")).toBeInTheDocument();
   });
 });
