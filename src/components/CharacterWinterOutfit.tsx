@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import blackDress from "@/assets/character-black-midi-dress.webp";
 import brownDress from "@/assets/character-brown-dress.webp";
 import longBrownDress from "@/assets/character-long-brown-dress.webp";
+import { getFeminineDressFit, type FeminineDress } from "@/lib/feminineDressFit";
 import type { Gender } from "./CharacterAvatar";
 import "./CharacterWinterOutfit.css";
 
@@ -19,11 +20,15 @@ export type WinterOutfitPreference = WinterOutfit | "regular" | null;
 
 const seasonalStyles: readonly WinterOutfit[] = ["santa", "elf", "snow"];
 
-const dressArt: Partial<Record<WinterOutfit, { src: string; skirtWidth: number; skirtLength: number }>> = {
+const dressArt = {
   "brown-dress": { src: brownDress, skirtWidth: 0, skirtLength: 0 },
   "black-midi-dress": { src: blackDress, skirtWidth: 9, skirtLength: 4 },
   "long-brown-dress": { src: longBrownDress, skirtWidth: 11, skirtLength: 10 },
-};
+} satisfies Record<FeminineDress, { src: string; skirtWidth: number; skirtLength: number }>;
+
+function isDress(outfit: WinterOutfit): outfit is FeminineDress {
+  return Object.prototype.hasOwnProperty.call(dressArt, outfit);
+}
 
 type Torso = readonly [x: number, y: number, width: number, height: number];
 
@@ -47,24 +52,13 @@ const torsos = {
 
 const samarTorso: Torso = [51, 40, 25, 25];
 
-// A dress starts at the collar and runs past the waist. These measurements
-// follow the same base sprites as the jackets, including Koki and Samar.
-const dressFits = {
-  male: [
-    [50, 52, 31, 36], [50, 52, 32, 36], [50, 51, 32, 36],
-    [50, 51, 34, 38], [50, 51, 33, 37], [50, 50, 35, 37],
-    [50, 50, 34, 37], [50, 35, 33, 45], [50, 35, 33, 43],
-    [50, 30, 28, 45], [50, 47, 29, 32],
-  ],
-  female: [
-    [50, 54, 31, 39], [50, 51, 31, 39], [50, 51, 32, 37],
-    [50, 51, 34, 38], [50, 51, 28, 39], [50, 54, 31, 35],
-    [50, 50, 33, 39], [50, 44, 28, 37], [50, 40, 34, 42],
-    [50, 36, 26, 39], [51, 35, 29, 48], [50, 37, 25, 43],
-    [52, 39, 25, 32], [50, 52, 26, 31], [50, 31, 32, 44],
-    [50, 55, 28, 30],
-  ],
-} as const satisfies Record<Gender, readonly Torso[]>;
+// Legacy fits remain unchanged for male avatars.
+const maleDressFits: readonly Torso[] = [
+  [50, 52, 31, 36], [50, 52, 32, 36], [50, 51, 32, 36],
+  [50, 51, 34, 38], [50, 51, 33, 37], [50, 50, 35, 37],
+  [50, 50, 34, 37], [50, 35, 33, 45], [50, 35, 33, 43],
+  [50, 30, 28, 45], [50, 47, 29, 32],
+];
 
 const samarDress: Torso = [49, 39, 33, 43];
 
@@ -83,10 +77,18 @@ export function CharacterOutfitLayer({ gender, variant, preference }: {
   const choice = getWinterOutfitPreference(preference);
   if (choice === "regular") return null;
   const outfit = choice ?? seasonalStyles[(variant - 1) % seasonalStyles.length];
-  const dress = dressArt[outfit];
+  const dress = isDress(outfit) ? dressArt[outfit] : null;
+  if (gender === "female" && isDress(outfit)) {
+    const { x, y, width, height } = getFeminineDressFit(variant, outfit);
+    return <WinterOutfitArt
+      outfit={outfit}
+      className="character-outfit-layer character-outfit-layer--fitted"
+      style={{ left: `${x}%`, top: `${y}%`, width: `${width}%`, height: `${height}%` }}
+    />;
+  }
   const isSamar = gender === "male" && variant === 17;
   const fit = dress
-    ? (isSamar ? samarDress : dressFits[gender][variant - 1])
+    ? (isSamar ? samarDress : maleDressFits[variant - 1])
     : (isSamar ? samarTorso : torsos[gender][variant - 1]);
   const [x, y, width, height] = fit;
   const style = {
@@ -105,7 +107,7 @@ export function WinterOutfitArt({ outfit, className, themeOnly, style }: {
   themeOnly?: boolean;
   style?: CSSProperties;
 }) {
-  const dress = dressArt[outfit];
+  const dress = isDress(outfit) ? dressArt[outfit] : null;
   return (
     <span aria-hidden="true" className={`character-outfit ${className ?? ""}`}
       data-winter-outfit={outfit} data-winter-theme-only={themeOnly || undefined} style={style}>
