@@ -8,7 +8,8 @@ CREATE TABLE IF NOT EXISTS public.study_timer_telegram_stops (
   due_at timestamptz NOT NULL,
   reason text NOT NULL CHECK (reason IN ('pause', 'check_in', 'break', 'limit', 'saved', 'midnight', 'inactive', 'discarded')),
   resolved_at timestamptz,
-  request_id bigint,
+  next_attempt_at timestamptz,
+  telegram_message_id bigint,
   UNIQUE (timer_id, run_started_at)
 );
 ALTER TABLE public.study_timer_telegram_stops ENABLE ROW LEVEL SECURITY;
@@ -135,55 +136,28 @@ CREATE OR REPLACE TRIGGER study_timer_telegram_on_end
 AFTER DELETE ON public.study_timer_leases FOR EACH ROW
 EXECUTE FUNCTION public.queue_study_timer_telegram_end();
 
-CREATE OR REPLACE FUNCTION public.dispatch_study_timer_telegram_stops() RETURNS void
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
-DECLARE
-  bearer text;
-  queued public.study_timer_telegram_stops%ROWTYPE;
-  message text;
-  submitted bigint;
-BEGIN
-  IF NOT EXISTS (SELECT 1 FROM public.study_timer_telegram_stops WHERE resolved_at IS NULL AND due_at <= now()) THEN
-    RETURN;
-  END IF;
-  bearer := coalesce(nullif(current_setting('app.settings.service_role_key', true), ''),
-    (SELECT nullif(decrypted_secret, '') FROM vault.decrypted_secrets WHERE name = 'service_role_key' LIMIT 1));
-  IF bearer IS NULL THEN
-    RAISE EXCEPTION 'Study timer Telegram scheduler credentials are not configured';
-  END IF;
-
-  FOR queued IN SELECT * FROM public.study_timer_telegram_stops
-    WHERE resolved_at IS NULL AND due_at <= now() ORDER BY due_at, id LIMIT 24 FOR UPDATE SKIP LOCKED
-  LOOP
-    submitted := NULL;
-    IF EXISTS (
-      SELECT 1 FROM public.telegram_verifications WHERE user_id = queued.user_id AND verified AND telegram_user_id > 0
-    ) AND (queued.reason NOT IN ('check_in', 'break', 'limit') OR EXISTS (
-      SELECT 1 FROM public.study_timer_leases
-      WHERE timer_id = queued.timer_id AND expires_at > queued.due_at
-    )) THEN
-      message := CASE queued.reason
-        WHEN 'pause' THEN 'وكّفت مؤقّت الدراسة مؤقتًا. ارجع لتميّزك من تكون جاهز تكمل.'
-        WHEN 'check_in' THEN 'وكف مؤقّت الدراسة للمتابعة. افتح تميّزك واضغط «متابعة» حتى تكمّل.'
-        WHEN 'break' THEN 'خلص وقت التركيز وبلشت الاستراحة.'
-        WHEN 'limit' THEN 'وصل مؤقّت الدراسة للحد الأقصى. افتح تميّزك حتى تحفظ جلستك.'
-        WHEN 'saved' THEN 'انتهى المؤقّت وانحفظ وقت دراستك.'
-        WHEN 'midnight' THEN 'وكف مؤقّت الدراسة بنص الليل بتوقيت بغداد وانحفظ وقتك تلقائيًا.'
-        WHEN 'inactive' THEN 'وكف مؤقّت الدراسة بعد فترة من عدم النشاط وانحفظ وقتك تلقائيًا.'
-        WHEN 'discarded' THEN 'انلغى مؤقّت الدراسة. تگدر تبدأ جلسة جديدة بتميّزك.'
-      END;
-      SELECT net.http_post(
-        url := 'https://mwksmqcthfwgvldgbggy.supabase.co/functions/v1/telegram-notify',
-        headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer ' || bearer),
-        body := jsonb_build_object('audience', 'user', 'target_user_id', queued.user_id,
-          'notification_key', 'study-timer-stop:' || queued.id, 'title', '⏱ مؤقّت تميّزك', 'body', message),
-        timeout_milliseconds := 20000
-      ) INTO submitted;
-    END IF;
-    UPDATE public.study_timer_telegram_stops SET resolved_at = clock_timestamp(), request_id = submitted
-      WHERE id = queued.id;
-  END LOOP;
-END $$;
+-- The existing session-telegram cron authenticates before calling this RPC.
+-- Reserve atomically: if Telegram might have accepted a message we do not resend.
+CREATE OR REPLACE FUNCTION public.claim_study_timer_telegram_stops()
+RETURNS TABLE (id bigint, telegram_id bigint, reason text, claimed_at timestamptz)
+LANGUAGE sql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  WITH ready AS (
+    SELECT q.id FROM public.study_timer_telegram_stops q
+    WHERE q.resolved_at IS NULL AND q.due_at <= now() AND coalesce(q.next_attempt_at, q.due_at) <= now()
+    ORDER BY q.due_at, q.id LIMIT 12 FOR UPDATE SKIP LOCKED
+  ), claimed AS (
+    UPDATE public.study_timer_telegram_stops q SET resolved_at = clock_timestamp()
+    FROM ready WHERE q.id = ready.id
+    RETURNING q.id, q.user_id, q.timer_id, q.due_at, q.reason, q.resolved_at
+  )
+  SELECT c.id, v.telegram_user_id, c.reason, c.resolved_at FROM claimed c
+  JOIN public.telegram_verifications v ON v.user_id = c.user_id AND v.verified AND v.telegram_user_id > 0
+  WHERE c.due_at > now() - interval '6 hours' AND (
+    c.reason NOT IN ('check_in', 'break', 'limit') OR EXISTS (
+      SELECT 1 FROM public.study_timer_leases WHERE timer_id = c.timer_id AND expires_at > c.due_at
+    )
+  );
+$$;
 
 REVOKE ALL ON FUNCTION public.checkpoint_study_timer(
   uuid, text, text, integer, boolean, tstzmultirange, boolean, timestamptz, timestamptz, timestamptz, text
@@ -192,10 +166,10 @@ GRANT EXECUTE ON FUNCTION public.checkpoint_study_timer(
   uuid, text, text, integer, boolean, tstzmultirange, boolean, timestamptz, timestamptz, timestamptz, text
 ) TO authenticated;
 REVOKE ALL ON FUNCTION public.queue_study_timer_telegram_pause(), public.queue_study_timer_telegram_end(),
-  public.dispatch_study_timer_telegram_stops() FROM PUBLIC, anon, authenticated;
-
-SELECT cron.schedule('tamayzak-study-timer-telegram-stops', '* * * * *',
-  'SELECT public.dispatch_study_timer_telegram_stops();');
+  public.claim_study_timer_telegram_stops() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.claim_study_timer_telegram_stops() TO service_role;
+GRANT SELECT (id, resolved_at), UPDATE (resolved_at, next_attempt_at, telegram_message_id)
+  ON public.study_timer_telegram_stops TO service_role;
 
 NOTIFY pgrst, 'reload schema';
 COMMIT;

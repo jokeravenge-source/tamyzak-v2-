@@ -6,6 +6,7 @@ import { authenticateCronRequest } from "../_shared/cron-auth.ts";
 import { callTelegramGateway, TAMAYZAK_BOT_USERNAME } from "../_shared/telegram-gateway.ts";
 import { deliverMarketPrivateBatch } from "../_shared/code-market-private.ts";
 import { deliverUsernameRequestBatch } from "../_shared/username-request-telegram.ts";
+import { deliverStudyTimerStops } from "../_shared/study-timer-telegram.ts";
 
 function hasScheduledServiceBearer(req: Request, key: string) {
   // The checked-in pg_cron job uses the service-role key. The platform-managed
@@ -29,14 +30,20 @@ Deno.serve(async (req) => {
     const slotTime = sessionAnnouncementSlot(now);
     const slot = new Date(slotTime).toISOString();
     const due = dueSessionPosts(slotTime, now);
+    const timerStops = deliverStudyTimerStops(admin).catch(() => ({ sent: 0, state: "queue_unavailable" }));
     // Drain private deliveries outside the session, battle and break posting windows.
     if (!due.length) {
-      const [market, usernames] = await Promise.all([
+      const [market, usernames, timers] = await Promise.all([
         deliverMarketPrivateBatch(admin),
         deliverUsernameRequestBatch(admin).catch(() => ({ sent: 0, state: "queue_unavailable" })),
+        timerStops,
       ]);
-      return Response.json({ due: false, market, usernames });
+      return Response.json({ due: false, market, usernames, timers });
     }
+    // Private timer notices are independent of the public channel's schedule.
+    // deno-lint-ignore no-explicit-any
+    const rt = (globalThis as any).EdgeRuntime;
+    if (rt?.waitUntil) rt.waitUntil(timerStops); else await timerStops;
     const stillDue = (kind: SessionNotice["kind"]) => dueSessionPosts(slotTime, Date.now()).includes(kind);
 
     const lookup = await admin.from("session_telegram_posts").select("kind").eq("slot", slot).in("kind", due);
