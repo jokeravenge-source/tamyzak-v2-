@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import { CharacterAvatar, FEMALE_VARIANTS, MALE_VARIANTS } from "./CharacterAvatar";
 import koki from "@/assets/character-koki.png";
@@ -58,6 +58,9 @@ it("keeps original covered hands in front of all fitted feminine dresses", () =>
         const outfit = container.querySelector(".character-outfit-layer--fitted")!;
         const hat = container.querySelector('[data-avatar-accessory="santa"]')!;
         const sprite = screen.getByRole("img");
+        fireEvent.load(sprite);
+        fireEvent.load(outfit.querySelector("img")!);
+        expect(container.querySelector(".character-avatar__dress-limbs")).toBeInTheDocument();
         expect(hands).toHaveLength(variant === 11 ? 1 : 2);
         for (const hand of hands) {
           expect(hand.getAttribute("src")).toBe(sprite.getAttribute("src"));
@@ -78,4 +81,35 @@ it("does not layer hands over regular clothes, winter outfits, or men's outfits"
   expect(handLayers()).toBe(0);
   rerender(<CharacterAvatar gender="male" traits={{ winterOutfit: "black-midi-dress" }} />);
   expect(handLayers()).toBe(0);
+});
+
+it("waits for each mounted dress and restores the original body on an image failure", () => {
+  const { container, rerender } = render(<CharacterAvatar gender="female" traits={{ winterOutfit: "brown-dress" }} />);
+  const dress = () => container.querySelector(".character-outfit-layer--fitted img")!;
+  const dressed = () => container.querySelector(".character-avatar__dress-limbs");
+  const change = (winterOutfit: "brown-dress" | "black-midi-dress" | "regular") =>
+    rerender(<CharacterAvatar gender="female" traits={{ winterOutfit }} />);
+  expect(dressed()).not.toBeInTheDocument();
+  fireEvent.load(dress());
+  expect(dressed()).not.toBeInTheDocument();
+  fireEvent.load(screen.getByRole("img"));
+  expect(dressed()).toBeInTheDocument();
+  change("regular");
+  expect(dressed()).not.toBeInTheDocument();
+  change("brown-dress");
+  expect(dressed()).not.toBeInTheDocument();
+  fireEvent.load(dress());
+  expect(dressed()).toBeInTheDocument();
+  change("black-midi-dress");
+  expect(dressed()).not.toBeInTheDocument();
+  change("brown-dress");
+  expect(dressed()).not.toBeInTheDocument();
+  fireEvent.load(dress());
+  expect(dressed()).toBeInTheDocument();
+  fireEvent.error(dress());
+  expect(dressed()).not.toBeInTheDocument();
+  fireEvent.load(dress());
+  expect(dressed()).toBeInTheDocument();
+  fireEvent.error(screen.getByRole("img"));
+  expect(dressed()).not.toBeInTheDocument();
 });
