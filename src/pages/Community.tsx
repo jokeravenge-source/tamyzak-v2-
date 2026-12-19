@@ -26,12 +26,13 @@ const copy = {
   },
 } as const;
 
-export default function Community({ language, onOpenSessions, onOpenFriends, onOpenChat, onOpenMarket }: {
+export default function Community({ language, onOpenSessions, onOpenFriends, onOpenChat, onOpenMarket, chatUnread = false }: {
   language: AppLanguage;
   onOpenSessions: () => void;
   onOpenFriends: () => void;
   onOpenChat: () => void;
   onOpenMarket: () => void;
+  chatUnread?: boolean;
 }) {
   const t = copy[language];
   const ar = language === "ar";
@@ -68,9 +69,9 @@ export default function Community({ language, onOpenSessions, onOpenFriends, onO
           <Arrow className={`size-4 shrink-0 text-violet-50 ${cardArrow}`} aria-hidden="true" />
         </button>
 
-        <button type="button" data-community-destination="chat" data-home-tone="report" onClick={onOpenChat}
+        <button type="button" data-community-destination="chat" data-home-tone="report" onClick={onOpenChat} aria-description={chatUnread ? (ar ? "نشاط جديد بالدردشة" : "New chat activity") : undefined}
           className={`rounded-[1.4rem] border ${cardLayout}`}>
-          <CommunityChatMark className="size-10 rounded-xl sm:size-12 sm:rounded-2xl" />
+          <CommunityChatMark unread={chatUnread} className="size-10 rounded-xl sm:size-12 sm:rounded-2xl" />
           <span className={cardBody}>
             <span className="block text-base font-extrabold leading-tight sm:text-lg">{t.chat}</span>
             <span className="mt-1 home-card-muted block text-xs leading-relaxed sm:text-sm">{t.chatDescription}</span>

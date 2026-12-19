@@ -1,3 +1,4 @@
+import { useCommunityChatUnread } from "@/hooks/useCommunityChatUnread";
 import { safeLocalStorage, safeSessionStorage } from "@/lib/safeStorage";
 import { captureBattleChannelLink, pendingBattleChannelId } from "./lib/battleChannelLink";
 import { captureSessionRoomLink } from "./lib/sessionRoyale";
@@ -257,6 +258,7 @@ const McqBankDeepLink = () => {
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => updateUser(session?.user.id ?? null));
     return () => { active = false; listener.subscription.unsubscribe(); };
   }, []);
+  const communityChatUnread = useCommunityChatUnread(authed && authRole === "student" ? userId : null, menuChoice);
   const winter = useWinterAccount(!checking && authed ? userId : null);
   const content = <QueryClientProvider client={queryClient}><WinterAccount.Provider value={winter}><StudyRoomActivityProvider user={!checking && authed ? userId : null} language={language}><TooltipProvider>
     {!checking && authed && userId && <RewardCelebration key={userId} userId={userId} language={language} />}
@@ -1200,6 +1202,7 @@ const StudentApp = () => {
           active={menuChoice}
           onSelect={chooseMenu}
           onGuide={() => setMutamayizOpen(true)}
+          communityChatUnread={communityChatUnread}
         />
       )}
       </>}
@@ -1310,7 +1313,7 @@ const StudentApp = () => {
       ) : menuChoice === "sessions" ? (
         <Sessions key={userId} language={language} onBack={resetMenu} currentUserId={userId} showSpotify={isPremium && !subscriptionLoading} />
       ) : menuChoice === "community" ? (
-        <Community language={language} onOpenSessions={() => chooseMenu("sessions")} onOpenFriends={() => chooseMenu("friends")} onOpenChat={() => chooseMenu("communityChat")} onOpenMarket={() => chooseMenu("communityCodeMarket")} />
+        <Community language={language} chatUnread={communityChatUnread} onOpenSessions={() => chooseMenu("sessions")} onOpenFriends={() => chooseMenu("friends")} onOpenChat={() => chooseMenu("communityChat")} onOpenMarket={() => chooseMenu("communityCodeMarket")} />
       ) : menuChoice === "friends" ? (
         <Friends key={userId} language={language} userId={userId} onBack={backToCommunity} />
       ) : menuChoice === "communityChat" ? (

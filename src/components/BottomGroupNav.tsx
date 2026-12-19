@@ -50,11 +50,13 @@ const BottomGroupNav = ({
   active,
   onSelect,
   onGuide,
+  communityChatUnread = false,
 }: {
   language: AppLanguage;
   active: MainMenuChoice | null;
   onSelect: (key: MainMenuChoice) => void;
   onGuide: () => void;
+  communityChatUnread?: boolean;
 }) => {
   const [portalRoot, setPortalRoot] = useState<HTMLElement | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -253,6 +255,7 @@ const BottomGroupNav = ({
                     label={label}
                     selected={selected}
                     Icon={Icon}
+                    unreadLabel={key === "community" && communityChatUnread ? (isRtl ? "نشاط جديد بالدردشة" : "New chat activity") : undefined}
                     onClick={() => selectItem(key)}
                   />
                 );
@@ -292,11 +295,13 @@ const NavButton = ({
   selected,
   Icon,
   onClick,
+  unreadLabel,
 }: {
   label: string;
   selected: boolean;
   Icon: ComponentType<{ className?: string }>;
   onClick: () => void;
+  unreadLabel?: string;
 }) => (
   <motion.button
     type="button"
@@ -304,6 +309,7 @@ const NavButton = ({
     onClick={onClick}
     aria-current={selected ? "page" : undefined}
     aria-label={label}
+    aria-description={unreadLabel}
     className={`relative flex min-h-[3.55rem] min-w-0 flex-col items-center justify-center gap-1 rounded-2xl text-[9px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 min-[375px]:text-[10px] sm:text-[11px] ${
       selected ? "text-primary" : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
     }`}
@@ -315,7 +321,10 @@ const NavButton = ({
         transition={{ type: "spring", stiffness: 430, damping: 35 }}
       />
     )}
-    <Icon className="relative z-10 h-[19px] w-[19px]" aria-hidden="true" />
+    <span className="relative z-10 block size-[19px]">
+      <Icon className="size-full" aria-hidden="true" />
+      {unreadLabel && <span data-community-unread-dot aria-hidden="true" className="absolute -end-1 -top-0.5 size-2 rounded-full bg-red-500 ring-1 ring-card" />}
+    </span>
     <span className="relative z-10 max-w-full truncate">{label}</span>
   </motion.button>
 );
