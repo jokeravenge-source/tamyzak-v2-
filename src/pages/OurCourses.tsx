@@ -834,7 +834,7 @@ function ManageModal({
   );
 }
 
-export default function OurCourses({ language, onBack }: { language: AppLanguage; onBack: () => void }) {
+export default function OurCourses({ language, userId, onBack }: { language: AppLanguage; userId?: string | null; onBack: () => void }) {
   const [admin, setAdmin] = useState(false);
   const [manage, setManage] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -878,7 +878,7 @@ export default function OurCourses({ language, onBack }: { language: AppLanguage
 
   if (manage && admin) return <LegacyCourses language={language} onBack={() => setManage(false)} />;
   return <>
-    <CourseExamPlanner language={language} onBack={onBack} onManage={admin ? () => setManage(true) : undefined} onCourseExams={openCourseExams} />
+    <CourseExamPlanner language={language} userId={userId} onBack={onBack} onManage={admin ? () => setManage(true) : undefined} onCourseExams={openCourseExams} />
     {loading && <p role="status" className="sr-only">{language === "ar" ? "جاري تحميل الامتحانات…" : "Loading exams…"}</p>}
     {opened && <CourseRunner course={opened.course} exams={opened.exams} isAr={opened.curriculum === "ar"}
       playlists={[]} isAdmin={false} onDeletePlaylist={() => {}} onClose={() => setOpened(null)} />}

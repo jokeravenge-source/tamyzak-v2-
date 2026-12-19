@@ -1512,21 +1512,11 @@ const Basics = ({
 
           {userId && <EidiytakCard language={language} userId={userId} onOpen={() => navigate("eidiytak")} />}
 
-          <button type="button" data-home-tone="schedule" onClick={() => navigate("ourCourses")}
-            className="home-illustrated-card group flex min-h-24 w-full items-center justify-between gap-3 rounded-[1.4rem] border p-4 text-start sm:p-5">
-            <span>
-              <span className="block text-xl font-black">{isRTL ? "دورات تميّزك" : "Tamayzak Courses"}</span>
-              <span className="home-card-muted mt-1 block text-sm">{isRTL ? "اختَر موادك وثبّت جدول امتحاناتك" : "Choose your subjects and confirm your exam plan"}</span>
-            </span>
-            <span className="w-14 shrink-0 sm:w-16"><FeatureIcon3D icon={GraduationCap} /></span>
-          </button>
-
           <HomeHighlights
             language={language}
             pointsGuideTitle={pointsGuideTitle}
             onOpenPointsGuide={() => openDetail("points")}
-            quickStudyTitle={quickStudyTitle}
-            onOpenQuickStudy={() => openDetail("quickStudy")}
+            onOpenCourses={() => navigate("ourCourses")}
             userId={userId}
             authLoading={subscriptionLoading}
             onOpenReport={() => navigate("report")}
@@ -1572,14 +1562,15 @@ const Basics = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-5">
               {[
+                { key: "quick-study", id: "quickStudy-details-trigger", Icon: CalendarDays, title: quickStudyTitle, copy: isRTL ? "اختار المادة والفصل وابدأ المراجعة" : "Choose a subject and chapter to review", action: () => openDetail("quickStudy") },
                 { key: "malazam", Icon: Layers, title: isRTL ? "بنك الملازم" : "Al Malazam", copy: isRTL ? "اقرأ واحفظ ملفات PDF" : "Read and save PDF booklets", action: () => navigate("malazam") },
                 { key: "subjectsHub", Icon: FlaskConical, title: isRTL ? "اختَر مادة" : "Choose a subject", copy: isRTL ? "الفصول وأدوات المادة" : "Chapters and subject tools", action: openSubjectPicker },
                 { key: "mistakes", Icon: RefreshCw, title: isRTL ? "راجع أخطاءك" : "Review mistakes", copy: dueMistakes > 0 ? (isRTL ? `${homeNumber(dueMistakes)} عناصر مستحقة` : `${dueMistakes} items due`) : (isRTL ? "الأخطاء والبطاقات المستحقة" : "Mistakes and due flashcards"), action: () => onNav("mistakes") },
                 { key: "more", Icon: Grid2X2, title: isRTL ? "كل الأدوات" : "All tools", copy: isRTL ? "ابحث حسب هدفك" : "Find tools by your goal", action: () => setShowAllTools(true) },
-              ].map(({ key, Icon, title, copy, action }) => (
-                <button key={key} data-home-tone={key} type="button" aria-label={title} onClick={action} className="home-surface-card flex min-h-[4.5rem] min-w-0 items-center gap-2.5 rounded-[1.35rem] border px-3 py-3 text-start motion-safe:hover:-translate-y-0.5 sm:min-h-20 sm:gap-3 sm:px-4">
+              ].map(({ key, id, Icon, title, copy, action }) => (
+                <button key={key} id={id} data-home-tone={key} type="button" aria-label={title} onClick={action} className="home-surface-card flex min-h-[4.5rem] min-w-0 items-center gap-2.5 rounded-[1.35rem] border px-3 py-3 text-start motion-safe:hover:-translate-y-0.5 sm:min-h-20 sm:gap-3 sm:px-4">
                   <span className={HOME_ICON_TILE}><Icon aria-hidden="true" className="size-[1.1rem]" /></span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-black leading-snug sm:text-base">{title}</span>

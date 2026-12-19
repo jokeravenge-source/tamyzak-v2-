@@ -1442,7 +1442,7 @@ const StudentApp = () => {
       ) : menuChoice === "chemistryExperiments" ? (
         <ChemistryExperiments language={language} onBack={resetMenu} />
       ) : menuChoice === "ourCourses" ? (
-        <OurCourses language={language} onBack={resetMenu} />
+        <OurCourses key={userId ?? "courses"} userId={userId} language={language} onBack={resetMenu} />
       ) : menuChoice === "pdfBuilder" ? (
         <PdfBuilder language={language} onBack={resetMenu} />
       ) : menuChoice === "examGenerator" ? (

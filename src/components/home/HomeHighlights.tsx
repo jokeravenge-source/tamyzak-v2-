@@ -1,7 +1,7 @@
 import FeatureIcon3D from "@/components/ui/FeatureIcon3D";
 import HomeDailyReport from "./HomeDailyReport";
 import { useLayoutEffect, useRef, useState, type ReactElement } from "react";
-import { ChevronLeft, ChevronRight, Timer, Zap } from "lucide-react";
+import { ChevronLeft, ChevronRight, GraduationCap, Zap } from "lucide-react";
 import type { AppLanguage } from "@/components/LanguageGate";
 import "./homeCards.css";
 
@@ -33,12 +33,11 @@ function PromoContent({ art, title, description }: { art: ReactElement; title: s
   );
 }
 
-export default function HomeHighlights({ language, pointsGuideTitle, onOpenPointsGuide, quickStudyTitle, onOpenQuickStudy, userId, authLoading, onOpenReport }: {
+export default function HomeHighlights({ language, pointsGuideTitle, onOpenPointsGuide, onOpenCourses, userId, authLoading, onOpenReport }: {
   language: AppLanguage;
   pointsGuideTitle: string;
   onOpenPointsGuide: () => void;
-  quickStudyTitle: string;
-  onOpenQuickStudy: () => void;
+  onOpenCourses: () => void;
   userId?: string | null;
   authLoading?: boolean;
   onOpenReport: () => void;
@@ -125,6 +124,10 @@ export default function HomeHighlights({ language, pointsGuideTitle, onOpenPoint
         role="group"
         aria-label={isRTL ? "مختارات تميّزك" : "Tamayzak highlights"}
       >
+        <button type="button" data-home-tone="schedule" onClick={onOpenCourses} className={promoClass}>
+          <PromoContent art={<FeatureIcon3D icon={GraduationCap} />} title={isRTL ? "دورات تميّزك" : "Tamayzak Courses"}
+            description={isRTL ? "اختَر موادك وثبّت جدول امتحاناتك" : "Choose your subjects and confirm your exam plan"} />
+        </button>
         <button type="button" id="points-details-trigger" data-home-tone="points" onClick={onOpenPointsGuide} className={promoClass} aria-label={pointsGuideTitle}>
           <PromoContent
             art={
@@ -132,17 +135,6 @@ export default function HomeHighlights({ language, pointsGuideTitle, onOpenPoint
             }
             title={pointsGuideTitle}
             description={isRTL ? "تعرف على النقاط والمراتب والمكافآت" : "Learn points, ranks and rewards"}
-          />
-        </button>
-        <button type="button" id="quickStudy-details-trigger" data-home-tone="quick-study" onClick={onOpenQuickStudy} className={promoClass} aria-label={quickStudyTitle}>
-          <PromoContent
-            art={
-              <span aria-hidden="true" className="home-card-art mx-auto grid aspect-square w-full max-w-[5.25rem] place-items-center rounded-[1.3rem] motion-safe:transition-transform motion-safe:group-hover:scale-105">
-                <Timer className="h-auto w-3/5" />
-              </span>
-            }
-            title={quickStudyTitle}
-            description={isRTL ? "اختار المادة والفصل وابدأ المراجعة" : "Choose a subject and chapter to review"}
           />
         </button>
         <HomeDailyReport language={language} userId={userId} authLoading={authLoading} onOpen={onOpenReport} highlightClassName={promoClass} />

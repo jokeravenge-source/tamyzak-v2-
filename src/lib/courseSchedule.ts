@@ -14,8 +14,7 @@ export const thirdChapters: Record<string, string[]> = {
   islamic: ["isl-3"], arabic: ["ar-taqdim"], english: ["eng-g3", "eng-r3"],
   math: ["math-3"], physics: ["phys-3"], chemistry: ["chem-3"], biology: ["bio-3"],
 };
-export const isCourseChapterOpen = (subject: string, chapter: string, curriculum: Curriculum) =>
-  (subject === "physics" && chapter === "phys-1" && curriculum === "ar") ||
+export const isCourseChapterOpen = (subject: string, chapter: string) =>
   thirdChapters[subject]?.includes(chapter) === true;
 
 export function baghdadDate(now = new Date()) {
