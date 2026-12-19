@@ -1,5 +1,6 @@
 import { ArrowLeft, ArrowRight, Ticket, Timer, UsersRound } from "lucide-react";
-import CommunityChatMark, { chatBannerClass } from "@/components/CommunityChatMark";
+import CommunityChatMark from "@/components/CommunityChatMark";
+import "@/components/home/homeCards.css";
 import type { AppLanguage } from "@/components/LanguageGate";
 
 const copy = {
@@ -36,51 +37,53 @@ export default function Community({ language, onOpenSessions, onOpenFriends, onO
   const ar = language === "ar";
   const Arrow = ar ? ArrowLeft : ArrowRight;
   const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
-  const secondaryCard = `flex items-start gap-3 rounded-[1.4rem] border border-border bg-card p-4 text-start shadow-sm transition-colors hover:border-primary/40 hover:bg-primary/5 sm:p-5 ${focus}`;
+  const cardLayout = `home-illustrated-card grid min-h-[8.5rem] min-w-0 grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_1fr] items-start gap-x-2.5 gap-y-2 p-3 text-start sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:grid-rows-1 sm:items-center sm:gap-x-3 sm:p-4 lg:gap-x-4 lg:p-5 motion-safe:transition-transform motion-safe:hover:-translate-y-0.5 ${focus}`;
+  const cardBody = "col-span-2 col-start-1 row-start-2 min-w-0 break-words sm:col-span-1 sm:col-start-2 sm:row-start-1";
+  const cardArrow = "col-start-2 row-start-1 self-center justify-self-end sm:col-start-3";
 
   return (
     <main dir={ar ? "rtl" : "ltr"} className="mx-auto w-full max-w-3xl px-4 pb-24 pt-7 sm:px-6 sm:pt-10">
-      <h1 className="mb-5 text-3xl font-bold tracking-tight sm:mb-7 sm:text-4xl">{t.title}</h1>
-      <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
-        <button type="button" onClick={onOpenSessions}
-          className={`community-sessions flex min-h-[9.5rem] items-center gap-4 rounded-[1.6rem] border border-sky-400/40 bg-gradient-to-br from-[#103863] via-[#132f59] to-[#091a33] p-5 text-start text-white shadow-lg shadow-blue-900/10 transition-[filter] hover:brightness-110 sm:col-span-2 sm:p-6 ${focus}`}>
-          <span className="grid size-14 shrink-0 place-items-center rounded-2xl border border-cyan-100/30 bg-cyan-300/15 text-cyan-100 sm:size-16">
-            <Timer className="size-7" aria-hidden="true" />
+      <h1 id="community-title" className="mb-5 text-3xl font-bold tracking-tight sm:mb-7 sm:text-4xl">{t.title}</h1>
+      <section aria-labelledby="community-title" className="grid grid-cols-2 gap-2.5 sm:gap-4">
+        <button type="button" data-community-destination="sessions" data-home-tone="league" onClick={onOpenSessions}
+          className={`community-sessions rounded-[1.6rem] border ${cardLayout}`}>
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-cyan-100/30 bg-cyan-300/15 text-cyan-100 sm:size-12 sm:rounded-2xl">
+            <Timer className="size-5 sm:size-6" aria-hidden="true" />
           </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-xl font-bold">{t.sessions}</span>
-            <span className="mt-1 block max-w-sm text-sm leading-relaxed text-blue-100">{t.sessionsDescription}</span>
+          <span className={cardBody}>
+            <span className="block text-base font-bold leading-tight sm:text-lg">{t.sessions}</span>
+            <span className="mt-1 block home-card-muted max-w-sm text-xs leading-relaxed sm:text-sm text-blue-100">{t.sessionsDescription}</span>
           </span>
-          <Arrow className="size-5 shrink-0 text-cyan-200" aria-hidden="true" />
+          <Arrow className={`size-4 shrink-0 text-cyan-200 sm:size-5 ${cardArrow}`} aria-hidden="true" />
         </button>
 
-        <button type="button" onClick={onOpenFriends} className={secondaryCard}>
-          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-violet-500/15 text-violet-700 dark:text-violet-300">
+        <button type="button" data-community-destination="friends" data-home-tone="challenge" onClick={onOpenFriends} className={`rounded-[1.4rem] border ${cardLayout}`}>
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-violet-100/25 bg-violet-100/15 text-violet-50 sm:size-12 sm:rounded-2xl">
             <UsersRound className="size-5" aria-hidden="true" />
           </span>
-          <span className="min-w-0 flex-1">
-            <span className="block font-bold">{t.friends}</span>
-            <span className="mt-1 block text-sm leading-relaxed text-muted-foreground">{t.friendsDescription}</span>
+          <span className={cardBody}>
+            <span className="block text-base font-bold leading-tight sm:text-lg">{t.friends}</span>
+            <span className="mt-1 home-card-muted block text-xs leading-relaxed sm:text-sm">{t.friendsDescription}</span>
           </span>
-          <Arrow className="mt-1 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <Arrow className={`size-4 shrink-0 text-violet-50 ${cardArrow}`} aria-hidden="true" />
         </button>
 
-        <button type="button" onClick={onOpenChat}
-          className={`flex min-h-[7.3rem] items-center gap-4 rounded-[1.4rem] p-4 text-start transition-[filter] hover:brightness-110 sm:p-5 ${chatBannerClass} ${focus}`}>
-          <CommunityChatMark />
-          <span className="min-w-0 flex-1">
-            <span className="block text-lg font-extrabold">{t.chat}</span>
-            <span className="mt-1 block text-sm leading-relaxed text-teal-50">{t.chatDescription}</span>
+        <button type="button" data-community-destination="chat" data-home-tone="report" onClick={onOpenChat}
+          className={`rounded-[1.4rem] border ${cardLayout}`}>
+          <CommunityChatMark className="size-10 rounded-xl sm:size-12 sm:rounded-2xl" />
+          <span className={cardBody}>
+            <span className="block text-base font-extrabold leading-tight sm:text-lg">{t.chat}</span>
+            <span className="mt-1 home-card-muted block text-xs leading-relaxed sm:text-sm">{t.chatDescription}</span>
           </span>
-          <span className="grid size-8 shrink-0 place-items-center rounded-full border border-teal-100/25 bg-teal-50/10 text-teal-50">
+          <span className={`grid size-7 shrink-0 place-items-center rounded-full border border-teal-100/25 bg-teal-50/10 text-teal-50 sm:size-8 ${cardArrow}`}>
             <Arrow className="size-4" aria-hidden="true" />
           </span>
         </button>
-        <button type="button" onClick={onOpenMarket} className={`flex min-h-[7.3rem] items-center gap-4 rounded-[1.4rem] border border-amber-300/35 bg-gradient-to-br from-[#87591d] via-[#704621] to-[#55362b] p-4 text-start text-white shadow-sm transition-[filter] hover:brightness-110 sm:col-span-2 sm:p-5 ${focus}`}>
-          <span className="grid size-12 shrink-0 place-items-center rounded-2xl border border-amber-200/30 bg-amber-200/15"><Ticket className="size-6" aria-hidden="true"/></span>
-          <span className="min-w-0 flex-1"><span className="block text-lg font-extrabold">{t.market}</span><span className="mt-1 block text-sm leading-relaxed text-amber-50">{t.marketDescription}</span></span><Arrow className="size-5 shrink-0" aria-hidden="true"/>
+        <button type="button" data-community-destination="market" data-home-tone="points" onClick={onOpenMarket} className={`rounded-[1.4rem] border ${cardLayout}`}>
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-amber-200/30 bg-amber-200/15 sm:size-12 sm:rounded-2xl"><Ticket className="size-5 sm:size-6" aria-hidden="true"/></span>
+          <span className={cardBody}><span className="block text-base font-extrabold leading-tight sm:text-lg">{t.market}</span><span className="mt-1 home-card-muted block text-xs leading-relaxed sm:text-sm">{t.marketDescription}</span></span><Arrow className={`size-4 shrink-0 text-amber-50 sm:size-5 ${cardArrow}`} aria-hidden="true" />
         </button>
-      </div>
+      </section>
     </main>
   );
 }
