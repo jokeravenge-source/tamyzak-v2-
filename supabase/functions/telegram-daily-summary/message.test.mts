@@ -17,5 +17,6 @@ test("formats Arabic plain text and stable public navigation",()=>{
  assert.match(out,/الفيزياء · المتسعات ١/);
  assert.match(out,/https:\/\/tamyzak\.lovable\.app\//);
  assert.match(out,/راجع ثابت العزل/);
+ assert.ok(out.includes("https://tamyzak.lovable.app/summaries?lang=ar"));
  assert.ok(out.length < 4096);
 });
