@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useMemo, useCallback } from "react";
-import { ArrowLeft, Play, Pause, Square, Trophy, Timer, Target, Music, SkipForward, Volume2, VolumeX, BookOpen, Languages, Globe, Sigma, Atom, FlaskConical, Leaf, Moon, Coffee, Trash2, ListChecks, ChevronDown, CheckCircle2, Circle, ArrowUpDown, ArrowDownUp, ArrowDown, ArrowUp, Sparkles, ChevronRight, Menu, UsersRound, PlaneTakeoff, Swords, Flame } from "lucide-react";
+import { ArrowLeft, Play, Pause, Square, Trophy, Timer, Target, Music, SkipForward, Volume2, VolumeX, BookOpen, Languages, Globe, Sigma, Atom, FlaskConical, Leaf, Moon, Coffee, Trash2, ListChecks, ChevronDown, CheckCircle2, Circle, ArrowUpDown, ArrowDownUp, ArrowDown, ArrowUp, Sparkles, ChevronRight, Menu, UsersRound, PlaneTakeoff, Swords, Flame, type LucideIcon } from "lucide-react";
+import FeatureIcon3D from "@/components/ui/FeatureIcon3D";
 import AuroraTimer from "@/components/AuroraTimer";
 import { supabase } from "@/integrations/supabase/client";
 import { ensureFreshSession } from "@/lib/ensureSession";
@@ -515,7 +516,7 @@ const T = {
 const Sessions = ({ language, onBack, currentUserId, showSpotify = false }: { language: AppLanguage; onBack: () => void; currentUserId?: string | null; showSpotify?: boolean }) => {
   const L = T[language];
   const dir = language === "ar" ? "rtl" : "ltr";
-  const [entryMode, setEntryMode] = useState<"rooms" | "flight" | "challenge" | "all_or_nothing" | null>(() => {
+  const [entryMode, setEntryMode] = useState<"session_choices" | "challenge_choices" | "rooms" | "flight" | "challenge" | "all_or_nothing" | null>(() => {
     if (hasSessionRoomLink() || (typeof window !== "undefined" && window.location.pathname.replace(/\/+$/, "") === "/room" && new URLSearchParams(window.location.search).has("code"))) return "rooms";
     try { if (sessionStorage.getItem("tmz:sessions-entry") === "challenge") { sessionStorage.removeItem("tmz:sessions-entry"); return "challenge"; } } catch { /* ignore */ }
     return null;
@@ -921,7 +922,7 @@ const Sessions = ({ language, onBack, currentUserId, showSpotify = false }: { la
   }, [loadBoard, subject]);
 
   useEffect(() => {
-    if (entryMode !== null || !userId) return;
+    if ((entryMode !== null && entryMode !== "challenge_choices") || !userId) return;
     void supabase.rpc("get_my_study_challenges").then(({ data }) => {
       const rows = Array.isArray(data) ? data as Array<{ myStatus?: string; status?: string; endsAt?: string; challengeType?: string }> : [];
       const pending = rows.filter((row) => row.myStatus === "pending" && row.status === "active" && new Date(row.endsAt ?? 0).getTime() > Date.now());
@@ -1207,121 +1208,89 @@ const Sessions = ({ language, onBack, currentUserId, showSpotify = false }: { la
     setEntryMode("rooms");
   };
 
-  if (entryMode === null) {
-    const choices = language === "ar"
-      ? {
-          eyebrow: "الجلسات الدراسية",
-          title: "شلون تريد تدرس اليوم؟",
-          description: "اختار طريقتك وابدأ مباشرة. تگدر تدخل غرفة ويا الطلاب أو تحول وقت الدراسة إلى رحلة جوية.",
-          roomsTitle: "الانضمام للغرف",
-          roomsDescription: "ادرس ويا طلاب آخرين، شارك المؤقت، واختار جلستك الفردية إذا تحب.",
-          roomsAction: "استعرض الغرف",
-          flightTitle: "الدراسة أثناء الطيران",
-          flightDescription: "اختار دولة، احصل على تذكرة، وواصل دراستك إلى أن توصل للوجهة.",
-          flightAction: "ابدأ رحلة دراسية",
-          challengeTitle: "تحدي الأصدقاء",
-          challengeDescription: "حدد التحدي بالأيام، ادعُ صديق أو مجموعة، وتنافسون على أكثر وقت دراسة.",
-          challengeAction: "أنشئ أو تابع تحدي",
-          allOrNothingTitle: "الكل أو لا شيء",
-          allOrNothingDescription: "ادخل غرفة مفتوحة أو سوِّ غرفتك، راهن من ١٠٠ إلى ١٠٠٠ نقطة، والفائز ياخذ مجموع الرهان.",
-          allOrNothingAction: "ادخل غرف الكل أو لا شيء",
-          back: "رجوع",
-        }
-      : {
-          eyebrow: "Study sessions",
-          title: "How do you want to study today?",
-          description: "Choose a path and start right away. Join other students in a room or turn your study time into a flight.",
-          roomsTitle: "Join study rooms",
-          roomsDescription: "Study with other students, share the timer, or start a solo subject session.",
-          roomsAction: "Browse rooms",
-          flightTitle: "Study while flying",
-          flightDescription: "Choose a country, get a ticket, and keep studying until you reach your destination.",
-          flightAction: "Start a study trip",
-          challengeTitle: "Challenge friends",
-          challengeDescription: "Set a challenge in days, invite one friend or a group, and compete for the most study time.",
-          challengeAction: "Create or view challenges",
-          allOrNothingTitle: "All or Nothing",
-          allOrNothingDescription: "Join an open room or create your own, stake 100 to 1,000 points, and let the winner take the full pot.",
-          allOrNothingAction: "Enter All or Nothing rooms",
-          back: "Back",
-        };
-
+  if (entryMode === null || entryMode === "challenge_choices" || entryMode === "session_choices") {
+    const ar = language === "ar";
+    const sectionTitle = entryMode === "challenge_choices" ? (ar ? "تحديات" : "Challenges")
+      : entryMode === "session_choices" ? (ar ? "سشنات" : "Sessions")
+      : (ar ? "شلون تريد تدرس اليوم؟" : "How do you want to study today?");
+    const cards: {
+      id: string; title: string; description: string; icon: LucideIcon;
+      tone: string; open: () => void; count?: number; blocked?: string;
+    }[] = entryMode === "challenge_choices" ? [
+      {
+        id: "public", title: ar ? "التحديات العامة" : "Public challenges",
+        description: ar ? "شارك بالتحديات العامة أو سوِّ تحدي ويا أصدقائك." : "Join a public challenge or start one with friends.",
+        icon: Trophy, tone: "challenge", count: challengeInviteCount, open: () => setEntryMode("challenge"),
+      },
+      {
+        id: "all-or-nothing", title: ar ? "الكل أو لا شيء" : "All or Nothing",
+        description: ar ? "استعرض الغرف المفتوحة أو أنشئ غرفة خاصة." : "Browse open rooms or create your own.",
+        icon: Flame, tone: "malazam", count: allOrNothingInviteCount, open: () => setEntryMode("all_or_nothing"),
+      },
+    ] : entryMode === "session_choices" ? [
+      {
+        id: "rooms", title: ar ? "الغرفة" : "Room",
+        description: ar ? "ادرس ويا الطلاب بالغرفة أو ابدأ سشن فردي." : "Study alongside other students or start a solo session.",
+        icon: UsersRound, tone: "quick-study", blocked: roomBlock, open: studyInRooms,
+      },
+      {
+        id: "flight", title: ar ? "الطيارة" : "Flight",
+        description: flightActive ? (ar ? "تابع رحلتك الحالية." : "Resume your current flight.")
+          : (ar ? "اختار وجهة وادرس خلال رحلتك." : "Pick a destination and study on your way."),
+        icon: PlaneTakeoff, tone: "continue", blocked: flightBlock, open: () => setEntryMode("flight"),
+      },
+    ] : [
+      {
+        id: "challenges", title: ar ? "تحديات" : "Challenges",
+        description: ar ? "التحديات العامة والكل أو لا شيء" : "Public challenges and All or Nothing",
+        icon: Swords, tone: "challenge", count: challengeInviteCount + allOrNothingInviteCount, open: () => setEntryMode("challenge_choices"),
+      },
+      {
+        id: "sessions", title: ar ? "سشنات" : "Sessions",
+        description: ar ? "ادرس بالغرفة أو بالطيارة" : "Study in a room or on a flight",
+        icon: Timer, tone: "report", open: () => setEntryMode("session_choices"),
+      },
+    ];
     return (
-      <main className="relative min-h-screen overflow-hidden px-4 py-6 md:py-12" dir={dir}>
-        <div aria-hidden="true" className="pointer-events-none absolute -end-24 -top-24 h-80 w-80 rounded-full bg-primary/15 blur-3xl" />
-        <div aria-hidden="true" className="pointer-events-none absolute -bottom-32 -start-24 h-80 w-80 rounded-full bg-cyan-400/15 blur-3xl" />
-        <div className="relative mx-auto max-w-5xl">
-          <button onClick={onBack} aria-label={choices.back} className="mb-6 inline-flex h-10 items-center gap-2 rounded-xl border border-border bg-card/85 px-3 text-sm font-semibold text-muted-foreground shadow-sm backdrop-blur transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            <ArrowLeft className={`h-4 w-4 ${dir === "rtl" ? "rotate-180" : ""}`} /> {choices.back}
+      <main className="min-h-screen min-w-0 px-4 py-6 md:py-12" dir={dir}>
+        <div className="mx-auto max-w-5xl">
+          <button type="button" onClick={entryMode === null ? onBack : () => setEntryMode(null)} className="mb-6 inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-3 text-sm font-semibold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <ArrowLeft aria-hidden="true" className={`h-4 w-4 ${ar ? "rotate-180" : ""}`} />
+            {ar ? "رجوع" : "Back"}
           </button>
-
-          <header className="mx-auto mb-8 max-w-3xl text-center md:mb-11">
-            <span className="mb-4 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-black text-primary">
-              <Sparkles className="h-3.5 w-3.5" /> {choices.eyebrow}
-            </span>
-            <h1 className="text-3xl font-black tracking-tight text-foreground md:text-5xl">{choices.title}</h1>
-            <p className="mx-auto mt-4 max-w-2xl text-sm leading-7 text-muted-foreground md:text-base">{choices.description}</p>
-          </header>
-
-          {flightRepository && <div className="mb-6"><FlightInvitations repository={flightRepository} lang={language} blockedReason={invitationBlock} onAccepted={() => { setEntryMode("flight"); void refreshActivity(); }} /></div>}
-          <section aria-label={choices.title} className="grid gap-4 md:grid-cols-2 md:gap-6">
-            <button onClick={() => setEntryMode("challenge")} className="group relative min-h-[19rem] overflow-hidden rounded-[2rem] border border-violet-400/40 bg-gradient-to-br from-violet-600 via-indigo-600 to-cyan-500 p-6 text-start text-white shadow-[0_26px_80px_-42px_rgba(124,58,237,0.95)] transition-[box-shadow,transform] hover:-translate-y-0.5 hover:shadow-[0_30px_85px_-38px_rgba(124,58,237,0.9)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:p-8">
-              <div aria-hidden="true" className="absolute -end-8 -top-16 h-52 w-52 rounded-full border-[34px] border-white/10" />
-              {challengeInviteCount > 0 && <span className="absolute end-5 top-5 inline-flex min-w-7 items-center justify-center rounded-full bg-amber-400 px-2 py-1 text-xs font-black text-slate-950 shadow-lg">{challengeInviteCount}</span>}
-              <span className="relative inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-white/15 text-white ring-1 ring-white/20"><Swords className="h-7 w-7" /></span>
-              <h2 className="relative mt-6 text-2xl font-black md:text-3xl">{choices.challengeTitle}</h2>
-              <p className="relative mt-2 max-w-xl text-sm leading-7 text-white/80">{choices.challengeDescription}</p>
-              <span className="relative mt-6 inline-flex items-center gap-2 text-sm font-black text-white">{choices.challengeAction}<ChevronRight className={`h-4 w-4 transition-transform ${dir === "rtl" ? "rotate-180 group-hover:-translate-x-1" : "group-hover:translate-x-1"}`} /></span>
-            </button>
-
-            <button onClick={() => setEntryMode("all_or_nothing")} className="group relative min-h-[19rem] overflow-hidden rounded-[2rem] border border-cyan-300/30 p-6 text-start text-white shadow-[0_26px_80px_-42px_rgba(14,116,205,0.95)] transition-[box-shadow,transform] hover:-translate-y-0.5 hover:brightness-110 hover:shadow-[0_30px_85px_-38px_rgba(14,116,205,0.9)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:p-8" style={{ background: "linear-gradient(135deg, #071B45 0%, #123A78 52%, #087DB3 100%)" }}>
-              <div aria-hidden="true" className="absolute -end-10 -top-12 h-44 w-44 rounded-full bg-cyan-300/20 blur-3xl transition-transform group-hover:scale-125" />
-              {allOrNothingInviteCount > 0 && <span className="absolute end-5 top-5 inline-flex min-w-7 items-center justify-center rounded-full bg-amber-400 px-2 py-1 text-xs font-black text-slate-950 shadow-lg">{allOrNothingInviteCount}</span>}
-              <span className="relative inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-300 via-sky-400 to-blue-600 text-white shadow-lg shadow-cyan-400/20 ring-1 ring-white/30">
-                <Flame className="h-8 w-8" />
-              </span>
-              <h2 className="relative mt-8 text-2xl font-black md:text-3xl">{choices.allOrNothingTitle}</h2>
-              <p className="relative mt-3 max-w-md text-sm leading-7 text-blue-100/85">{choices.allOrNothingDescription}</p>
-              <span className="relative mt-8 inline-flex items-center gap-2 text-sm font-black text-cyan-100">
-                {choices.allOrNothingAction}<ChevronRight className={`h-4 w-4 transition-transform ${dir === "rtl" ? "rotate-180 group-hover:-translate-x-1" : "group-hover:translate-x-1"}`} />
-              </span>
-            </button>
-
-            <button disabled={!!roomBlock} onClick={studyInRooms} className="group relative min-h-[19rem] overflow-hidden rounded-[2rem] border border-border/80 bg-card p-6 text-start shadow-[0_22px_70px_-44px_rgba(0,0,0,0.65)] transition-[border-color,box-shadow] enabled:hover:border-primary/45 enabled:hover:shadow-[0_26px_80px_-40px_hsl(var(--primary)/0.42)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-65 md:p-8">
-              <div aria-hidden="true" className="absolute -end-12 -top-12 h-40 w-40 rounded-full bg-primary/10" />
-              <span className="relative inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 text-primary ring-1 ring-primary/20">
-                <UsersRound className="h-8 w-8" />
-              </span>
-              <h2 className="relative mt-8 text-2xl font-black md:text-3xl">{choices.roomsTitle}</h2>
-              <p className="relative mt-3 max-w-md text-sm leading-7 text-muted-foreground">{choices.roomsDescription}</p>
-              <span className="relative mt-8 inline-flex items-center gap-2 text-sm font-black text-primary">
-                {roomBlock ?? choices.roomsAction}{!roomBlock && <ChevronRight className={`h-4 w-4 transition-transform ${dir === "rtl" ? "rotate-180 group-hover:-translate-x-1" : "group-hover:translate-x-1"}`} />}
-              </span>
-            </button>
-
-            <button disabled={!!flightBlock} onClick={() => setEntryMode("flight")} className="group relative min-h-[19rem] overflow-hidden rounded-[2rem] border border-sky-300/70 bg-gradient-to-br from-sky-50 via-card to-cyan-100/70 p-6 text-start shadow-[0_22px_70px_-44px_rgba(14,116,144,0.7)] transition-[border-color,box-shadow] enabled:hover:border-sky-400 enabled:hover:shadow-[0_26px_80px_-40px_rgba(14,116,144,0.55)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-65 dark:from-sky-950/50 dark:to-cyan-950/35 md:p-8">
-              <div aria-hidden="true" className="absolute -end-10 -top-10 h-44 w-44 rounded-full border-[28px] border-sky-400/15" />
-              <span className="relative inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-sky-500 text-white shadow-lg shadow-sky-500/20">
-                <PlaneTakeoff className="h-8 w-8" />
-              </span>
-              <h2 className="relative mt-8 text-2xl font-black md:text-3xl">{choices.flightTitle}</h2>
-              <p className="relative mt-3 max-w-md text-sm leading-7 text-muted-foreground">{choices.flightDescription}</p>
-              <span className="relative mt-8 inline-flex items-center gap-2 text-sm font-black text-sky-700 dark:text-sky-300">
-                {flightBlock ?? (flightActive ? (language === "ar" ? "تابع رحلتك" : "Resume your flight") : choices.flightAction)}{!flightBlock && <ChevronRight className={`h-4 w-4 transition-transform ${dir === "rtl" ? "rotate-180 group-hover:-translate-x-1" : "group-hover:translate-x-1"}`} />}
-              </span>
-            </button>
+          <h1 className="mb-6 text-3xl font-black tracking-tight text-foreground md:mb-8 md:text-4xl">{sectionTitle}</h1>
+          <section aria-label={sectionTitle} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {cards.map(({ id, title, description, icon, tone, open, count = 0, blocked }) => (
+              <button key={id} type="button" onClick={open} disabled={!!blocked}
+                aria-labelledby={`sessions-choice-${id}-title`}
+                aria-describedby={`sessions-choice-${id}-description${count > 0 ? ` sessions-choice-${id}-count` : ""}`}
+                data-home-tone={tone}
+                className="home-illustrated-card group relative grid min-h-36 min-w-0 grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-4 rounded-[1.45rem] border p-4 text-start motion-safe:transition-transform motion-safe:enabled:hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed sm:grid-cols-[4.5rem_minmax(0,1fr)_auto] sm:p-5">
+                <FeatureIcon3D icon={icon} />
+                <span className="min-w-0">
+                  <span id={`sessions-choice-${id}-title`} className="block text-xl font-black leading-tight text-white">{title}</span>
+                  <span id={`sessions-choice-${id}-description`} className="home-card-muted mt-2 block break-words text-sm font-medium leading-relaxed">{blocked ?? description}</span>
+                </span>
+                {count > 0 && <span id={`sessions-choice-${id}-count`} className="absolute end-3 top-3 rounded-full bg-amber-200 px-2 py-0.5 text-xs font-black text-slate-950">
+                  <span aria-hidden="true">{count}</span>
+                  <span className="sr-only">{ar ? `${count} دعوات بانتظارك` : `${count} pending invitations`}</span>
+                </span>}
+                {!blocked && <ChevronRight aria-hidden="true" className={`h-4 w-4 shrink-0 text-white ${ar ? "rotate-180" : ""}`} />}
+              </button>
+            ))}
           </section>
+          {entryMode !== "challenge_choices" && flightRepository && <div className="mt-5"><FlightInvitations repository={flightRepository} lang={language} blockedReason={invitationBlock} onAccepted={() => { setEntryMode("flight"); void refreshActivity(); }} /></div>}
         </div>
       </main>
     );
   }
 
   if (entryMode === "challenge") {
-    return <StudyChallengeHub language={language} view="standard" onBack={() => setEntryMode(null)} onStudy={studyInRooms} />;
+    return <StudyChallengeHub language={language} view="standard" onBack={() => setEntryMode("challenge_choices")} onStudy={studyInRooms} />;
   }
 
   if (entryMode === "all_or_nothing") {
-    return <StudyChallengeHub language={language} view="all_or_nothing" onBack={() => setEntryMode(null)} onStudy={studyInRooms} />;
+    return <StudyChallengeHub language={language} view="all_or_nothing" onBack={() => setEntryMode("challenge_choices")} onStudy={studyInRooms} />;
   }
 
   if (entryMode === "flight") {
@@ -1336,8 +1305,8 @@ const Sessions = ({ language, onBack, currentUserId, showSpotify = false }: { la
         language={language}
         startBlockedReason={flightBlock}
         onActivityChanged={refreshActivity}
-        onExit={() => { setEntryMode(null); void refreshActivity(); }}
-        onBackToStudying={() => { setEntryMode(null); void refreshActivity(); }}
+        onExit={() => { setEntryMode("session_choices"); void refreshActivity(); }}
+        onBackToStudying={() => { setEntryMode("session_choices"); void refreshActivity(); }}
       />
     );
   }
@@ -1348,7 +1317,7 @@ const Sessions = ({ language, onBack, currentUserId, showSpotify = false }: { la
         <div aria-hidden="true" className="pointer-events-none absolute -top-28 -end-20 h-72 w-72 rounded-full bg-primary/15 blur-3xl" />
         <div aria-hidden="true" className="pointer-events-none absolute top-[36rem] -start-24 h-64 w-64 rounded-full bg-cyan-500/10 blur-3xl" />
         <div className="relative mx-auto max-w-5xl">
-          <button onClick={() => setEntryMode(null)} aria-label={language === "ar" ? "رجوع" : "Back"} className="mb-5 inline-flex h-10 items-center gap-2 rounded-xl border border-border bg-card/80 px-3 text-sm font-semibold text-muted-foreground backdrop-blur hover:text-foreground">
+          <button onClick={() => setEntryMode("session_choices")} aria-label={language === "ar" ? "رجوع" : "Back"} className="mb-5 inline-flex h-10 items-center gap-2 rounded-xl border border-border bg-card/80 px-3 text-sm font-semibold text-muted-foreground backdrop-blur hover:text-foreground">
             <ArrowLeft className={`h-4 w-4 ${dir === "rtl" ? "rotate-180" : ""}`} /> {language === "ar" ? "رجوع" : "Back"}
           </button>
           <header className="relative mb-6 overflow-hidden rounded-[2rem] border border-primary/15 bg-gradient-to-br from-primary/15 via-card to-cyan-500/10 p-6 shadow-[0_24px_70px_-38px_hsl(var(--primary)/0.55)] md:p-9">
