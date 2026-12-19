@@ -9,8 +9,20 @@ Deno.serve(async (req) => {
   const denied = authenticateCronRequest(req);
   if (denied) return denied;
   const params = new URL(req.url).searchParams;
-  const checkOnly = params.get("check") === "1";
-  const firstOnly = params.get("first") === "1";
+  // Lovable recurring schedules send a fixed JSON body and cannot add query parameters.
+  // Authentication above is required for both invocation forms.
+  let mode: "check" | "first" | undefined;
+  if (req.body !== null) {
+    const body = await req.json().catch(() => null);
+    if (body === null || Array.isArray(body) || typeof body !== "object")
+      return json({code:"INVALID_SCHEDULER_BODY"},400);
+    if ("mode" in body) {
+      if (body.mode !== "check" && body.mode !== "first") return json({code:"INVALID_SCHEDULER_MODE"},400);
+      mode = body.mode;
+    }
+  }
+  const checkOnly = params.get("check") === "1" || mode === "check";
+  const firstOnly = params.get("first") === "1" || mode === "first";
   if (!checkOnly && Deno.env.get("TELEGRAM_DAILY_SUMMARY_ENABLED") !== "true") return json({status:"disabled"});
   if (!checkOnly && !firstOnly && !inPostingWindow(new Date())) return json({status:"outside_window"});
   const url = Deno.env.get("SUPABASE_URL"), key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
