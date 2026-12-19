@@ -164,8 +164,8 @@ it("adds the champagne gown without renumbering or unlocking existing avatars", 
   expect(screen.getByRole("img", { name: "Champagne gown character" })).toHaveAttribute("src", "/test/champagne-gown.webp");
   expect(container.querySelector("[data-winter-outfit]")).not.toBeInTheDocument();
   expect(container.querySelector(".character-avatar__dress-hand")).not.toBeInTheDocument();
-  expect(container.querySelector('[data-avatar-accessory="santa"]')).toBeInTheDocument();
-  expect(container.querySelector(".character-avatar__book")).toBeInTheDocument();
+  expect(container.querySelector('[data-avatar-accessory="santa"]')).toHaveStyle({ left: "49.5%", top: "14%" });
+  expect(container.querySelector(".character-avatar__book")).toHaveStyle({ left: "49.5%", top: "50.5%", width: "27%" });
   rerender(<CharacterAvatar gender="female" traits={{ variant: 1, winterOutfit: "brown-dress" }} />);
   expect(container.querySelector('[data-winter-outfit="brown-dress"]')).toBeInTheDocument();
 });

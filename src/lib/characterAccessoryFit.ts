@@ -80,8 +80,8 @@ export function getCharacterVariant(gender: Gender, requested: CharacterTraits["
   return Math.max(1, Math.min(regularVariants, variant));
 }
 
-// Calibrate this row against the final transparent art before enabling the option.
-const champagneLandmarks: Landmarks = [[50, 18, 32], [50, 29, 23], [50, 40, 17]];
+// Measured on the final square champagne-gown illustration.
+const champagneLandmarks: Landmarks = [[49.5, 15, 29], [49.5, 24.3, 24], [49.5, 37.2, 20]];
 
 function getLandmarks(gender: Gender, variant: number): Landmarks {
   if (isChampagneGown(gender, variant)) return champagneLandmarks;
@@ -127,6 +127,9 @@ export function getAccessoryPlacement(gender: Gender, traits: Partial<CharacterT
 export function getCharacterPenGrip(gender: Gender, requested: CharacterTraits["variant"]) {
   const variant = getCharacterVariant(gender, requested);
   const [, , [x, y, width]] = getLandmarks(gender, variant);
+  if (isChampagneGown(gender, variant)) {
+    return { left: "61.5%", top: "61.5%", "--student-character-note-width": "22px" };
+  }
   // Keep the raised hand closer to the body on taller, narrower sprites.
   const reach = gender === "female" && variant === 16 ? .5 : .65;
   return {
@@ -137,6 +140,10 @@ export function getCharacterPenGrip(gender: Gender, requested: CharacterTraits["
 }
 
 export function getCharacterBookPlacement(gender: Gender, variant: number) {
+  if (isChampagneGown(gender, variant)) {
+    // Place the book at waist height, between the existing downward hands.
+    return { left: "49.5%", top: "50.5%", width: "27%" };
+  }
   const [, , [x, y, width]] = getLandmarks(gender, variant);
   const koki = gender === "female" && variant === 16;
   return {
