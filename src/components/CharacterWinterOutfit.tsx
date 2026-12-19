@@ -69,10 +69,12 @@ export function getWinterOutfitPreference(value: unknown): WinterOutfitPreferenc
     : null;
 }
 
-export function CharacterOutfitLayer({ gender, variant, preference }: {
+export function CharacterOutfitLayer({ gender, variant, preference, onDressLoad, onDressError }: {
   gender: Gender;
   variant: number;
   preference: WinterOutfitPreference | undefined;
+  onDressLoad?: () => void;
+  onDressError?: () => void;
 }) {
   const choice = getWinterOutfitPreference(preference);
   if (choice === "regular") return null;
@@ -81,7 +83,7 @@ export function CharacterOutfitLayer({ gender, variant, preference }: {
   if (gender === "female" && isDress(outfit)) {
     const { x, y, width, height } = getFeminineDressFit(variant, outfit);
     return <WinterOutfitArt
-      outfit={outfit}
+      outfit={outfit} onDressLoad={onDressLoad} onDressError={onDressError}
       className="character-outfit-layer character-outfit-layer--fitted"
       style={{ left: `${x}%`, top: `${y}%`, width: `${width}%`, height: `${height}%` }}
     />;
@@ -101,18 +103,20 @@ export function CharacterOutfitLayer({ gender, variant, preference }: {
   return <WinterOutfitArt outfit={outfit} className="character-outfit-layer" themeOnly={!choice} style={style} />;
 }
 
-export function WinterOutfitArt({ outfit, className, themeOnly, style }: {
+export function WinterOutfitArt({ outfit, className, themeOnly, style, onDressLoad, onDressError }: {
   outfit: WinterOutfit;
   className?: string;
   themeOnly?: boolean;
   style?: CSSProperties;
+  onDressLoad?: () => void;
+  onDressError?: () => void;
 }) {
   const dress = isDress(outfit) ? dressArt[outfit] : null;
   return (
     <span aria-hidden="true" className={`character-outfit ${className ?? ""}`}
       data-winter-outfit={outfit} data-winter-theme-only={themeOnly || undefined} style={style}>
       {dress
-        ? <img src={dress.src} alt="" decoding="async" draggable={false} className="character-outfit__dress" />
+        ? <img src={dress.src} onLoad={onDressLoad} onError={onDressError} alt="" decoding="async" draggable={false} className="character-outfit__dress" />
         : <span className="character-outfit__fabric"><span className="character-outfit__detail" /></span>}
     </span>
   );

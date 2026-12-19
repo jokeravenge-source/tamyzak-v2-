@@ -34,6 +34,9 @@ import type { PetKind } from "@/lib/pets";
 import { getAccessoryPlacement, getCharacterBookPlacement, getCharacterVariant, getWornAccessories, type CharacterAccessoryFits } from "@/lib/characterAccessoryFit";
 import { CharacterOutfitLayer, type WinterOutfitPreference } from "./CharacterWinterOutfit";
 import { getCharacterDressHandClips, isFeminineDress } from "@/lib/characterDressHands";
+import { getCharacterDressBodyFit } from "@/lib/characterDressBodyFit";
+import { getFeminineDressFit } from "@/lib/feminineDressFit";
+import { CharacterDressBody } from "./CharacterDressBody";
 import "./CharacterAvatar.css";
 
 export type Gender = "male" | "female";
@@ -129,6 +132,26 @@ function CharacterAvatarComponent({
   const src = g === "female" && variant === 16 ? koki : isSamar ? samar : variants[variant - 1] ?? fallbackSrc;
   const skin = traits?.skin ?? SKIN_COLORS[0];
   const tinted = useSkinTinted(src, skin, size);
+  const avatarSrc = tinted ?? src;
+  const dress = g === "female" && isFeminineDress(appearance.winterOutfit) ? appearance.winterOutfit : null;
+  const dressKey = dress ? `${variant}:${dress}` : null;
+  const [previousDressKey, setPreviousDressKey] = React.useState(dressKey);
+  const [previousAvatarSrc, setPreviousAvatarSrc] = React.useState(avatarSrc);
+  const [loadedDress, setLoadedDress] = React.useState<string | null>(null);
+  const [loadedAvatar, setLoadedAvatar] = React.useState<string | null>(null);
+  // Adjust during render so a reselected outfit never reuses readiness from
+  // an earlier mount of the same dress, even before effects run.
+  if (previousDressKey !== dressKey) {
+    setPreviousDressKey(dressKey);
+    setLoadedDress(null);
+  }
+  if (previousAvatarSrc !== avatarSrc) {
+    setPreviousAvatarSrc(avatarSrc);
+    setLoadedAvatar(null);
+  }
+  const dressedBody = previousDressKey === dressKey && previousAvatarSrc === avatarSrc && dressKey && loadedDress === dressKey && loadedAvatar === avatarSrc
+    ? getCharacterDressBodyFit(variant) : undefined;
+  const dressFit = dress ? getFeminineDressFit(variant, dress) : undefined;
   return (
     <div
       className={className}
@@ -143,7 +166,7 @@ function CharacterAvatarComponent({
       }}
     >
       <img
-        src={tinted ?? src}
+        src={avatarSrc}
         alt={isSamar ? "Samar character avatar" : g === "female" ? "Female student character avatar" : "Male student character avatar"}
         className={isSamar ? "character-avatar__samar" : undefined}
         width={size}
@@ -153,9 +176,12 @@ function CharacterAvatarComponent({
           height: "100%",
           objectFit: "contain",
           imageRendering: "auto",
+          ...(dressedBody && { position: "relative", zIndex: 1, clipPath: `polygon(${dressedBody.head})` }),
         }}
         decoding="async"
+        onLoad={(event) => setLoadedAvatar(event.currentTarget.getAttribute("src"))}
         onError={(event) => {
+          setLoadedAvatar(null);
           const image = event.currentTarget;
           const fallbackStage = image.dataset.avatarFallback;
           if (!fallbackStage) {
@@ -170,9 +196,16 @@ function CharacterAvatarComponent({
         }}
         draggable={false}
       />
-      <CharacterOutfitLayer gender={g} variant={variant} preference={appearance.winterOutfit} />
+      {dressedBody && dressFit && <CharacterDressBody variant={variant} src={avatarSrc} skin={skin}
+        hem={dressFit.y + dressFit.height} />}
+      <CharacterOutfitLayer key={dressKey ?? "regular-body"} gender={g} variant={variant} preference={appearance.winterOutfit}
+        onDressLoad={dressKey ? () => setLoadedDress(dressKey) : undefined}
+        onDressError={dressKey ? () => setLoadedDress(null) : undefined} />
       {g === "female" && isFeminineDress(appearance.winterOutfit) &&
-        getCharacterDressHandClips(variant).map((clip, index) => (
+        getCharacterDressHandClips(variant).map((clip, index) => {
+          const hand = index === 0 ? dressedBody?.leftHand : dressedBody?.rightHand;
+          const palmTop = hand && hand[1] - 1;
+          return (
           <img key={index}
             src={tinted ?? src}
             alt=""
@@ -180,9 +213,14 @@ function CharacterAvatarComponent({
             draggable={false}
             decoding="async"
             className="character-avatar__dress-hand"
-            style={{ clipPath: `polygon(${clip})` }}
+            style={{
+              clipPath: `polygon(${clip})`,
+              // Keep fingertips without replaying the original shirt cuff.
+              ...(palmTop && { maskImage: `linear-gradient(transparent ${palmTop}%, black ${palmTop}%)` }),
+            }}
           />
-        ))}
+          );
+        })}
       {getWornAccessories(appearance).map(accessory => {
         const { width, ...placement } = getAccessoryPlacement(g, appearance, accessory);
         const style = { position: "absolute", pointerEvents: "none", ...placement } as const;
