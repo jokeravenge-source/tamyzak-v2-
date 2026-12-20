@@ -82,7 +82,6 @@ import { useWinterAccount, WinterAccount, winterToolFree } from "@/lib/christmas
 import { useEnglishReadingTrialVisibility } from "@/hooks/useEnglishReadingAccess";
 import { useSubscription } from "@/hooks/useSubscription";
 import PremiumActivationCelebration from "@/components/PremiumActivationCelebration";
-import TelegramChannelGate from "./components/TelegramChannelGate";
 import { isStudentToolVisible } from "@/lib/premium";
 import StudyRoomActivityProvider from "@/components/StudyRoomActivityProvider";
 import FloatingStudyTimer from "@/components/FloatingStudyTimer";
@@ -265,7 +264,7 @@ const McqBankDeepLink = () => {
     {checking ? null : authed ? <McqBank language={language} userId={userId} onBack={() => { window.location.href = "/"; }} /> : <Auth onAuthed={() => setAuthed(true)} />}
     {!checking && authed && userId && <StudentCharacter key={userId} userId={userId} language={language} visible />}
   </Suspense></TooltipProvider></StudyRoomActivityProvider></WinterAccount.Provider></QueryClientProvider>;
-  return authed ? <TelegramChannelGate userId={userId} language={language}>{content}</TelegramChannelGate> : content;
+  return content;
 };
 
 const App = () => {
@@ -1540,9 +1539,7 @@ const StudentApp = () => {
     </WinterAccount.Provider>
   </QueryClientProvider>
   );
-  return authed && !(authRole === "admin" && isAdmin)
-    ? <TelegramChannelGate userId={userId} language={language ?? "ar"}>{content}</TelegramChannelGate>
-    : content;
+  return content;
 };
 
 export default App;
