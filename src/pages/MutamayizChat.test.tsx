@@ -5,12 +5,13 @@ import {openMutamayizStudyGuide,openMutamayizWithDraft,takeMutamayizLaunch} from
 import {assistantSnapshot,newAssistantConversation,setAssistantOwner,updateAssistant} from '@/lib/mutamayizConversation';
 import {getISOWeek,WEEKLY_LEARNING_KEY} from '@/lib/weeklyLearning';
 import {capacitorLesson} from '../../supabase/functions/_shared/whiteboardCapacitors';
-const backend=vi.hoisted(()=>({invoke:vi.fn(),getUser:vi.fn(),onAuthStateChange:vi.fn(),unsubscribe:vi.fn(),pullTodos:vi.fn(),pushTodos:vi.fn(),readFile:vi.fn(),authListener:null as null|((e:string,s:unknown)=>void)}));
-vi.mock('@/integrations/supabase/client',()=>({supabase:{functions:{invoke:backend.invoke},auth:{getUser:backend.getUser,onAuthStateChange:backend.onAuthStateChange}}}));
+const backend=vi.hoisted(()=>({rpc:vi.fn(),invoke:vi.fn(),getUser:vi.fn(),onAuthStateChange:vi.fn(),unsubscribe:vi.fn(),pullTodos:vi.fn(),pushTodos:vi.fn(),readFile:vi.fn(),authListener:null as null|((e:string,s:unknown)=>void)}));
+vi.mock('@/integrations/supabase/client',()=>({supabase:{rpc:backend.rpc,functions:{invoke:backend.invoke},auth:{getUser:backend.getUser,onAuthStateChange:backend.onAuthStateChange}}}));
 vi.mock('@/lib/todosSync',()=>({getISOWeek:()=> '2026-W46',pullTodos:backend.pullTodos,pushTodos:backend.pushTodos}));
 vi.mock('@/components/WeeklyWeaknessIntake',()=>({default:()=> <div>Weakness intake</div>}));
 vi.mock('@/lib/mutamayizFile',async importOriginal=>({ ...await importOriginal<typeof import('@/lib/mutamayizFile')>(), readAssistantFile:backend.readFile }));
 beforeEach(()=>{
+ backend.rpc.mockReset().mockResolvedValue({data:false,error:null});
  localStorage.clear();sessionStorage.clear();takeMutamayizLaunch();setAssistantOwner(null);backend.invoke.mockReset();backend.readFile.mockReset();backend.getUser.mockResolvedValue({data:{user:{id:'student'}}});backend.pushTodos.mockClear().mockResolvedValue(true);backend.pullTodos.mockReset().mockResolvedValue(null);
  backend.onAuthStateChange.mockImplementation((cb)=>{backend.authListener=cb;return{data:{subscription:{unsubscribe:backend.unsubscribe}}};});
 
@@ -18,6 +19,18 @@ beforeEach(()=>{
 afterEach(()=>vi.restoreAllMocks());
 const send=async(text:string)=>{const input=await screen.findByRole('textbox');await waitFor(()=>expect(input).toBeEnabled());await act(async()=>{fireEvent.change(input,{target:{value:text}});fireEvent.click(screen.getByRole('button',{name:'إرسال'}));});};
 describe('single Mutamayiz conversation',()=>{
+ it('shows the pause notice and blocks the composer until the assistant resumes', async () => {
+  backend.rpc.mockResolvedValueOnce({data:true,error:null});
+  const view=render(<MutamayizChat language="ar" />);
+  expect(await screen.findByText("متميّز متوقف مؤقتًا.")).toBeInTheDocument();
+  expect(screen.getByRole("textbox")).toBeDisabled();
+  expect(screen.getByRole("button",{name:"إرسال"})).toBeDisabled();
+  expect(backend.invoke).not.toHaveBeenCalled();
+  await act(async()=>window.dispatchEvent(new Event("focus")));
+  await waitFor(()=>expect(screen.getByRole("textbox")).toBeEnabled());
+  view.unmount();
+ });
+
  it('shows on-request Home guidance, prompts locally, and keeps direct subject tools navigable',async()=>{
   const open = vi.fn();
   openMutamayizStudyGuide();

@@ -79,6 +79,22 @@ export default function MutamayizChat({ language, onBack, onOpenTool, canOpenToo
   const [fileBusy, setFileBusy] = useState(false);
   const [intake, setIntake] = useState(false);
   const [notice, setNotice] = useState("");
+  const [paused, setPaused] = useState(false);
+  const pausedMessage = language === "ar" ? "متميّز متوقف مؤقتًا." : "Mutamayiz is temporarily unavailable.";
+  useEffect(() => {
+    let live = true;
+    const refreshPause = async () => {
+      try {
+        const { data, error } = await supabase.rpc("mutamayiz_is_paused" as never);
+        if (live && !error && typeof data === "boolean") setPaused(data);
+      } catch {
+        // The server still enforces the pause if the status check is unavailable.
+      }
+    };
+    void refreshPause();
+    window.addEventListener("focus", refreshPause);
+    return () => { live = false; window.removeEventListener("focus", refreshPause); };
+  }, []);
   const [board, setBoard] = useState<OpenBoard | null>(null);
   const boardTrigger = useRef<HTMLButtonElement | null>(null);
   const upload = useRef<HTMLInputElement>(null), scroll = useRef<HTMLDivElement>(null);
@@ -145,7 +161,7 @@ export default function MutamayizChat({ language, onBack, onOpenTool, canOpenToo
   }, [t]);
   const send = async (raw?: string) => {
     const text = (raw ?? input).trim(), state = assistantSnapshot();
-    if (!text || !owner || state.owner !== owner || state.busy || fileBusy) return;
+    if (paused || !text || !owner || state.owner !== owner || state.busy || fileBusy) return;
     const epoch = state.epoch;
     const next = [...state.messages, { id: crypto.randomUUID(), role: "user" as const, content: text }].slice(-60);
     updateAssistant(owner, current => ({ ...current, messages: next, busy: true })); setInput(""); setStudyGuide(false); setNotice("");
@@ -322,10 +338,11 @@ export default function MutamayizChat({ language, onBack, onOpenTool, canOpenToo
       )}
       {active && conversation.file && <div className="flex min-w-0 items-center justify-between gap-3 rounded-xl bg-secondary px-3 py-2 text-xs"><span className="min-w-0 truncate">{conversation.file.name}</span><button disabled={busy} onClick={() => owner && updateAssistant(owner, state => ({ ...state, file: null }))} aria-label={t.remove} className="grid size-9 shrink-0 place-items-center"><X className="size-4" /></button></div>}
       {notice && <p role="alert" className="text-sm text-destructive">{notice}</p>}
+      {paused && <p role="status" className="rounded-xl border border-border bg-muted px-4 py-3 text-sm font-semibold text-foreground">{pausedMessage}</p>}
       <div className="flex min-w-0 items-end gap-2"><input ref={upload} type="file" accept=".pdf,.txt,.md" className="hidden" onChange={event => event.target.files?.[0] && void attach(event.target.files[0])} />
-        <button disabled={!active || busy || fileBusy} onClick={() => upload.current?.click()} aria-label={t.upload} className="grid size-11 shrink-0 place-items-center rounded-xl border border-border disabled:opacity-40">{fileBusy ? <Loader2 className="size-4 animate-spin" /> : <Paperclip className="size-5" />}</button>
-        <textarea ref={composer} onFocus={() => setComposerFocused(true)} onBlur={() => setComposerFocused(false)} aria-label={t.placeholder} placeholder={t.placeholder} rows={2} maxLength={6000} value={input} disabled={!active || busy || fileBusy} onChange={event => setInput(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send(); } }} className="min-h-12 min-w-0 flex-1 resize-none rounded-xl border border-border bg-card px-3 py-2 text-base leading-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:opacity-60" />
-        <button onClick={() => void send()} disabled={!active || busy || fileBusy || !input.trim()} aria-label={t.send} className="grid size-11 shrink-0 place-items-center rounded-xl bg-blue-600 text-white disabled:opacity-40"><Send className={`size-5 ${ar ? "rotate-180" : ""}`} /></button></div>
+        <button disabled={paused || !active || busy || fileBusy} onClick={() => upload.current?.click()} aria-label={t.upload} className="grid size-11 shrink-0 place-items-center rounded-xl border border-border disabled:opacity-40">{fileBusy ? <Loader2 className="size-4 animate-spin" /> : <Paperclip className="size-5" />}</button>
+        <textarea ref={composer} onFocus={() => setComposerFocused(true)} onBlur={() => setComposerFocused(false)} aria-label={t.placeholder} placeholder={t.placeholder} rows={2} maxLength={6000} value={input} disabled={paused || !active || busy || fileBusy} onChange={event => setInput(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send(); } }} className="min-h-12 min-w-0 flex-1 resize-none rounded-xl border border-border bg-card px-3 py-2 text-base leading-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:opacity-60" />
+        <button onClick={() => void send()} disabled={paused || !active || busy || fileBusy || !input.trim()} aria-label={t.send} className="grid size-11 shrink-0 place-items-center rounded-xl bg-blue-600 text-white disabled:opacity-40"><Send className={`size-5 ${ar ? "rotate-180" : ""}`} /></button></div>
       {active && !intake && <button disabled={busy} onClick={() => setIntake(true)} className="min-h-9 text-xs font-semibold text-blue-700 dark:text-blue-200">{t.weakness}</button>}
       <p className="text-center text-[11px] leading-5 text-muted-foreground">{t.disclaimer}</p>
     </footer>
