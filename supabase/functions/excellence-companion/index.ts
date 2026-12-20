@@ -313,7 +313,11 @@ Deno.serve(async (req) => {
       try {
         resp = await callAi();
       } catch (err) {
-        if (err instanceof MutamayizQuotaError) return json200(fullReply ? { ...finalize(fullReply), ...quotaResult, reply: finalize(fullReply).reply + "\n\n" + quotaReply } : quotaResult);
+        if (err instanceof MutamayizQuotaError) {
+          if (!fullReply) return json200(quotaResult);
+          const partial = finalize(fullReply);
+          return json200({ ...partial, ...quotaResult, reply: partial.reply + "\n\n" + quotaResult.reply });
+        }
         console.error("[companion] ai fetch failed", err);
         return json200({
           ...finalize(fullReply || (ar ? "تعذّر الاتصال بالخدمة. حاول مرة أخرى." : "Could not reach the service. Please try again.")),

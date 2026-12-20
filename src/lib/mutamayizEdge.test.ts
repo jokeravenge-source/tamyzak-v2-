@@ -48,6 +48,27 @@ describe('unified assistant edge request',()=>{
   expect(backend.fetch).toHaveBeenCalledTimes(5);
  });
 
+ it("returns the daily limit notice when a partial response cannot continue", async () => {
+  let reservations = 0;
+  backend.rpc.mockImplementation(async (name: string) => ({
+   data: name === "can_use_premium_tools" ? false : name === "reserve_mutamayiz_credits"
+    ? (++reservations === 1 ? "reservation-id" : null)
+    : true,
+   error: null,
+  }));
+  backend.fetch.mockResolvedValueOnce(Response.json({
+   choices: [{ message: { content: "First part." }, finish_reason: "length" }],
+  }));
+  const response = await request({ language: "en", messages: [{ role: "user", content: "Hello" }] });
+  expect(await response.json()).toMatchObject({
+   error: "free_credit_limit",
+   upgrade: false,
+   reply: expect.stringMatching(/^First part\.\n\n.*daily Mutamayiz limit of 5 messages/),
+  });
+  expect(backend.fetch).toHaveBeenCalledOnce();
+  expect(backend.rpc.mock.calls.filter(([name]) => name === "claim_mutamayiz_message")).toHaveLength(1);
+ });
+
  it.each(['unified','schedule','problem','psych','science','guide'])('routes %s requests through the same identity and capabilities',async mode=>{
   const result=await request({mode,language:'ar',messages:[{role:'user',content:'ساعدني'}]});expect(result.status).toBe(200);
   const prompt=conversation()[0].content;expect(prompt).toContain('أنت "متميز"');expect(prompt).toContain('إجابة الأسئلة العلمية');expect(prompt).toContain('تخطيط جدول');expect(prompt).toContain('دعم الطالب نفسياً');
