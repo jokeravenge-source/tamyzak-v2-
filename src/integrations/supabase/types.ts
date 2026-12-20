@@ -6833,6 +6833,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      redeem_champagne_gown_code: {
+        Args: { access_code: string }
+        Returns: Json
+      }
       redeem_character_code: { Args: { access_code: string }; Returns: Json }
       redeem_literature_code: { Args: { access_code: string }; Returns: Json }
       redeem_premium_promo: { Args: { _code: string }; Returns: Json }
