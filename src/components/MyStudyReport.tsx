@@ -116,8 +116,9 @@ export default function MyStudyReport({ language, userId, onBack }: { language: 
   const shortDate = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" });
   const monthLabel = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" });
   const dayDate = (date: string) => new Date(date + "T00:00:00Z");
+  const weekStart = dailyRows.at(-1)?.date;
   const periodLabel = period === "month" ? monthLabel.format(dayDate(shownMonth + "-01")) : period === "today" ? dateLabel.format(dayDate(today))
-    : dailyRows.length ? shortDate.formatRange(dayDate(dailyRows[dailyRows.length - 1].date), dayDate(today)) : "";
+    : weekStart ? `${shortDate.format(dayDate(weekStart))} – ${shortDate.format(dayDate(today))}` : "";
   const control = "inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-border bg-card px-3 text-sm font-bold hover:bg-muted disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
   const Older = ar ? ChevronRight : ChevronLeft;
   const Newer = ar ? ChevronLeft : ChevronRight;

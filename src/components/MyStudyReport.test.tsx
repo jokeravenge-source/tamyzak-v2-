@@ -58,8 +58,8 @@ describe("session report periods", () => {
     fireEvent.click(screen.getByRole("button", { name: "Show days without study" }));
     expect(within(diary).getAllByRole("listitem")).toHaveLength(7);
 
-    fireEvent.click(screen.getByRole("button", { name: "Today", exact: true }));
-    expect(screen.getByRole("button", { name: "Today", exact: true })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Today" }));
+    expect(screen.getByRole("button", { name: "Today" })).toHaveAttribute("aria-pressed", "true");
     expect(within(summary).getByText("10 min")).toBeVisible();
     expect(within(diary).getAllByRole("listitem")).toHaveLength(1);
     expect(within(diary).getByText(/Dec 22/)).toBeVisible();
@@ -72,7 +72,7 @@ describe("session report periods", () => {
       session("b", "2026-12-19T20:00:00Z", 2700),
     ], error: null });
     render(<MyStudyReport language="ar" userId="student" onBack={vi.fn()} />);
-    fireEvent.click(await screen.findByRole("button", { name: "الشهر", exact: true }));
+    fireEvent.click(await screen.findByRole("button", { name: "الشهر" }));
     const older = screen.getByRole("button", { name: "الشهر السابق" });
     const newer = screen.getByRole("button", { name: "الشهر التالي" });
     expect(screen.getByRole("main")).toHaveAttribute("dir", "rtl");
