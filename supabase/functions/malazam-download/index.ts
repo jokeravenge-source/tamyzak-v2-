@@ -3,12 +3,19 @@ import { requireUser } from "../_shared/auth.ts";
 import { corsHeaders } from "../_shared/cors.ts";
 import { protect } from "../_shared/guard.ts";
 
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
-  status,
-  headers: { ...corsHeaders, "Content-Type": "application/json" },
-});
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json", "X-Tamayzak-Download-Revision": "2026-12-21" },
+  });
 
-const safeDownloadName = (name: string) => `${name.replace(/[\\/:*?"<>|\r\n]+/g, " ").trim().slice(0, 120) || "malzama"}.pdf`;
+const safeDownloadName = (name: string) =>
+  `${
+    name
+      .replace(/[\\/:*?"<>|\r\n]+/g, " ")
+      .trim()
+      .slice(0, 120) || "malzama"
+  }.pdf`;
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -24,13 +31,13 @@ Deno.serve(async (req) => {
     const malzamaId = String((body as { malzamaId?: unknown }).malzamaId ?? "");
     if (!/^[0-9a-f-]{36}$/i.test(malzamaId)) return json({ error: "invalid_malzama" }, 400);
 
-    const admin = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-    );
+    const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
-    const { data: item } = await admin.from("malazam")
-      .select("id, name, file_path, is_published").eq("id", malzamaId).maybeSingle();
+    const { data: item } = await admin
+      .from("malazam")
+      .select("id, name, file_path, is_published")
+      .eq("id", malzamaId)
+      .maybeSingle();
 
     if (!item?.is_published) return json({ error: "not_found" }, 404);
     const { data: signed, error: signedError } = await admin.storage
