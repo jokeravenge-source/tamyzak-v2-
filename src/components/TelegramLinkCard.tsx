@@ -36,9 +36,9 @@ const T = {
   },
 } as const;
 
-type TelegramLinkCardProps = { language: AppLanguage; source?: string; variant?: TelegramLinkVariant };
+type TelegramLinkCardProps = { language: AppLanguage; source?: string; variant?: TelegramLinkVariant; onConnected?: () => void };
 
-export function TelegramLinkCard({ language, source = "profile", variant = "profile" }: TelegramLinkCardProps) {
+export function TelegramLinkCard({ language, source = "profile", variant = "profile", onConnected }: TelegramLinkCardProps) {
   const t = T[language] ?? T.en;
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -56,12 +56,13 @@ export function TelegramLinkCard({ language, source = "profile", variant = "prof
       setUsername(data?.telegramUsername ?? null);
       setCode(tamayzakConnectionCode(data));
       setPending(!data?.verified);
+      if (data?.verified) onConnected?.();
     } catch {
       // Retry after the next focus event or explicit action.
     } finally {
       setLoading(false);
     }
-  }, [source]);
+  }, [onConnected, source]);
 
   const recheck = useCallback(async (quiet = false) => {
     if (!pending || busy) return;

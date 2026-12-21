@@ -3,15 +3,20 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import CourseExamPlanner from "./CourseExamPlanner";
 
-const backend = vi.hoisted(() => ({ saved: null as unknown, upsert: vi.fn() }));
+const backend = vi.hoisted(() => ({ saved: null as unknown, linked: true, upsert: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     auth: { getUser: async () => ({ data: { user: { id: "student-a" } } }) },
     from: (table: string) => ({
-      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: table === "telegram_verifications" ? { verified: true } : backend.saved }) }) }),
+      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: table === "telegram_verifications" ? { verified: backend.linked } : backend.saved }) }) }),
       upsert: backend.upsert.mockImplementation(async row => { backend.saved = row; return { error: null }; }),
     }),
   },
+}));
+vi.mock("@/components/TelegramLinkCard", () => ({
+  TelegramLinkCard: ({ onConnected }: { onConnected: () => void }) => (
+    <button onClick={() => { backend.linked = true; onConnected(); }}>Finish linking in Telegram</button>
+  ),
 }));
 
 function openPlanner() {
@@ -22,6 +27,7 @@ function openPlanner() {
 
 beforeEach(() => {
   backend.saved = null;
+  backend.linked = true;
   backend.upsert.mockClear();
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-19T21:01:00Z"));
@@ -65,9 +71,26 @@ it("shows the saved subjects when returning and keeps previous dates when editin
     custom_exams: [{ subject: "biology", chapter: "bio-3", curriculum: "en", date: "2027-01-14", time: "18:40" }] };
   openPlanner();
   expect(await screen.findByRole("button", { name: /Biology/ })).toBeEnabled();
+  expect(screen.getByRole("status")).toHaveTextContent("Telegram connected");
+  expect(screen.getByText(/one private message with that day’s exams.*7 AM Baghdad time/)).toBeVisible();
   expect(screen.queryByRole("button", { name: "Physics" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Edit plan" }));
   fireEvent.click(screen.getByRole("button", { name: "المنهج العربي" }));
   expect(screen.getByLabelText("Date")).toHaveValue("2027-01-14");
   expect(screen.getByLabelText("Time")).toHaveValue("18:40");
+});
+
+it("lets a student link Telegram directly from a confirmed plan and updates the reminder status", async () => {
+  backend.linked = false;
+  backend.saved = { user_id: "student-a", subjects: [], start_date: "2027-01-14",
+    custom_exams: [{ subject: "physics", chapter: "phys-3", curriculum: "en", date: "2027-01-14", time: "18:40" }] };
+  openPlanner();
+  const linkTelegram = await screen.findByRole("button", { name: "Link Telegram" });
+  expect(linkTelegram).toHaveAttribute("aria-expanded", "false");
+  fireEvent.click(linkTelegram);
+  expect(linkTelegram).toHaveAttribute("aria-expanded", "true");
+  fireEvent.click(screen.getByRole("button", { name: "Finish linking in Telegram" }));
+  expect(await screen.findByRole("status")).toHaveTextContent("Telegram connected");
+  expect(screen.getByRole("button", { name: /Physics/ })).toBeEnabled();
+  expect(screen.queryByRole("button", { name: "Link Telegram" })).not.toBeInTheDocument();
 });

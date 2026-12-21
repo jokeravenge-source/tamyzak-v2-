@@ -1,10 +1,11 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Atom, BookOpen, CalendarClock, Dna, FlaskConical, GraduationCap, Languages, Lock, Moon, Sigma } from "lucide-react";
+import { ArrowLeft, Atom, BellRing, BookOpen, CalendarClock, Dna, FlaskConical, GraduationCap, Languages, Lock, Moon, Sigma } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { missionsData } from "@/data/missions";
 import FeatureIcon3D from "@/components/ui/FeatureIcon3D";
+import { TelegramLinkCard } from "@/components/TelegramLinkCard";
 import { Button } from "@/components/ui/button";
 import {
   courseChapterLabel, courseExamKey, courseSubjects, curriculumForTitle, firstCourseExamDate, fromLegacyPlan,
@@ -45,6 +46,7 @@ export default function CourseExamPlanner({ language, userId, onBack, onManage, 
   const [draft, setDraft] = useState<CourseExam[] | null>(null);
   const [saving, setSaving] = useState(false);
   const [openingPdf, setOpeningPdf] = useState(false);
+  const [showTelegramSetup, setShowTelegramSetup] = useState(false);
   const earliestDate = firstCourseExamDate();
   const dateMessage = ar ? "اختَر موعدًا من باچر فصاعدًا بتوقيت بغداد." : "Choose tomorrow or a later date, Baghdad time.";
   const plan = useQuery({
@@ -55,10 +57,15 @@ export default function CourseExamPlanner({ language, userId, onBack, onManage, 
       if (authError || user?.id !== userId || !user) throw authError ?? new Error("Sign-in required");
       const { data, error } = await plans().select("user_id,subjects,start_date,custom_exams").eq("user_id", user.id).maybeSingle();
       if (error) throw error;
-      const { data: telegram } = await supabase.from("telegram_verifications").select("verified").eq("user_id", user.id).maybeSingle();
-      return { userId: user.id, row: data, linked: telegram?.verified === true };
+      const { data: telegram, error: telegramError } = await supabase.from("telegram_verifications").select("verified").eq("user_id", user.id).maybeSingle();
+      return { userId: user.id, row: data, linked: telegramError ? null : telegram?.verified === true };
     },
   });
+  const { refetch: refreshPlan } = plan;
+  const onTelegramConnected = useCallback(() => {
+    setShowTelegramSetup(false);
+    void refreshPlan();
+  }, [refreshPlan]);
   const packs = useQuery({
     queryKey: [...questionBankQueryKey, "published"],
     queryFn: () => listQuestionBankSets(true),
@@ -203,6 +210,35 @@ export default function CourseExamPlanner({ language, userId, onBack, onManage, 
           })}
         </div>
       </section>}
+      {plan.data && <section aria-labelledby="course-telegram-title" className="space-y-3 rounded-2xl border border-border bg-card p-4">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+          <div className="flex min-w-0 items-start gap-3">
+            <BellRing aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-primary" />
+            <div>
+              <h2 id="course-telegram-title" className="font-black">{ar ? "تنبيهات الامتحانات على تيليجرام" : "Telegram exam reminders"}</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {ar ? "البوت يدزلك رسالة خاصة بكل امتحانات اليوم ابتداءً من ٧ الصبح بتوقيت بغداد."
+                  : "The bot sends one private message with that day’s exams, starting at 7 AM Baghdad time."}
+              </p>
+            </div>
+          </div>
+          {plan.data.linked ? (
+            <span role="status" className="rounded-full bg-primary/10 px-3 py-1 text-sm font-bold text-primary">
+              {ar ? "تيليجرام مرتبط" : "Telegram connected"}
+            </span>
+          ) : (
+            <Button type="button" variant="outline" className="min-h-11" aria-expanded={showTelegramSetup} aria-controls="course-telegram-setup"
+              onClick={() => setShowTelegramSetup(value => !value)}>
+              {showTelegramSetup ? (ar ? "إخفاء خطوات الربط" : "Hide Telegram setup")
+                : plan.data.linked === null ? (ar ? "تحقق من الربط" : "Check Telegram connection")
+                : (ar ? "اربط تيليجرام" : "Link Telegram")}
+            </Button>
+          )}
+        </div>
+        <div id="course-telegram-setup" hidden={!showTelegramSetup || plan.data.linked === true}>
+          {showTelegramSetup && !plan.data.linked && <TelegramLinkCard language={language} source="course-exams" onConnected={onTelegramConnected} />}
+        </div>
+      </section>}
       {!setup && course && subject && <section aria-label={course[language]} className="space-y-3">
         <h2 className="text-lg font-black">{course[language]}</h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -230,9 +266,6 @@ export default function CourseExamPlanner({ language, userId, onBack, onManage, 
       </section>}
       {plan.data && setup && curriculum && <section className="space-y-4 rounded-3xl border border-border bg-card p-4 sm:p-6">
         <h2 className="flex items-center gap-2 text-lg font-black"><CalendarClock className="size-5 text-primary" />{ar ? "خطة امتحاناتي" : "My exam plan"}</h2>
-          <p className="text-sm text-muted-foreground">{plan.data?.linked
-            ? (ar ? "يوصلك ملخص امتحانات اليوم عبر بوت تميّزك ابتداءً من ٧ صباحاً بتوقيت بغداد." : "Get your daily exam list from the Tamayzak bot starting at 7 AM Baghdad time.")
-            : (ar ? "اربط حسابك ببوت تميّزك حتى توصلك تنبيهات الامتحانات." : "Link the Tamayzak bot to receive exam reminders.")}</p>
           {exams.length === 0 && <p className="text-sm">{ar ? "اختَر مادة من البطاقات أعلاه حتى تحدد موعد الامتحان." : "Choose a subject above to set its exam date."}</p>}
           {exams.length > 0 && <p id="course-exam-date-rule" className="text-sm text-muted-foreground">{dateMessage}</p>}
           <fieldset disabled={saving} className="space-y-2">
