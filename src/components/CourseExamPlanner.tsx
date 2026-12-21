@@ -46,7 +46,7 @@ export default function CourseExamPlanner({ language, userId, onBack, onManage, 
   const [draft, setDraft] = useState<CourseExam[] | null>(null);
   const [saving, setSaving] = useState(false);
   const [openingPdf, setOpeningPdf] = useState(false);
-  const [showTelegramSetup, setShowTelegramSetup] = useState(false);
+  const [showTelegramSetup, setShowTelegramSetup] = useState<boolean | null>(null);
   const earliestDate = firstCourseExamDate();
   const dateMessage = ar ? "اختَر موعدًا من باچر فصاعدًا بتوقيت بغداد." : "Choose tomorrow or a later date, Baghdad time.";
   const plan = useQuery({
@@ -62,6 +62,7 @@ export default function CourseExamPlanner({ language, userId, onBack, onManage, 
     },
   });
   const { refetch: refreshPlan } = plan;
+  const telegramSetupOpen = showTelegramSetup ?? plan.data?.linked === false;
   const onTelegramConnected = useCallback(() => {
     setShowTelegramSetup(false);
     void refreshPlan();
@@ -220,6 +221,12 @@ export default function CourseExamPlanner({ language, userId, onBack, onManage, 
                 {ar ? "البوت يدزلك رسالة خاصة بكل امتحانات اليوم ابتداءً من ٧ الصبح بتوقيت بغداد."
                   : "The bot sends one private message with that day’s exams, starting at 7 AM Baghdad time."}
               </p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {ar ? "ويوصلك تذكير خاص قبل كل امتحان بساعة." : "You also get a private reminder one hour before each exam."}
+              </p>
+              {plan.data.linked === false && <p className="mt-2 text-sm font-bold text-foreground">
+                {ar ? "لازم تربط حسابك ببوت تميّزك حتى توصلك التنبيهات." : "Link your Telegram account to receive these reminders."}
+              </p>}
             </div>
           </div>
           {plan.data.linked ? (
@@ -227,16 +234,16 @@ export default function CourseExamPlanner({ language, userId, onBack, onManage, 
               {ar ? "تيليجرام مرتبط" : "Telegram connected"}
             </span>
           ) : (
-            <Button type="button" variant="outline" className="min-h-11" aria-expanded={showTelegramSetup} aria-controls="course-telegram-setup"
-              onClick={() => setShowTelegramSetup(value => !value)}>
-              {showTelegramSetup ? (ar ? "إخفاء خطوات الربط" : "Hide Telegram setup")
+            <Button type="button" variant="outline" className="min-h-11" aria-expanded={telegramSetupOpen} aria-controls="course-telegram-setup"
+              onClick={() => setShowTelegramSetup(!telegramSetupOpen)}>
+              {telegramSetupOpen ? (ar ? "إخفاء خطوات الربط" : "Hide Telegram setup")
                 : plan.data.linked === null ? (ar ? "تحقق من الربط" : "Check Telegram connection")
                 : (ar ? "اربط تيليجرام" : "Link Telegram")}
             </Button>
           )}
         </div>
-        <div id="course-telegram-setup" hidden={!showTelegramSetup || plan.data.linked === true}>
-          {showTelegramSetup && !plan.data.linked && <TelegramLinkCard language={language} source="course-exams" onConnected={onTelegramConnected} />}
+        <div id="course-telegram-setup" hidden={!telegramSetupOpen || plan.data.linked === true}>
+          {telegramSetupOpen && !plan.data.linked && <TelegramLinkCard language={language} source="course-exams" onConnected={onTelegramConnected} />}
         </div>
       </section>}
       {!setup && course && subject && <section aria-label={course[language]} className="space-y-3">
