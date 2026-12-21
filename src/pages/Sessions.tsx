@@ -29,6 +29,7 @@ import SpotifyPlayerBlock from "@/components/SpotifyPlayerBlock";
 import StudyRoom from "@/components/StudyRoom";
 import PrivateStudyRooms from "@/components/PrivateStudyRooms";
 import SessionRoyalePanel from "@/components/SessionRoyalePanel";
+import SessionDailyRanks from "@/components/SessionDailyRanks";
 import { hasSessionRoomLink, SESSION_ROOM_CODE } from "@/lib/sessionRoyale";
 import { roomSessionSubject } from "@/lib/pinnedStudyRooms";
 import { pushTodos, pullTodos } from "@/lib/todosSync";
@@ -1279,6 +1280,7 @@ const Sessions = ({ language, onBack, currentUserId, showSpotify = false }: { la
               </button>
             ))}
           </section>
+          {entryMode === "session_choices" && userId && <SessionDailyRanks key={userId} language={language} />}
           {entryMode !== "challenge_choices" && flightRepository && <div className="mt-5"><FlightInvitations repository={flightRepository} lang={language} blockedReason={invitationBlock} onAccepted={() => { setEntryMode("flight"); void refreshActivity(); }} /></div>}
         </div>
       </main>
