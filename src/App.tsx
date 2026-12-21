@@ -85,6 +85,7 @@ import PremiumActivationCelebration from "@/components/PremiumActivationCelebrat
 import { isStudentToolVisible } from "@/lib/premium";
 import StudyRoomActivityProvider from "@/components/StudyRoomActivityProvider";
 import FloatingStudyTimer from "@/components/FloatingStudyTimer";
+import HomeStudySessionResume from "@/components/HomeStudySessionResume";
 import RewardCelebration from "@/components/RewardCelebration";
 import { PAPER_REVIEW_PATH } from "../supabase/functions/_shared/paperReview";
 import { isPausedVoiceTool, voiceOnlyTools } from "../supabase/functions/_shared/studyVoice";
@@ -1154,6 +1155,14 @@ const StudentApp = () => {
       )}
       {authed && language && <PremiumActivationCelebration language={language} userId={userId} isPremium={isPremium} confirmed={activationConfirmed} loading={subscriptionLoading} expiresAt={premiumExpiresAt ?? subscription?.current_period_end ?? null} subscriptionId={subscription?.id ?? null} />}
       <FloatingStudyTimer user={authed && language ? userId : null} language={language ?? "ar"} inSessions={menuChoice === "sessions"} onReturn={() => { if (menuChoice !== "sessions") chooseMenu("sessions"); }} />
+      {authed && authRole === "student" && userId && language && !showAuthLoader &&
+        companionHome && !mutamayizOpen && (!menuChoice || menuChoice === "basics") &&
+        window.location.pathname === "/" && (
+        <HomeStudySessionResume key={userId} language={language} userId={userId} onContinue={() => {
+          safeSessionStorage.removeItem("tmz:sessions-entry");
+          chooseMenu("sessions");
+        }} />
+      )}
       <SpotifyAuthCallback />
       {menuChoice !== "studyRace" && <PaymentTestModeBanner />}
       <Suspense fallback={null}>
