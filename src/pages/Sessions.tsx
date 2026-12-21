@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useMemo, useCallback } from "react";
-import { ArrowLeft, Play, Pause, Square, Trophy, Timer, Target, Music, SkipForward, Volume2, VolumeX, BookOpen, Languages, Globe, Sigma, Atom, FlaskConical, Leaf, Moon, Coffee, Trash2, ListChecks, ChevronDown, CheckCircle2, Circle, ArrowUpDown, ArrowDownUp, ArrowDown, ArrowUp, Sparkles, ChevronRight, Menu, UsersRound, PlaneTakeoff, Swords, Flame, type LucideIcon } from "lucide-react";
+import { ArrowLeft, Play, Pause, Square, Trophy, Timer, Target, Music, SkipForward, Volume2, VolumeX, BookOpen, Languages, Globe, Sigma, Atom, FlaskConical, Leaf, Moon, Coffee, Trash2, ListChecks, ChevronDown, CheckCircle2, Circle, ArrowUpDown, ArrowDownUp, ArrowDown, ArrowUp, Sparkles, ChevronRight, Menu, UsersRound, PlaneTakeoff, Swords, Flame, ChartNoAxesColumnIncreasing, type LucideIcon } from "lucide-react";
 import FeatureIcon3D from "@/components/ui/FeatureIcon3D";
 import AuroraTimer from "@/components/AuroraTimer";
 import { supabase } from "@/integrations/supabase/client";
@@ -30,6 +30,7 @@ import StudyRoom from "@/components/StudyRoom";
 import PrivateStudyRooms from "@/components/PrivateStudyRooms";
 import SessionRoyalePanel from "@/components/SessionRoyalePanel";
 import SessionDailyRanks from "@/components/SessionDailyRanks";
+import MyStudyReport from "@/components/MyStudyReport";
 import { hasSessionRoomLink, SESSION_ROOM_CODE } from "@/lib/sessionRoyale";
 import { roomSessionSubject } from "@/lib/pinnedStudyRooms";
 import { pushTodos, pullTodos } from "@/lib/todosSync";
@@ -517,7 +518,7 @@ const T = {
 const Sessions = ({ language, onBack, currentUserId, showSpotify = false }: { language: AppLanguage; onBack: () => void; currentUserId?: string | null; showSpotify?: boolean }) => {
   const L = T[language];
   const dir = language === "ar" ? "rtl" : "ltr";
-  const [entryMode, setEntryMode] = useState<"session_choices" | "challenge_choices" | "rooms" | "flight" | "challenge" | "all_or_nothing" | null>(() => {
+  const [entryMode, setEntryMode] = useState<"session_choices" | "challenge_choices" | "rooms" | "flight" | "challenge" | "all_or_nothing" | "my_report" | null>(() => {
     if (hasSessionRoomLink() || (typeof window !== "undefined" && window.location.pathname.replace(/\/+$/, "") === "/room" && new URLSearchParams(window.location.search).has("code"))) return "rooms";
     try { if (sessionStorage.getItem("tmz:sessions-entry") === "challenge") { sessionStorage.removeItem("tmz:sessions-entry"); return "challenge"; } } catch { /* ignore */ }
     return null;
@@ -1249,7 +1250,12 @@ const Sessions = ({ language, onBack, currentUserId, showSpotify = false }: { la
       {
         id: "sessions", title: ar ? "سشنات" : "Sessions",
         description: ar ? "ادرس بالغرفة أو بالطيارة" : "Study in a room or on a flight",
-        icon: Timer, tone: "report", open: () => setEntryMode("session_choices"),
+        icon: Timer, tone: "continue", open: () => setEntryMode("session_choices"),
+      },
+      {
+        id: "my-report", title: ar ? "تقريري" : "My Report",
+        description: ar ? "كل ساعات دراستك وتقريرك يوم بيوم" : "All your study hours and day-by-day history",
+        icon: ChartNoAxesColumnIncreasing, tone: "report", open: () => setEntryMode("my_report"),
       },
     ];
     return (
@@ -1260,13 +1266,13 @@ const Sessions = ({ language, onBack, currentUserId, showSpotify = false }: { la
             {ar ? "رجوع" : "Back"}
           </button>
           <h1 className="mb-6 text-3xl font-black tracking-tight text-foreground md:mb-8 md:text-4xl">{sectionTitle}</h1>
-          <section aria-label={sectionTitle} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <section aria-label={sectionTitle} className={`grid grid-cols-1 gap-4 sm:grid-cols-2 ${entryMode === null ? "lg:grid-cols-3" : ""}`}>
             {cards.map(({ id, title, description, icon, tone, open, count = 0, blocked }) => (
               <button key={id} type="button" onClick={open} disabled={!!blocked}
                 aria-labelledby={`sessions-choice-${id}-title`}
                 aria-describedby={`sessions-choice-${id}-description${count > 0 ? ` sessions-choice-${id}-count` : ""}`}
                 data-home-tone={tone}
-                className="home-illustrated-card group relative grid min-h-36 min-w-0 grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-4 rounded-[1.45rem] border p-4 text-start motion-safe:transition-transform motion-safe:enabled:hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed sm:grid-cols-[4.5rem_minmax(0,1fr)_auto] sm:p-5">
+                className={`${id === "my-report" ? "sm:col-span-2 lg:col-span-1" : ""} home-illustrated-card group relative grid min-h-36 min-w-0 grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-4 rounded-[1.45rem] border p-4 text-start motion-safe:transition-transform motion-safe:enabled:hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed sm:grid-cols-[4.5rem_minmax(0,1fr)_auto] sm:p-5`}>
                 <FeatureIcon3D icon={icon} />
                 <span className="min-w-0">
                   <span id={`sessions-choice-${id}-title`} className="block text-xl font-black leading-tight text-white">{title}</span>
@@ -1285,6 +1291,10 @@ const Sessions = ({ language, onBack, currentUserId, showSpotify = false }: { la
         </div>
       </main>
     );
+  }
+
+  if (entryMode === "my_report") {
+    return <MyStudyReport key={userId ?? "guest"} language={language} userId={userId} onBack={() => setEntryMode(null)} />;
   }
 
   if (entryMode === "challenge") {
