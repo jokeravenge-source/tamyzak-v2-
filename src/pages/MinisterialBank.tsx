@@ -62,7 +62,7 @@ const subjectIcons: Record<BankSubject, React.ComponentType<{ className?: string
 };
 
 // Islamic units 1 and 2 still ship with the app, so the card stays open.
-const lockedSubjects = new Set<BankSubject>(["math", "english"]);
+const lockedSubjects = new Set<BankSubject>(["math", "english", "french"]);
 
 const subjectVisuals: Record<BankSubject, { color: string; soft: string; glow: string }> = {
   physics: { color: "#38bdf8", soft: "rgba(56,189,248,.14)", glow: "rgba(56,189,248,.25)" },
@@ -246,18 +246,18 @@ type AnswerCheckResult = {
   const t = copy[language];
   const isNadiaBank = questionSource === "nadia";
   const [subject, setSubject] = useState<BankSubject | null>(() => {
-    if (initialSubject) return initialSubject;
+    if (initialSubject) return lockedSubjects.has(initialSubject) ? null : initialSubject;
     if (isNadiaBank) return "biology";
     if (typeof window === "undefined") return null;
     try {
       const focused = sessionStorage.getItem("ministerial_subject_focus_v1") as BankSubject | null;
       sessionStorage.removeItem("ministerial_subject_focus_v1");
-      return focused && SUBJECTS_ORDER.some((item) => item.code === focused) ? focused : null;
+      return focused && !lockedSubjects.has(focused) && SUBJECTS_ORDER.some((item) => item.code === focused) ? focused : null;
     } catch {
       return null;
     }
   });
-  const [chapterN, setChapterN] = useState<number | null>(initialChapter);
+  const [chapterN, setChapterN] = useState<number | null>(subject ? initialChapter : null);
   const [qIndex, setQIndex] = useState(0);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [answers, setAnswers] = useState<Record<number, string>>({});

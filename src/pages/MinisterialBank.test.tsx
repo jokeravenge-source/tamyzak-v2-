@@ -10,6 +10,16 @@ vi.mock("@/integrations/supabase/client", () => ({
   },
 }));
 
+it.each(["french", "math"])("keeps %s locked when opened from its subject shortcut", (subject) => {
+  sessionStorage.setItem("ministerial_subject_focus_v1", subject);
+  render(<MinisterialBank language="en" onBack={vi.fn()} />);
+
+  expect(screen.getByRole("button", { name: "French — Coming soon" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Mathematics — Coming soon" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: /^Chemistry —/ })).toBeEnabled();
+  expect(sessionStorage.getItem("ministerial_subject_focus_v1")).toBeNull();
+});
+
 describe("MinisterialBank exam provenance", () => {
   it("shows the current question's references and keeps them on the answer review", async () => {
     render(<MinisterialBank language="ar" initialSubject="arabic" initialChapter={2} onBack={vi.fn()} />);

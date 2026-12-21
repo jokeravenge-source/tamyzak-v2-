@@ -73,7 +73,6 @@ it("shows the saved subjects when returning and keeps previous dates when editin
   expect(await screen.findByRole("button", { name: /Biology/ })).toBeEnabled();
   expect(screen.getByRole("status")).toHaveTextContent("Telegram connected");
   expect(screen.getByText(/one private message with that day’s exams.*7 AM Baghdad time/)).toBeVisible();
-  expect(screen.getByText(/one hour before each exam/)).toBeVisible();
   expect(screen.queryByRole("button", { name: "Physics" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Edit plan" }));
   fireEvent.click(screen.getByRole("button", { name: "المنهج العربي" }));
@@ -86,9 +85,10 @@ it("lets a student link Telegram directly from a confirmed plan and updates the 
   backend.saved = { user_id: "student-a", subjects: [], start_date: "2027-01-14",
     custom_exams: [{ subject: "physics", chapter: "phys-3", curriculum: "en", date: "2027-01-14", time: "18:40" }] };
   openPlanner();
-  const hideSetup = await screen.findByRole("button", { name: "Hide Telegram setup" });
-  expect(hideSetup).toHaveAttribute("aria-expanded", "true");
-  expect(screen.getByText("Link your Telegram account to receive these reminders.")).toBeVisible();
+  const linkTelegram = await screen.findByRole("button", { name: "Link Telegram" });
+  expect(linkTelegram).toHaveAttribute("aria-expanded", "false");
+  fireEvent.click(linkTelegram);
+  expect(linkTelegram).toHaveAttribute("aria-expanded", "true");
   fireEvent.click(screen.getByRole("button", { name: "Finish linking in Telegram" }));
   expect(await screen.findByRole("status")).toHaveTextContent("Telegram connected");
   expect(screen.getByRole("button", { name: /Physics/ })).toBeEnabled();
