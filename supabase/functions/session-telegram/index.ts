@@ -9,6 +9,10 @@ import { deliverUsernameRequestBatch } from "../_shared/username-request-telegra
 import { deliverStudyTimerStops } from "../_shared/study-timer-telegram.ts";
 import { deliverCustomCourseReminders } from "../_shared/course-exam-reminders.ts";
 
+// Keep these URLs immutable. Telegram can reuse an earlier upload for the same URL.
+const SESSION_BANNER_REVISION = "75388b21432e7fa7e594bcd57d2823bd35bf8b13";
+const SESSION_BANNER_BASE = `https://raw.githubusercontent.com/jokeravenge-source/tamyzak-v2-/${SESSION_BANNER_REVISION}/public/`;
+
 function hasScheduledServiceBearer(req: Request, key: string) {
   // The checked-in pg_cron job uses the service-role key. The platform-managed
   // scheduler can still authenticate with the rotating cron secret.
@@ -117,10 +121,9 @@ Deno.serve(async (req) => {
       let result;
       if (kind === "session" || kind === "break") {
         const banner = kind === "session" ? "session-start" : "session-break";
-        const assetBase = "https://raw.githubusercontent.com/jokeravenge-source/tamyzak-v2-/main/public/";
         const photo = (filename: string) => callTelegramGateway("sendPhoto", {
           chat_id: chatId,
-          photo: assetBase + filename,
+          photo: SESSION_BANNER_BASE + filename,
           caption: message.text,
           reply_markup: message.reply_markup,
         });
