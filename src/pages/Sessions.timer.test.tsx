@@ -17,6 +17,11 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
     if (name === "finish_study_timer") return backend.save(args);
     if (name === "start_study_timer") return backend.start(args);
     if (name === "study_activity_state") return backend.activity(args);
+    if (name === "get_session_daily_ranks") return {
+      data: { day: "2026-12-21", ready: true, own: { place: 12, seconds: 1200 },
+        leaders: [{ username: "focus_student", place: 1, seconds: 3610 }] },
+      error: null,
+    };
     return { data: [], error: null };
   },
   from: () => {
@@ -296,6 +301,25 @@ describe("account-wide study activity", () => {
 });
 
 describe("the Sessions entry", () => {
+  it("shows the daily leaderboard from the student Sessions menu without starting a timer", async () => {
+    localStorage.removeItem(STUDY_SESSION_STORAGE_KEY);
+    render(<Sessions language="en" onBack={vi.fn()} />);
+    await act(async () => {});
+    const label = "Daily session rankings";
+    expect(screen.queryByText(label)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Sessions" }));
+    const disclosure = screen.getByText(label).closest("details")!;
+    await act(async () => {
+      disclosure.open = true;
+      fireEvent(disclosure, new Event("toggle"));
+    });
+    expect(screen.getByText("@focus_student")).toBeInTheDocument();
+    expect(screen.getByText(/Your rank/)).toHaveTextContent("12");
+    expect(screen.getByRole("button", { name: "Room" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Flight" })).toBeInTheDocument();
+    expect(backend.start).not.toHaveBeenCalled();
+  });
+
   it("shows the two Arabic sections, and Room and Flight go back to Sessions", async () => {
     localStorage.removeItem(STUDY_SESSION_STORAGE_KEY);
     const onBack = vi.fn();
