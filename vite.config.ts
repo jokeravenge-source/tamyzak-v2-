@@ -57,6 +57,8 @@ export default defineConfig(({ mode }) => ({
     headers: { ...securityHeaders, "Content-Security-Policy": CSP_PROD },
   },
   plugins: [react(), mcpPlugin(), mode === "development" && componentTagger()].filter(Boolean),
+  // Preserve default JSON imports without expanding the study decks into a large Rollup AST.
+  json: { stringify: true },
   build: {
     rollupOptions: {
       input: {
