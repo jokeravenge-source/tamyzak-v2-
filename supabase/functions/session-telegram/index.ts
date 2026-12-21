@@ -116,8 +116,8 @@ Deno.serve(async (req) => {
       }
 
       // Send the distinct study-start and break banners with the existing caption
-      // and room button. A definite rejection permits a text-only fallback;
-      // a timeout does not, since Telegram might already have delivered the photo.
+      // and room button. A definite rejection permits a fallback; a timeout
+      // does not, since Telegram might already have delivered the message.
       let result;
       if (kind === "session" || kind === "break") {
         const banner = kind === "session" ? "session-start" : "session-break";
@@ -129,9 +129,40 @@ Deno.serve(async (req) => {
         });
         const rejected = (response: Awaited<ReturnType<typeof callTelegramGateway>>) =>
           !response.ok && [400, 404, 405, 413, 415, 422].includes(response.status);
-        // Prefer the original-resolution PNGs. Preserve delivery during the
-        // asset rollout if Telegram explicitly rejects the new image URL.
-        result = await photo(banner + "-HD.png");
+        // Telegram compresses sendPhoto uploads. Fetch the pinned original and
+        // upload it as a document to retain its exact PNG bytes. A failed asset
+        // fetch is safe to fall back from because nothing has been sent yet.
+        let original: Blob | undefined;
+        try {
+          const asset = await fetch(SESSION_BANNER_BASE + banner + "-HD.png", {
+            signal: AbortSignal.timeout(5_000),
+          });
+          if (asset.ok) {
+            const bytes = await asset.arrayBuffer();
+            const signature = new Uint8Array(bytes, 0, Math.min(8, bytes.byteLength));
+            if (bytes.byteLength <= 10_000_000 &&
+                signature.length === 8 &&
+                [137, 80, 78, 71, 13, 10, 26, 10].every((value, i) => signature[i] === value)) {
+              original = new Blob([bytes], { type: "image/png" });
+            }
+          }
+        } catch (error) {
+          console.warn("Original session banner download failed", banner, error);
+        }
+        if (original) {
+          // The Bot API requires multipart for a PNG document (not a remote URL).
+          const form = new FormData();
+          form.set("chat_id", String(chatId));
+          form.set("document", original, banner + "-HD.png");
+          form.set("caption", message.text);
+          form.set("reply_markup", JSON.stringify(message.reply_markup));
+          result = await callTelegramGateway("sendDocument", form);
+        }
+        // Keep the channel announcement working if the original is unavailable
+        // or the gateway definitely rejects multipart. Never retry a timeout.
+        if (!result || rejected(result)) {
+          result = await photo(banner + "-HD.png");
+        }
         if (rejected(result)) {
           console.warn("HD session banner rejected; using legacy banner", banner, result.status);
           result = await photo(banner + ".jpg");
