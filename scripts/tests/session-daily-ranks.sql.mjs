@@ -13,7 +13,7 @@ try {
     CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS
       $$ SELECT nullif(current_setting('test.uid', true), '')::uuid $$;
     CREATE SCHEMA cron;
-    CREATE TABLE cron.job(name text, schedule text, command text);
+    CREATE TABLE cron.job(jobname text, schedule text, command text);
     CREATE FUNCTION cron.schedule(text,text,text) RETURNS int LANGUAGE sql AS
       $$ INSERT INTO cron.job VALUES($1,$2,$3) RETURNING 1 $$;
     CREATE TABLE public.study_timer_leases(started_at timestamptz, expires_at timestamptz);
@@ -22,12 +22,15 @@ try {
     CREATE TABLE public.study_flight_study_credits(user_id uuid, period tstzrange);
     CREATE TABLE public.profiles(user_id uuid PRIMARY KEY, username text, show_study_hours boolean);
   `);
-  await db.exec(await readFile(new URL("../../supabase/migrations/20261221153000_session_daily_ranks.sql", import.meta.url), "utf8"));
+  const migration = await readFile(new URL("../../supabase/migrations/20261221153000_session_daily_ranks.sql", import.meta.url), "utf8");
+  await db.exec(migration);
+  await db.exec(migration);
+  assert.equal(await get("SELECT count(*)::int AS v FROM cron.job"), 1, "rerunning the migration does not duplicate the cron");
   const close = await get("SELECT date_trunc('day', now() AT TIME ZONE 'Asia/Baghdad') AT TIME ZONE 'Asia/Baghdad' AS v");
   const day = await get("SELECT (($1::timestamptz AT TIME ZONE 'Asia/Baghdad')::date - 1)::text AS v", [close]);
   const capture = () => get("SELECT public.capture_session_daily_ranks($1) AS v", [close]);
   const current = () => get("SELECT public.get_session_daily_ranks() AS v");
-  const job = await get("SELECT command AS v FROM cron.job WHERE name = 'tamayzak-session-daily-ranks' AND schedule = '* * * * *'");
+  const job = await get("SELECT command AS v FROM cron.job WHERE jobname = 'tamayzak-session-daily-ranks' AND schedule = '* * * * *'");
   assert.ok(job?.includes("capture_session_daily_ranks"));
   await db.exec(job);
   assert.equal(await get("SELECT count(*)::int AS v FROM public.session_daily_rank_days"), 0, "only start at the next Baghdad midnight");

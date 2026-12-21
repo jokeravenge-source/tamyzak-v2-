@@ -1,23 +1,23 @@
 -- Daily standings for the Baghdad day that just ended. This does not change
 -- timer, room, flight, reward, or challenge behaviour.
-CREATE TABLE public.session_daily_rank_days (
+CREATE TABLE IF NOT EXISTS public.session_daily_rank_days (
   day date PRIMARY KEY,
   captured_at timestamptz NOT NULL
 );
-CREATE TABLE public.session_daily_rank_entries (
+CREATE TABLE IF NOT EXISTS public.session_daily_rank_entries (
   day date NOT NULL REFERENCES public.session_daily_rank_days(day) ON DELETE CASCADE,
   user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
   seconds integer NOT NULL CHECK (seconds BETWEEN 1 AND 86400),
   place integer NOT NULL CHECK (place > 0),
   PRIMARY KEY (day, user_id)
 );
-CREATE INDEX session_daily_rank_entries_place_idx ON public.session_daily_rank_entries (day, place, user_id);
-CREATE INDEX session_daily_rank_entries_user_idx ON public.session_daily_rank_entries (user_id);
+CREATE INDEX IF NOT EXISTS session_daily_rank_entries_place_idx ON public.session_daily_rank_entries (day, place, user_id);
+CREATE INDEX IF NOT EXISTS session_daily_rank_entries_user_idx ON public.session_daily_rank_entries (user_id);
 ALTER TABLE public.session_daily_rank_days ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.session_daily_rank_entries ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.session_daily_rank_days, public.session_daily_rank_entries FROM PUBLIC, anon, authenticated;
 
-CREATE FUNCTION public.capture_session_daily_ranks(_at timestamptz)
+CREATE OR REPLACE FUNCTION public.capture_session_daily_ranks(_at timestamptz)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
   _day date := (_at AT TIME ZONE 'Asia/Baghdad')::date - 1;
@@ -62,7 +62,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.get_session_daily_ranks()
+CREATE OR REPLACE FUNCTION public.get_session_daily_ranks()
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
   _uid uuid := auth.uid();
@@ -104,4 +104,5 @@ SELECT cron.schedule('tamayzak-session-daily-ranks', '* * * * *',
     'SELECT public.capture_session_daily_ranks(clock_timestamp()) WHERE clock_timestamp() >= %L::timestamptz;',
     (((now() AT TIME ZONE 'Asia/Baghdad')::date + 1)::timestamp AT TIME ZONE 'Asia/Baghdad')
   )
-);
+)
+WHERE NOT EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'tamayzak-session-daily-ranks');
