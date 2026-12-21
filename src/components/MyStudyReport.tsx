@@ -1,17 +1,36 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, CalendarDays, ChartNoAxesColumnIncreasing, ChevronLeft, ChevronRight, Clock3, PlaneTakeoff, RefreshCw, Timer } from "lucide-react";
+import { ArrowLeft, ChartNoAxesColumnIncreasing, ChevronLeft, ChevronRight, PlaneTakeoff, RefreshCw, Timer } from "lucide-react";
 import FeatureIcon3D from "@/components/ui/FeatureIcon3D";
 import { supabase } from "@/integrations/supabase/client";
 import type { AppLanguage } from "@/components/LanguageGate";
 import { COMPANION_SESSION_SAVED, type CompanionSessionSave } from "@/lib/studyCompanion";
 import { baghdadReportDate, baghdadReportBounds } from "../../supabase/functions/_shared/baghdadReportDay";
-import { reportMonthDays, reportRecentSeconds, shiftReportMonth, summarizeStudyReport, type StudyReport, type StudyReportRow } from "@/lib/myStudyReport";
+import { reportMonthDays, reportRecentDays, shiftReportMonth, summarizeStudyReport, type StudyReport, type StudyReportRow } from "@/lib/myStudyReport";
 
 type ReportState = { kind: "loading" | "error" } | { kind: "ready"; report: StudyReport };
 
+const periods = ["today", "week", "month"] as const;
+type Period = (typeof periods)[number];
+
 const copy = {
-  ar: { title: "تقريري", subtitle: "كل وقت دراستك المحفوظ بتميزك، يوم بيوم.", back: "رجوع", refresh: "تحديث التقرير", loading: "دا نحمّل سجل دراستك…", error: "تعذّر تحميل تقريرك. جرّب مرة ثانية.", guest: "سجّل دخولك حتى تشوف تقرير دراستك.", retry: "إعادة المحاولة", total: "إجمالي وقت الدراسة", today: "اليوم", week: "آخر ٧ أيام", days: "أيام الدراسة", monthly: "التقرير الشهري", older: "الشهر السابق", newer: "الشهر التالي", monthlyTime: "وقت الدراسة بالشهر", activeDays: "أيام دراسة", empty: "ما عندك وقت دراسة محفوظ لهسه. أول سشن تحفظه راح يظهر هنا.", noStudy: "ماكو دراسة محفوظة", sessions: "عدد الجلسات", ordinary: "المؤقّت", flights: "الطيارة", note: "التقرير حسب توقيت بغداد ويعرض الوقت المحفوظ فقط. الجلسات القديمة بدون تفاصيل التركيز تُوزَّع تقديرياً حسب وقت حفظها.", hours: "س", minutes: "د", seconds: "ث" },
-  en: { title: "My Report", subtitle: "All your saved study time in Tamayzak, day by day.", back: "Back", refresh: "Refresh report", loading: "Loading your study history…", error: "Couldn’t load your report. Please try again.", guest: "Sign in to see your study report.", retry: "Try again", total: "Total study time", today: "Today", week: "Last 7 days", days: "Study days", monthly: "Monthly report", older: "Previous month", newer: "Next month", monthlyTime: "Study time this month", activeDays: "study days", empty: "No study time saved yet. Your first saved session will appear here.", noStudy: "No saved study", sessions: "Sessions", ordinary: "Timer", flights: "Flights", note: "Baghdad time. Only saved study time is included. Older sessions without focus details are estimated from their save time.", hours: "h", minutes: "m", seconds: "s" },
+  ar: {
+    title: "تقرير جلساتي", back: "رجوع", refresh: "تحديث التقرير", loading: "دا نحمّل سجل دراستك…",
+    error: "تعذّر تحميل تقريرك. جرّب مرة ثانية.", guest: "سجّل دخولك حتى تشوف تقرير دراستك.", retry: "إعادة المحاولة",
+    period: "فترة التقرير", today: "اليوم", week: "آخر ٧ أيام", month: "الشهر", studyTime: "وقت الدراسة",
+    days: "أيام الدراسة", total: "إجمالي وقت الدراسة", diary: "الدراسة يوم بيوم", older: "الشهر السابق", newer: "الشهر التالي",
+    empty: "أول سشن تحفظه راح يظهر هنا.", noStudy: "ماكو دراسة محفوظة بهالفترة.", inactive: "إظهار الأيام بدون دراسة",
+    sessions: "الجلسات", ordinary: "المؤقّت", flights: "الطيارة",
+    note: "الأوقات بتوقيت بغداد وتشمل الجلسات المحفوظة. وقت الجلسات القديمة اللي ما بيها تفاصيل التركيز يُحسب تقديريًا حسب وقت حفظها.",
+  },
+  en: {
+    title: "My study report", back: "Back", refresh: "Refresh report", loading: "Loading your study history…",
+    error: "Couldn’t load your report. Please try again.", guest: "Sign in to see your study report.", retry: "Try again",
+    period: "Report period", today: "Today", week: "Last 7 days", month: "Month", studyTime: "Study time",
+    days: "Study days", total: "All-time study", diary: "Daily activity", older: "Previous month", newer: "Next month",
+    empty: "Your first saved session will appear here.", noStudy: "No saved study in this period.", inactive: "Show days without study",
+    sessions: "Sessions", ordinary: "Timer", flights: "Flights",
+    note: "Baghdad time. Includes saved sessions. Older sessions without focus details are estimated from their save time.",
+  },
 } as const;
 
 export default function MyStudyReport({ language, userId, onBack }: { language: AppLanguage; userId: string | null; onBack: () => void }) {
@@ -20,7 +39,9 @@ export default function MyStudyReport({ language, userId, onBack }: { language: 
   const [state, setState] = useState<ReportState>({ kind: "loading" });
   const [revision, setRevision] = useState(0);
   const [today, setToday] = useState(baghdadReportDate);
-  const [month, setMonth] = useState(() => baghdadReportDate().slice(0, 7));
+  const [period, setPeriod] = useState<Period>("week");
+  const [month, setMonth] = useState<string | null>(null);
+  const [showInactive, setShowInactive] = useState(false);
   const refresh = () => setRevision(n => n + 1);
 
   useEffect(() => {
@@ -70,86 +91,118 @@ export default function MyStudyReport({ language, userId, onBack }: { language: 
   const report = state.kind === "ready" ? state.report : null;
   const currentMonth = today.slice(0, 7);
   const earliestMonth = report?.firstDay?.slice(0, 7) ?? currentMonth;
-  const shownMonth = month < earliestMonth ? earliestMonth : month > currentMonth ? currentMonth : month;
-  const dailyRows = useMemo(() => report ? reportMonthDays(report, shownMonth, today) : [], [report, shownMonth, today]);
-  const monthlySeconds = dailyRows.reduce((sum, day) => sum + day.seconds, 0);
-  const maxDailySeconds = Math.max(1, ...dailyRows.map(day => day.seconds));
-  const number = new Intl.NumberFormat(ar ? "ar-IQ" : "en");
+  const selectedMonth = month ?? currentMonth;
+  const shownMonth = selectedMonth < earliestMonth ? earliestMonth : selectedMonth > currentMonth ? currentMonth : selectedMonth;
+  const dailyRows = useMemo(() => {
+    if (!report) return [];
+    return period === "month"
+      ? reportMonthDays(report, shownMonth, today)
+      : reportRecentDays(report, today, period === "today" ? 1 : 7);
+  }, [report, period, shownMonth, today]);
+  const activeDays = dailyRows.filter(day => day.seconds > 0);
+  const shownDays = showInactive ? dailyRows : activeDays;
+  const periodSeconds = activeDays.reduce((sum, day) => sum + day.seconds, 0);
   const locale = ar ? "ar-IQ" : "en";
+  const number = new Intl.NumberFormat(locale);
+  const unit = new Intl.NumberFormat(locale, { style: "unit", unit: "minute", unitDisplay: "short" });
+  const hour = new Intl.NumberFormat(locale, { style: "unit", unit: "hour", unitDisplay: "short" });
+  const second = new Intl.NumberFormat(locale, { style: "unit", unit: "second", unitDisplay: "short" });
   const duration = (seconds: number) => {
+    if (!seconds) return unit.format(0);
     const h = Math.floor(seconds / 3600), m = Math.floor(seconds % 3600 / 60), s = seconds % 60;
-    if (seconds === 0) return `0 ${t.minutes}`;
-    return [h ? `${number.format(h)} ${t.hours}` : "", m ? `${number.format(m)} ${t.minutes}` : "", s ? `${number.format(s)} ${t.seconds}` : ""].filter(Boolean).join(" ");
+    return [h ? hour.format(h) : "", m ? unit.format(m) : "", s ? second.format(s) : ""].filter(Boolean).join(" ");
   };
   const dateLabel = new Intl.DateTimeFormat(locale, { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+  const shortDate = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" });
   const monthLabel = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" });
+  const dayDate = (date: string) => new Date(date + "T00:00:00Z");
+  const periodLabel = period === "month" ? monthLabel.format(dayDate(shownMonth + "-01")) : period === "today" ? dateLabel.format(dayDate(today))
+    : dailyRows.length ? shortDate.formatRange(dayDate(dailyRows[dailyRows.length - 1].date), dayDate(today)) : "";
   const control = "inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-border bg-card px-3 text-sm font-bold hover:bg-muted disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
   const Older = ar ? ChevronRight : ChevronLeft;
   const Newer = ar ? ChevronLeft : ChevronRight;
 
   return (
-    <main dir={ar ? "rtl" : "ltr"} className="min-h-screen min-w-0 px-4 py-6 md:py-12">
-      <div className="mx-auto max-w-5xl space-y-5">
-        <nav className="flex flex-wrap items-center justify-between gap-2">
+    <main dir={ar ? "rtl" : "ltr"} className="min-h-screen min-w-0 bg-background px-4 pb-28 pt-5 sm:px-6 md:pt-10">
+      <div className="mx-auto max-w-2xl space-y-4 sm:space-y-5">
+        <nav className="flex items-center justify-between gap-2">
           <button type="button" className={control + " gap-2"} onClick={onBack}>
-            <ArrowLeft aria-hidden className={`h-4 w-4 ${ar ? "rotate-180" : ""}`} />{t.back}
+            <ArrowLeft aria-hidden="true" className={`size-4 ${ar ? "rotate-180" : ""}`} />{t.back}
           </button>
-          {userId && <button type="button" className={control} aria-label={t.refresh} onClick={refresh} disabled={state.kind === "loading"}><RefreshCw aria-hidden className="size-4" /></button>}
+          {userId && (
+            <button type="button" className={control} aria-label={t.refresh} onClick={refresh} disabled={state.kind === "loading"}>
+              <RefreshCw aria-hidden="true" className="size-4" />
+            </button>
+          )}
         </nav>
-        <header className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="text-3xl font-black tracking-tight text-foreground md:text-4xl">{t.title}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{t.subtitle}</p>
-          </div>
-          <div data-home-tone="report" className="w-16 shrink-0 sm:w-20"><FeatureIcon3D icon={ChartNoAxesColumnIncreasing} /></div>
-        </header>
+        <h1 className="text-2xl font-black tracking-tight text-foreground sm:text-4xl">{t.title}</h1>
         {!userId ? <p className="rounded-2xl border border-border bg-card p-5" role="status">{t.guest}</p>
           : state.kind === "loading" ? <p className="rounded-2xl border border-border bg-card p-5" role="status">{t.loading}</p>
           : state.kind === "error" ? <div className="space-y-3 rounded-2xl border border-border bg-card p-5" role="status"><p>{t.error}</p><button type="button" className={control} onClick={refresh}>{t.retry}</button></div>
           : report && <>
-            <section aria-label={t.total} data-home-tone="report" className="home-illustrated-card rounded-[1.6rem] border p-5 text-white sm:p-7">
-              <div className="flex items-center gap-2 home-card-muted text-sm font-bold"><Clock3 aria-hidden className="size-4" />{t.total}</div>
-              <p className="mt-3 break-words text-3xl font-black tabular-nums md:text-4xl">{duration(report.totalSeconds)}</p>
-            </section>
-            <section className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {[
-                { label: t.today, value: duration(report.days.get(today)?.seconds ?? 0) },
-                { label: t.week, value: duration(reportRecentSeconds(report, today, 7)) },
-                { label: t.days, value: number.format(report.studyDays) },
-              ].map(({ label, value }, i) => <div key={label} className={`min-w-0 rounded-2xl border border-border bg-card p-4 ${i === 2 ? "col-span-2 sm:col-span-1" : ""}`}><p className="text-xs font-semibold text-muted-foreground sm:text-sm">{label}</p><p className="mt-2 break-words text-lg font-black tabular-nums text-foreground sm:text-xl">{value}</p></div>)}
-            </section>
-            {report.studyDays === 0 ? <div className="rounded-2xl border border-border bg-card p-5 text-sm text-muted-foreground">{t.empty}</div> : null}
-            <p className="text-xs leading-relaxed text-muted-foreground">{t.note}</p>
-            <section className="overflow-hidden rounded-[1.5rem] border border-border bg-card">
-              <div className="space-y-4 p-4 sm:p-6">
-                <h2 className="flex items-center gap-2 text-lg font-black"><CalendarDays aria-hidden className="size-5 text-primary" />{t.monthly}</h2>
-                <div className="flex items-center justify-between gap-2">
-                  <button type="button" className={control} aria-label={t.older} onClick={() => setMonth(shiftReportMonth(shownMonth, -1))} disabled={shownMonth <= earliestMonth}><Older aria-hidden className="size-5" /></button>
-                  <p className="text-center font-black" aria-live="polite">{monthLabel.format(new Date(shownMonth + "-01T00:00:00Z"))}</p>
-                  <button type="button" className={control} aria-label={t.newer} onClick={() => setMonth(shiftReportMonth(shownMonth, 1))} disabled={shownMonth >= currentMonth}><Newer aria-hidden className="size-5" /></button>
-                </div>
-                <div className="rounded-xl bg-primary/10 p-3">
-                  <p className="text-xs font-semibold text-muted-foreground">{t.monthlyTime}</p>
-                  <div className="mt-1 flex flex-wrap items-baseline justify-between gap-2"><p className="text-xl font-black text-foreground tabular-nums">{duration(monthlySeconds)}</p><p className="text-xs font-medium text-muted-foreground">{number.format(dailyRows.filter(day => day.seconds > 0).length)} {t.activeDays}</p></div>
-                </div>
+            <div role="group" aria-label={t.period} className="grid grid-cols-3 gap-1 rounded-2xl border border-border bg-muted p-1">
+              {periods.map(option => (
+                <button key={option} type="button" aria-pressed={period === option} onClick={() => { setPeriod(option); setShowInactive(false); }}
+                  className={`min-h-11 rounded-xl px-1 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-3 sm:text-sm ${period === option ? "bg-primary text-primary-foreground shadow-sm" : "text-foreground hover:bg-background"}`}>
+                  {t[option]}
+                </button>
+              ))}
+            </div>
+
+            {period === "month" && (
+              <div className="flex items-center justify-between gap-2">
+                <button type="button" className={control} aria-label={t.older} onClick={() => setMonth(shiftReportMonth(shownMonth, -1))} disabled={shownMonth <= earliestMonth}><Older aria-hidden="true" className="size-5" /></button>
+                <p className="text-center text-sm font-bold text-foreground">{periodLabel}</p>
+                <button type="button" className={control} aria-label={t.newer} onClick={() => {
+                  const next = shiftReportMonth(shownMonth, 1);
+                  setMonth(next === currentMonth ? null : next);
+                }} disabled={shownMonth >= currentMonth}><Newer aria-hidden="true" className="size-5" /></button>
               </div>
-              <ol className="divide-y divide-border border-t border-border">
-                {dailyRows.map(day => <li key={day.date} className="space-y-2 p-4 sm:px-6">
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                    <time dateTime={day.date} className="font-bold text-foreground">{dateLabel.format(new Date(day.date + "T00:00:00Z"))}{day.date === today ? ` · ${t.today}` : ""}</time>
-                    <span className={`font-black tabular-nums ${day.seconds ? "text-foreground" : "text-muted-foreground"}`}>{day.seconds ? duration(day.seconds) : t.noStudy}</span>
-                  </div>
-                  {day.seconds > 0 && <>
-                    <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${day.seconds / maxDailySeconds * 100}%` }} /></div>
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium text-muted-foreground">
-                      <span>{t.sessions}: {number.format(day.sessions)}</span>
-                      {day.roomSeconds > 0 && <span className="inline-flex items-center gap-1"><Timer aria-hidden className="size-3.5" />{t.ordinary}: {duration(day.roomSeconds)}</span>}
-                      {day.flightSeconds > 0 && <span className="inline-flex items-center gap-1"><PlaneTakeoff aria-hidden className="size-3.5" />{t.flights}: {duration(day.flightSeconds)}</span>}
-                    </div>
-                  </>}
-                </li>)}
-              </ol>
+            )}
+
+            <section aria-label={t.studyTime} data-home-tone="report" className="home-illustrated-card grid grid-cols-[minmax(0,1fr)_3.5rem] items-center gap-3 rounded-[1.6rem] border p-4 text-white sm:grid-cols-[minmax(0,1fr)_4.75rem] sm:p-6">
+                <div className="min-w-0" aria-live="polite">
+                <h2 className="text-sm font-bold home-card-muted">{t.studyTime}</h2>
+                <p className="mt-1 text-3xl font-black tabular-nums [overflow-wrap:anywhere] sm:text-4xl">{duration(periodSeconds)}</p>
+                {period !== "month" && <p className="mt-2 text-xs home-card-muted sm:text-sm">{periodLabel}</p>}
+              </div>
+              <FeatureIcon3D icon={ChartNoAxesColumnIncreasing} />
             </section>
+
+            <section aria-labelledby="study-report-days" className="overflow-hidden rounded-[1.5rem] border border-border bg-card">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-3 sm:px-5">
+                <h2 id="study-report-days" className="text-base font-black text-foreground">{t.diary}</h2>
+                {period !== "today" && report.studyDays > 0 && dailyRows.length > activeDays.length && (
+                  <button type="button" aria-pressed={showInactive} onClick={() => setShowInactive(value => !value)}
+                    className={`min-h-11 rounded-xl px-2 text-start text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${showInactive ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted"}`}>
+                    {t.inactive}
+                  </button>
+                )}
+              </div>
+              {!shownDays.length ? <p className="border-t border-border px-4 py-5 text-sm text-muted-foreground sm:px-5" role="status">{report.studyDays ? t.noStudy : t.empty}</p> : (
+                <ol className="divide-y divide-border border-t border-border">
+                  {shownDays.map(day => <li key={day.date} className="px-4 py-3 sm:px-5">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                      <time dateTime={day.date} className="text-sm font-bold text-foreground">{dateLabel.format(dayDate(day.date))}{day.date === today && period !== "today" ? ` · ${t.today}` : ""}</time>
+                      <span className={`text-sm font-black tabular-nums ${day.seconds ? "text-foreground" : "text-muted-foreground"}`}>{duration(day.seconds)}</span>
+                    </div>
+                    {day.seconds > 0 && (
+                      <dl className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                        <div className="flex items-center gap-1"><dt>{t.sessions}</dt><dd className="font-semibold">{number.format(day.sessions)}</dd></div>
+                        {day.roomSeconds > 0 && <div className="flex items-center gap-1"><dt className="inline-flex items-center gap-1"><Timer aria-hidden="true" className="size-3.5" />{t.ordinary}</dt><dd className="font-semibold">{duration(day.roomSeconds)}</dd></div>}
+                        {day.flightSeconds > 0 && <div className="flex items-center gap-1"><dt className="inline-flex items-center gap-1"><PlaneTakeoff aria-hidden="true" className="size-3.5" />{t.flights}</dt><dd className="font-semibold">{duration(day.flightSeconds)}</dd></div>}
+                      </dl>
+                    )}
+                  </li>)}
+                </ol>
+              )}
+            </section>
+
+            <dl className="grid grid-cols-2 gap-3 rounded-2xl border border-border bg-card p-4 text-sm">
+              <div className="min-w-0"><dt className="text-muted-foreground">{t.total}</dt><dd className="font-black text-foreground [overflow-wrap:anywhere]">{duration(report.totalSeconds)}</dd></div>
+              <div><dt className="text-muted-foreground">{t.days}</dt><dd className="font-black tabular-nums text-foreground">{number.format(report.studyDays)}</dd></div>
+            </dl>
+            <p className="text-xs leading-relaxed text-muted-foreground">{t.note}</p>
           </>}
       </div>
     </main>

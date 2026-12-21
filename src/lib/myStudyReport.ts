@@ -120,3 +120,10 @@ export function reportRecentSeconds(report: StudyReport, today: string, days: nu
   for (let i = 0; i < days; i++) total += report.days.get(shiftReportDay(today, -i))?.seconds ?? 0;
   return total;
 }
+
+export function reportRecentDays(report: StudyReport, today: string, days: number): StudyReportDay[] {
+  return Array.from({ length: days }, (_, offset) => {
+    const date = shiftReportDay(today, -offset);
+    return report.days.get(date) ?? emptyDay(date);
+  });
+}
