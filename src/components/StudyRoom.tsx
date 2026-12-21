@@ -8,6 +8,8 @@ import { CharacterAvatar, type CharacterTraits, type Gender } from "./CharacterA
 import StudentProfileDialog from "./StudentProfileDialog";
 import { LoungeScenery, LoungeDesk, LoungeStatus, type LoungeState } from "./StudyLounge";
 import { Users } from "lucide-react";
+import RoomStatusReport from "./RoomStatusReport";
+import { reportSnapshotFresh, roomMemberStatus, type RoomReportSnapshot } from "@/lib/roomStatusReport";
 
 type Occupant = {
   user_id: string;
@@ -55,6 +57,7 @@ export default function StudyRoom({
   timerStarted?: boolean;
 }) {
   const [people, setPeople] = useState<Occupant[]>([]);
+  const [reportSnapshot, setReportSnapshot] = useState<RoomReportSnapshot | null>(null);
   const roomTimers = useStudyTimerPresence();
   const [now, setNow] = useState(Date.now());
   const [openProfile, setOpenProfile] = useState<string | null>(null);
@@ -68,7 +71,11 @@ export default function StudyRoom({
   useEffect(() => {
     let mounted = true;
 
+    const markFailed = () => {
+      if (mounted) setReportSnapshot(previous => ({ key: subject, updatedAt: previous?.key === subject ? previous.updatedAt : null, failed: true }));
+    };
     const load = async () => {
+      try {
       // Keep users visible through short network hiccups, background tab throttling,
       // and delayed reconnects instead of dropping them after one missed heartbeat.
       const since = new Date(Date.now() - PRESENCE_WINDOW_MS).toISOString();
@@ -79,16 +86,21 @@ export default function StudyRoom({
         .gte("last_seen_at", since);
       if (!mounted) return;
       // On transient query errors, keep the previous list so characters don't flash out.
-      if (activeErr) return;
+      if (activeErr) { markFailed(); return; }
       const rows = active ?? [];
-      if (rows.length === 0) { setPeople([]); return; }
+      if (rows.length === 0) {
+        setPeople([]);
+        setReportSnapshot({ key: subject, updatedAt: Date.now(), failed: false });
+        return;
+      }
       const ids = rows.map((r: any) => r.user_id);
       const { data: profs, error: profErr } = await supabase
         .from("profiles")
         .select("user_id,display_name,gender,character")
         .in("user_id", ids);
       // If profile lookup fails, keep showing the previous render rather than wiping.
-      if (profErr) return;
+      if (!mounted) return;
+      if (profErr) { markFailed(); return; }
       const pmap = new Map<string, any>();
       (profs ?? []).forEach((p: any) => pmap.set(p.user_id, p));
       const observedAtMs = Date.now();
@@ -133,11 +145,14 @@ export default function StudyRoom({
         });
         return mapped.slice(0, ROOM_CAPACITY);
       });
+      setReportSnapshot({ key: subject, updatedAt: Date.now(), failed: false });
+      } catch { markFailed(); }
     };
 
     load();
     loadRef.current = load;
-    return () => { mounted = false; };
+    const refresh = window.setInterval(() => { if (!document.hidden) void load(); }, 45_000);
+    return () => { mounted = false; window.clearInterval(refresh); };
   }, [subject, currentUserId]);
 
   // Realtime updates only while the tab is visible; one fresh fetch on regain.
@@ -159,6 +174,25 @@ export default function StudyRoom({
     ? `${people.length}/${ROOM_CAPACITY} داخل الغرفة`
     : `${people.length}/${ROOM_CAPACITY} inside`;
 
+  const subjectSnapshot = reportSnapshot?.key === subject ? reportSnapshot : null;
+  const reportNow = Math.max(now, Date.now());
+  const reportFresh = reportSnapshotFresh(subjectSnapshot, subject, reportNow);
+  const reportRows = (subjectSnapshot ? people.filter(person => person.subject === subject) : []).map(person => {
+    const isMe = currentUserId === person.user_id;
+    return {
+      userId: person.user_id, name: person.display_name, isMe,
+      ...roomMemberStatus({
+        presence: person, timer: roomTimers[person.user_id],
+        local: isMe && timerStarted ? {
+          started: true, running: !!timerRunning,
+          displayRunning: !!(timerDisplayRunning ?? timerRunning),
+          seconds: timerSeconds ?? 0, subject,
+        } : undefined,
+        now: reportNow, snapshotFresh: reportFresh,
+      }),
+    };
+  });
+
   return (
     <section className="mb-4">
       <div className="flex items-center justify-between mb-3 px-1">
@@ -170,6 +204,9 @@ export default function StudyRoom({
           </span>
         </h2>
       </div>
+
+      <RoomStatusReport key={subject} language={language} rows={reportRows} snapshot={subjectSnapshot}
+        fresh={reportFresh} onProfile={setOpenProfile} />
 
       {/* Client-rendered focus lounge */}
       <div className="tmz-lounge">
@@ -229,3 +266,4 @@ export default function StudyRoom({
     </section>
   );
 }
+
