@@ -24,9 +24,9 @@ vi.mock("@/integrations/supabase/client", () => ({
   },
 }));
 
-function session(id: string, date: string, seconds: number, flight = false): StudyReportRow {
+function session(id: string, date: string, seconds: number, flight = false, subject: string | null = "physics"): StudyReportRow {
   return {
-    id, created_at: date, duration_seconds: seconds,
+    id, subject, created_at: date, duration_seconds: seconds,
     study_periods: null, flight_credit_id: flight ? id : null,
   };
 }
@@ -45,14 +45,17 @@ afterEach(() => {
 describe("session report periods", () => {
   it("shows a short weekly report and switches to Baghdad today without another fetch", async () => {
     backend.load.mockResolvedValueOnce({ data: [
-      session("a", "2026-11-25T17:00:00Z", 3600),
+      session("a", "2026-11-25T17:00:00Z", 3600, false, "chemistry"),
       session("b", "2026-12-19T20:00:00Z", 2700),
-      session("c", "2026-12-21T21:12:00Z", 600, true),
+      session("c", "2026-12-21T21:12:00Z", 600, true, null),
     ], error: null });
     render(<MyStudyReport language="en" userId="student" onBack={vi.fn()} />);
     const summary = await screen.findByRole("region", { name: "Study time" });
     const diary = screen.getByRole("region", { name: "Daily activity" });
     expect(within(summary).getByText("55 min")).toBeVisible();
+    const subjects = screen.getByRole("region", { name: "Study time by subject" });
+    expect(within(subjects).getAllByRole("listitem").map(item => item.textContent)).toEqual(["Physics45 min", "General study10 min"]);
+    expect(within(subjects).queryByText("Chemistry")).not.toBeInTheDocument();
     expect(within(diary).getAllByRole("listitem")).toHaveLength(2);
     expect(within(diary).getByText("Flights")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Show days without study" }));
@@ -61,6 +64,7 @@ describe("session report periods", () => {
     fireEvent.click(screen.getByRole("button", { name: "Today" }));
     expect(screen.getByRole("button", { name: "Today" })).toHaveAttribute("aria-pressed", "true");
     expect(within(summary).getByText("10 min")).toBeVisible();
+    expect(within(subjects).getAllByRole("listitem").map(item => item.textContent)).toEqual(["General study10 min"]);
     expect(within(diary).getAllByRole("listitem")).toHaveLength(1);
     expect(within(diary).getByText(/Dec 22/)).toBeVisible();
     expect(backend.load).toHaveBeenCalledTimes(2);
@@ -68,7 +72,7 @@ describe("session report periods", () => {
 
   it("navigates months only within the available report range in Arabic", async () => {
     backend.load.mockResolvedValueOnce({ data: [
-      session("a", "2026-11-25T17:00:00Z", 3600),
+      session("a", "2026-11-25T17:00:00Z", 3600, false, "chemistry"),
       session("b", "2026-12-19T20:00:00Z", 2700),
     ], error: null });
     render(<MyStudyReport language="ar" userId="student" onBack={vi.fn()} />);
@@ -81,8 +85,13 @@ describe("session report periods", () => {
     expect(older).toBeDisabled();
     expect(newer).toBeEnabled();
     expect(screen.getByText(/^تشرين الثاني [0-9٠-٩]+$/)).toBeVisible();
+    const subjects = screen.getByRole("region", { name: "وقت الدراسة حسب المادة" });
+    expect(within(subjects).getByText("الكيمياء")).toBeVisible();
+    expect(within(subjects).queryByText("الفيزياء")).not.toBeInTheDocument();
     fireEvent.click(newer);
     expect(screen.getByText(/^كانون الأول [0-9٠-٩]+$/)).toBeVisible();
+    expect(within(subjects).getByText("الفيزياء")).toBeVisible();
+    expect(within(subjects).queryByText("الكيمياء")).not.toBeInTheDocument();
   });
 
   it("offers a retry for a failed load and gives a useful empty state", async () => {

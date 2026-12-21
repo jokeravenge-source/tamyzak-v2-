@@ -2,6 +2,7 @@ import { baghdadReportBounds, baghdadReportDate } from "../../supabase/functions
 
 export type StudyReportRow = {
   id: string;
+  subject: string | null;
   created_at: string;
   duration_seconds: number;
   study_periods: unknown;
@@ -14,6 +15,7 @@ export type StudyReportDay = {
   roomSeconds: number;
   flightSeconds: number;
   sessions: number;
+  subjectSeconds: Map<string, number>;
 };
 
 type Span = [number, number];
@@ -53,7 +55,7 @@ export function shiftReportMonth(month: string, amount: number): string {
 }
 
 function emptyDay(date: string): StudyReportDay {
-  return { date, seconds: 0, roomSeconds: 0, flightSeconds: 0, sessions: 0 };
+  return { date, seconds: 0, roomSeconds: 0, flightSeconds: 0, sessions: 0, subjectSeconds: new Map() };
 }
 
 /** Use the recorded duration once, allocating actual focus ranges across Baghdad midnights.
@@ -69,6 +71,7 @@ export function summarizeStudyReport(rows: readonly StudyReportRow[]) {
     const seconds = Math.floor(row.duration_seconds);
     const end = Date.parse(row.created_at);
     if (!Number.isFinite(seconds) || seconds <= 0 || !Number.isFinite(end)) continue;
+    const subject = row.subject?.trim() || "general";
     const spans = row.study_periods == null && seconds <= 366 * 86400
       ? [[end - seconds * 1000, end] as Span]
       : focusSpans(row.study_periods);
@@ -94,6 +97,7 @@ export function summarizeStudyReport(rows: readonly StudyReportRow[]) {
       if (!share) continue;
       const day = days.get(date) ?? emptyDay(date);
       day.seconds += share;
+      day.subjectSeconds.set(subject, (day.subjectSeconds.get(subject) ?? 0) + share);
       day.sessions++;
       if (row.flight_credit_id) day.flightSeconds += share;
       else day.roomSeconds += share;
@@ -126,4 +130,14 @@ export function reportRecentDays(report: StudyReport, today: string, days: numbe
     const date = shiftReportDay(today, -offset);
     return report.days.get(date) ?? emptyDay(date);
   });
+}
+
+export function reportSubjectTotals(days: readonly StudyReportDay[]) {
+  const totals = new Map<string, number>();
+  for (const day of days) {
+    for (const [subject, seconds] of day.subjectSeconds) {
+      totals.set(subject, (totals.get(subject) ?? 0) + seconds);
+    }
+  }
+  return [...totals].sort(([a, secondsA], [b, secondsB]) => secondsB - secondsA || a.localeCompare(b));
 }

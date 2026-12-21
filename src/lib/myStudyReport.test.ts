@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { reportMonthDays, reportRecentSeconds, shiftReportMonth, summarizeStudyReport, type StudyReportRow } from "./myStudyReport";
+import { reportMonthDays, reportRecentSeconds, reportRecentDays, reportSubjectTotals, shiftReportMonth, summarizeStudyReport, type StudyReportRow } from "./myStudyReport";
 
 function row(id: string, duration_seconds: number, created_at: string, study_periods: unknown = null, flight_credit_id: string | null = null): StudyReportRow {
-  return { id, duration_seconds, created_at, study_periods, flight_credit_id };
+  return { id, subject: "general", duration_seconds, created_at, study_periods, flight_credit_id };
 }
 
 describe("personal study report", () => {
@@ -11,13 +11,16 @@ describe("personal study report", () => {
       '{["2026-12-21 20:30:00+00","2026-12-21 21:30:00+00"),["2026-12-21 22:30:00+00","2026-12-21 23:00:00+00")}');
     const flight = row("flight", 1800, "2026-12-22T10:00:00Z",
       '{["2026-12-22 09:30:00+00","2026-12-22 10:00:00+00")}', "flight-receipt");
-    const report = summarizeStudyReport([timer, flight, timer, row("zero", 0, "2026-12-22T11:00:00Z", "{}")]);
+    const physics = { ...timer, subject: "physics" };
+    const report = summarizeStudyReport([physics, flight, physics, row("zero", 0, "2026-12-22T11:00:00Z", "{}")]);
     expect(report.totalSeconds).toBe(7200);
     expect(report.firstDay).toBe("2026-12-21");
     expect(report.studyDays).toBe(2);
-    expect(report.days.get("2026-12-21")).toEqual({ date: "2026-12-21", seconds: 1800, sessions: 1, roomSeconds: 1800, flightSeconds: 0 });
-    expect(report.days.get("2026-12-22")).toEqual({ date: "2026-12-22", seconds: 5400, sessions: 2, roomSeconds: 3600, flightSeconds: 1800 });
+    expect(report.days.get("2026-12-21")).toEqual({ date: "2026-12-21", seconds: 1800, sessions: 1, roomSeconds: 1800, flightSeconds: 0, subjectSeconds: new Map([["physics", 1800]]) });
+    expect(report.days.get("2026-12-22")).toEqual({ date: "2026-12-22", seconds: 5400, sessions: 2, roomSeconds: 3600, flightSeconds: 1800, subjectSeconds: new Map([["physics", 3600], ["general", 1800]]) });
     expect(reportRecentSeconds(report, "2026-12-22", 7)).toBe(7200);
+    expect(reportSubjectTotals(reportRecentDays(report, "2026-12-22", 1))).toEqual([["physics", 3600], ["general", 1800]]);
+    expect(reportSubjectTotals(reportRecentDays(report, "2026-12-22", 7))).toEqual([["physics", 5400], ["general", 1800]]);
   });
 
   it("keeps exact saved totals across fractional ranges and day boundaries", () => {

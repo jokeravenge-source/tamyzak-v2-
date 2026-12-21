@@ -5,7 +5,8 @@ import { supabase } from "@/integrations/supabase/client";
 import type { AppLanguage } from "@/components/LanguageGate";
 import { COMPANION_SESSION_SAVED, type CompanionSessionSave } from "@/lib/studyCompanion";
 import { baghdadReportDate, baghdadReportBounds } from "../../supabase/functions/_shared/baghdadReportDay";
-import { reportMonthDays, reportRecentDays, shiftReportMonth, summarizeStudyReport, type StudyReport, type StudyReportRow } from "@/lib/myStudyReport";
+import { reportMonthDays, reportRecentDays, reportSubjectTotals, shiftReportMonth, summarizeStudyReport, type StudyReport, type StudyReportRow } from "@/lib/myStudyReport";
+import { SUBJECTS_ORDER } from "@/data/subjectChapters";
 
 type ReportState = { kind: "loading" | "error" } | { kind: "ready"; report: StudyReport };
 
@@ -18,6 +19,7 @@ const copy = {
     error: "تعذّر تحميل تقريرك. جرّب مرة ثانية.", guest: "سجّل دخولك حتى تشوف تقرير دراستك.", retry: "إعادة المحاولة",
     period: "فترة التقرير", today: "اليوم", week: "آخر ٧ أيام", month: "الشهر", studyTime: "وقت الدراسة",
     days: "أيام الدراسة", total: "إجمالي وقت الدراسة", diary: "الدراسة يوم بيوم", older: "الشهر السابق", newer: "الشهر التالي",
+    bySubject: "وقت الدراسة حسب المادة", general: "دراسة عامة", literature: "الأدب الإنكليزي",
     empty: "أول سشن تحفظه راح يظهر هنا.", noStudy: "ماكو دراسة محفوظة بهالفترة.", inactive: "إظهار الأيام بدون دراسة",
     sessions: "الجلسات", ordinary: "المؤقّت", flights: "الطيارة",
     note: "الأوقات بتوقيت بغداد وتشمل الجلسات المحفوظة. وقت الجلسات القديمة اللي ما بيها تفاصيل التركيز يُحسب تقديريًا حسب وقت حفظها.",
@@ -27,6 +29,7 @@ const copy = {
     error: "Couldn’t load your report. Please try again.", guest: "Sign in to see your study report.", retry: "Try again",
     period: "Report period", today: "Today", week: "Last 7 days", month: "Month", studyTime: "Study time",
     days: "Study days", total: "All-time study", diary: "Daily activity", older: "Previous month", newer: "Next month",
+    bySubject: "Study time by subject", general: "General study", literature: "English literature",
     empty: "Your first saved session will appear here.", noStudy: "No saved study in this period.", inactive: "Show days without study",
     sessions: "Sessions", ordinary: "Timer", flights: "Flights",
     note: "Baghdad time. Includes saved sessions. Older sessions without focus details are estimated from their save time.",
@@ -63,7 +66,7 @@ export default function MyStudyReport({ language, userId, onBack }: { language: 
         const rows: StudyReportRow[] = [];
         let cursor: string | undefined;
         while (!cancelled) {
-          let query = supabase.from("study_sessions").select("id,created_at,duration_seconds,study_periods,flight_credit_id")
+          let query = supabase.from("study_sessions").select("id,subject,created_at,duration_seconds,study_periods,flight_credit_id")
             .eq("user_id", userId).gt("duration_seconds", 0).order("id", { ascending: true }).limit(500);
           if (cursor) query = query.gt("id", cursor);
           const { data, error } = await query;
@@ -102,6 +105,7 @@ export default function MyStudyReport({ language, userId, onBack }: { language: 
   const activeDays = dailyRows.filter(day => day.seconds > 0);
   const shownDays = showInactive ? dailyRows : activeDays;
   const periodSeconds = activeDays.reduce((sum, day) => sum + day.seconds, 0);
+  const subjectTotals = useMemo(() => reportSubjectTotals(dailyRows), [dailyRows]);
   const locale = ar ? "ar-IQ" : "en";
   const number = new Intl.NumberFormat(locale);
   const unit = new Intl.NumberFormat(locale, { style: "unit", unit: "minute", unitDisplay: "short" });
@@ -169,6 +173,27 @@ export default function MyStudyReport({ language, userId, onBack }: { language: 
               </div>
               <FeatureIcon3D icon={ChartNoAxesColumnIncreasing} />
             </section>
+
+            {subjectTotals.length > 0 && (
+              <section aria-labelledby="study-report-subjects" className="rounded-[1.5rem] border border-border bg-card p-4 sm:p-5">
+                <h2 id="study-report-subjects" className="text-base font-black text-foreground">{t.bySubject}</h2>
+                <ul className="mt-3 grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
+                  {subjectTotals.map(([subject, seconds]) => (
+                    <li key={subject} className="min-w-0">
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-sm">
+                        <span className="font-semibold text-foreground [overflow-wrap:anywhere]">
+                          {subject === "general" ? t.general : subject === "english_literature" ? t.literature : SUBJECTS_ORDER.find(item => item.code === subject)?.[language] ?? subject}
+                        </span>
+                        <span className="font-black tabular-nums text-foreground">{duration(seconds)}</span>
+                      </div>
+                      <div aria-hidden="true" className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted">
+                        <div className="h-full rounded-full bg-primary" style={{ width: `${seconds / periodSeconds * 100}%` }} />
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
 
             <section aria-labelledby="study-report-days" className="overflow-hidden rounded-[1.5rem] border border-border bg-card">
               <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-3 sm:px-5">
