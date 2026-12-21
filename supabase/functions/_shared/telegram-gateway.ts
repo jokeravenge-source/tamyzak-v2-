@@ -17,14 +17,15 @@ export async function callTelegramGateway(method: string, body: unknown): Promis
   }
 
   try {
+    const multipart = body instanceof FormData;
     const response = await fetch(`${GATEWAY_URL}/${method}`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${lovableApiKey}`,
         "X-Connection-Api-Key": telegramApiKey,
-        "Content-Type": "application/json",
+        ...(multipart ? {} : { "Content-Type": "application/json" }),
       },
-      body: JSON.stringify(body),
+      body: multipart ? body : JSON.stringify(body),
       signal: AbortSignal.timeout(8_000),
     });
     const responseBody = await response.text();
