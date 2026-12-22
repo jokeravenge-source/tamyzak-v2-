@@ -686,11 +686,20 @@ type AnswerCheckResult = {
             const Icon = subjectIcons[s.code];
             const visual = subjectVisuals[s.code];
             const isLocked = lockedSubjects.has(s.code);
-            const chapterCount = getChaptersForSubject(s.code).filter((chapter) => !chapter.locked).length;
+            const chapterCount = s.code === "biology"
+              ? nadiaMinisterialChapters.length
+              : getChaptersForSubject(s.code).filter((chapter) => !chapter.locked).length;
             return (
               <button
                 key={s.code}
-                onClick={() => !isLocked && setSubject(s.code)}
+                onClick={() => {
+                  if (isLocked) return;
+                  if (s.code === "biology") {
+                    window.location.assign(`/ministerial-questions-for-nadia-al-nuamey?lang=${language}`);
+                    return;
+                  }
+                  setSubject(s.code);
+                }}
                 disabled={isLocked}
                 aria-label={`${language === "ar" ? s.ar : s.en} — ${isLocked ? t.comingSoon : t.openSubject}`}
                 style={{ animationDelay: `${i * 70}ms` }}
