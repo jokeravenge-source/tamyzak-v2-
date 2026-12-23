@@ -8,6 +8,7 @@ import { deliverMarketPrivateBatch } from "../_shared/code-market-private.ts";
 import { deliverUsernameRequestBatch } from "../_shared/username-request-telegram.ts";
 import { deliverStudyTimerStops } from "../_shared/study-timer-telegram.ts";
 import { deliverCustomCourseReminders } from "../_shared/course-exam-reminders.ts";
+import { runDailyQuiz, DHS_DAILY_QUIZ_CHANNEL } from "../_shared/daily-telegram-quiz.ts";
 
 // Keep these URLs immutable. Telegram can reuse an earlier upload for the same URL.
 const SESSION_BANNER_REVISION = "75388b21432e7fa7e594bcd57d2823bd35bf8b13";
@@ -37,20 +38,51 @@ Deno.serve(async (req) => {
     const due = dueSessionPosts(slotTime, now);
     const timerStops = deliverStudyTimerStops(admin).catch(() => ({ sent: 0, state: "queue_unavailable" }));
     const courseReminders = deliverCustomCourseReminders(admin, now).catch(() => ({ sent: 0, state: "queue_unavailable" }));
+    // Daily contest is independent of the ordinary session & battle reservation.
+    // Leave the flag unset until bank and gateway smoke tests have succeeded.
+    const dailyQuiz = Deno.env.get("TELEGRAM_QUIZ_ENABLED") === "true" &&
+      Deno.env.get("TELEGRAM_DAILY_QUIZ_ENABLED") === "true"
+      ? runDailyQuiz(now, {
+        tg: callTelegramGateway,
+        rpc: async (name, args) => {
+          const { data, error } = await admin.rpc(name, args);
+          if (error) throw new Error("daily_quiz_rpc_failed");
+          return data;
+        },
+        validateChannel: async () => {
+          const [me,chat] = await Promise.all([callTelegramGateway("getMe", {}),
+            callTelegramGateway("getChat", {chat_id: DHS_DAILY_QUIZ_CHANNEL})]);
+          const bot = me.data?.result as {id?:number;username?:string}|undefined;
+          const destination = chat.data?.result as {type?:string;username?:string}|undefined;
+          const chatId = resolvedBattleChatId(destination);
+          if (!me.ok || !bot?.id || bot.username?.toLowerCase() !== TAMAYZAK_BOT_USERNAME ||
+              !chat.ok || !chatId || destination?.type !== "channel" ||
+              destination.username?.toLowerCase() !== DHS_DAILY_QUIZ_CHANNEL.slice(1).toLowerCase()) return null;
+          const member = await callTelegramGateway("getChatMember", {chat_id:chatId,user_id:bot.id});
+          return member.ok && botCanPostBattle(destination,member.data?.result) ? chatId : null;
+        },
+      }).then(state => {
+        if (/unconfirmed|unavailable/.test(state)) console.warn("DHS daily quiz:",state);
+        return state;
+      }).catch(() => {
+        console.error("DHS daily quiz scheduler failed; inspect private day state");
+        return "scheduler_unavailable";
+      }) : Promise.resolve("disabled");
     // Drain private deliveries outside the session, battle and break posting windows.
     if (!due.length) {
-      const [market, usernames, timers, courses] = await Promise.all([
+      const [market, usernames, timers, courses, quiz] = await Promise.all([
         deliverMarketPrivateBatch(admin),
         deliverUsernameRequestBatch(admin).catch(() => ({ sent: 0, state: "queue_unavailable" })),
         timerStops,
         courseReminders,
+        dailyQuiz,
       ]);
-      return Response.json({ due: false, market, usernames, timers, courses });
+      return Response.json({ due: false, market, usernames, timers, courses, quiz });
     }
     // Private timer notices are independent of the public channel's schedule.
     // deno-lint-ignore no-explicit-any
     const rt = (globalThis as any).EdgeRuntime;
-    const privateReminders = Promise.all([timerStops, courseReminders]);
+    const privateReminders = Promise.all([timerStops, courseReminders, dailyQuiz]);
     if (rt?.waitUntil) rt.waitUntil(privateReminders); else await privateReminders;
     const stillDue = (kind: SessionNotice["kind"]) => dueSessionPosts(slotTime, Date.now()).includes(kind);
 
