@@ -1,5 +1,4 @@
 import { Crown, Medal, RefreshCw, Trophy } from "lucide-react";
-import { CharacterAvatar } from "@/components/CharacterAvatar";
 import type { AppLanguage } from "@/components/LanguageGate";
 import { contestTime, type EidiytakLeader, type EidiytakState } from "@/lib/eidiytak";
 import { splitEidiytakStandings } from "@/lib/eidiytakStandings";
@@ -12,13 +11,11 @@ type Props = {
   onRefresh: () => void;
 };
 
-function StudentAvatar({ row, size, fallback }: { row: EidiytakLeader; size: number; fallback: string }) {
-  const firstLetter = Array.from(row.name?.trim() || fallback)[0];
+function StudentInitial({ name }: { name: string }) {
+  const firstLetter = Array.from(name.trim().normalize("NFC"))[0] ?? "؟";
   return (
     <span className="eidiytak-board-avatar" aria-hidden="true">
-      {row.gender === "female" || row.gender === "male" ? (
-        <CharacterAvatar gender={row.gender} traits={row.traits} size={size} />
-      ) : <span className="eidiytak-board-initial">{firstLetter}</span>}
+      <span className="eidiytak-board-initial">{firstLetter}</span>
     </span>
   );
 }
@@ -55,7 +52,7 @@ export function EidiytakLeaderboard({ language, data, refreshing, onRefresh }: P
                   <div className="eidiytak-board-stage">
                     {row.place === 1 && <Crown className="eidiytak-board-crown" aria-hidden="true" fill="currentColor" strokeWidth={1.5} />}
                     <span className="eidiytak-board-medallion" title={t("Place", "المركز")}><span className="sr-only">{t("Place", "المركز")} </span><bdi>{rank(row)}</bdi></span>
-                    <StudentAvatar row={row} size={144} fallback={name(row)} />
+                    <StudentInitial name={name(row)} />
                   </div>
                   <div className="eidiytak-board-podium-details">
                     <bdi className="eidiytak-board-name">{name(row)}</bdi>
@@ -71,7 +68,7 @@ export function EidiytakLeaderboard({ language, data, refreshing, onRefresh }: P
               {standings.map((row, index) => (
                 <li key={`${row.place}-${index}`} value={row.place} className="eidiytak-board-row" aria-current={row.mine ? "true" : undefined}>
                   <div className="eidiytak-board-row-rank"><Medal aria-hidden="true" /><bdi>{rank(row)}</bdi></div>
-                  <StudentAvatar row={row} size={48} fallback={name(row)} />
+                  <StudentInitial name={name(row)} />
                   <div className="eidiytak-board-row-person">
                     <bdi className="eidiytak-board-name">{name(row)}</bdi>
                     {row.mine && <span className="eidiytak-board-you">{t("You", "أنت")}</span>}
