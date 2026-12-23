@@ -1,0 +1,76 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+const { PGlite } = await import(process.env.PGLITE_MODULE || "@electric-sql/pglite");
+const db = new PGlite();
+const user="00000000-0000-4000-8000-000000000001";
+const user2="00000000-0000-4000-8000-000000000002";
+const get=async(sql,p=[]) => (await db.query(sql,p)).rows[0]?.v;
+const step=(id,update,action,value=null)=>get("SELECT public.telegram_study_step($1,$2,'A student',$3,$4) AS v",[id,update,action,value]);
+const setup=async(id,base)=>{
+ assert.equal((await step(id,base,"open")).state,"study");
+ assert.equal((await step(id,base+1,"study","55")).state,"break");
+ assert.equal((await step(id,base+2,"break","5")).state,"subject");
+ assert.equal((await step(id,base+3,"subject","physics")).state,"confirm");
+};
+try{
+ await db.exec(`
+ CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
+ CREATE SCHEMA auth;
+ CREATE TABLE auth.users(id uuid PRIMARY KEY);
+ CREATE TABLE public.telegram_verifications(user_id uuid PRIMARY KEY,telegram_user_id bigint,verified boolean);
+ CREATE TABLE public.study_timer_leases(user_id uuid PRIMARY KEY,expires_at timestamptz);
+ CREATE TABLE public.study_flight_members(user_id uuid,status text);
+ CREATE FUNCTION public.finalize_due_study_timer(uuid,timestamptz) RETURNS void LANGUAGE sql AS $$ DELETE FROM public.study_timer_leases WHERE user_id=$1 AND expires_at<=$2 $$;
+ CREATE FUNCTION public.assert_study_account_grounded(uuid) RETURNS void LANGUAGE plpgsql AS $$ BEGIN RETURN; END; $$;
+ `);
+ const migration = await readFile(new URL("../../supabase/migrations/20261223074500_telegram_study_sessions.sql",import.meta.url),"utf8");
+ await db.exec(migration); await db.exec(migration);
+ assert.equal(await get("SELECT has_function_privilege('anon','public.telegram_study_step(bigint,bigint,text,text,text)','EXECUTE') AS v"),false);
+ assert.equal(await get("SELECT has_table_privilege('authenticated','public.telegram_study_sessions','SELECT') AS v"),false);
+ assert.equal(await get("SELECT has_table_privilege('anon','public.telegram_study_preferences','SELECT') AS v"),false);
+ assert.equal((await step(101,1,"open")).state,"study");
+ assert.equal((await step(101,2,"study","181")).invalid,true);
+ assert.equal((await step(101,3,"study","55")).state,"break");
+ assert.equal((await step(101,3,"study","55")).state,"duplicate");
+ assert.equal((await step(101,4,"subject","math")).invalid,true);
+ assert.equal((await step(101,5,"break","5")).state,"subject");
+ assert.equal((await step(101,6,"subject","math")).state,"confirm");
+ assert.equal((await step(101,7,"start")).state,"started");
+ assert.equal((await step(101,8,"start")).state,"focus");
+ assert.equal(await get("SELECT count(*)::int AS v FROM public.telegram_study_sessions WHERE telegram_id=101"),1);
+ assert.equal(await get("SELECT website_user_id IS NULL AS v FROM public.telegram_study_sessions WHERE telegram_id=101"),true);
+ assert.equal(await get("SELECT public_name_opt_in AS v FROM public.telegram_study_preferences WHERE telegram_id=101"),false);
+ assert.equal((await step(101,9,"share_yes")).optIn,true);
+ assert.equal((await step(101,10,"share_no")).optIn,false);
+ await db.query("INSERT INTO auth.users VALUES($1),($2)",[user,user2]);
+ // A linked account may not start an overlapping site timer or flight.
+ await db.query("INSERT INTO public.telegram_verifications VALUES($1,101,true),($2,102,true)",[user,user2]);
+ assert.equal(await get("SELECT website_user_id::text AS v FROM public.telegram_study_sessions WHERE telegram_id=101"),user);
+ await assert.rejects(db.query("INSERT INTO public.study_timer_leases VALUES($1,clock_timestamp()+interval '1 hour')",[user]),/study_timer_active/);
+ await assert.rejects(db.query("INSERT INTO public.study_flight_members VALUES($1,'accepted')",[user]),/study_timer_active/);
+ await db.exec("UPDATE public.telegram_study_sessions SET started_at=started_at-interval '1 minute',planned_focus_end_at=planned_focus_end_at-interval '1 minute',planned_break_end_at=planned_break_end_at-interval '1 minute' WHERE telegram_id=101");
+ const finished=await step(101,11,"finish");
+ assert.equal(finished.state,"finished");
+ assert.ok(finished.elapsedSeconds>=60 && finished.elapsedSeconds<70);
+ assert.equal((await step(101,12,"finish")).elapsedSeconds,finished.elapsedSeconds);
+ await db.query("INSERT INTO public.study_timer_leases VALUES($1,clock_timestamp()+interval '1 hour')",[user2]);
+ await setup(102,20);
+ assert.equal((await step(102,24,"start")).state,"website_active");
+ await db.query("DELETE FROM public.study_timer_leases WHERE user_id=$1",[user2]);
+ assert.equal((await step(102,25,"start")).state,"started");
+ // Clock-driven natural end: rest never accrues additional study time.
+ await db.exec("UPDATE public.telegram_study_sessions SET started_at=started_at-interval '56 minutes',planned_focus_end_at=planned_focus_end_at-interval '56 minutes',planned_break_end_at=planned_break_end_at-interval '56 minutes' WHERE telegram_id=102");
+ assert.equal((await step(102,26,"status")).state,"rest");
+ assert.equal((await step(102,27,"status")).elapsedSeconds,3300);
+ assert.equal(await get("SELECT public.telegram_study_notices_due() AS v"),true);
+ const rest=await db.query("SELECT * FROM public.claim_telegram_study_notices(25)");
+ assert.equal(rest.rows.length,1);assert.equal(rest.rows[0].kind,"rest");
+ assert.equal((await db.query("SELECT * FROM public.claim_telegram_study_notices(25)")).rows.length,0);
+ await db.exec("UPDATE public.telegram_study_sessions SET started_at=started_at-interval '5 minutes',planned_focus_end_at=planned_focus_end_at-interval '5 minutes',planned_break_end_at=planned_break_end_at-interval '5 minutes' WHERE telegram_id=102");
+ assert.equal((await step(102,28,"status")).state,"finished");
+ assert.equal((await step(102,29,"status")).elapsedSeconds,3300);
+ const done=await db.query("SELECT * FROM public.claim_telegram_study_notices(25)");
+ assert.equal(done.rows.length,1);assert.equal(done.rows[0].kind,"done");
+ assert.equal((await db.query("SELECT * FROM public.claim_telegram_study_notices(25)")).rows.length,0);
+ console.log("Telegram study schema: setup, replay, private defaults, linked overlap prevention, early finish, rest, and notifications passed");
+} finally { await db.close(); }

@@ -7,6 +7,7 @@ import { callTelegramGateway, TAMAYZAK_BOT_USERNAME } from "../_shared/telegram-
 import { deliverMarketPrivateBatch } from "../_shared/code-market-private.ts";
 import { deliverUsernameRequestBatch } from "../_shared/username-request-telegram.ts";
 import { deliverStudyTimerStops } from "../_shared/study-timer-telegram.ts";
+import { deliverBotStudyNotices } from "../_shared/bot-study-notices.ts";
 import { deliverCustomCourseReminders } from "../_shared/course-exam-reminders.ts";
 
 // Keep these URLs immutable. Telegram can reuse an earlier upload for the same URL.
@@ -36,21 +37,25 @@ Deno.serve(async (req) => {
     const slot = new Date(slotTime).toISOString();
     const due = dueSessionPosts(slotTime, now);
     const timerStops = deliverStudyTimerStops(admin).catch(() => ({ sent: 0, state: "queue_unavailable" }));
+    const botStudyNotices = Deno.env.get("TELEGRAM_STUDY_ENABLED") === "true"
+      ? deliverBotStudyNotices(admin).catch(() => ({ sent: 0, state: "queue_unavailable" }))
+      : Promise.resolve({ sent: 0, state: "disabled" });
     const courseReminders = deliverCustomCourseReminders(admin, now).catch(() => ({ sent: 0, state: "queue_unavailable" }));
     // Drain private deliveries outside the session, battle and break posting windows.
     if (!due.length) {
-      const [market, usernames, timers, courses] = await Promise.all([
+      const [market, usernames, timers, courses, botStudy] = await Promise.all([
         deliverMarketPrivateBatch(admin),
         deliverUsernameRequestBatch(admin).catch(() => ({ sent: 0, state: "queue_unavailable" })),
         timerStops,
         courseReminders,
+        botStudyNotices,
       ]);
-      return Response.json({ due: false, market, usernames, timers, courses });
+      return Response.json({ due: false, market, usernames, timers, courses, botStudy });
     }
     // Private timer notices are independent of the public channel's schedule.
     // deno-lint-ignore no-explicit-any
     const rt = (globalThis as any).EdgeRuntime;
-    const privateReminders = Promise.all([timerStops, courseReminders]);
+    const privateReminders = Promise.all([timerStops, courseReminders, botStudyNotices]);
     if (rt?.waitUntil) rt.waitUntil(privateReminders); else await privateReminders;
     const stillDue = (kind: SessionNotice["kind"]) => dueSessionPosts(slotTime, Date.now()).includes(kind);
 
