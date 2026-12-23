@@ -44,19 +44,36 @@ export default function StudyRoomCheerCelebration({ user, language }: {
   useEffect(() => {
     let timeout: number | undefined;
     let pending: Celebration | null = null;
+    const seen = new Set<string>();
     const show = (incoming: Celebration) => {
       showAward("cheer", incoming.points, { userId: user });
       setCelebration(current => combine(current, incoming));
-      window.clearTimeout(timeout);
-      timeout = window.setTimeout(() => setCelebration(null), CHEER_MS);
+      // Aggregate into the existing celebration; never restart its animation
+      // or extend the fullscreen interruption for every incoming event.
+      if (timeout === undefined) {
+        timeout = window.setTimeout(() => {
+          timeout = undefined;
+          setCelebration(null);
+        }, CHEER_MS);
+      }
     };
     const receive = (event: Event) => {
       const cheer = (event as StudyRoomCheerEvent).detail;
       if (cheer?.recipient !== user || cheer.cheers.length === 0) return;
+      // Independent room subscribers may dispatch the same server record.
+      // Credit and animate each unique record only once in this mounted session.
+      const fresh = cheer.cheers.filter(item => {
+        const key = `${cheer.room}:${item.sender_id}:${item.created_at}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        if (seen.size > 1000) seen.delete(seen.values().next().value!);
+        return true;
+      });
+      if (!fresh.length) return;
       const incoming = {
-        latest: cheer.cheers[0],
-        count: cheer.cheers.length,
-        points: cheer.cheers.reduce((total, item) => total + (item.reward_points ?? 0), 0),
+        latest: fresh[0],
+        count: fresh.length,
+        points: fresh.reduce((total, item) => total + (item.reward_points ?? 0), 0),
       };
       if (document.hidden) pending = combine(pending, incoming);
       else show(incoming);
@@ -81,7 +98,7 @@ export default function StudyRoomCheerCelebration({ user, language }: {
   return createPortal(
     <div className="room-cheer" role="status" aria-live="polite" aria-atomic="true" dir={isArabic ? "rtl" : "ltr"}>
       {celebration && (
-        <div className="room-cheer__scene" key={`${celebration.latest.created_at}:${celebration.count}`}
+        <div className="room-cheer__scene"
           style={{ "--cheer-duration": `${CHEER_MS}ms` } as CSSProperties}>
           <div className="room-cheer__halo" aria-hidden="true" />
           <div className="room-cheer__wave" aria-hidden="true" />
