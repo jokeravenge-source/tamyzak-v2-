@@ -1241,6 +1241,36 @@ export type Database = {
         }
         Relationships: []
       }
+      course_pack_completions: {
+        Row: {
+          completed_at: string
+          pack_id: string
+          subject: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          completed_at?: string
+          pack_id: string
+          subject: string
+          user_id: string
+        }
+        Update: {
+          completed_at?: string
+          pack_id?: string
+          subject?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "course_pack_completions_pack_id_fkey"
+            columns: ["pack_id"]
+            isOneToOne: false
+            referencedRelation: "question_bank_pdfs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       course_playlists: {
         Row: {
           course_id: string
@@ -4027,6 +4057,52 @@ export type Database = {
         }
         Relationships: []
       }
+      session_daily_rank_days: {
+        Row: {
+          captured_at: string
+          day: string
+        }
+        ComputedFields: never
+        Insert: {
+          captured_at: string
+          day: string
+        }
+        Update: {
+          captured_at?: string
+          day?: string
+        }
+        Relationships: []
+      }
+      session_daily_rank_entries: {
+        Row: {
+          day: string
+          place: number
+          seconds: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          day: string
+          place: number
+          seconds: number
+          user_id: string
+        }
+        Update: {
+          day?: string
+          place?: number
+          seconds?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_daily_rank_entries_day_fkey"
+            columns: ["day"]
+            isOneToOne: false
+            referencedRelation: "session_daily_rank_days"
+            referencedColumns: ["day"]
+          },
+        ]
+      }
       session_royale_answers: {
         Row: {
           choice: number
@@ -6233,6 +6309,10 @@ export type Database = {
         Args: { _user_id: string }
         Returns: undefined
       }
+      assert_tamayzak_course_available: {
+        Args: { p_subject: string; p_user: string }
+        Returns: undefined
+      }
       award_points: {
         Args: { _action_type: string; _metadata?: Json }
         Returns: Json
@@ -6253,6 +6333,7 @@ export type Database = {
         Args: { _challenge_id: string }
         Returns: undefined
       }
+      capture_session_daily_ranks: { Args: { _at: string }; Returns: boolean }
       character_unlock_status: {
         Args: Record<PropertyKey, never>
         Returns: Json
@@ -6396,6 +6477,7 @@ export type Database = {
           viewer_reaction: string
         }[]
       }
+      complete_course_pack: { Args: { p_pack_id: string }; Returns: string }
       coupon_access_end: {
         Args: { _amount: number; _start: string; _unit: string }
         Returns: string
@@ -6615,6 +6697,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      get_session_daily_ranks: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       get_year_recap_2026: { Args: Record<PropertyKey, never>; Returns: Json }
       has_active_premium: {
         Args: { check_env?: string; user_uuid: string }
@@ -6765,6 +6851,10 @@ export type Database = {
           isOneToOne: false
           isSetofReturn: true
         }
+      }
+      mutamayiz_is_paused: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
       }
       my_poll_vote: {
         Args: { _guest_key?: string; _poll_id: string }
