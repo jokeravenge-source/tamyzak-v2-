@@ -215,3 +215,18 @@ test("private owner command requires concrete confirmation and immutable account
   assert.equal(quizAction({message:{chat,from:user,text:"A | Q1 | Round 99999"}}),null);
   assert.equal(quizAction({message:{chat,from:user,text:"A · سؤال 1 · 4fe7"}})?.attemptCode,"4fe7");
 });
+
+test("owner can test a hidden callback ID without changing quizzes; other accounts cannot",async()=>{
+  const calls:{method:string;body:any}[]=[];
+  const deps={verifiedOwner:async (player:number)=>player===UID,tg:async (method:string, body:any)=>{calls.push({method,body});return {ok:true,data:null};},
+    step:async()=>{throw Error("Probe cannot score")}};
+  assert.equal(await handleWeeklyQuiz({message:{chat,from:user,text:"/quizbuttons"}},deps),true);
+  assert.deepEqual(calls[0].body.reply_markup.inline_keyboard[0][0],{text:"اختبر الزر A",callback_data:"tq:probe"});
+  calls.length=0;
+  assert.equal(await handleWeeklyQuiz({callback_query:{id:"probe",from:user,message:{chat},data:"tq:probe"}},deps),true);
+  assert.equal(calls[0].method,"answerCallbackQuery");
+  assert.match(calls[1].body.text,/وصل ضغط الزر/);
+  calls.length=0;
+  assert.equal(await handleWeeklyQuiz({message:{chat:{id:UID+1,type:"private"},from:{id:UID+1},text:"/quizbuttons"}},deps),true);
+  assert.equal(calls.length,0);
+});
