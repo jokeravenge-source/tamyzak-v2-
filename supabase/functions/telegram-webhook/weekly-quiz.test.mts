@@ -121,7 +121,7 @@ test("native answer keyboard taps arrive as ordinary messages and pin attempt, p
   const keys = (f.reply_markup as {keyboard:{text:string}[][]}).keyboard;
   assert.equal(keys.length,2);
   assert.equal(keys.flat().length,4);
-  assert.equal(keys[1][0].text,"C · سؤال 15 · 4fe7");
+  assert.equal(keys[1][0].text,"C | Q15 | Round 20455");
   assert.equal(JSON.stringify(keys).includes(sampleId),false);
   const tap = {message:{chat,from:user,text:keys[1][0].text}};
   assert.deepEqual(quizAction(tap),{chat:UID,player:UID,mode:"answer",attemptCode:"4fe7",position:14,choice:2});
@@ -179,7 +179,7 @@ test("old private-test button version remains accepted and resumes with a short 
     tg:async(_method,body)=>{seen.push((body as any).reply_markup.keyboard[0][0].text);return {ok:true,data:null};},
     step:async(args)=>{assert.equal(args._attempt,sampleId);assert.equal(args._position,0);return {data:{...question,position:1},error:null};},
   });
-  assert.deepEqual(seen,["A · سؤال 2 · 4fe7"]);
+  assert.deepEqual(seen,["A | Q2 | Round 20455"]);
 });
 test("private owner command requires concrete confirmation and immutable account authorization",async()=>{
   const call=(line:string,from=user)=>({message:{chat,from,text:line}});
@@ -203,4 +203,15 @@ test("private owner command requires concrete confirmation and immutable account
   assert.equal(closes,1);
   await handleWeeklyQuiz(call("/quizclose "+slug+" confirm"),deps);
   assert.match(messages.at(-1)??"",/ما تغيّر/);
+});
+
+ test("decimal round labels preserve leading zeros, distinguish collisions, and reject invalid values", () => {
+  for (const code of ["000a","4fe7","4fe7a","abcdef123456"]) {
+    const f=formatQuizSnapshot({...question,position:0},false,code);
+    const text=(f.reply_markup as {keyboard:{text:string}[][]}).keyboard[0][0].text;
+    assert.match(text,/^A \| Q1 \| Round [0-9]+$/);
+    assert.equal(quizAction({message:{chat,from:user,text}})?.attemptCode,code);
+  }
+  assert.equal(quizAction({message:{chat,from:user,text:"A | Q1 | Round 99999"}}),null);
+  assert.equal(quizAction({message:{chat,from:user,text:"A · سؤال 1 · 4fe7"}})?.attemptCode,"4fe7");
 });
