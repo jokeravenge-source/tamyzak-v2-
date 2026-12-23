@@ -1,569 +1,112 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { motion } from "framer-motion";
-import { Dna, FlaskConical, Sigma, Atom, FileText, ScanLine, Upload, Sparkles, ArrowLeft, Lock, Plus, Trash2, Loader2, X, ShieldCheck, Zap, ArrowRight, ImagePlus, GraduationCap, ExternalLink, Send, Youtube, ListVideo, Video, BookOpen, Languages, CheckCircle2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowLeft, FileText, Upload, Plus, Trash2, Loader2, X, Zap, ImagePlus, GraduationCap, ExternalLink, CheckCircle2 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Textarea } from "@/components/ui/textarea";
 import type { AppLanguage } from "@/components/LanguageGate";
 import { supabase } from "@/integrations/supabase/client";
-import ExamPlanPanel from "@/components/ExamPlanPanel";
 import CourseExamPlanner from "@/components/CourseExamPlanner";
-import { curriculumForTitle, type Curriculum } from "@/lib/courseSchedule";
+import { courseSubjects, curriculumForTitle, thirdChapters, type Curriculum } from "@/lib/courseSchedule";
+import { courseProgressQueryKey, matchCourseChapter } from "@/lib/courseProgressData";
 import { missionsData } from "@/data/missions";
-import geneticsImg from "@/assets/course-genetics.jpg";
-import organicImg from "@/assets/course-organic.jpg";
-import geometryImg from "@/assets/course-geometry.jpg";
-import nuclearImg from "@/assets/course-nuclear.jpg";
-import laserImg from "@/assets/course-laser.jpg";
-import arabicImg from "@/assets/course-arabic.jpg";
 
-const LiteratureCourse = lazy(() => import("./LiteratureCourse"));
+type Course = { id: string; titleAr: string; titleEn: string; descAr: string; descEn: string };
+type ExamRow = { id: string; course_id: string; title: string; exam_path: string; created_at: string; chapter: string };
+const makeCourse = (id: string): Course => ({
+  id, titleAr: missionsData[id]?.ar ?? id, titleEn: missionsData[id]?.en ?? id, descAr: "", descEn: "",
+});
 
-type Course = {
-  id: string;
-  titleAr: string;
-  titleEn: string;
-  descAr: string;
-  descEn: string;
-  Icon: React.ComponentType<{ className?: string }>;
-  accent: string;
-  cover: string;
-  active?: boolean;
-  fixedPlaylistId?: string;
-  hasLectures?: boolean;
-  isArabicHub?: boolean;
-};
-
-const COURSES: Course[] = [
-  {
-    id: "math",
-    titleAr: "الرياضيات",
-    titleEn: "Math",
-    descAr: "امتحانات شاملة في الرياضيات: التفاضل، التكامل والهندسة.",
-    descEn: "Comprehensive math exams: calculus, integration and geometry.",
-    Icon: Sigma,
-    accent: "220 85% 60%",
-    cover: geometryImg,
-    active: true,
-  },
-  {
-    id: "physics",
-    titleAr: "الفيزياء",
-    titleEn: "Physics",
-    descAr: "امتحانات في الفيزياء تغطي جميع الفصول الوزارية.",
-    descEn: "Physics exams covering all ministerial chapters.",
-    Icon: Atom,
-    accent: "0 85% 62%",
-    cover: nuclearImg,
-    active: true,
-    hasLectures: true,
-  },
-  {
-    id: "chemistry",
-    titleAr: "الكيمياء",
-    titleEn: "Chemistry",
-    descAr: "امتحانات في الكيمياء العضوية واللاعضوية.",
-    descEn: "Organic and inorganic chemistry exams.",
-    Icon: FlaskConical,
-    accent: "150 75% 45%",
-    cover: organicImg,
-    active: true,
-  },
-  {
-    id: "biology",
-    titleAr: "الأحياء",
-    titleEn: "Biology",
-    descAr: "امتحانات في الأحياء: الخلية، الأنسجة والوراثة.",
-    descEn: "Biology exams: cell, tissues and genetics.",
-    Icon: Dna,
-    accent: "270 85% 62%",
-    cover: geneticsImg,
-    active: true,
-  },
-  {
-    id: "arabic",
-    titleAr: "اللغة العربية",
-    titleEn: "Arabic",
-    descAr: "الأدب والقواعد: اختر القسم الذي تريد الدراسة فيه.",
-    descEn: "Literature and grammar: choose the section you want.",
-    Icon: BookOpen,
-    accent: "35 90% 55%",
-    cover: arabicImg,
-    active: true,
-    isArabicHub: true,
-  },
-];
-
-type ExamRow = {
-  id: string;
-  course_id: string;
-  title: string;
-  exam_path: string;
-  created_at: string;
-  chapter: string;
-};
-
-type PlaylistRow = {
-  id: string;
-  course_id: string;
-  title: string;
-  playlist_id: string | null;
-  kind?: "playlist" | "video";
-  video_id?: string | null;
-  created_at: string;
-};
-
-function extractPlaylistId(input: string): string | null {
-  const s = input.trim();
-  if (!s) return null;
-  if (/^(PL|UU|LL|FL|RD|OL)[A-Za-z0-9_-]{10,}$/.test(s)) return s;
-  try {
-    const u = new URL(s.startsWith("http") ? s : `https://${s}`);
-    const list = u.searchParams.get("list");
-    if (list && /^[A-Za-z0-9_-]{10,}$/.test(list)) return list;
-  } catch { /* */ }
-  return null;
-}
-
-function extractVideoId(input: string): string | null {
-  const s = input.trim();
-  if (!s) return null;
-  if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
-  try {
-    const u = new URL(s.startsWith("http") ? s : `https://${s}`);
-    if (u.hostname.includes("youtu.be")) {
-      const id = u.pathname.slice(1);
-      if (/^[A-Za-z0-9_-]{11}$/.test(id)) return id;
-    }
-    const v = u.searchParams.get("v");
-    if (v && /^[A-Za-z0-9_-]{11}$/.test(v)) return v;
-    const m = u.pathname.match(/\/(embed|shorts|live)\/([A-Za-z0-9_-]{11})/);
-    if (m) return m[2];
-  } catch { /* */ }
-  return null;
-}
-
-const embedSrc = (pl: PlaylistRow): string =>
-  pl.kind === "video" && pl.video_id
-    ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(pl.video_id)}?rel=0&modestbranding=1`
-    : `https://www.youtube-nocookie.com/embed/videoseries?list=${encodeURIComponent(pl.playlist_id ?? "")}&rel=0&modestbranding=1`;
-
-export const LegacyCourses = ({ language, onBack }: { language: AppLanguage; onBack: () => void }) => {
+// Admin-only tools remain separate from the student experience; the old
+// Our Courses page, old five-day plan, lecture hubs and course cards are removed.
+function CourseContentManager({ language, onBack }: { language: AppLanguage; onBack: () => void }) {
   const isAr = language === "ar";
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [counts, setCounts] = useState<Record<string, number>>({});
-  const [examsByCourse, setExamsByCourse] = useState<Record<string, ExamRow[]>>({});
+  const [rows, setRows] = useState<ExamRow[]>([]);
   const [uploadFor, setUploadFor] = useState<Course | null>(null);
   const [manageFor, setManageFor] = useState<Course | null>(null);
-  const [openCourse, setOpenCourse] = useState<Course | null>(null);
-  const [playlistsByCourse, setPlaylistsByCourse] = useState<Record<string, PlaylistRow[]>>({});
-  const [addPlaylistFor, setAddPlaylistFor] = useState<Course | null>(null);
-  const [openPlaylist, setOpenPlaylist] = useState<Course | null>(null);
-  const [openPhysicsHub, setOpenPhysicsHub] = useState<Course | null>(null);
-  const [openLectures, setOpenLectures] = useState<Course | null>(null);
-  const [openArabicHub, setOpenArabicHub] = useState<Course | null>(null);
-  const [planActive, setPlanActive] = useState(true);
-
-  const refresh = async () => {
-    const { data } = await supabase
-      .from("course_exams")
-      .select("id, course_id, title, exam_path, created_at, chapter")
-      .order("created_at", { ascending: false });
-    const rows = (data ?? []) as ExamRow[];
-    const cMap: Record<string, number> = {};
-    const byCourse: Record<string, ExamRow[]> = {};
-    rows.forEach((r) => {
-      cMap[r.course_id] = (cMap[r.course_id] ?? 0) + 1;
-      (byCourse[r.course_id] ??= []).push(r);
-    });
-    setCounts(cMap);
-    setExamsByCourse(byCourse);
-    const { data: pls } = await (supabase as any)
-      .from("course_playlists")
-      .select("id, course_id, title, playlist_id, kind, video_id, created_at")
-      .order("created_at", { ascending: false });
-    const plMap: Record<string, PlaylistRow[]> = {};
-    ((pls ?? []) as PlaylistRow[]).forEach((p) => {
-      (plMap[p.course_id] ??= []).push(p);
-    });
-    setPlaylistsByCourse(plMap);
-  };
-
-  useEffect(() => {
-    (async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        const { data: r } = await supabase
-          .from("user_roles")
-          .select("role")
-          .eq("user_id", user.id)
-          .eq("role", "admin")
-          .maybeSingle();
-        setIsAdmin(!!r);
-      }
-      refresh();
-    })();
-  }, []);
-
-  // Scroll to top whenever the user opens a subject / sub-view
-  useEffect(() => {
-    window.scrollTo({ top: 0, behavior: "auto" });
-    document.documentElement.scrollTop = 0;
-    document.body.scrollTop = 0;
-  }, [openCourse, openPhysicsHub, openLectures, openPlaylist, openArabicHub]);
-
-  const deleteExam = async (exam: ExamRow) => {
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  async function refresh() {
+    setLoading(true);
+    setFailed(false);
+    try {
+      const { data, error } = await supabase.from("course_exams").select("id,course_id,title,exam_path,created_at,chapter").order("created_at", { ascending: true });
+      if (error) throw error;
+      setRows(data ?? []);
+    } catch { setFailed(true); }
+    finally { setLoading(false); }
+  }
+  useEffect(() => { void refresh(); }, []);
+  async function deleteExam(exam: ExamRow) {
     if (!confirm(isAr ? "حذف هذا الامتحان؟" : "Delete this exam?")) return;
-    // The answer-key path is admin-only and resolved server-side.
-    const { data: ansPath } = await (supabase as any).rpc("get_exam_answer_path", { _exam_id: exam.id });
-    const paths = [exam.exam_path, ...(typeof ansPath === "string" && ansPath ? [ansPath] : [])];
-    await supabase.storage.from("course-exams").remove(paths);
+    const { data: answerPath } = await supabase.rpc("get_exam_answer_path", { _exam_id: exam.id });
+    const paths = [exam.exam_path, ...(answerPath ? [answerPath] : [])];
     const { error } = await supabase.from("course_exams").delete().eq("id", exam.id);
     if (error) { toast.error(error.message); return; }
+    await supabase.storage.from("course-exams").remove(paths);
     toast.success(isAr ? "تم الحذف" : "Deleted");
-    refresh();
-  };
-
-  const deletePlaylist = async (pl: PlaylistRow) => {
-    if (!confirm(isAr ? "حذف هذا العنصر؟" : "Delete this item?")) return;
-    const { error } = await (supabase as any).from("course_playlists").delete().eq("id", pl.id);
-    if (error) { toast.error(error.message); return; }
-    toast.success(isAr ? "تم الحذف" : "Deleted");
-    refresh();
-  };
-
-  return (
-    <main className="min-h-screen bg-background pb-32" dir={isAr ? "rtl" : "ltr"}>
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-6">
-        <button
-          onClick={onBack}
-          className="inline-flex items-center gap-2 h-9 px-3 rounded-lg border border-border bg-card text-sm font-medium hover:bg-secondary transition-colors mb-6"
-        >
-          <ArrowLeft className={`w-4 h-4 ${isAr ? "rotate-180" : ""}`} />
-          {isAr ? "رجوع" : "Back"}
-        </button>
-
-        <div className="mb-8">
-          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight bg-gradient-to-r from-foreground to-foreground/60 bg-clip-text text-transparent">
-            {isAr ? "دوراتنا" : "Our Courses"}
-          </h1>
-          <p className="mt-2 text-muted-foreground text-sm sm:text-base max-w-2xl">
-            {isAr
-              ? "اختر دورتك للوصول إلى امتحاناتها وأدوات المراجعة الخاصة بيها."
-              : "Choose a course to access its exams and revision tools."}
-          </p>
-
-          {/* How it works ribbon */}
-          <div className="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-2">
-            {[
-              { Icon: BookOpen, ar: "اختر دورتك", en: "Choose a course" },
-              { Icon: FileText, ar: "افتح محتواها", en: "Open its content" },
-              { Icon: CheckCircle2, ar: "تدرّب وراجع", en: "Practise and revise" },
-            ].map((s, i) => (
-              <div
-                key={i}
-                className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-card border border-border/60"
-              >
-                <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                  <s.Icon className="w-4 h-4" />
-                </div>
-                <span className="text-sm font-medium">{isAr ? s.ar : s.en}</span>
-              </div>
-            ))}
+    await refresh();
+  }
+  return <main className="mx-auto max-w-4xl space-y-4 px-4 pb-28 pt-5" dir={isAr ? "rtl" : "ltr"}>
+    <button onClick={onBack} className="inline-flex min-h-11 items-center gap-2 rounded-xl border px-3"><ArrowLeft className="size-4 rtl:rotate-180" />{isAr ? "رجوع" : "Back"}</button>
+    <h1 className="text-2xl font-black">{isAr ? "إدارة امتحانات تميزك" : "Manage Tamayzak exams"}</h1>
+    {loading ? <p role="status">{isAr ? "جاري التحميل…" : "Loading…"}</p> : failed ? <button onClick={() => void refresh()}>{isAr ? "تعذّر التحميل، حاول مجدداً." : "Couldn't load. Retry."}</button> :
+      <div className="space-y-2">{courseSubjects.map(id => {
+        const course = makeCourse(id);
+        return <article key={id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card p-3">
+          <h2 className="font-bold">{isAr ? course.titleAr : course.titleEn}</h2>
+          <div className="flex gap-2">
+            <button onClick={() => setUploadFor(course)} className="min-h-11 rounded-lg bg-primary px-3 text-sm font-bold text-primary-foreground">{isAr ? "رفع امتحان" : "Upload exam"}</button>
+            <button onClick={() => setManageFor(course)} className="min-h-11 rounded-lg border px-3 text-sm font-bold">{isAr ? "إدارة" : "Manage"} ({rows.filter(exam => exam.course_id === id).length})</button>
           </div>
-        </div>
+        </article>;
+      })}</div>}
+    {uploadFor && <UploadModal course={uploadFor} isAr={isAr}
+      existingChapters={[...new Set([...(thirdChapters[uploadFor.id] ?? []), ...rows.filter(exam => exam.course_id === uploadFor.id).map(exam => exam.chapter).filter(Boolean)])]}
+      onClose={() => setUploadFor(null)} onDone={() => { setUploadFor(null); void refresh(); }} />}
+    {manageFor && <ManageModal course={manageFor} isAr={isAr} exams={rows.filter(exam => exam.course_id === manageFor.id)}
+      onClose={() => setManageFor(null)} onDelete={deleteExam} />}
+  </main>;
+}
 
-        <ExamPlanPanel
-          language={language}
-          subjects={COURSES.map((c) => ({ id: c.id, titleAr: c.titleAr, titleEn: c.titleEn }))}
-          onPlanStatus={setPlanActive}
-        />
+export default function OurCourses({ language, userId, onBack }: { language: AppLanguage; userId?: string | null; onBack: () => void }) {
+  const [admin, setAdmin] = useState(false);
+  const [manage, setManage] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [opened, setOpened] = useState<{ course: Course; exam: ExamRow; curriculum: Curriculum } | null>(null);
+  const queryClient = useQueryClient();
+  const refreshProgress = () => { void queryClient.invalidateQueries({ queryKey: courseProgressQueryKey(userId) }); };
+  useEffect(() => {
+    let active = true;
+    setAdmin(false);
+    void supabase.auth.getUser().then(async ({ data: { user } }) => {
+      if (!user) return;
+      const { data } = await supabase.from("user_roles").select("role").eq("user_id", user.id).eq("role", "admin").maybeSingle();
+      if (active) setAdmin(Boolean(data));
+    });
+    return () => { active = false; };
+  }, [userId]);
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-          {COURSES.map((c, idx) => {
-            const Icon = c.Icon;
-            const examCount = counts[c.id] ?? 0;
-            const isReady = !!c.fixedPlaylistId || !!c.hasLectures || !!c.isArabicHub || examCount > 0;
-            const handleStart = () => {
-              if (c.isArabicHub) { setOpenArabicHub(c); return; }
-              if (!planActive) {
-                toast.error(
-                  isAr
-                    ? "عذراً، لا يمكنك دخول امتحان الآن. الرجاء وضع خطتك للأيام الـ 5 القادمة."
-                    : "Oops, you can't take an exam right now. Please make your plan for the next 5 days.",
-                );
-                window.scrollTo({ top: 0, behavior: "smooth" });
-                return;
-              }
-              if (c.fixedPlaylistId) setOpenPlaylist(c);
-              else if (c.hasLectures) setOpenPhysicsHub(c);
-              else setOpenCourse(c);
-            };
-            return (
-              <motion.article
-                key={c.id}
-                initial={{ opacity: 0, y: 18 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.45, delay: idx * 0.08, ease: [0.22, 1, 0.36, 1] }}
-                whileHover={{ y: -4 }}
-                className="group relative flex flex-col rounded-2xl bg-card overflow-hidden border border-border/60 transition-all duration-300"
-                style={{
-                  boxShadow: `0 12px 30px -12px hsl(${c.accent} / 0.35), 0 2px 6px -2px hsl(${c.accent} / 0.15)`,
-                }}
-              >
-                <div
-                  className="absolute inset-x-0 top-0 h-1 z-10"
-                  style={{ background: `linear-gradient(90deg, hsl(${c.accent}), hsl(${c.accent} / 0.4))` }}
-                />
-
-                {/* Cover: photo + dark scrim + coming-soon badge */}
-                <div className="relative h-40 overflow-hidden">
-                  <img
-                    src={c.cover}
-                    alt={isAr ? c.titleAr : c.titleEn}
-                    loading="lazy"
-                    width={1024}
-                    height={768}
-                    className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
-                  <div
-                    className="absolute inset-0 mix-blend-overlay opacity-40"
-                    style={{ background: `linear-gradient(135deg, hsl(${c.accent} / 0.6), transparent 60%)` }}
-                  />
-
-                  {/* Icon badge */}
-                  <div
-                    className={`absolute ${isAr ? "left-3" : "right-3"} top-3 w-11 h-11 rounded-xl flex items-center justify-center backdrop-blur-md bg-white/20 border border-white/40 shadow-lg transition-all duration-300 group-hover:bg-white/35`}
-                  >
-                    <Icon className="w-5 h-5 text-white drop-shadow" />
-                  </div>
-
-                  {!isReady && (
-                    <div className={`absolute ${isAr ? "right-3" : "left-3"} top-3`}>
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-white/95 text-foreground shadow-md">
-                        <Sparkles className="w-3 h-3 text-primary" />
-                        {isAr ? "قريباً" : "Coming soon"}
-                      </span>
-                    </div>
-                  )}
-
-                  {/* Title on cover */}
-                  <div className="absolute inset-x-0 bottom-0 p-4">
-                    <h3 className="text-lg font-extrabold leading-tight text-white drop-shadow-lg">
-                      {isAr ? c.titleAr : c.titleEn}
-                    </h3>
-                  </div>
-                </div>
-
-                {/* Body */}
-                <div className="flex flex-col flex-1 p-4">
-                  <p className="text-sm text-muted-foreground line-clamp-2 leading-relaxed min-h-[2.5rem]">
-                    {isAr ? c.descAr : c.descEn}
-                  </p>
-
-                  <div className="flex flex-wrap gap-1.5 mt-3">
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-secondary text-secondary-foreground">
-                      <FileText className="w-3 h-3" />
-                      {c.isArabicHub ? (isAr ? "أدب وقواعد" : "Literature & grammar") : <>{examCount} {isAr ? "امتحان" : "exams"}</>}
-                    </span>
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-secondary text-secondary-foreground">
-                      {c.isArabicHub ? <Lock className="w-3 h-3" /> : <ScanLine className="w-3 h-3" />}
-                      {c.isArabicHub ? (isAr ? "دخول الأدب بكود" : "Literature access code") : (isAr ? "تصحيح OCR" : "OCR grading")}
-                    </span>
-                  </div>
-
-                  {isReady ? (
-                    <button
-                      onClick={handleStart}
-                      className="mt-5 w-full h-10 rounded-xl text-sm font-bold text-white inline-flex items-center justify-center gap-2 transition-transform hover:scale-[1.02]"
-                      style={{
-                        background: `linear-gradient(135deg, hsl(${c.accent}), hsl(${c.accent} / 0.75))`,
-                        boxShadow: `0 6px 18px -6px hsl(${c.accent} / 0.6)`,
-                      }}
-                    >
-                      <ArrowRight className="w-4 h-4" />
-                      {isAr ? "ابدأ" : "Start"}
-                    </button>
-                  ) : (
-                    <button
-                      disabled
-                      aria-disabled="true"
-                      className="mt-5 w-full h-10 rounded-xl text-sm font-bold text-white inline-flex items-center justify-center gap-2 cursor-not-allowed opacity-90"
-                      style={{
-                        background: `linear-gradient(135deg, hsl(${c.accent} / 0.55), hsl(${c.accent} / 0.35))`,
-                      }}
-                    >
-                      <Lock className="w-4 h-4" />
-                      {isAr ? "قريباً" : "Coming soon"}
-                    </button>
-                  )}
-
-                  {isAdmin && (
-                    <div className="mt-2 grid grid-cols-3 gap-2">
-                      <button
-                        onClick={() => setUploadFor(c)}
-                        className="h-9 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 bg-primary text-primary-foreground hover:opacity-90 transition"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        {isAr ? "رفع امتحان" : "Add exam"}
-                      </button>
-                      <button
-                        onClick={() => setManageFor(c)}
-                        className="h-9 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 bg-secondary text-secondary-foreground hover:bg-secondary/80 transition"
-                      >
-                        <ShieldCheck className="w-3.5 h-3.5" />
-                        {isAr ? "إدارة" : "Manage"} ({examCount})
-                      </button>
-                      <button
-                        onClick={() => setAddPlaylistFor(c)}
-                        className="h-9 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 bg-secondary text-secondary-foreground hover:bg-secondary/80 transition"
-                        title={isAr ? "إضافة قائمة تشغيل" : "Add YouTube playlist"}
-                      >
-                        <Youtube className="w-3.5 h-3.5 text-[#ff0033]" />
-                        {isAr ? "قائمة" : "Playlist"}
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </motion.article>
-            );
-          })}
-        </div>
-      </div>
-
-      {uploadFor && (
-        <UploadModal
-          course={uploadFor}
-          isAr={isAr}
-          existingChapters={Array.from(new Set((examsByCourse[uploadFor.id] ?? []).map((e) => e.chapter).filter(Boolean)))}
-          onClose={() => setUploadFor(null)}
-          onDone={() => { setUploadFor(null); refresh(); }}
-        />
-      )}
-      {manageFor && (
-        <ManageModal
-          course={manageFor}
-          isAr={isAr}
-          exams={examsByCourse[manageFor.id] ?? []}
-          onClose={() => setManageFor(null)}
-          onDelete={deleteExam}
-        />
-      )}
-      {openCourse && (
-        <CourseRunner
-          course={openCourse}
-          isAr={isAr}
-          exams={examsByCourse[openCourse.id] ?? []}
-          playlists={playlistsByCourse[openCourse.id] ?? []}
-          isAdmin={isAdmin}
-          onDeletePlaylist={deletePlaylist}
-          onClose={() => setOpenCourse(null)}
-        />
-      )}
-      {addPlaylistFor && (
-        <AddPlaylistModal
-          course={addPlaylistFor}
-          isAr={isAr}
-          onClose={() => setAddPlaylistFor(null)}
-          onDone={() => { setAddPlaylistFor(null); refresh(); }}
-        />
-      )}
-      {openPlaylist && (
-        <PlaylistOnlyModal
-          course={openPlaylist}
-          playlistId={openPlaylist.fixedPlaylistId!}
-          isAr={isAr}
-          onClose={() => setOpenPlaylist(null)}
-        />
-      )}
-      {openPhysicsHub && (
-        <PhysicsHub
-          course={openPhysicsHub}
-          isAr={isAr}
-          examCount={counts[openPhysicsHub.id] ?? 0}
-          onClose={() => setOpenPhysicsHub(null)}
-          onExams={() => { const c = openPhysicsHub; setOpenPhysicsHub(null); setOpenCourse(c); }}
-          onLectures={() => { const c = openPhysicsHub; setOpenPhysicsHub(null); setOpenLectures(c); }}
-        />
-      )}
-      {openLectures && (
-        <PhysicsLecturesModal
-          course={openLectures}
-          isAr={isAr}
-          playlists={playlistsByCourse[openLectures.id] ?? []}
-          isAdmin={isAdmin}
-          onDeletePlaylist={deletePlaylist}
-          onClose={() => setOpenLectures(null)}
-        />
-      )}
-      {openArabicHub && (
-        <ArabicHub isAr={isAr} onClose={() => setOpenArabicHub(null)} />
-      )}
-    </main>
-  );
-};
-
-function ArabicHub({ isAr, onClose }: { isAr: boolean; onClose: () => void }) {
-  const [grammarSoon, setGrammarSoon] = useState(false);
-  const [literatureOpen, setLiteratureOpen] = useState(false);
-  if (literatureOpen) return <div className="fixed inset-0 z-50 overflow-y-auto bg-background"><Suspense fallback={<p className="p-6">{isAr ? "جاري تحميل الدورة…" : "Loading course…"}</p>}><LiteratureCourse isAr={isAr} onClose={() => setLiteratureOpen(false)} /></Suspense></div>;
-  return (
-    <div className="fixed inset-0 z-50 bg-background overflow-y-auto" dir={isAr ? "rtl" : "ltr"}>
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6">
-        <button
-          onClick={onClose}
-          className="inline-flex items-center gap-2 h-9 px-3 rounded-lg border border-border bg-card text-sm font-medium hover:bg-secondary transition-colors mb-6"
-        >
-          <ArrowLeft className={`w-4 h-4 ${isAr ? "rotate-180" : ""}`} />
-          {isAr ? "رجوع" : "Back"}
-        </button>
-
-        <h2 className="text-2xl sm:text-3xl font-extrabold mb-2">{isAr ? "اللغة العربية" : "Arabic"}</h2>
-        <p className="text-muted-foreground text-sm mb-6">
-          {isAr ? "اختر القسم الذي تريده" : "Choose the section you want"}
-        </p>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-          <button
-            onClick={() => setLiteratureOpen(true)}
-            className="group rounded-2xl border border-border/60 bg-card p-6 flex flex-col gap-3 hover:-translate-y-1 transition-transform"
-            style={{ boxShadow: "0 12px 30px -12px hsl(35 90% 55% / 0.35)" }}
-          >
-            <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
-              <BookOpen className="w-6 h-6" />
-            </div>
-            <h3 className="text-xl font-extrabold">{isAr ? "أدب" : "Literature (أدب)"}</h3>
-            <p className="text-sm text-muted-foreground">
-              {isAr ? "امتحانات وMCQ داخل تميّزك، والدخول بكود من المشرف" : "Exams and MCQs inside Tamayzak, unlocked with a supervisor code"}
-            </p>
-            <span className="mt-2 inline-flex items-center gap-2 text-sm font-bold text-primary">
-              <Lock className="w-4 h-4" />
-              {isAr ? "دخول الدورة" : "Open course"}
-            </span>
-          </button>
-
-          <button
-            onClick={() => setGrammarSoon(true)}
-            className="group text-start rounded-2xl border border-border/60 bg-card p-6 flex flex-col gap-3 hover:-translate-y-1 transition-transform"
-          >
-            <div className="w-12 h-12 rounded-xl bg-secondary text-secondary-foreground flex items-center justify-center">
-              <Languages className="w-6 h-6" />
-            </div>
-            <h3 className="text-xl font-extrabold">{isAr ? "قواعد" : "Grammar (قواعد)"}</h3>
-            <p className="text-sm text-muted-foreground">
-              {grammarSoon
-                ? isAr ? "قريباً" : "Coming soon"
-                : isAr ? "اضغط لعرض الحالة" : "Tap to see status"}
-            </p>
-            <span className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-secondary text-secondary-foreground w-fit">
-              <Sparkles className="w-3 h-3 text-primary" />
-              {isAr ? "قريباً" : "Coming soon"}
-            </span>
-          </button>
-        </div>
-      </div>
-    </div>
-  );
+  async function openCourseExams(subject: string, chapter: string, curriculum: Curriculum, examId: string) {
+    if (loading) return;
+    setLoading(true);
+    try {
+      const { data, error } = await supabase.from("course_exams").select("id,course_id,title,exam_path,created_at,chapter")
+        .eq("course_id", subject).eq("id", examId).single();
+      if (error) throw error;
+      if (!data || matchCourseChapter(subject, data.chapter) !== chapter ||
+        curriculumForTitle(data.title + (/en|english|إنكليزي|انكليزي|عربي/i.test(data.chapter) ? " " + data.chapter : "")) !== curriculum) throw new Error("Exam unavailable");
+      setOpened({ course: makeCourse(subject), exam: data, curriculum });
+    } catch {
+      toast.error(language === "ar" ? "تعذّر تحميل امتحان الدورة." : "Couldn't load the course exam.");
+    } finally { setLoading(false); }
+  }
+  if (manage && admin) return <CourseContentManager language={language} onBack={() => { setManage(false); refreshProgress(); }} />;
+  return <>
+    <CourseExamPlanner language={language} userId={userId} onBack={onBack} onManage={admin ? () => setManage(true) : undefined} onCourseExams={openCourseExams} />
+    {loading && <p role="status" className="sr-only">{language === "ar" ? "جاري تحميل الامتحان…" : "Loading exam…"}</p>}
+    {opened && <CourseRunner key={opened.exam.id} course={opened.course} exams={[opened.exam]} isAr={opened.curriculum === "ar"}
+      onCompleted={refreshProgress} onClose={() => { setOpened(null); refreshProgress(); }} />}
+  </>;
 }
 
 function UploadModal({
@@ -834,451 +377,25 @@ function ManageModal({
   );
 }
 
-export default function OurCourses({ language, userId, onBack }: { language: AppLanguage; userId?: string | null; onBack: () => void }) {
-  const [admin, setAdmin] = useState(false);
-  const [manage, setManage] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [opened, setOpened] = useState<{ course: Course; exams: ExamRow[]; curriculum: Curriculum } | null>(null);
-  useEffect(() => {
-    let active = true;
-    void supabase.auth.getUser().then(async ({ data: { user } }) => {
-      if (!user) return;
-      const { data } = await supabase.from("user_roles").select("role").eq("user_id", user.id).eq("role", "admin").maybeSingle();
-      if (active) setAdmin(Boolean(data));
-    });
-    return () => { active = false; };
-  }, []);
-
-  async function openCourseExams(subject: string, chapter: string, curriculum: Curriculum) {
-    if (loading) return;
-    setLoading(true);
-    try {
-      const { data, error } = await supabase.from("course_exams").select("id,course_id,title,exam_path,created_at,chapter")
-        .eq("course_id", subject).order("created_at", { ascending: false });
-      if (error) throw error;
-      const catalog = missionsData[subject];
-      const label = catalog.chapters.find(entry => entry.key === chapter);
-      const normalize = (value: string) => value.toLowerCase().replace(/[٠-٩]/g, digit => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit))).trim();
-      const chapterNumber = chapter === "phys-1" ? 1 : 3;
-      const matches = (value: string) => {
-        const raw = normalize(value);
-        return raw === chapter || raw === String(chapterNumber) || Boolean(label && [label.en, label.ar].some(name => raw.includes(normalize(name)))) ||
-          (chapter === "eng-g3" || chapter === "eng-r3" || !chapter.startsWith("eng-")) &&
-            (new RegExp(`^(?:chapter|unit|الفصل|الوحدة) *${chapterNumber}(?:\\D|$)`, "i").test(raw) ||
-              (chapterNumber === 3 ? /^(?:الفصل الثالث|الوحدة الثالثة)/.test(raw) : /^(?:الفصل الأول|الوحدة الأولى)/.test(raw)));
-      };
-      const exams = (data ?? []).filter(exam => matches(exam.chapter) &&
-        curriculumForTitle(exam.title + (/en|english|إنكليزي|انكليزي|عربي/i.test(exam.chapter) ? " " + exam.chapter : "")) === curriculum);
-      const fallback = { id: subject, titleAr: catalog.ar, titleEn: catalog.en, descAr: "", descEn: "", Icon: FileText, accent: "220 85% 60%", cover: geometryImg };
-      setOpened({ course: COURSES.find(item => item.id === subject) ?? fallback, exams, curriculum });
-    } catch {
-      toast.error(language === "ar" ? "تعذّر تحميل امتحانات الدورة." : "Couldn't load the course exams.");
-    } finally { setLoading(false); }
-  }
-
-  if (manage && admin) return <LegacyCourses language={language} onBack={() => setManage(false)} />;
-  return <>
-    <CourseExamPlanner language={language} userId={userId} onBack={onBack} onManage={admin ? () => setManage(true) : undefined} onCourseExams={openCourseExams} />
-    {loading && <p role="status" className="sr-only">{language === "ar" ? "جاري تحميل الامتحانات…" : "Loading exams…"}</p>}
-    {opened && <CourseRunner course={opened.course} exams={opened.exams} isAr={opened.curriculum === "ar"}
-      playlists={[]} isAdmin={false} onDeletePlaylist={() => {}} onClose={() => setOpened(null)} />}
-  </>;
-}
-
-function PlaylistOnlyModal({
-  course,
-  playlistId,
-  isAr,
-  onClose,
-}: {
-  course: Course;
-  playlistId: string;
-  isAr: boolean;
-  onClose: () => void;
-}) {
-  return (
-    <div className="fixed inset-0 z-50 bg-background overflow-y-auto" dir={isAr ? "rtl" : "ltr"}>
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6">
-        <div className="flex items-center justify-between mb-6">
-          <button
-            onClick={onClose}
-            className="inline-flex items-center gap-2 h-9 px-3 rounded-lg border border-border bg-card text-sm font-medium hover:bg-secondary"
-          >
-            <ArrowLeft className={`w-4 h-4 ${isAr ? "rotate-180" : ""}`} />
-            {isAr ? "رجوع" : "Back"}
-          </button>
-          <button aria-label="Close / إغلاق" onClick={onClose} className="w-9 h-9 rounded-lg hover:bg-secondary flex items-center justify-center">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-        <div className="mb-4">
-          <div className="inline-flex items-center gap-2 text-xs uppercase tracking-widest text-primary/80 mb-1">
-            <ListVideo className="w-3.5 h-3.5" />
-            {isAr ? "منهج" : "Curriculum"}
-          </div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold">{isAr ? course.titleAr : course.titleEn}</h1>
-          <p className="mt-1 text-muted-foreground text-sm">{isAr ? course.descAr : course.descEn}</p>
-        </div>
-        <div className="rounded-2xl border border-border bg-card overflow-hidden">
-          <div className="aspect-video bg-black">
-            <iframe
-              src={`https://www.youtube-nocookie.com/embed/videoseries?list=${encodeURIComponent(playlistId)}&rel=0&modestbranding=1`}
-              title={course.titleEn}
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-              allowFullScreen
-              referrerPolicy="strict-origin-when-cross-origin"
-              className="w-full h-full"
-            />
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function PhysicsHub({
-  course,
-  isAr,
-  examCount,
-  onExams,
-  onLectures,
-  onClose,
-}: {
-  course: Course;
-  isAr: boolean;
-  examCount: number;
-  onExams: () => void;
-  onLectures: () => void;
-  onClose: () => void;
-}) {
-  return (
-    <div className="fixed inset-0 z-50 bg-background overflow-y-auto" dir={isAr ? "rtl" : "ltr"}>
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6">
-        <div className="flex items-center justify-between mb-6">
-          <button
-            onClick={onClose}
-            className="inline-flex items-center gap-2 h-9 px-3 rounded-lg border border-border bg-card text-sm font-medium hover:bg-secondary"
-          >
-            <ArrowLeft className={`w-4 h-4 ${isAr ? "rotate-180" : ""}`} />
-            {isAr ? "رجوع" : "Back"}
-          </button>
-          <button aria-label="Close / إغلاق" onClick={onClose} className="w-9 h-9 rounded-lg hover:bg-secondary flex items-center justify-center">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-        <div className="mb-6">
-          <div className="inline-flex items-center gap-2 text-xs uppercase tracking-widest text-primary/80 mb-1">
-            <Zap className="w-3.5 h-3.5" />
-            {isAr ? "دورة" : "Course"}
-          </div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold">{isAr ? course.titleAr : course.titleEn}</h1>
-          <p className="mt-1 text-muted-foreground text-sm">
-            {isAr ? "اختر ما تريد أن تبدأ به." : "Choose what you want to start with."}
-          </p>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <button
-            onClick={onExams}
-            disabled={examCount === 0}
-            className="group relative rounded-2xl border border-border bg-card p-6 text-left hover:-translate-y-1 transition-all disabled:opacity-60 disabled:cursor-not-allowed"
-            style={{ boxShadow: `0 12px 30px -12px hsl(${course.accent} / 0.4)` }}
-          >
-            <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-3">
-              <FileText className="w-6 h-6" />
-            </div>
-            <h3 className="text-lg font-extrabold mb-1">{isAr ? "الامتحانات" : "Exams"}</h3>
-            <p className="text-sm text-muted-foreground">
-              {examCount > 0
-                ? (isAr ? `${examCount} امتحان متاح للحل والتصحيح.` : `${examCount} exams available with OCR grading.`)
-                : (isAr ? "لا توجد امتحانات بعد." : "No exams available yet.")}
-            </p>
-            <ArrowRight className={`absolute bottom-4 ${isAr ? "left-4 rotate-180" : "right-4"} w-5 h-5 text-primary group-hover:translate-x-1 transition-transform`} />
-          </button>
-          <button
-            onClick={onLectures}
-            className="group relative rounded-2xl border border-border bg-card p-6 text-left hover:-translate-y-1 transition-all"
-            style={{ boxShadow: `0 12px 30px -12px hsl(${course.accent} / 0.4)` }}
-          >
-            <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-3">
-              <Video className="w-6 h-6" />
-            </div>
-            <h3 className="text-lg font-extrabold mb-1">{isAr ? "المحاضرات" : "Lectures"}</h3>
-            <p className="text-sm text-muted-foreground">
-              {isAr ? "محاضرات مصوّرة مقسّمة حسب الفصول." : "Video lectures organized by chapter."}
-            </p>
-            <ArrowRight className={`absolute bottom-4 ${isAr ? "left-4 rotate-180" : "right-4"} w-5 h-5 text-primary group-hover:translate-x-1 transition-transform`} />
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function PhysicsLecturesModal({
-  course,
-  isAr,
-  playlists,
-  isAdmin,
-  onDeletePlaylist,
-  onClose,
-}: {
-  course: Course;
-  isAr: boolean;
-  playlists: PlaylistRow[];
-  isAdmin?: boolean;
-  onDeletePlaylist?: (pl: PlaylistRow) => void;
-  onClose: () => void;
-}) {
-  const chapters: { n: number; titleAr: string; titleEn: string; locked: boolean }[] = [
-    { n: 7, titleAr: "الفصل السابع", titleEn: "Chapter 7", locked: false },
-    { n: 8, titleAr: "الفصل الثامن", titleEn: "Chapter 8", locked: true },
-    { n: 9, titleAr: "الفصل التاسع", titleEn: "Chapter 9", locked: true },
-  ];
-  const [openChapter, setOpenChapter] = useState<number | null>(null);
-  return (
-    <div className="fixed inset-0 z-50 bg-background overflow-y-auto" dir={isAr ? "rtl" : "ltr"}>
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6">
-        <div className="flex items-center justify-between mb-6">
-          <button
-            onClick={openChapter ? () => setOpenChapter(null) : onClose}
-            className="inline-flex items-center gap-2 h-9 px-3 rounded-lg border border-border bg-card text-sm font-medium hover:bg-secondary"
-          >
-            <ArrowLeft className={`w-4 h-4 ${isAr ? "rotate-180" : ""}`} />
-            {isAr ? "رجوع" : "Back"}
-          </button>
-          <button aria-label="Close / إغلاق" onClick={onClose} className="w-9 h-9 rounded-lg hover:bg-secondary flex items-center justify-center">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-        <div className="mb-6">
-          <div className="inline-flex items-center gap-2 text-xs uppercase tracking-widest text-primary/80 mb-1">
-            <Video className="w-3.5 h-3.5" />
-            {isAr ? "محاضرات" : "Lectures"}
-          </div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold">{isAr ? course.titleAr : course.titleEn}</h1>
-        </div>
-        {openChapter === null ? (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            {chapters.map((ch) => (
-              <button
-                key={ch.n}
-                onClick={() => !ch.locked && setOpenChapter(ch.n)}
-                disabled={ch.locked}
-                className={`relative rounded-2xl border p-6 text-left transition-all ${
-                  ch.locked
-                    ? "border-border bg-secondary/40 opacity-70 cursor-not-allowed"
-                    : "border-border bg-card hover:-translate-y-1 cursor-pointer"
-                }`}
-              >
-                <div className="text-5xl font-extrabold font-mono opacity-70 mb-3">
-                  {String(ch.n).padStart(2, "0")}
-                </div>
-                <div className="text-lg font-bold mb-1">{isAr ? ch.titleAr : ch.titleEn}</div>
-                {ch.locked ? (
-                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground">
-                    <Lock className="w-3.5 h-3.5" />
-                    {isAr ? "قريباً" : "Coming soon"}
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-primary">
-                    <ArrowRight className={`w-3.5 h-3.5 ${isAr ? "rotate-180" : ""}`} />
-                    {isAr ? "افتح" : "Open"}
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
-        ) : (
-          <div className="space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-primary/10 text-primary flex items-center justify-center">
-                <Video className="w-5 h-5" />
-              </div>
-              <h3 className="text-xl font-extrabold">
-                {isAr ? `الفصل ${openChapter}` : `Chapter ${openChapter}`}
-              </h3>
-            </div>
-            {playlists.length === 0 ? (
-              <div className="rounded-2xl border border-border bg-card p-6 text-center text-sm text-muted-foreground">
-                {isAr
-                  ? "سيتم إضافة محاضرات هذا الفصل قريباً."
-                  : "Lectures for this chapter will be added soon."}
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-4">
-                {playlists.map((pl) => (
-                  <div key={pl.id} className="rounded-2xl border border-border bg-card overflow-hidden">
-                    <div className="px-4 py-3 border-b border-border flex items-center gap-2">
-                      <div className="font-bold text-sm flex-1 min-w-0 truncate">{pl.title}</div>
-                      {isAdmin && onDeletePlaylist && (
-                        <button
-                          onClick={() => onDeletePlaylist(pl)}
-                          className="w-8 h-8 rounded-lg hover:bg-destructive/10 text-destructive flex items-center justify-center shrink-0"
-                          title={isAr ? "حذف" : "Delete"}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      )}
-                    </div>
-                    <div className="aspect-video w-full bg-black">
-                      <iframe
-                        className="w-full h-full"
-                        src={embedSrc(pl)}
-                        title={pl.title}
-                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                        allowFullScreen
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function AddPlaylistModal({
-  course,
-  isAr,
-  onClose,
-  onDone,
-}: {
-  course: Course;
-  isAr: boolean;
-  onClose: () => void;
-  onDone: () => void;
-}) {
-  const [title, setTitle] = useState("");
-  const [url, setUrl] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [kind, setKind] = useState<"playlist" | "video">("playlist");
-
-  const submit = async () => {
-    const pl = kind === "playlist" ? extractPlaylistId(url) : null;
-    const vid = kind === "video" ? extractVideoId(url) : null;
-    if (!title.trim() || (kind === "playlist" ? !pl : !vid)) {
-      toast.error(
-        isAr
-          ? kind === "playlist" ? "أدخل عنواناً ورابط قائمة تشغيل صحيح" : "أدخل عنواناً ورابط محاضرة يوتيوب صحيح"
-          : kind === "playlist" ? "Enter a title and a valid playlist URL" : "Enter a title and a valid YouTube video URL",
-      );
-      return;
-    }
-    setBusy(true);
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error("Not authenticated");
-      const { error } = await (supabase as any).from("course_playlists").insert({
-        course_id: course.id,
-        title: title.trim(),
-        kind,
-        playlist_id: pl,
-        video_id: vid,
-        created_by: user.id,
-      });
-      if (error) throw error;
-      toast.success(isAr ? "تمت الإضافة" : "Added");
-      onDone();
-    } catch (e: any) {
-      toast.error(e.message ?? "Failed");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={onClose}>
-      <div
-        dir={isAr ? "rtl" : "ltr"}
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-2xl bg-card border border-border shadow-2xl p-5"
-      >
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="text-lg font-bold inline-flex items-center gap-2">
-            <Youtube className="w-5 h-5 text-[#ff0033]" />
-            {isAr ? `إضافة محتوى - ${course.titleAr}` : `Add content - ${course.titleEn}`}
-          </h3>
-          <button aria-label="Close / إغلاق" onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-secondary flex items-center justify-center">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        <div className="grid grid-cols-2 gap-2 mb-4">
-          {(["playlist", "video"] as const).map((k) => (
-            <button
-              key={k}
-              onClick={() => setKind(k)}
-              className={`h-9 rounded-lg border text-xs font-semibold transition-colors ${kind === k ? "border-primary bg-primary/10 text-primary" : "border-border hover:bg-secondary"}`}
-            >
-              {k === "playlist" ? (isAr ? "قائمة تشغيل" : "Playlist") : (isAr ? "محاضرة واحدة" : "Single lecture")}
-            </button>
-          ))}
-        </div>
-
-        <label className="block text-xs font-semibold mb-1">{isAr ? "العنوان" : "Title"}</label>
-        <input aria-label={isAr ? "مثال: محاضرات الفصل 1" : "e.g. Chapter 1 lectures"}
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          maxLength={120}
-          placeholder={isAr ? "مثال: محاضرات الفصل 1" : "e.g. Chapter 1 lectures"}
-          className="w-full h-10 px-3 rounded-lg border border-border bg-background text-sm mb-3"
-        />
-
-        <label className="block text-xs font-semibold mb-1">
-          {kind === "playlist"
-            ? (isAr ? "رابط قائمة تشغيل يوتيوب" : "YouTube playlist URL")
-            : (isAr ? "رابط محاضرة يوتيوب" : "YouTube video URL")}
-        </label>
-        <input aria-label={kind === "playlist" ? "https://youtube.com/playlist?list=PL..." : "https://youtu.be/xxxxxxxxxxx"}
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-          placeholder={kind === "playlist" ? "https://youtube.com/playlist?list=PL..." : "https://youtu.be/xxxxxxxxxxx"}
-          className="w-full h-10 px-3 rounded-lg border border-border bg-background text-sm mb-2"
-          dir="ltr"
-        />
-        <p className="text-[11px] text-muted-foreground mb-4">
-          {isAr
-            ? kind === "playlist" ? "ألصق رابط قائمة تشغيل يوتيوب أو معرّف القائمة (مثال: PLxxxxxx)." : "ألصق رابط فيديو يوتيوب أو معرّف الفيديو."
-            : kind === "playlist" ? "Paste a YouTube playlist URL or ID (e.g. PLxxxxxx)." : "Paste a YouTube video URL or video ID."}
-        </p>
-
-        <button
-          onClick={submit}
-          disabled={busy}
-          className="w-full h-10 rounded-xl bg-primary text-primary-foreground font-bold text-sm inline-flex items-center justify-center gap-2 disabled:opacity-60"
-        >
-          {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
-          {isAr ? "إضافة" : "Add"}
-        </button>
-      </div>
-    </div>
-  );
-}
 
 function CourseRunner({
   course,
   isAr,
   exams,
-  playlists,
-  isAdmin,
-  onDeletePlaylist,
   onClose,
+  onCompleted,
 }: {
   course: Course;
   isAr: boolean;
   exams: ExamRow[];
-  playlists: PlaylistRow[];
-  isAdmin: boolean;
-  onDeletePlaylist: (pl: PlaylistRow) => void;
   onClose: () => void;
+  onCompleted: () => void;
 }) {
-  const [selected, setSelected] = useState<ExamRow | null>(null);
+  const [selected, setSelected] = useState<ExamRow | null>(exams[0] ?? null);
   const [examUrl, setExamUrl] = useState<string | null>(null);
   const [completed, setCompleted] = useState<Record<string, { score: number | null; out_of: number | null }>>({});
   const [studentImages, setStudentImages] = useState<string[]>([]);
+  const [markingComplete, setMarkingComplete] = useState(false);
   const [tgUsername, setTgUsername] = useState("");
   const [humanReason, setHumanReason] = useState("");
   const [sendingHuman, setSendingHuman] = useState(false);
@@ -1371,6 +488,28 @@ function CourseRunner({
     return lines.join("\n").slice(0, 3000);
   };
 
+  const saveCompletion = async (exam: ExamRow) => {
+    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    if (!user || authError) throw authError ?? new Error("Not signed in");
+    const { error } = await supabase.from("course_exam_completions").insert({
+      user_id: user.id, exam_id: exam.id, course_id: course.id,
+    });
+    if (error && error.code !== "23505") throw error;
+    setCompleted(current => current[exam.id] ? current : { ...current, [exam.id]: { score: null, out_of: null } });
+    onCompleted();
+  };
+  const markComplete = async () => {
+    if (!selected || markingComplete || completed[selected.id]) return;
+    if (!confirm(isAr ? "هل حللت الامتحان؟ سيُفتح الامتحان التالي بنفس المادة بعد 48 ساعة." : "Have you solved the exam? The next exam in this subject unlocks in 48 hours.")) return;
+    setMarkingComplete(true);
+    try {
+      await saveCompletion(selected);
+      toast.success(isAr ? "تم إكمال الامتحان" : "Exam completed");
+    } catch (e: any) {
+      toast.error(e?.message === "course_exam_cooldown" ? (isAr ? "الامتحان ليس متاحاً بعد." : "This exam is not available yet.") : (isAr ? "تعذّر حفظ الإكمال." : "Couldn't save completion."));
+    } finally { setMarkingComplete(false); }
+  };
+
   /** Step 1: the AI reviews the paper and shows the student their mistakes (no score). */
   const checkWithAi = async () => {
     if (!selected) return;
@@ -1427,7 +566,7 @@ function CourseRunner({
       const { data, error } = await supabase.functions.invoke("send-to-human-grader", {
         body: {
           telegramUsername: uname,
-          subject: isAr ? `دورة الليزر - ${course.titleAr}` : `Laser course - ${course.titleEn}`,
+          subject: isAr ? `دورات تميزك - ${course.titleAr}` : `Tamayzak Courses - ${course.titleEn}`,
           subjectCode: groupOverride || course.id,
           chapter: selected.title,
           studentImages,
@@ -1441,21 +580,7 @@ function CourseRunner({
       if ((data as any)?.error) throw new Error((data as any).error);
       setHumanSent(true);
       setRoutedSubject((data as any)?.routed ? String((data as any)?.subjectCode ?? "") : "");
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        await (supabase as any).from("course_exam_completions").upsert(
-          {
-            user_id: user.id,
-            exam_id: selected.id,
-            course_id: course.id,
-            score: null,
-            graded_out_of: null,
-            completed_at: new Date().toISOString(),
-          },
-          { onConflict: "user_id,exam_id" },
-        );
-        setCompleted((p) => ({ ...p, [selected.id]: { score: null, out_of: null } }));
-      }
+      await saveCompletion(selected);
       toast.success(isAr ? "تم الإرسال إلى المدرّس" : "Sent to the human grader");
     } catch (e: any) {
       toast.error(e?.message ?? (isAr ? "تعذّر الإرسال" : "Send failed"));
@@ -1491,43 +616,6 @@ function CourseRunner({
 
         {!selected ? (
           <>
-            {playlists.length > 0 && (
-              <section className="mb-8">
-                <h2 className="text-sm font-bold uppercase tracking-widest text-primary/80 mb-3 border-b border-border pb-2 flex items-center gap-2">
-                  <ListVideo className="w-4 h-4" />
-                  {isAr ? "الفيديوهات وقوائم التشغيل" : "Videos & playlists"}
-                </h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {playlists.map((pl) => (
-                    <div key={pl.id} className="rounded-2xl border border-border bg-card overflow-hidden">
-                      <div className="flex items-center gap-2 p-3 border-b border-border">
-                        <Youtube className="w-4 h-4 text-[#ff0033] shrink-0" />
-                        <div className="flex-1 min-w-0 font-semibold text-sm truncate">{pl.title}</div>
-                        {isAdmin && (
-                          <button
-                            onClick={() => onDeletePlaylist(pl)}
-                            className="w-8 h-8 rounded-lg hover:bg-destructive/10 text-destructive flex items-center justify-center"
-                            title={isAr ? "حذف" : "Delete"}
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        )}
-                      </div>
-                      <div className="aspect-video bg-black">
-                        <iframe
-                          src={embedSrc(pl)}
-                          title={pl.title}
-                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                          allowFullScreen
-                          referrerPolicy="strict-origin-when-cross-origin"
-                          className="w-full h-full"
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </section>
-            )}
             {exams.length === 0 ? (
             <div className="rounded-2xl border border-border bg-card p-10 text-center text-muted-foreground">
               {isAr ? "لا توجد امتحانات بعد لهذه الدورة." : "No exams available for this course yet."}
@@ -1621,6 +709,14 @@ function CourseRunner({
                   {isAr ? "جاري تحميل الامتحان..." : "Loading exam..."}
                 </div>
               )}
+            </div>
+
+            <div className="rounded-2xl border border-border bg-card p-4 flex flex-wrap items-center justify-between gap-3">
+              <div><p className="font-bold">{completed[selected.id] ? (isAr ? "تم إكمال الامتحان" : "Exam completed") : (isAr ? "بعد ما تحل الامتحان بالدفتر" : "After solving the exam on paper")}</p>
+              <p className="text-xs text-muted-foreground">{isAr ? "الامتحان التالي بنفس المادة يفتح بعد يومين من الإكمال." : "The next exam in this subject unlocks 48 hours after completion."}</p></div>
+              <button type="button" disabled={markingComplete || Boolean(completed[selected.id])} onClick={() => void markComplete()} className="min-h-11 rounded-xl bg-primary px-4 font-bold text-primary-foreground disabled:opacity-60">
+                {completed[selected.id] ? (isAr ? "مكتمل" : "Completed") : markingComplete ? (isAr ? "جاري الحفظ…" : "Saving…") : (isAr ? "أكملت الامتحان" : "I've completed the exam")}
+              </button>
             </div>
 
             <div className="rounded-2xl border border-border bg-card p-5 space-y-4">
