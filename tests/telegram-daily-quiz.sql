@@ -4,7 +4,7 @@ create or replace function public.telegram_daily_quiz_window(_day date,_start ti
 returns boolean language sql stable set search_path=pg_catalog,public as $$ select true $$;
 update public.telegram_daily_quiz_packs set enabled=false;
 insert into public.telegram_daily_quiz_packs(key,label,title,questions)
-select k,k,k,jsonb_agg(jsonb_build_object('source',k||i,'stem',k||i,'options',jsonb_build_array('A','B','C','D'),'correct',0,'shuffle_options',true))
+select k,k,k,jsonb_agg(jsonb_build_object('source',k||i,'stem',k||i,'options',jsonb_build_array('A','B','C','D'),'correct',0,'shuffle_options',true,'scope',jsonb_build_object('subject','physics','chapter',1,'language','ar')))
 from (values ('fixturea'),('fixtureb')) keys(k) cross join generate_series(1,15) i group by k;
 do $$
 declare d date:='2099-01-02'; n date:='2099-01-03'; u date:='2099-01-04'; c text:='-1001234567890'; opts jsonb; result jsonb; rec record;
@@ -14,6 +14,13 @@ begin
      has_function_privilege('anon','public.telegram_daily_quiz_claim_poll(date,text)','EXECUTE') then
     raise exception 'daily quiz private-state privileges broken';
   end if;
+  if public.telegram_daily_quiz_valid_pack(
+    (select jsonb_set(questions,'{0,scope,chapter}','2'::jsonb) from public.telegram_daily_quiz_packs where key='fixturea')
+  ) then raise exception 'mixed chapter accepted'; end if;
+  begin
+    update public.telegram_daily_quiz_packs set questions=jsonb_set(questions,'{0,scope,chapter}','2'::jsonb) where key='fixturea';
+    raise exception 'mixed chapter persisted';
+  exception when check_violation then null; end;
   opts:=public.telegram_daily_quiz_claim_poll(d,c);
   if jsonb_array_length(opts)<>2 or opts->0->>'key'<>'fixturea' or (opts->0) ? 'questions' then raise exception 'poll options'; end if;
   if public.telegram_daily_quiz_claim_poll(d,c) is not null then raise exception 'poll duplicate'; end if;

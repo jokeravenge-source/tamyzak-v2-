@@ -45,11 +45,19 @@ $$;
 -- Validate reviewed pack contents using the same quiz limits, then choose exactly 15.
 create function public.telegram_daily_quiz_valid_pack(_questions jsonb) returns boolean
 language plpgsql immutable set search_path=pg_catalog,public as $$
-declare q jsonb;
+declare q jsonb; first_scope jsonb;
 begin
   if jsonb_typeof(_questions) is distinct from 'array' then return false; end if;
   if jsonb_array_length(_questions) not between 15 and 120 then return false; end if;
+  first_scope := _questions->0->'scope';
+  if jsonb_typeof(first_scope) is distinct from 'object'
+     or not coalesce(first_scope->>'subject' ~ '^[a-z_]+$',false)
+     or jsonb_typeof(first_scope->'chapter') is distinct from 'number'
+     or not coalesce(first_scope->>'chapter' ~ '^[1-9][0-9]?$',false)
+     or not coalesce(first_scope->>'language' in ('ar','en'),false)
+  then return false; end if;
   for q in select value from jsonb_array_elements(_questions) loop
+    if q->'scope' is distinct from first_scope then return false; end if;
     if jsonb_typeof(q) is distinct from 'object' or jsonb_typeof(q->'source') is distinct from 'string'
       or length(trim(q->>'source')) not between 1 and 250 or jsonb_typeof(q->'stem') is distinct from 'string'
       or length(trim(q->>'stem')) not between 1 and 500 or jsonb_typeof(q->'options') is distinct from 'array'
@@ -64,6 +72,9 @@ begin
   return (select count(distinct lower(trim(value->>'stem'))) from jsonb_array_elements(_questions))=jsonb_array_length(_questions)
      and (select count(distinct value->>'source') from jsonb_array_elements(_questions))=jsonb_array_length(_questions);
 end $$;
+
+alter table public.telegram_daily_quiz_packs
+  add constraint telegram_daily_quiz_single_chapter check(public.telegram_daily_quiz_valid_pack(questions));
 
 create function public.telegram_daily_quiz_labels(_options jsonb) returns jsonb
 language sql immutable set search_path=pg_catalog,public as $$

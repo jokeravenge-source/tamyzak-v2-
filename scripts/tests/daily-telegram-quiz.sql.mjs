@@ -5,7 +5,7 @@ const db=new PGlite();
 const read=path=>readFile(new URL("../../"+path,import.meta.url),"utf8");
 try {
  await db.exec(`create role anon;create role authenticated;create role service_role;
- create table public.mcq_banks(id uuid default gen_random_uuid(),subject text,chapter int,language text,question text,choices jsonb,answer_index int);
+ create table public.mcq_banks(id uuid default gen_random_uuid(),subject text,chapter int,chapter_title text,language text,question text,choices jsonb,answer_index int);
  create table public.teacher_topic_mcqs(id uuid default gen_random_uuid(),teacher_id text,topic_key text,title text,questions jsonb);`);
  await db.exec(await read("supabase/migrations/20261219124700_telegram_weekly_quiz.sql"));
  await db.exec(await read("supabase/migrations/20261223075200_daily_telegram_quiz.sql"));
@@ -13,7 +13,7 @@ try {
  const packs=JSON.parse(seed.split("$reviewed$")[1]);
  for(const p of packs) {
    if(p.source==="mcq_banks"){
-     for(const q of p.questions)await db.query("insert into public.mcq_banks(subject,chapter,language,question,choices,answer_index) values ($1,$2,$3,$4,$5::jsonb,$6)",[p.subject,p.chapter,p.language,q.stem,JSON.stringify(q.options),q.correct]);
+     for(const q of p.questions)await db.query("insert into public.mcq_banks(subject,chapter,language,question,choices,answer_index,id,chapter_title) values ($1,$2,$3,$4,$5::jsonb,$6,coalesce($7::uuid,gen_random_uuid()),$8)",[p.subject,p.chapter,p.language,q.stem,JSON.stringify(q.options),q.correct,q.id??null,p.chapter_title??null]);
    } else {
      const by=new Map();
      for(const q of p.questions){
@@ -29,7 +29,7 @@ try {
  await db.exec("delete from public.telegram_daily_quiz_packs; update public.teacher_topic_mcqs set questions='[]'::jsonb where topic_key='nadia-en-ch3-lec1-exam';");
  await db.exec(seed);
  const remaining=(await db.query("select key from public.telegram_daily_quiz_packs order by key")).rows;
- assert.equal(remaining.length,4);
+ assert.equal(remaining.length,packs.length-1);
  assert.equal(remaining.some(x=>x.key==="biology_en_ch3"),false);
  await db.exec(await read("tests/telegram-daily-quiz.sql"));
  console.log("Daily Telegram quiz migration, exact seed, changed-bank rejection, private grants, idempotent poll/round and tie/no-vote/unknown fixtures passed.");

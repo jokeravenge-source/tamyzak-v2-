@@ -2103,6 +2103,1250 @@ begin
         "ordinal": 45
       }
     ]
+  },
+  {
+    "key": "chemistry_ar_ch1",
+    "label": "الكيمياء · الفصل الأول (العربي)",
+    "title": "تحدي DHS | كيمياء – الفصل الأول، العربي",
+    "subject": "chemistry",
+    "chapter": 1,
+    "language": "ar",
+    "source": "mcq_banks",
+    "questions": [
+      {
+        "stem": "ما هو فرع العلم الذي يبحث في تحولات الطاقة وخاصة تحويل الحرارة إلى صور أخرى من الطاقة؟",
+        "options": [
+          "الكيمياء الكهربائية",
+          "الحركية الكيميائية",
+          "الثرموداينمك (الديناميكا الحرارية)",
+          "الكيمياء العضوية"
+        ],
+        "correct": 2,
+        "ordinal": 200
+      },
+      {
+        "stem": "أي مما يأتي لا يمكن التنبؤ به باستخدام الثرموداينمك؟",
+        "options": [
+          "كون التفاعل تلقائياً أم لا",
+          "سرعة التفاعل الكيميائي أو معدله",
+          "التغيرات الطاقية المصاحبة للتفاعلات الكيميائية",
+          "إمكانية حدوث التغيرات الفيزيائية"
+        ],
+        "correct": 1,
+        "ordinal": 201
+      },
+      {
+        "stem": "الجزء من الكون قيد الدراسة والمحدد بحدود حقيقية أو وهمية يسمى:",
+        "options": [
+          "المحيط",
+          "النظام",
+          "الإنثالبي",
+          "الأوساط المحيطة"
+        ],
+        "correct": 1,
+        "ordinal": 202
+      },
+      {
+        "stem": "كل ما يقع خارج حدود النظام ويؤثر فيه أو يتفاعل معه يسمى:",
+        "options": [
+          "الحد الفاصل",
+          "الأوساط المحيطة",
+          "دالة الحالة",
+          "دالة المسار"
+        ],
+        "correct": 1,
+        "ordinal": 203
+      },
+      {
+        "stem": "النظام الذي يستطيع تبادل المادة والطاقة مع الأوساط المحيطة يصنف بأنه:",
+        "options": [
+          "نظام مفتوح",
+          "نظام مغلق",
+          "نظام معزول",
+          "نظام ديناميكي"
+        ],
+        "correct": 0,
+        "ordinal": 204
+      },
+      {
+        "stem": "الترمس (وعاء المسعر) الذي لا يسمح بانتقال الطاقة ولا المادة إلى الأوساط المحيطة هو:",
+        "options": [
+          "نظام مفتوح",
+          "نظام مغلق",
+          "نظام معزول",
+          "نظام شامل"
+        ],
+        "correct": 2,
+        "ordinal": 206
+      },
+      {
+        "stem": "الخواص التي تعتمد على كمية المادة الكلية الموجودة في النظام تسمى:",
+        "options": [
+          "خواص مكثفة (شدية)",
+          "خواص شاملة (امتدادية)",
+          "دوال الحالة",
+          "دوال المسار"
+        ],
+        "correct": 1,
+        "ordinal": 207
+      },
+      {
+        "stem": "أي مما يأتي يعد خاصية مكثفة (شدية)؟",
+        "options": [
+          "الكتلة",
+          "السعة الحرارية",
+          "الكثافة",
+          "الحجم"
+        ],
+        "correct": 2,
+        "ordinal": 208
+      },
+      {
+        "stem": "أي مما يأتي يعد خاصية شاملة (امتدادية)؟",
+        "options": [
+          "درجة الحرارة",
+          "الحرارة النوعية",
+          "الإنثالبي",
+          "الضغط"
+        ],
+        "correct": 2,
+        "ordinal": 209
+      },
+      {
+        "stem": "كمية الحرارة اللازمة لرفع درجة حرارة كتلة المادة كلها (m) بمقدار 1 °C تسمى:",
+        "options": [
+          "الحرارة النوعية",
+          "السعة الحرارية",
+          "الإنثالبي القياسي",
+          "الإنثالبي المولاري"
+        ],
+        "correct": 1,
+        "ordinal": 210
+      },
+      {
+        "stem": "وحدة السعة الحرارية (C) هي:",
+        "options": [
+          "جول/غم·°س",
+          "جول/°س",
+          "كيلوجول/مول",
+          "جول/غم"
+        ],
+        "correct": 1,
+        "ordinal": 211
+      },
+      {
+        "stem": "كمية الحرارة اللازمة لرفع درجة حرارة غرام واحد من المادة بمقدار 1 °C تسمى:",
+        "options": [
+          "السعة الحرارية",
+          "الحرارة النوعية",
+          "الإنتروبي",
+          "الطاقة الحرة"
+        ],
+        "correct": 1,
+        "ordinal": 212
+      },
+      {
+        "stem": "وحدة الحرارة النوعية هي:",
+        "options": [
+          "جول/°س",
+          "جول/غم·°س",
+          "كيلوجول/مول",
+          "جول/مول·°س"
+        ],
+        "correct": 1,
+        "ordinal": 213
+      },
+      {
+        "stem": "ما العلاقة الرياضية بين السعة الحرارية (C) والحرارة النوعية (ζ)؟",
+        "options": [
+          "C = ζ / m",
+          "C = ζ × m",
+          "C = ζ + m",
+          "C = m / ζ"
+        ],
+        "correct": 1,
+        "ordinal": 214
+      },
+      {
+        "stem": "الخاصية التي تعتمد على الحالتين الابتدائية والنهائية للنظام فقط بغض النظر عن المسار تسمى:",
+        "options": [
+          "دالة مسار",
+          "دالة حالة",
+          "متغير ديناميكي",
+          "حد النظام"
+        ],
+        "correct": 1,
+        "ordinal": 215
+      },
+      {
+        "stem": "أي مما يأتي يعد دالة مسار وليس دالة حالة؟",
+        "options": [
+          "الإنثالبي (H)",
+          "الإنتروبي (S)",
+          "الشغل (W)",
+          "طاقة كبس الحرة (G)"
+        ],
+        "correct": 2,
+        "ordinal": 216
+      },
+      {
+        "stem": "في التفاعل الماص للحرارة يكون التغير في الإنثالبي (ΔH) دائماً:",
+        "options": [
+          "مساوياً للصفر",
+          "سالباً (ΔH < 0)",
+          "موجباً (ΔH > 0)",
+          "غير قابل للتنبؤ"
+        ],
+        "correct": 2,
+        "ordinal": 218
+      },
+      {
+        "stem": "في التفاعل الباعث للحرارة تنتقل الحرارة:",
+        "options": [
+          "من الأوساط المحيطة إلى النظام",
+          "من النظام إلى الأوساط المحيطة",
+          "داخل النظام فقط دون انتقال صافٍ",
+          "عبر حدود معزولة"
+        ],
+        "correct": 1,
+        "ordinal": 219
+      },
+      {
+        "stem": "التفاعل الكيميائي داخل مسعر قنبلة محكم ومعزول يحدث عند ثبوت:",
+        "options": [
+          "الضغط",
+          "الحجم",
+          "الإنثالبي",
+          "الوزن"
+        ],
+        "correct": 1,
+        "ordinal": 220
+      },
+      {
+        "stem": "عند عكس اتجاه المعادلة الثرموكيميائية فإن إشارة التغير في الإنثالبي (ΔH):",
+        "options": [
+          "تبقى كما هي",
+          "تتضاعف",
+          "تنعكس (من موجب إلى سالب أو العكس)",
+          "تصبح صفراً"
+        ],
+        "correct": 2,
+        "ordinal": 221
+      },
+      {
+        "stem": "عند ضرب معاملات المعادلة الثرموكيميائية في 2 فإن قيمة ΔH:",
+        "options": [
+          "تقسم على 2",
+          "تربّع",
+          "تضرب في 2",
+          "تبقى دون تغيير"
+        ],
+        "correct": 2,
+        "ordinal": 222
+      },
+      {
+        "stem": "إنثالبي التكوين القياسي (ΔH°f) يمثل التغير الحراري عند تكوين:",
+        "options": [
+          "مول واحد من المركب من عناصره في حالاتها القياسية الأكثر ثباتاً",
+          "أي كمية من المركب من أيونات غازية",
+          "غرام واحد من المركب من متفاعلات سائلة",
+          "مولين من المركب عند 0 °س"
+        ],
+        "correct": 0,
+        "ordinal": 223
+      },
+      {
+        "stem": "اصطلاحاً، إنثالبي التكوين القياسي (ΔH°f) لعنصر في حالته القياسية الأكثر ثباتاً يساوي:",
+        "options": [
+          "100 كيلوجول/مول",
+          "صفراً",
+          "1 كيلوجول/مول",
+          "−298 كيلوجول/مول"
+        ],
+        "correct": 1,
+        "ordinal": 224
+      },
+      {
+        "stem": "ما الحالة القياسية للكاربون في الحسابات الثرموداينميكية؟",
+        "options": [
+          "الماس",
+          "الكرافيت",
+          "الفوليرين",
+          "أسود الكاربون"
+        ],
+        "correct": 1,
+        "ordinal": 225
+      },
+      {
+        "stem": "ما الحالة القياسية للكبريت عند الظروف القياسية (25 °س و1 ضغط جوي)؟",
+        "options": [
+          "الكبريت أحادي الميل",
+          "الكبريت المعيني",
+          "الكبريت السائل",
+          "الكبريت اللابلوري"
+        ],
+        "correct": 1,
+        "ordinal": 226
+      },
+      {
+        "stem": "متى يكون ΔH°r مساوياً لـ ΔH°f؟",
+        "options": [
+          "عندما تكون المتفاعلات محاليل مائية",
+          "عندما يتكون مول واحد فقط من الناتج من عناصره النقية في حالاتها القياسية",
+          "عندما يحترق مول من الوقود في أوكسجين زائد",
+          "عندما يتضاعف حجم التفاعل"
+        ],
+        "correct": 1,
+        "ordinal": 228
+      },
+      {
+        "stem": "إنثالبي الاحتراق القياسي (ΔH°c) هو الحرارة المنطلقة عند:",
+        "options": [
+          "تفكك مول من المركب إلى عناصره",
+          "احتراق مول واحد من المادة احتراقاً تاماً في أوكسجين زائد عند الظروف القياسية",
+          "تبخر الماء إلى بخار",
+          "احتراق مولين من الكاربون احتراقاً جزئياً"
+        ],
+        "correct": 1,
+        "ordinal": 229
+      },
+      {
+        "stem": "ينص قانون هس على أن التغير الكلي في الإنثالبي عند تحول المتفاعلات إلى نواتج:",
+        "options": [
+          "يعتمد على عدد الخطوات الوسطية",
+          "واحد سواء تم التفاعل بخطوة واحدة أم بعدة خطوات",
+          "يساوي صفراً دائماً",
+          "يعتمد على سرعة التفاعل"
+        ],
+        "correct": 1,
+        "ordinal": 230
+      },
+      {
+        "stem": "يستند قانون هس أساساً إلى أي قانون علمي؟",
+        "options": [
+          "قانون النسب الثابتة",
+          "قانون حفظ الطاقة",
+          "قانون بويل",
+          "قانون فعل الكتلة"
+        ],
+        "correct": 1,
+        "ordinal": 231
+      },
+      {
+        "stem": "تحول المادة من الحالة الصلبة إلى السائلة عند درجة انصهارها يصاحبه إنثالبي:",
+        "options": [
+          "التبخر (ΔHvap)",
+          "الانصهار (ΔHfus)",
+          "التكاثف (ΔHcond)",
+          "التسامي (ΔHsub)"
+        ],
+        "correct": 1,
+        "ordinal": 232
+      },
+      {
+        "stem": "العملية المعاكسة للتبخر (ΔHvap) هي:",
+        "options": [
+          "الانصهار (ΔHfus)",
+          "التكاثف (ΔHcond)",
+          "التبلور (ΔHcryst)",
+          "الاحتراق (ΔHc)"
+        ],
+        "correct": 1,
+        "ordinal": 233
+      },
+      {
+        "stem": "ما العلاقة بين ΔHvap و ΔHcond لمادة نقية عند الدرجة نفسها؟",
+        "options": [
+          "ΔHvap = ΔHcond",
+          "ΔHvap = −ΔHcond",
+          "ΔHvap × ΔHcond = 1",
+          "ΔHvap = 2ΔHcond"
+        ],
+        "correct": 1,
+        "ordinal": 234
+      },
+      {
+        "stem": "الإنتروبي (S) دالة حالة ثرموداينميكية تعبر عن مقياس:",
+        "options": [
+          "المحتوى الحراري الكلي",
+          "العشوائية أو الاضطراب في النظام",
+          "سرعة التفاعل",
+          "الضغط الميكانيكي"
+        ],
+        "correct": 1,
+        "ordinal": 235
+      },
+      {
+        "stem": "أي حالات المادة تمتلك عادة أعلى قيمة إنتروبي؟",
+        "options": [
+          "الصلبة",
+          "السائلة",
+          "الغازية",
+          "الصلبة البلورية"
+        ],
+        "correct": 2,
+        "ordinal": 236
+      },
+      {
+        "stem": "تسخين غاز من 25 °س إلى 100 °س يؤدي إلى:",
+        "options": [
+          "زيادة في الإنتروبي (ΔS > 0)",
+          "نقصان في الإنتروبي (ΔS < 0)",
+          "عدم تغير الإنتروبي",
+          "طاقة حركية سالبة"
+        ],
+        "correct": 0,
+        "ordinal": 238
+      },
+      {
+        "stem": "ما الوحدات المستعملة عادة للإنتروبي القياسي (ΔS°)؟",
+        "options": [
+          "كيلوجول/مول",
+          "جول/كلفن·مول",
+          "كيلوجول/كلفن",
+          "جول/غم·°س"
+        ],
+        "correct": 1,
+        "ordinal": 239
+      },
+      {
+        "stem": "تجمد سائل ليصبح صلباً بلورياً يجعل إشارة ΔS:",
+        "options": [
+          "موجبة",
+          "سالبة",
+          "متعادلة",
+          "لا نهائية"
+        ],
+        "correct": 1,
+        "ordinal": 240
+      },
+      {
+        "stem": "تجمع طاقة كبس الحرة (G) بين أي دالتين ثرموداينميكيتين للتنبؤ بالتلقائية؟",
+        "options": [
+          "الإنثالبي (H) ودرجة الحرارة (T)",
+          "السعة الحرارية (C) والشغل (W)",
+          "الإنثالبي (H) والإنتروبي (S)",
+          "الضغط (P) والحجم (V)"
+        ],
+        "correct": 2,
+        "ordinal": 242
+      },
+      {
+        "stem": "ما معادلة كبس الأساسية التي تربط الإنثالبي والإنتروبي والطاقة الحرة؟",
+        "options": [
+          "ΔG = ΔH + TΔS",
+          "ΔG = ΔH − TΔS",
+          "ΔG = TΔH − ΔS",
+          "ΔH = ΔG − TΔS"
+        ],
+        "correct": 1,
+        "ordinal": 243
+      },
+      {
+        "stem": "تكون العملية الكيميائية تلقائية عندما تكون إشارة التغير في طاقة كبس الحرة (ΔG):",
+        "options": [
+          "موجبة (ΔG > 0)",
+          "سالبة (ΔG < 0)",
+          "مساوية للصفر (ΔG = 0)",
+          "غير محددة"
+        ],
+        "correct": 1,
+        "ordinal": 244
+      },
+      {
+        "stem": "عندما يكون النظام في حالة اتزان ديناميكي كيميائي أو فيزيائي فإن قيمة ΔG:",
+        "options": [
+          "موجبة",
+          "سالبة",
+          "صفر",
+          "تساوي ΔH"
+        ],
+        "correct": 2,
+        "ordinal": 245
+      },
+      {
+        "stem": "إذا كان التفاعل باعثاً للحرارة (ΔH < 0) ويؤدي إلى زيادة العشوائية (ΔS > 0) فإنه:",
+        "options": [
+          "تلقائي عند جميع درجات الحرارة",
+          "غير تلقائي عند جميع درجات الحرارة",
+          "تلقائي عند درجات الحرارة العالية فقط",
+          "تلقائي عند درجات الحرارة الواطئة فقط"
+        ],
+        "correct": 0,
+        "ordinal": 246
+      },
+      {
+        "stem": "إذا كان التفاعل ماصاً للحرارة (ΔH > 0) ويقلل العشوائية (ΔS < 0) فإن ΔG تكون:",
+        "options": [
+          "سالبة دائماً (تلقائي دائماً)",
+          "موجبة دائماً (غير تلقائي عند جميع درجات الحرارة)",
+          "صفراً عند 298 كلفن",
+          "مستقلة عن درجة الحرارة"
+        ],
+        "correct": 1,
+        "ordinal": 247
+      },
+      {
+        "stem": "التفاعل الماص للحرارة (ΔH > 0) المصحوب بزيادة الإنتروبي (ΔS > 0) يصبح تلقائياً عند:",
+        "options": [
+          "درجات الحرارة الواطئة",
+          "درجات الحرارة العالية",
+          "الصفر المطلق (0 كلفن)",
+          "جميع درجات الحرارة"
+        ],
+        "correct": 1,
+        "ordinal": 248
+      }
+    ]
+  },
+  {
+    "key": "chemistry_en_ch1",
+    "label": "الكيمياء · الفصل الأول (الإنكليزي)",
+    "title": "تحدي DHS | Chemistry Chapter 1 (English)",
+    "subject": "chemistry",
+    "chapter": 1,
+    "language": "en",
+    "source": "mcq_banks",
+    "questions": [
+      {
+        "stem": "What is the branch of science that deals with energy transformations, particularly turning heat into other forms of energy?",
+        "options": [
+          "Electrochemistry",
+          "Kinetics",
+          "Thermodynamics",
+          "Organic chemistry"
+        ],
+        "correct": 2,
+        "ordinal": 200
+      },
+      {
+        "stem": "Which of the following CANNOT be predicted using thermodynamics?",
+        "options": [
+          "Whether a reaction is spontaneous or not",
+          "The speed or rate at which a chemical reaction occurs",
+          "Energy changes accompanying chemical reactions",
+          "Feasibility of physical changes"
+        ],
+        "correct": 1,
+        "ordinal": 201
+      },
+      {
+        "stem": "The part of the universe under study, bounded by actual or imaginary borders, is known as the:",
+        "options": [
+          "Environment",
+          "System",
+          "Enthalpy",
+          "Surroundings"
+        ],
+        "correct": 1,
+        "ordinal": 202
+      },
+      {
+        "stem": "Everything outside the boundaries of a system that interacts with or affects it is called the:",
+        "options": [
+          "Boundary",
+          "Surroundings",
+          "State function",
+          "Path function"
+        ],
+        "correct": 1,
+        "ordinal": 203
+      },
+      {
+        "stem": "A system that can exchange both matter and energy with its surroundings is classified as a(n):",
+        "options": [
+          "Open system",
+          "Closed system",
+          "Isolated system",
+          "Dynamic system"
+        ],
+        "correct": 0,
+        "ordinal": 204
+      },
+      {
+        "stem": "A thermos flask (calorimeter vessel) that permits neither energy nor matter transfer to its surroundings is a(n):",
+        "options": [
+          "Open system",
+          "Closed system",
+          "Isolated system",
+          "Intensive system"
+        ],
+        "correct": 2,
+        "ordinal": 206
+      },
+      {
+        "stem": "Properties that depend strictly on the total amount of substance present in the system are called:",
+        "options": [
+          "Intensive properties",
+          "Extensive properties",
+          "State functions",
+          "Path functions"
+        ],
+        "correct": 1,
+        "ordinal": 207
+      },
+      {
+        "stem": "Which of the following is an intensive property?",
+        "options": [
+          "Mass",
+          "Heat capacity",
+          "Density",
+          "Volume"
+        ],
+        "correct": 2,
+        "ordinal": 208
+      },
+      {
+        "stem": "Which of the following is an extensive property?",
+        "options": [
+          "Temperature",
+          "Specific heat",
+          "Enthalpy",
+          "Pressure"
+        ],
+        "correct": 2,
+        "ordinal": 209
+      },
+      {
+        "stem": "The amount of heat required to raise the temperature of the entire mass (m) of a substance by 1 °C is called:",
+        "options": [
+          "Specific heat",
+          "Heat capacity",
+          "Standard enthalpy",
+          "Molar enthalpy"
+        ],
+        "correct": 1,
+        "ordinal": 210
+      },
+      {
+        "stem": "The unit of heat capacity (C) is:",
+        "options": [
+          "J/g·°C",
+          "J/°C",
+          "kJ/mol",
+          "J/g"
+        ],
+        "correct": 1,
+        "ordinal": 211
+      },
+      {
+        "stem": "The amount of heat required to raise the temperature of 1 gram of a substance by 1 °C is called:",
+        "options": [
+          "Heat capacity",
+          "Specific heat",
+          "Entropy",
+          "Free energy"
+        ],
+        "correct": 1,
+        "ordinal": 212
+      },
+      {
+        "stem": "The unit of specific heat is:",
+        "options": [
+          "J/°C",
+          "J/g·°C",
+          "kJ/mol",
+          "J/mol·°C"
+        ],
+        "correct": 1,
+        "ordinal": 213
+      },
+      {
+        "stem": "What is the mathematical relationship between heat capacity (C) and specific heat (ζ)?",
+        "options": [
+          "C = ζ / m",
+          "C = ζ × m",
+          "C = ζ + m",
+          "C = m / ζ"
+        ],
+        "correct": 1,
+        "ordinal": 214
+      },
+      {
+        "stem": "A property that depends only on the initial and final states of a system, regardless of the pathway taken, is a:",
+        "options": [
+          "Path function",
+          "State function",
+          "Dynamic variable",
+          "System boundary"
+        ],
+        "correct": 1,
+        "ordinal": 215
+      },
+      {
+        "stem": "Which of the following is considered a path function rather than a state function?",
+        "options": [
+          "Enthalpy (H)",
+          "Entropy (S)",
+          "Work (W)",
+          "Gibbs free energy (G)"
+        ],
+        "correct": 2,
+        "ordinal": 216
+      },
+      {
+        "stem": "For an endothermic reaction, the change in enthalpy (ΔH) is always:",
+        "options": [
+          "Equal to zero",
+          "Negative (ΔH < 0)",
+          "Positive (ΔH > 0)",
+          "Unpredictable"
+        ],
+        "correct": 2,
+        "ordinal": 218
+      },
+      {
+        "stem": "In an exothermic reaction, heat flows:",
+        "options": [
+          "From the surroundings into the system",
+          "From the system into the surroundings",
+          "Only within the system with no net transfer",
+          "Across isolated boundaries"
+        ],
+        "correct": 1,
+        "ordinal": 219
+      },
+      {
+        "stem": "A chemical reaction inside a sealed, insulated bomb calorimeter takes place under conditions of constant:",
+        "options": [
+          "Pressure",
+          "Volume",
+          "Enthalpy",
+          "Weight"
+        ],
+        "correct": 1,
+        "ordinal": 220
+      },
+      {
+        "stem": "Reversing a thermochemical equation requires that the sign of its enthalpy change (ΔH):",
+        "options": [
+          "Remains the same",
+          "Doubles",
+          "Inverts (from positive to negative or vice versa)",
+          "Becomes zero"
+        ],
+        "correct": 2,
+        "ordinal": 221
+      },
+      {
+        "stem": "Multiplying the coefficients of a thermochemical equation by 2 requires that its ΔH value be:",
+        "options": [
+          "Divided by 2",
+          "Squared",
+          "Multiplied by 2",
+          "Unchanged"
+        ],
+        "correct": 2,
+        "ordinal": 222
+      },
+      {
+        "stem": "The standard enthalpy of formation (ΔH°f) represents the heat change when forming:",
+        "options": [
+          "1 mole of a compound from its most stable constituent elements at standard conditions",
+          "Any amount of a compound from gaseous ions",
+          "1 gram of a compound from liquid reactants",
+          "2 moles of a compound at 0 °C"
+        ],
+        "correct": 0,
+        "ordinal": 223
+      },
+      {
+        "stem": "By convention, the standard enthalpy of formation (ΔH°f) of an element in its most stable standard state is equal to:",
+        "options": [
+          "100 kJ/mol",
+          "Zero",
+          "1 kJ/mol",
+          "−298 kJ/mol"
+        ],
+        "correct": 1,
+        "ordinal": 224
+      },
+      {
+        "stem": "What is the standard physical state of carbon in thermodynamic calculations?",
+        "options": [
+          "Diamond",
+          "Graphite",
+          "Fullerene",
+          "Carbon black"
+        ],
+        "correct": 1,
+        "ordinal": 225
+      },
+      {
+        "stem": "What is the standard state of sulfur at standard conditions (25 °C and 1 atm)?",
+        "options": [
+          "Monoclinic sulfur",
+          "Rhombic sulfur",
+          "Liquid sulfur",
+          "Amorphous sulfur"
+        ],
+        "correct": 1,
+        "ordinal": 226
+      },
+      {
+        "stem": "Under what specific condition does ΔH°r = ΔH°f?",
+        "options": [
+          "When reactants are aqueous solutions",
+          "When exactly 1 mole of product is formed from its pure elemental components in standard states",
+          "When 1 mole of fuel burns in excess oxygen",
+          "When the reaction volume is doubled"
+        ],
+        "correct": 1,
+        "ordinal": 228
+      },
+      {
+        "stem": "The standard enthalpy of combustion (ΔH°c) is defined as the heat released when:",
+        "options": [
+          "1 mole of a compound decomposes into elements",
+          "1 mole of any substance burns completely in excess oxygen at standard conditions",
+          "Water evaporates into steam",
+          "2 moles of carbon burn partially"
+        ],
+        "correct": 1,
+        "ordinal": 229
+      },
+      {
+        "stem": "Hess's law states that when reactants are converted to products, the overall enthalpy change is:",
+        "options": [
+          "Dependent on the number of intermediate steps",
+          "The same whether the reaction occurs in one step or a series of steps",
+          "Always equal to zero",
+          "Dependent on reaction velocity"
+        ],
+        "correct": 1,
+        "ordinal": 230
+      },
+      {
+        "stem": "Hess's law is primarily based on which fundamental scientific law?",
+        "options": [
+          "Law of definite proportions",
+          "Law of conservation of energy",
+          "Boyle's law",
+          "Law of mass action"
+        ],
+        "correct": 1,
+        "ordinal": 231
+      },
+      {
+        "stem": "The transition of a substance from solid to liquid at its melting point is accompanied by the enthalpy of:",
+        "options": [
+          "Vaporization (ΔHvap)",
+          "Fusion / melting (ΔHfus)",
+          "Condensation (ΔHcond)",
+          "Sublimation (ΔHsub)"
+        ],
+        "correct": 1,
+        "ordinal": 232
+      },
+      {
+        "stem": "The process opposite to vaporization (ΔHvap) is:",
+        "options": [
+          "Fusion (ΔHfus)",
+          "Condensation (ΔHcond)",
+          "Crystallization (ΔHcryst)",
+          "Combustion (ΔHc)"
+        ],
+        "correct": 1,
+        "ordinal": 233
+      },
+      {
+        "stem": "What is the mathematical relationship between ΔHvap and ΔHcond for a pure substance at the same temperature?",
+        "options": [
+          "ΔHvap = ΔHcond",
+          "ΔHvap = −ΔHcond",
+          "ΔHvap × ΔHcond = 1",
+          "ΔHvap = 2ΔHcond"
+        ],
+        "correct": 1,
+        "ordinal": 234
+      },
+      {
+        "stem": "Entropy (S) is a thermodynamic state function that serves as a measure of a system's:",
+        "options": [
+          "Total heat content",
+          "Randomness or disorder",
+          "Reaction rate",
+          "Mechanical pressure"
+        ],
+        "correct": 1,
+        "ordinal": 235
+      },
+      {
+        "stem": "Which state of matter generally exhibits the highest value of entropy?",
+        "options": [
+          "Solid",
+          "Liquid",
+          "Gas",
+          "Crystalline solid"
+        ],
+        "correct": 2,
+        "ordinal": 236
+      },
+      {
+        "stem": "Heating a gas from 25 °C to 100 °C leads to:",
+        "options": [
+          "An increase in entropy (ΔS > 0)",
+          "A decrease in entropy (ΔS < 0)",
+          "No change in entropy",
+          "Negative kinetic energy"
+        ],
+        "correct": 0,
+        "ordinal": 238
+      },
+      {
+        "stem": "What are the SI units commonly used for standard entropy (ΔS°)?",
+        "options": [
+          "kJ/mol",
+          "J/K·mol",
+          "kJ/K",
+          "J/g·°C"
+        ],
+        "correct": 1,
+        "ordinal": 239
+      },
+      {
+        "stem": "Freezing a liquid into a crystalline solid results in a sign of ΔS that is:",
+        "options": [
+          "Positive",
+          "Negative",
+          "Neutral",
+          "Infinite"
+        ],
+        "correct": 1,
+        "ordinal": 240
+      },
+      {
+        "stem": "Gibbs free energy (G) combines which two thermodynamic functions to predict spontaneity?",
+        "options": [
+          "Enthalpy (H) and temperature (T)",
+          "Heat capacity (C) and work (W)",
+          "Enthalpy (H) and entropy (S)",
+          "Pressure (P) and volume (V)"
+        ],
+        "correct": 2,
+        "ordinal": 242
+      },
+      {
+        "stem": "What is the fundamental Gibbs equation linking enthalpy, entropy, and free energy change?",
+        "options": [
+          "ΔG = ΔH + TΔS",
+          "ΔG = ΔH − TΔS",
+          "ΔG = TΔH − ΔS",
+          "ΔH = ΔG − TΔS"
+        ],
+        "correct": 1,
+        "ordinal": 243
+      },
+      {
+        "stem": "A chemical process is strictly spontaneous when the sign of Gibbs free energy change (ΔG) is:",
+        "options": [
+          "Positive (ΔG > 0)",
+          "Negative (ΔG < 0)",
+          "Equal to zero (ΔG = 0)",
+          "Unbounded"
+        ],
+        "correct": 1,
+        "ordinal": 244
+      },
+      {
+        "stem": "When a system is at dynamic chemical or physical equilibrium, the value of ΔG is:",
+        "options": [
+          "Positive",
+          "Negative",
+          "Zero",
+          "Equal to ΔH"
+        ],
+        "correct": 2,
+        "ordinal": 245
+      },
+      {
+        "stem": "If a reaction is exothermic (ΔH < 0) and leads to an increase in disorder (ΔS > 0), the reaction is:",
+        "options": [
+          "Spontaneous at all temperatures",
+          "Non-spontaneous at all temperatures",
+          "Spontaneous only at high temperatures",
+          "Spontaneous only at low temperatures"
+        ],
+        "correct": 0,
+        "ordinal": 246
+      },
+      {
+        "stem": "If a reaction is endothermic (ΔH > 0) and results in decreased disorder (ΔS < 0), ΔG will be:",
+        "options": [
+          "Always negative (always spontaneous)",
+          "Always positive (non-spontaneous at all temperatures)",
+          "Zero at 298 K",
+          "Temperature independent"
+        ],
+        "correct": 1,
+        "ordinal": 247
+      },
+      {
+        "stem": "An endothermic reaction (ΔH > 0) with an increase in entropy (ΔS > 0) becomes spontaneous specifically at:",
+        "options": [
+          "Low temperatures",
+          "High temperatures",
+          "Absolute zero (0 K)",
+          "All temperatures"
+        ],
+        "correct": 1,
+        "ordinal": 248
+      }
+    ]
+  },
+  {
+    "key": "arabic_ar_ch4",
+    "label": "العربي · التقديم والتأخير (الفصل الرابع)",
+    "title": "تحدي DHS | قواعد العربية – التقديم والتأخير",
+    "subject": "arabic",
+    "chapter": 4,
+    "chapter_title": "التقديم والتأخير",
+    "language": "ar",
+    "source": "mcq_banks",
+    "questions": [
+      {
+        "id": "0068600b-299a-4655-1051-6fab9f0fdeec",
+        "correct": 0,
+        "stem": "أيُّ جملةٍ تقدَّم فيها المفعول به وجوبًا بسبب الصدارة، لا بسبب انفصال الضمير؟",
+        "options": [
+          "مَن ساعدتَ في الطريقِ؟",
+          "إيّاكَ أُساعدُ.",
+          "المحتاجَ ساعدتُ.",
+          "أمّا المحتاجَ فساعدْ."
+        ]
+      },
+      {
+        "id": "0ff2ac94-59ba-6ae5-d434-a574c16b8a54",
+        "correct": 1,
+        "stem": "أيُّ جملةٍ فيها تقديم جائز للمفعول به على فعله؟",
+        "options": [
+          "أيَّ درسٍ راجعتَ؟",
+          "الدَّرسَ راجعَ الطالبُ.",
+          "أمّا الدَّرسَ فراجعْ.",
+          "إيّاكَ راجعتُ."
+        ]
+      },
+      {
+        "id": "1035e860-92f4-29b9-d184-60dd946e3875",
+        "correct": 1,
+        "stem": "ما سبب وجوب تقديم «إيّاكَ» في «إيّاكَ أستشيرُ»؟",
+        "options": [
+          "فاعل مبني في محل رفع",
+          "ضمير نصب منفصل لو تأخَّر لاتَّصل بالفعل",
+          "مفعول به واقع بعد «أمّا»",
+          "اسم موصول تجب صدارته"
+        ]
+      },
+      {
+        "id": "12c59977-72f5-8cc5-54cd-b0990280ed20",
+        "correct": 3,
+        "stem": "أيُّ جملةٍ فيها مفعولٌ به متقدِّم على الفاعل وحده، والفعل باقٍ في الأول؟",
+        "options": [
+          "الكتابَ قرأَ خالدٌ.",
+          "قرأَ خالدٌ الكتابَ.",
+          "خالدٌ قرأَ الكتابَ.",
+          "قرأَ الكتابَ خالدٌ."
+        ]
+      },
+      {
+        "id": "15a1a18d-85ab-fa7f-12cf-78c128b76af6",
+        "correct": 3,
+        "stem": "لماذا جاز تقديم الخبر في «في الحديقةِ شجرةٌ مثمرةٌ»؟",
+        "options": [
+          "لأن الشجرة معرفة بـ«أل»",
+          "لأن المبتدأ يشتمل على ضمير",
+          "لأن الخبر له صدارة الكلام",
+          "لأن المبتدأ النكرة تخصَّص بالوصف"
+        ]
+      },
+      {
+        "id": "1760f04a-e000-f6bf-02a6-0c972758ebdf",
+        "correct": 0,
+        "stem": "ما الذي أوجب تقديم «في القاعةِ» في «ما في القاعةِ إلّا المديرُ»؟",
+        "options": [
+          "وقوع المبتدأ محصورًا بالنفي و«إلّا»",
+          "كون الخبر اسم استفهام",
+          "كون المبتدأ نكرةً غير مخصَّصة",
+          "عودة ضمير المبتدأ على الخبر"
+        ]
+      },
+      {
+        "id": "1e99ea0f-59aa-b6b5-075c-c3cc176d5b97",
+        "correct": 2,
+        "stem": "إلى أيِّ لفظٍ يعود الضمير الذي أوجب التقديم في «للحديقةِ سورُها»؟",
+        "options": [
+          "اسم محذوف خارج الجملة",
+          "السور",
+          "الحديقة",
+          "لام الجر"
+        ]
+      },
+      {
+        "id": "22620387-fe33-a7f5-a147-0ff8ecefa4c0",
+        "correct": 1,
+        "stem": "ما سبب تقديم الخبر وجوبًا في «للمدرسةِ مكتبتُها»؟",
+        "options": [
+          "المبتدأ نكرة لا وصف لها",
+          "المبتدأ فيه ضمير يعود على اسمٍ في الخبر",
+          "الخبر اسم استفهام",
+          "المبتدأ جاء بعد «إلّا»"
+        ]
+      },
+      {
+        "id": "25a2f153-0b80-e709-f614-210078787a66",
+        "correct": 3,
+        "stem": "كيف تجعل تقديم الخبر واجبًا في «في الممرِّ مصباحٌ مضيءٌ» بتغيير وصف المبتدأ وحده؟",
+        "options": [
+          "في الممرِّ مصباحٌ أصفرُ.",
+          "في الممرِّ مصباحٌ آخرُ.",
+          "في الممرِّ مصباحٌ صغيرٌ.",
+          "في الممرِّ مصباحٌ."
+        ]
+      },
+      {
+        "id": "310f853c-102e-c220-9aa2-f7ddb64a37fa",
+        "correct": 1,
+        "stem": "ما الغرض من «إيّاكَ أقصدُ» إذا أراد المتكلّم أن يختصَّ المخاطَب بالقصد؟",
+        "options": [
+          "النهي عن فعلٍ",
+          "التخصيص والتوكيد",
+          "السؤال عن المقصود",
+          "التعجّب السماعي"
+        ]
+      },
+      {
+        "id": "41836e7e-0af1-7643-506c-f5b651712865",
+        "correct": 0,
+        "stem": "ما المبتدأ المؤخَّر في «إنّما عندَ البوّابةِ خالدٌ»؟",
+        "options": [
+          "خالدٌ",
+          "البوّابةِ",
+          "عندَ",
+          "عندَ البوّابةِ"
+        ]
+      },
+      {
+        "id": "522a67b0-b68f-3dc7-c458-263915bd0ae2",
+        "correct": 0,
+        "stem": "ما الذي سوَّغ تأخير الخبر في «قاربُ صيدٍ عندَ الرصيفِ»؟",
+        "options": [
+          "تخصيص المبتدأ النكرة بالإضافة",
+          "وجود نفي واستثناء",
+          "اشتمال المبتدأ على ضمير عائد إلى الخبر",
+          "كون الخبر اسم استفهام"
+        ]
+      },
+      {
+        "id": "56598029-8611-9abd-7220-289771560be6",
+        "correct": 1,
+        "stem": "ما الخبر المقدَّم في «على الرَّفِّ معجمٌ»؟",
+        "options": [
+          "معجمٌ",
+          "على الرَّفِّ",
+          "الرَّفِّ وحده",
+          "على وحدها"
+        ]
+      },
+      {
+        "id": "6992e5a2-b3bb-fa02-105b-fba8c388c174",
+        "correct": 1,
+        "stem": "ما إعراب «إيّاكم» في «إيّاكم نُشجِّعُ»؟",
+        "options": [
+          "اسم استفهام في محل نصب مفعول به",
+          "ضمير نصب منفصل في محل نصب مفعول به مقدَّم",
+          "ضمير متَّصل في محل رفع فاعل",
+          "ضمير منفصل في محل جر"
+        ]
+      },
+      {
+        "id": "764f4e0c-916e-f4f3-ebbc-e784cab949bd",
+        "correct": 0,
+        "stem": "ما حكم تقديم الخبر في «في المختبرِ الأستاذُ»؟",
+        "options": [
+          "جائز لأن المبتدأ معرفة ولا موجب للتقديم",
+          "واجب لأن المبتدأ فيه ضمير",
+          "ممتنع لأن المبتدأ معرَّف بـ«أل»",
+          "واجب لأن الخبر جار ومجرور في كل الأحوال"
+        ]
+      },
+      {
+        "id": "7f24926b-360f-c77a-af3a-81f7a277ed34",
+        "correct": 3,
+        "stem": "ما إعراب «مَن» في «مَن تُكْرِمْ أُكْرِمْ»؟",
+        "options": [
+          "حرف شرط لا محل له",
+          "اسم موصول في محل رفع فاعل",
+          "اسم استفهام في محل رفع خبر",
+          "اسم شرط في محل نصب مفعول به مقدَّم"
+        ]
+      },
+      {
+        "id": "9061f170-0376-691b-065e-30eb986db73e",
+        "correct": 3,
+        "stem": "ما المفعول به المقدَّم في «القصيدةَ حفظَ الطالبُ»؟",
+        "options": [
+          "حفظَ",
+          "ضمير مستتر",
+          "الطالبُ",
+          "القصيدةَ"
+        ]
+      },
+      {
+        "id": "9359a8a2-76cb-7624-0fcf-e3a69e8f6315",
+        "correct": 0,
+        "stem": "ما حكم تقديم «كيفَ» في «كيفَ الطريقُ؟» وهي خبر؟",
+        "options": [
+          "واجب لأن اسم الاستفهام له الصدارة",
+          "ممتنع لأن الخبر مفرد",
+          "جائز لأن «كيف» حرف",
+          "جائز لأن «الطريق» معرفة مطلقًا"
+        ]
+      },
+      {
+        "id": "9ef966e9-e2f1-98ca-7d6c-c19d99fc1cf8",
+        "correct": 1,
+        "stem": "ما سبب وجوب تقديم الخبر في «متى العطلةُ؟»؟",
+        "options": [
+          "المبتدأ نكرة غير مخصَّصة",
+          "الخبر اسم استفهام له صدارة الكلام",
+          "الجملة تبدأ بنفي",
+          "المبتدأ يشتمل على ضمير"
+        ]
+      },
+      {
+        "id": "ad698df1-a245-9f7d-bc97-116d343016df",
+        "correct": 3,
+        "stem": "أيُّ جملةٍ يجب فيها تقديم الخبر بسبب كون المبتدأ نكرة غير مخصَّصة؟",
+        "options": [
+          "تحتَ الجسرِ القاربُ.",
+          "تحتَ الجسرِ قاربٌ صغيرٌ.",
+          "تحتَ الجسرِ قاربُ صيدٍ.",
+          "تحتَ الجسرِ قاربٌ."
+        ]
+      },
+      {
+        "id": "b5f9a436-1e69-c75d-f8fb-c3323ea69ad9",
+        "correct": 0,
+        "stem": "ما السبب الذي أوجب تقديم «أيَّ» في «أيَّ كتابٍ استعرتَ؟»",
+        "options": [
+          "هي اسم استفهام له صدارة الكلام",
+          "هي اسم معرفة بـ«أل»",
+          "هي ضمير نصب منفصل",
+          "هي اسم موصول"
+        ]
+      },
+      {
+        "id": "bc8af0e6-f804-d6a3-9908-8dad7c7da501",
+        "correct": 2,
+        "stem": "ما الترتيب الأصلي لركني الجملة الاسمية؟",
+        "options": [
+          "المفعول به ثم الفعل",
+          "الخبر ثم المبتدأ",
+          "المبتدأ ثم الخبر",
+          "الفعل ثم الفاعل"
+        ]
+      }
+    ]
   }
 ]$reviewed$::jsonb) loop
     snap := '[]'::jsonb;
@@ -2118,11 +3362,13 @@ begin
       elsif p->>'source'='mcq_banks' then
         select count(*),min(b.id::text) into hits,bank_id from public.mcq_banks b
         where b.subject=p->>'subject' and b.chapter=(p->>'chapter')::int and b.language=p->>'language'
+          and (not p ? 'chapter_title' or b.chapter_title=p->>'chapter_title')
+          and (not item ? 'id' or b.id::text=item->>'id')
           and b.question=item->>'stem' and to_jsonb(b.choices)=item->'options' and b.answer_index=(item->>'correct')::int;
         source_ref := 'bank:'||bank_id;
       end if;
       if hits=1 and bank_id is not null then
-        q:=jsonb_build_object('source',source_ref,'stem',item->'stem','options',item->'options','correct',item->'correct','shuffle_options',true);
+        q:=jsonb_build_object('source',source_ref,'stem',item->'stem','options',item->'options','correct',item->'correct','shuffle_options',true,'scope',jsonb_build_object('subject',p->>'subject','chapter',(p->>'chapter')::int,'language',p->>'language'));
         snap:=snap||jsonb_build_array(q);
       end if;
     end loop;
