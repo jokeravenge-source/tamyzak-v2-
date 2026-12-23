@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { ArrowLeft, ArrowRight, Clock3, RefreshCw, Trophy } from "lucide-react";
+import { ArrowLeft, ArrowRight, Clock3, Trophy } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import { EidiytakLeaderboard } from "@/components/leaderboard/EidiytakLeaderboard";
 import { EidiytakBanner } from "@/components/home/EidiytakCard";
 import type { AppLanguage } from "@/components/LanguageGate";
 import { contestDate, contestTime, eidiytakRequest, useEidiytak } from "@/lib/eidiytak";
@@ -92,27 +93,7 @@ export default function Eidiytak({ language, userId, onBack, onStudy, admin = fa
               {error && <p role="alert" className="text-sm text-destructive">{errorText}</p>}
             </div>
 
-            <div className="rounded-3xl border border-border bg-card p-4 text-card-foreground sm:p-6">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="flex items-center gap-2 text-lg font-black"><Trophy aria-hidden="true" className="size-5 shrink-0 text-primary" />{ar ? "المتصدرون" : "Leaderboard"}</h2>
-                <Button variant="ghost" size="icon" className="size-11 shrink-0" aria-label={ar ? "حدّث الترتيب" : "Refresh leaderboard"} disabled={board.isFetching} onClick={() => void board.refetch()}><RefreshCw className="size-4" /></Button>
-              </div>
-              <p className="mb-3 text-xs text-muted-foreground">{new Intl.NumberFormat(ar ? "ar-IQ" : "en-GB").format(data.entrantCount)} {ar ? "مشارك" : "participants"}</p>
-              {data.leaders.length === 0 ? <p className="text-sm text-muted-foreground">{ar ? "بعد ماكو وقت دراسة محسوب." : "No study time has been scored yet."}</p> : (
-                <ol className="divide-y divide-border">
-                  {data.leaders.map((row, index) => (
-                    <li key={index} className="grid grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-2 py-3 text-sm">
-                      <bdi className="font-black text-primary">#{row.place}</bdi>
-                      <span className="min-w-0 break-words font-bold" dir="auto">{row.name || (ar ? "طالب" : "Student")}{row.mine ? (ar ? " (إنت)" : " (you)") : ""}</span>
-                      <bdi className="font-extrabold tabular-nums">{contestTime(row.seconds, language)}</bdi>
-                    </li>
-                  ))}
-                </ol>
-              )}
-              <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-                {ar ? "التصنيف حسب وقت التركيز المحفوظ. إذا تساوت الساعات، يتقدّم اللي وصل للمجموع قبل." : "Ranked by saved focus time. If totals match, the student who reached that total first ranks higher."}
-              </p>
-            </div>
+            <EidiytakLeaderboard language={language} data={data} refreshing={board.isFetching} onRefresh={() => void board.refetch()} />
             {admin && data.phase === "review" && (
               <div className="space-y-3 rounded-2xl border border-border bg-card p-4">
                 <p className="text-sm">

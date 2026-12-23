@@ -1,6 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
+import type { CharacterTraits, Gender } from "@/components/CharacterAvatar";
 import type { AppLanguage } from "@/components/LanguageGate";
 import { supabase } from "@/integrations/supabase/client";
+
+export type EidiytakLeader = {
+  place: number;
+  seconds: number;
+  name: string | null;
+  mine: boolean;
+  // Optional so older contest RPC responses still render safely.
+  gender?: Gender | null;
+  traits?: Partial<CharacterTraits> | null;
+};
 
 export type EidiytakState = {
   phase: "upcoming" | "open" | "review" | "final";
@@ -11,7 +22,7 @@ export type EidiytakState = {
   place: number | null;
   entrantCount: number;
   tiedFirst: boolean;
-  leaders: { place: number; seconds: number; name: string | null; mine: boolean }[];
+  leaders: EidiytakLeader[];
 };
 
 type EidiytakRpc = (
