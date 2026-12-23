@@ -249,6 +249,27 @@ export function quizTester(player: number, configuredId: string | undefined): bo
 export async function handleWeeklyQuiz(update: Update, dependencies: Dependencies): Promise<boolean> {
   const {tg,step,testerTelegramId,testerBindCode,testerBindUsername,bindTester,attemptLookup,
     verifiedOwner,closePublicRound} = dependencies;
+  // Owner-only harmless callback probe. Never invokes the scoring RPC or changes a round.
+  const probeMessage = update?.message;
+  const probeCallback = update?.callback_query;
+  const probePlayer = probeCallback?.data === "tq:probe"
+    ? privatePlayer(probeCallback.message, probeCallback.from)
+    : /^\/quizbuttons(?:@[a-zA-Z0-9_]+)?$/.test(probeMessage?.text?.trim() ?? "")
+      ? privatePlayer(probeMessage, probeMessage?.from) : null;
+  if (probePlayer) {
+    const allowed = testerTelegramId !== undefined
+      ? quizTester(probePlayer,testerTelegramId) : await verifiedOwner?.(probePlayer);
+    if (!allowed) return true;
+    if (probeCallback?.data === "tq:probe") {
+      await tg("answerCallbackQuery",{callback_query_id:probeCallback.id});
+      await tg("sendMessage",{chat_id:probePlayer,text:"✅ وصل ضغط الزر. الأزرار ذات المعرّفات المخفية تعمل."});
+    } else {
+      await tg("sendMessage",{chat_id:probePlayer,text:"اختبار الزر فقط، ما يأثّر على أي مسابقة.",reply_markup:{
+        inline_keyboard:[[{text:"اختبر الزر A",callback_data:"tq:probe"}]]
+      }});
+    }
+    return true;
+  }
   const close = ownerCloseAction(update);
   if (close) {
     const say = (text: string) => tg("sendMessage",{chat_id:close.player,text});
