@@ -2,13 +2,12 @@ import { MinisterialExamSource } from "@/components/MinisterialExamSource";
 import { useMemo, useState } from "react";
 import { useFeatureUsed } from "@/hooks/useFeatureUsed";
 import { useCharacterPractice } from "@/hooks/useCharacterPractice";
-import { ArrowLeft, ArrowRight, Lock, Sparkles, Atom, FlaskConical, Leaf, BookOpen, Languages as LangIcon, ScrollText, ChevronLeft, ChevronRight, Check, X, Moon, Sigma, Loader2, RefreshCw, Printer, Upload, GraduationCap, ImagePlus, Trash2, Eye } from "lucide-react";
+import { ArrowLeft, ArrowRight, Lock, Sparkles, Atom, FlaskConical, Leaf, BookOpen, Languages as LangIcon, ScrollText, ChevronLeft, ChevronRight, Moon, Sigma, Loader2, RefreshCw, Printer, Upload, GraduationCap, ImagePlus, Trash2, Eye } from "lucide-react";
 import type { AppLanguage } from "@/components/LanguageGate";
 import { SUBJECTS_ORDER, getChaptersForSubject, type BankSubject } from "@/data/subjectChapters";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 import { awardAction } from "@/lib/unlocks";
-import { recordMistake } from "@/lib/mistakes";
 import PointsHint from "@/components/PointsHint";
 import { ministerialChemCh1, type MinisterialQuestion } from "@/data/ministerialChemCh1";
 import { ministerialChemCh2 } from "@/data/ministerialChemCh2";
@@ -47,7 +46,7 @@ import { ministerialBioCh5 } from "@/data/ministerialBioCh5";
 import { ministerialIslamicUnit1 } from "@/data/ministerialIslamicUnit1";
 import { ministerialIslamicUnit2 } from "@/data/ministerialIslamicUnit2";
 import { Textarea } from "@/components/ui/textarea";
-import { recordTopicPractice, topicForQuestion } from "@/lib/topicMastery";
+import { topicForQuestion } from "@/lib/topicMastery";
 import { nadiaMinisterialChapters } from "@/lib/nadiaMinisterialQuestions";
 
 const subjectIcons: Record<BankSubject, React.ComponentType<{ className?: string }>> = {
@@ -92,29 +91,14 @@ const copy = {
     of: "of",
     yourAnswer: "Your answer",
     typeAnswer: "Type your answer here...",
-    review: "Review answer",
-    checkAnswer: "Check answer with AI",
-    checkingAnswer: "AI is checking your answer...",
-    answerRequired: "Write your answer before checking it.",
-    answerCheckError: "Could not check the answer. Please try again.",
-    correctResult: "Correct answer",
-    wrongResult: "Wrong answer",
-    similarity: "Answer match",
-    passRule: "90% or higher counts as correct.",
-    feedback: "AI feedback",
-    mistakesLabel: "What was wrong",
-    missingLabel: "Missing points",
-    tryAgain: "Try again",
+    showModelAnswer: "Show model answer",
     nextQuestion: "Next question",
     finish: "Finish",
     prev: "Previous",
     next: "Next",
-    correct: "Correct answer",
+    modelAnswer: "Model answer",
     yours: "Your answer",
-    noAnswer: "(no answer written)",
     backToQuestion: "Back to question",
-    gotIt: "I got it right",
-    gotItWrong: "I got it wrong",
     generateExam: "Generate Full Exam",
     generateExamSub: "AI-generated ministerial-style paper for this chapter",
     generating: "Generating exam...",
@@ -160,29 +144,14 @@ const copy = {
     of: "من",
     yourAnswer: "إجابتك",
     typeAnswer: "اكتب إجابتك هنا...",
-    review: "مراجعة الإجابة",
-    checkAnswer: "تحقق من الإجابة بالذكاء الاصطناعي",
-    checkingAnswer: "الذكاء الاصطناعي يدقق إجابتك...",
-    answerRequired: "اكتب إجابتك أولاً قبل التحقق منها.",
-    answerCheckError: "تعذّر التحقق من الإجابة، حاول مرة أخرى.",
-    correctResult: "إجابة صحيحة",
-    wrongResult: "إجابة خاطئة",
-    similarity: "نسبة التطابق",
-    passRule: "تُعد الإجابة صحيحة عند بلوغ 90% أو أكثر.",
-    feedback: "ملاحظات الذكاء الاصطناعي",
-    mistakesLabel: "مواضع الخطأ",
-    missingLabel: "النقاط الناقصة",
-    tryAgain: "حاول مرة أخرى",
+    showModelAnswer: "عرض الجواب النموذجي",
     nextQuestion: "السؤال التالي",
     finish: "إنهاء",
     prev: "السابق",
     next: "التالي",
-    correct: "الإجابة الصحيحة",
+    modelAnswer: "الجواب النموذجي",
     yours: "إجابتك",
-    noAnswer: "(لم تكتب إجابة)",
     backToQuestion: "العودة إلى السؤال",
-    gotIt: "إجابتي صحيحة",
-    gotItWrong: "إجابتي خاطئة",
     generateExam: "توليد امتحان كامل",
     generateExamSub: "امتحان وزاري بنمط الأصلية لهذا الفصل بالذكاء الاصطناعي",
     generating: "جاري توليد الامتحان...",
@@ -213,16 +182,6 @@ const copy = {
     tryExamSub: "احصل على ورقة وزارية كاملة لهذا الفصل ودع الذكاء الاصطناعي يصحّح إجاباتك.",
   },
 } as const;
-
-type AnswerCheckResult = {
-  similarity: number;
-  isCorrect: boolean;
-  threshold: number;
-  feedback: string;
-  matchedPoints: string[];
-  missingPoints: string[];
-  mistakes: { studentClaim: string; correction: string }[];
-};
 
  type MinisterialBankProps = {
    language: AppLanguage;
@@ -262,8 +221,6 @@ type AnswerCheckResult = {
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [reviewing, setReviewing] = useState(false);
-  const [checkingAnswer, setCheckingAnswer] = useState(false);
-  const [answerChecks, setAnswerChecks] = useState<Record<number, AnswerCheckResult>>({});
   const [examOpen, setExamOpen] = useState(false);
   const [examLoading, setExamLoading] = useState(false);
   const [examText, setExamText] = useState<string>("");
@@ -286,8 +243,6 @@ type AnswerCheckResult = {
       setSelectedCategory(null);
       setQIndex(0);
       setAnswers({});
-      setAnswerChecks({});
-      setCheckingAnswer(false);
     } else if (subject) {
       if (isNadiaBank) onBack();
       else setSubject(null);
@@ -466,91 +421,11 @@ type AnswerCheckResult = {
     : allQuestions, [allQuestions, selectedCategory, subject, chapterN]);
   const hasQuestionBank = questions.length > 0;
   const current = questions[qIndex];
-  const answerCheck = answerChecks[qIndex];
+  const questionIndex = current ? allQuestions.indexOf(current) : -1;
+  const studentAnswer = answers[questionIndex] ?? "";
   useCharacterPractice(Boolean(subject) && chapterN !== null && (
     examOpen ? !examLoading && Boolean(examText) && !gradeResult : Boolean(current)
   ));
-
-  const markQuestion = (correct: boolean) => {
-    if (!subject || chapterN === null || !current) return;
-    void recordTopicPractice({ subject, chapter: chapterN, question: current.q, context: current.a, source: "ministerial_bank", correct });
-  };
-
-  const checkCurrentAnswer = async () => {
-    if (onCreateAccount) {
-      setGuestPromptOpen(true);
-      return;
-    }
-    const studentAnswer = (answers[qIndex] ?? "").trim();
-    if (!current || !studentAnswer) {
-      toast({ title: t.answerRequired, variant: "destructive" });
-      return;
-    }
-
-    setCheckingAnswer(true);
-    try {
-      const { data, error } = await supabase.functions.invoke("check-ministerial-answer", {
-        body: {
-          question: current.q,
-          modelAnswer: current.a,
-          studentAnswer,
-          language,
-        },
-      });
-
-      if (error || data?.error) throw new Error(data?.error || error?.message);
-
-      const similarity = Math.max(0, Math.min(100, Math.round(Number(data?.similarity) || 0)));
-      const result: AnswerCheckResult = {
-        similarity,
-        isCorrect: similarity >= 90,
-        threshold: 90,
-        feedback: String(data?.feedback ?? ""),
-        matchedPoints: Array.isArray(data?.matched_points) ? data.matched_points.map(String) : [],
-        missingPoints: Array.isArray(data?.missing_points) ? data.missing_points.map(String) : [],
-        mistakes: Array.isArray(data?.mistakes)
-          ? data.mistakes.map((item: Record<string, unknown>) => ({
-              studentClaim: String(item?.student_claim ?? ""),
-              correction: String(item?.correction ?? ""),
-            }))
-          : [],
-      };
-
-      setAnswerChecks((checks) => ({ ...checks, [qIndex]: result }));
-      setReviewing(true);
-      markQuestion(result.isCorrect);
-
-      if (!result.isCorrect) {
-        const explanation = [
-          result.feedback,
-          ...result.missingPoints,
-          ...result.mistakes.map((mistake) => `${mistake.studentClaim}: ${mistake.correction}`),
-        ]
-          .filter(Boolean)
-          .join("\n");
-
-        void recordMistake({
-          source: "ministerial_questions",
-          refId: `${subject ?? "unknown"}:${chapterN ?? 0}:${qIndex}`,
-          question: current.q,
-          subject,
-          chapter: chapterN === null ? null : String(chapterN),
-          language,
-          correctAnswer: current.a,
-          userAnswer: studentAnswer,
-          explanation,
-        });
-      }
-    } catch (error: any) {
-      toast({
-        title: t.answerCheckError,
-        description: error?.message ?? "",
-        variant: "destructive",
-      });
-    } finally {
-      setCheckingAnswer(false);
-    }
-  };
 
   return (
     <main className="min-h-screen px-4 pb-20 pt-8 md:pt-12 relative overflow-hidden" dir={language === "ar" ? "rtl" : "ltr"}>
@@ -965,7 +840,7 @@ type AnswerCheckResult = {
         </section>
       ) : (
         hasQuestionBank && current ? (
-          reviewing && answerCheck ? (
+          reviewing ? (
             <section className="max-w-3xl mx-auto mt-12 z-10 relative animate-fade-up space-y-5">
               <div className="text-center text-xs uppercase tracking-[0.3em] text-muted-foreground">
                 {t.question} {qIndex + 1} {t.of} {questions.length}
@@ -974,83 +849,42 @@ type AnswerCheckResult = {
                 <p className="text-lg md:text-xl text-foreground leading-relaxed">{current.q}</p>
                 <MinisterialExamSource question={current.q} verifiedSources={current.sources} language={language} />
               </div>
-              <div className={`rounded-3xl p-6 md:p-8 border backdrop-blur ${answerCheck.isCorrect ? "border-emerald-400/40 bg-emerald-500/10" : "border-red-400/40 bg-red-500/10"}`}>
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex items-center gap-3">
-                    <div className={`w-11 h-11 rounded-2xl flex items-center justify-center ${answerCheck.isCorrect ? "bg-emerald-500/20 text-emerald-300" : "bg-red-500/20 text-red-300"}`}>
-                      {answerCheck.isCorrect ? <Check className="w-6 h-6" /> : <X className="w-6 h-6" />}
-                    </div>
-                    <div>
-                      <h3 className={`text-lg font-bold ${answerCheck.isCorrect ? "text-emerald-300" : "text-red-300"}`}>
-                        {answerCheck.isCorrect ? t.correctResult : t.wrongResult}
-                      </h3>
-                      <p className="text-xs text-muted-foreground mt-1">{t.passRule}</p>
-                    </div>
-                  </div>
-                  <div className={`text-end ${answerCheck.isCorrect ? "text-emerald-300" : "text-red-300"}`}>
-                    <div className="text-[10px] font-semibold uppercase tracking-wider opacity-80">{t.similarity}</div>
-                    <div className="text-2xl font-black tabular-nums">{answerCheck.similarity}%</div>
-                  </div>
-                </div>
-                <div className="mt-5 pt-5 border-t border-white/10">
-                  <div className="text-xs uppercase tracking-[0.2em] text-muted-foreground mb-2">{t.feedback}</div>
-                  <p className="text-foreground/90 leading-relaxed whitespace-pre-wrap">{answerCheck.feedback}</p>
-                </div>
-                {answerCheck.mistakes.length > 0 && (
-                  <div className="mt-5">
-                    <div className="text-xs uppercase tracking-[0.2em] text-red-300 mb-2">{t.mistakesLabel}</div>
-                    <ul className="space-y-2">
-                      {answerCheck.mistakes.map((mistake, index) => (
-                        <li key={index} className="rounded-xl border border-red-400/20 bg-background/30 p-3 text-sm leading-relaxed">
-                          {mistake.studentClaim && <span className="text-red-200">{mistake.studentClaim}</span>}
-                          {mistake.studentClaim && mistake.correction && <span className="text-muted-foreground"> — </span>}
-                          {mistake.correction && <span className="text-foreground/90">{mistake.correction}</span>}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                {answerCheck.missingPoints.length > 0 && (
-                  <div className="mt-5">
-                    <div className="text-xs uppercase tracking-[0.2em] text-amber-300 mb-2">{t.missingLabel}</div>
-                    <ul className="list-disc ms-5 space-y-1 text-sm text-foreground/90">
-                      {answerCheck.missingPoints.map((point, index) => <li key={index}>{point}</li>)}
-                    </ul>
-                  </div>
-                )}
-              </div>
-              <div className="rounded-3xl p-6 md:p-8 border border-emerald-400/30 bg-emerald-500/10 backdrop-blur">
-                <div className="text-xs uppercase tracking-[0.25em] text-emerald-300 mb-2">{t.correct}</div>
-                <p className="text-foreground/90 leading-relaxed whitespace-pre-wrap">{current.a}</p>
-              </div>
-              <div className="rounded-3xl p-6 md:p-8 border border-white/10 bg-secondary/40 backdrop-blur">
-                <div className="text-xs uppercase tracking-[0.25em] text-muted-foreground mb-2">{t.yours}</div>
-                <p className="text-foreground/80 leading-relaxed whitespace-pre-wrap">
-                  {answers[qIndex]?.trim() ? answers[qIndex] : <span className="text-muted-foreground italic">{t.noAnswer}</span>}
-                </p>
-              </div>
-              <button
-                onClick={() => {
-                  if (!answerCheck.isCorrect) {
+              <section aria-labelledby="ministerial-model-answer" className="rounded-3xl border border-primary/30 bg-primary/5 p-6 md:p-8">
+                <h2 id="ministerial-model-answer" className="mb-2 text-sm font-bold text-primary">{t.modelAnswer}</h2>
+                <p className="whitespace-pre-wrap break-words leading-relaxed text-foreground">{current.a}</p>
+              </section>
+              {studentAnswer.trim() && (
+                <section className="rounded-3xl border border-border bg-card p-6 md:p-8">
+                  <h2 className="mb-2 text-sm font-bold text-muted-foreground">{t.yours}</h2>
+                  <p className="whitespace-pre-wrap break-words leading-relaxed text-foreground">{studentAnswer}</p>
+                </section>
+              )}
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <button
+                  type="button"
+                  onClick={() => setReviewing(false)}
+                  className="min-h-12 flex-1 rounded-2xl border border-border bg-card px-4 py-3 font-semibold text-foreground transition-colors hover:border-primary/40"
+                >
+                  {t.backToQuestion}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
                     setReviewing(false);
-                    return;
-                  }
-                  if (qIndex < questions.length - 1) {
-                    setQIndex((index) => index + 1);
-                    setReviewing(false);
-                    return;
-                  }
-                  setChapterN(null);
-                  setQIndex(0);
-                  setAnswers({});
-                  setAnswerChecks({});
-                  setReviewing(false);
-                }}
-                className={`w-full h-12 rounded-2xl font-semibold transition-all inline-flex items-center justify-center gap-2 ${answerCheck.isCorrect ? "bg-emerald-500 text-white hover:bg-emerald-400" : "border border-red-400/40 bg-red-500/10 text-red-300 hover:bg-red-500/20"}`}
-              >
-                {answerCheck.isCorrect ? <ChevronRight className={`w-4 h-4 ${language === "ar" ? "rotate-180" : ""}`} /> : <RefreshCw className="w-4 h-4" />}
-                {answerCheck.isCorrect ? (qIndex < questions.length - 1 ? t.nextQuestion : t.finish) : t.tryAgain}
-              </button>
+                    if (qIndex < questions.length - 1) {
+                      setQIndex((index) => index + 1);
+                      return;
+                    }
+                    setChapterN(null);
+                    setSelectedCategory(null);
+                    setQIndex(0);
+                    setAnswers({});
+                  }}
+                  className="min-h-12 flex-1 rounded-2xl bg-primary px-4 py-3 font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+                >
+                  {qIndex < questions.length - 1 ? t.nextQuestion : t.finish}
+                </button>
+              </div>
             </section>
           ) : (
             <section className="max-w-3xl mx-auto mt-12 z-10 relative animate-fade-up space-y-5">
@@ -1093,22 +927,21 @@ type AnswerCheckResult = {
               <div>
                 <label className="block text-sm text-muted-foreground mb-2">{t.yourAnswer}</label>
                 <Textarea aria-label={t.typeAnswer}
-                  value={answers[qIndex] ?? ""}
-                  onChange={(e) => setAnswers((a) => ({ ...a, [qIndex]: e.target.value }))}
+                  value={studentAnswer}
+                  onChange={(e) => setAnswers((a) => ({ ...a, [questionIndex]: e.target.value }))}
                   placeholder={t.typeAnswer}
                   className="min-h-[180px] rounded-2xl bg-secondary/40 backdrop-blur border-white/10 text-base"
                   dir={language === "ar" ? "rtl" : "ltr"}
                 />
               </div>
               <button
-                onClick={checkCurrentAnswer}
-                disabled={checkingAnswer || !(answers[qIndex] ?? "").trim()}
-                className="w-full min-h-12 rounded-2xl bg-primary px-4 py-3 text-primary-foreground font-medium hover:opacity-90 transition-opacity inline-flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                type="button"
+                onClick={() => setReviewing(true)}
+                className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-primary px-4 py-3 font-medium text-primary-foreground transition-opacity hover:opacity-90"
               >
-                {checkingAnswer ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-                {checkingAnswer ? t.checkingAnswer : t.checkAnswer}
+                <Eye aria-hidden="true" className="h-4 w-4" />
+                {t.showModelAnswer}
               </button>
-              <p className="text-center text-xs text-muted-foreground">{t.passRule}</p>
               <div className="flex items-center justify-between gap-3 pt-2">
                 <button
                   onClick={() => setQIndex((i) => Math.max(0, i - 1))}
