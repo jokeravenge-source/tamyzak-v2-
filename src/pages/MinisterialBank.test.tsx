@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import MinisterialBank from "./MinisterialBank";
 import { ministerialChemCh1 } from "@/data/ministerialChemCh1";
@@ -67,4 +67,22 @@ it.each([3, 4])("does not offer AI exam generation in Physics chapter %i", (init
     expect(screen.getByRole("heading", { name: "Questions coming soon" })).toBeVisible();
   }
   expect(invoke).not.toHaveBeenCalled();
+});
+
+it("shows chapter availability and lets students jump to a question with its own draft", () => {
+  render(<MinisterialBank language="en" initialSubject="physics" onBack={vi.fn()} />);
+
+  const chapters = screen.getByRole("region", { name: "Choose a Chapter" });
+  expect(within(chapters).getByRole("button", { name: /Physical Optics/ })).toBeDisabled();
+  fireEvent.click(within(chapters).getByRole("button", { name: /Alternating Current.*questions/ }));
+
+  const answer = screen.getByRole("textbox", { name: "Type your answer here..." });
+  fireEvent.change(answer, { target: { value: "First question draft" } });
+  const jump = screen.getByRole("combobox", { name: "Go to question" });
+  fireEvent.change(jump, { target: { value: "2" } });
+  expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "3");
+  expect(answer).toHaveValue("");
+
+  fireEvent.change(jump, { target: { value: "0" } });
+  expect(answer).toHaveValue("First question draft");
 });
