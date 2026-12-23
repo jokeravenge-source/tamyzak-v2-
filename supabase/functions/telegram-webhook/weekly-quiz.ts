@@ -38,6 +38,24 @@ const quizPattern = new RegExp("^/(quiz|quizboard)(?:@[a-zA-Z0-9_]+)?(?:[ \\t]+(
 
 
 const humanAnswerPattern = /^([A-D]) · سؤال ([1-9]|[12][0-9]|30) · ([a-f0-9]{4,12})$/;
+const numericAnswerPattern = /^([A-D]) \| Q([1-9]|[12][0-9]|30) \| Round ([0-9]{5,15})$/;
+
+// A native reply button sends its visible text. Decimal round numbers preserve
+// the unique attempt prefix, but avoid mixed Arabic/Latin hex identifiers.
+function roundNumber(code: string): string {
+  const width = (16 ** code.length - 1).toString().length;
+  return parseInt(code, 16).toString().padStart(width, "0");
+}
+function attemptCodeFromRound(number: string): string | undefined {
+  for (let length=4;length<=12;length++) {
+    if ((16 ** length - 1).toString().length !== number.length) continue;
+    const value = Number(number);
+    if (!Number.isSafeInteger(value) || value >= 16 ** length) return undefined;
+    const code = value.toString(16).padStart(length,"0");
+    return roundNumber(code) === number ? code : undefined;
+  }
+  return undefined;
+}
 const closePattern = new RegExp("^/quizclose(?:@[a-zA-Z0-9_]+)?[ \\t]+(" + slugPattern + ")(?:[ \\t]+(confirm))?$");
 const replyAnswerPattern = /^([A-D])([1-9]|[12][0-9]|30)·([A-Za-z0-9_-]{22})$/;
 const replyVerifyPattern = new RegExp("^(تحقّق وابدأ|تحقّق واعرض النتائج) · (" + slugPattern + "|-)$");
@@ -60,7 +78,7 @@ function decodeAttempt(token: string): string | null {
 
 function answerKeyboard(code: string, position: number) {
   if (!/^[a-f0-9]{4,12}$/.test(code)) throw Error("Invalid displayed quiz round code");
-  const labels = choices.map(choice => ({text:choice + " · سؤال " + (position+1) + " · " + code}));
+  const labels = choices.map(choice => ({text:choice + " | Q" + (position+1) + " | Round " + roundNumber(code)}));
   return {keyboard:[[labels[0],labels[1]],[labels[2],labels[3]]], resize_keyboard:true};
 }
 
@@ -94,6 +112,12 @@ export function quizAction(update: Update): Action | null {
   const player = privatePlayer(m, m?.from);
   if (!player || typeof m?.text !== "string") return null;
   const input = m.text.trim();
+  const numeric = numericAnswerPattern.exec(input);
+  if (numeric) {
+    const code = attemptCodeFromRound(numeric[3]);
+    return code ? {chat:player,player,mode:"answer",attemptCode:code,
+      position:Number(numeric[2])-1,choice:choices.indexOf(numeric[1])} : null;
+  }
   const human = humanAnswerPattern.exec(input);
   if (human) return {chat:player, player, mode:"answer", attemptCode:human[3],
     position:Number(human[2])-1, choice:choices.indexOf(human[1])};
