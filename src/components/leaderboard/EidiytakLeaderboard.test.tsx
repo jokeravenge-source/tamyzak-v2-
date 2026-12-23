@@ -20,18 +20,35 @@ const data: EidiytakState = {
 };
 
 describe("EidiytakLeaderboard", () => {
-  it("renders earned medals, actual study time, characters and remaining places", () => {
+  it("renders earned medals, actual study time, initials and remaining places", () => {
     const onRefresh = vi.fn();
     render(<EidiytakLeaderboard language="en" data={data} refreshing={false} onRefresh={onRefresh} />);
     const podium = screen.getByRole("list", { name: "Top three students" });
     expect(within(podium).getAllByRole("listitem").map(item => item.getAttribute("data-place"))).toEqual(["1", "2", "3"]);
     expect(within(podium).getByText("10:10:10")).toBeTruthy();
-    expect(within(podium).getByTestId("student-character")).toBeTruthy();
+    expect(within(podium).getByText("F")).toBeTruthy();
+    expect(within(podium).getByText("S")).toBeTruthy();
+    expect(within(podium).getByText("T")).toBeTruthy();
+    expect(screen.queryByTestId("student-character")).toBeNull();
     const standings = screen.getByRole("list", { name: "Standings" });
     expect(within(standings).getByText("Me")).toBeTruthy();
+    expect(within(standings).getByText("M")).toBeTruthy();
     expect(within(standings).getByRole("listitem").getAttribute("aria-current")).toBe("true");
     fireEvent.click(screen.getByRole("button", { name: "Refresh leaderboard" }));
     expect(onRefresh).toHaveBeenCalledOnce();
+  });
+
+  it("shows the first letter in the original language and handles missing names", () => {
+    const leaders = [
+      { place: 1, name: "  زهراء أحمد  ", seconds: 3600, mine: false, gender: "female" as const },
+      { place: 2, name: "  ", seconds: 1800, mine: false },
+      { place: 3, name: null, seconds: 60, mine: false },
+    ];
+    render(<EidiytakLeaderboard language="ar" data={{...data, leaders}} refreshing={false} onRefresh={() => {}} />);
+    const podium = screen.getByRole("list", { name: "الطلاب الثلاثة الأوائل" });
+    expect(within(podium).getByText("ز")).toBeTruthy();
+    expect(within(podium).getAllByText("ط")).toHaveLength(2);
+    expect(screen.queryByTestId("student-character")).toBeNull();
   });
 
   it("keeps physical podium LTR while the Arabic board is RTL", () => {
