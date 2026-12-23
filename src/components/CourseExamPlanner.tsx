@@ -1,6 +1,6 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Atom, BellRing, BookOpen, CalendarClock, Dna, FlaskConical, GraduationCap, Languages, Lock, Moon, Sigma } from "lucide-react";
+import { ArrowLeft, Atom, BellRing, BookOpen, CalendarClock, CheckCircle2, Clock3, Dna, FlaskConical, GraduationCap, Languages, Lock, Moon, Sigma } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { missionsData } from "@/data/missions";
@@ -8,10 +8,12 @@ import FeatureIcon3D from "@/components/ui/FeatureIcon3D";
 import { TelegramLinkCard } from "@/components/TelegramLinkCard";
 import { Button } from "@/components/ui/button";
 import {
-  courseChapterLabel, courseExamKey, courseSubjects, curriculumForTitle, firstCourseExamDate, fromLegacyPlan,
+  courseChapterLabel, courseExamKey, courseSubjects, firstCourseExamDate, fromLegacyPlan,
   isCourseChapterOpen, isUnchangedCourseExam, thirdChapters, type CourseExam, type Curriculum,
 } from "@/lib/courseSchedule";
-import { getQuestionBankPdfUrl, listQuestionBankSets, questionBankQueryKey, type QuestionBankPdf, type QuestionBankSet } from "@/lib/questionBankPdfs";
+import { getQuestionBankPdfUrl, type QuestionBankPdf } from "@/lib/questionBankPdfs";
+import { calculateCourseProgress, canTake, progressKey, type CourseProgressItem } from "@/lib/courseProgress";
+import { completeCoursePdf, courseProgressQueryKey, fetchCourseProgress } from "@/lib/courseProgressData";
 
 const looks = {
   islamic: { icon: Moon, tone: "premium" }, arabic: { icon: BookOpen, tone: "league" },
@@ -36,7 +38,7 @@ export default function CourseExamPlanner({ language, userId, onBack, onManage, 
   userId?: string | null;
   onBack: () => void;
   onManage?: () => void;
-  onCourseExams: (subject: string, chapter: string, curriculum: Curriculum) => void;
+  onCourseExams: (subject: string, chapter: string, curriculum: Curriculum, examId: string) => void;
 }) {
   const ar = language === "ar";
   const [curriculum, setCurriculum] = useState<Curriculum | null>(null);
@@ -46,6 +48,15 @@ export default function CourseExamPlanner({ language, userId, onBack, onManage, 
   const [draft, setDraft] = useState<CourseExam[] | null>(null);
   const [saving, setSaving] = useState(false);
   const [openingPdf, setOpeningPdf] = useState(false);
+  const [completingPdf, setCompletingPdf] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const [showMissed, setShowMissed] = useState(false);
+  useEffect(() => {
+    const refresh = () => setNow(Date.now());
+    const timer = window.setInterval(refresh, 30_000);
+    window.addEventListener("focus", refresh);
+    return () => { window.clearInterval(timer); window.removeEventListener("focus", refresh); };
+  }, []);
   const [showTelegramSetup, setShowTelegramSetup] = useState(false);
   const earliestDate = firstCourseExamDate();
   const dateMessage = ar ? "اختَر موعدًا من باچر فصاعدًا بتوقيت بغداد." : "Choose tomorrow or a later date, Baghdad time.";
@@ -66,11 +77,6 @@ export default function CourseExamPlanner({ language, userId, onBack, onManage, 
     setShowTelegramSetup(false);
     void refreshPlan();
   }, [refreshPlan]);
-  const packs = useQuery({
-    queryKey: [...questionBankQueryKey, "published"],
-    queryFn: () => listQuestionBankSets(true),
-    enabled: chapter !== null,
-  });
   const saved = useMemo(() => {
     const row = plan.data?.row;
     return row?.custom_exams ?? (row ? fromLegacyPlan(row.subjects, row.start_date, language) : []);
@@ -83,7 +89,29 @@ export default function CourseExamPlanner({ language, userId, onBack, onManage, 
   const course = subject ? missionsData[subject] : null;
   const chapters = course ? [...course.chapters].sort((a, b) => chapterOrder(a.key) - chapterOrder(b.key)) : [];
   const subjectCurriculum = saved.find(item => item.subject === subject)?.curriculum ?? language;
-  const visiblePacks = packs.data?.filter(p => p.subject === subject && p.chapter_key === chapter && curriculumForTitle(p.title) === subjectCurriculum) ?? [];
+  const progress = useQuery({
+    queryKey: courseProgressQueryKey(userId),
+    enabled: Boolean(userId && confirmed),
+    queryFn: () => fetchCourseProgress(userId!),
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
+  });
+  const scheduled = useMemo(() => progress.data ? calculateCourseProgress(saved, progress.data.items, progress.data.completions, now) : [],
+    [saved, progress.data, now]);
+  const missed = scheduled.filter(item => item.status === "missed");
+  const visibleItems = scheduled.filter(item => item.subject === subject && item.chapter === chapter);
+  const formatDue = (value: number) => new Intl.DateTimeFormat(ar ? "ar-IQ" : "en-GB", {
+    timeZone: "Asia/Baghdad", dateStyle: "medium", timeStyle: "short",
+  }).format(value);
+  const statusText = (item: CourseProgressItem) => {
+    switch (item.status) {
+      case "completed": return ar ? "مكتمل" : "Completed";
+      case "available": return ar ? "متاح الآن" : "Available now";
+      case "missed": return ar ? "فات موعده — متاح للتعويض" : "Missed — available for makeup";
+      case "waiting": return ar ? "يفتح في " + formatDue(item.dueAt!) : "Unlocks " + formatDue(item.dueAt!);
+      default: return ar ? "يفتح بعد 48 ساعة من إكمال الامتحان السابق" : "Unlocks 48 hours after completing the previous exam";
+    }
+  };
 
   function chooseCurriculum(next: Curriculum) {
     const previous = draft ?? saved;
@@ -154,7 +182,10 @@ export default function CourseExamPlanner({ language, userId, onBack, onManage, 
     }
   }
 
-  async function openPdf(pack: QuestionBankSet, kind: QuestionBankPdf) {
+  async function openPdf(pack: CourseProgressItem, kind: QuestionBankPdf) {
+    if (kind === "answers" && pack.status !== "completed") return;
+    if (kind === "questions" && !canTake(pack.status) && pack.status !== "completed") return;
+    if (progress.isError) return;
     if (openingPdf) return;
     setOpeningPdf(true);
     try {
@@ -167,6 +198,24 @@ export default function CourseExamPlanner({ language, userId, onBack, onManage, 
     }
   }
 
+  async function finishPdf(item: CourseProgressItem) {
+    if (!canTake(item.status) || completingPdf || progress.isError) return;
+    if (!window.confirm(ar ? "هل حللت الامتحان؟ سيُفتح الامتحان التالي في هذه المادة بعد يومين." : "Have you solved the exam? The next exam in this subject unlocks in 48 hours.")) return;
+    setCompletingPdf(item.id);
+    try {
+      await completeCoursePdf(item.id);
+      setNow(Date.now());
+      await progress.refetch();
+      toast.success(ar ? "تم إكمال الامتحان. التالي بعد يومين." : "Exam completed. The next unlocks in 48 hours.");
+    } catch (error) {
+      const message = (error as { message?: string } | null)?.message;
+      toast.error(message === "course_exam_cooldown" || message === "course_exam_not_due"
+        ? (ar ? "الامتحان مقفل حالياً. راجع موعده." : "This exam is not available yet.")
+        : (ar ? "تعذّر حفظ الإكمال. حاول مجدداً." : "Couldn't save completion. Try again."));
+      await progress.refetch();
+    } finally { setCompletingPdf(null); }
+  }
+
   return (
     <main dir={ar ? "rtl" : "ltr"} className="mx-auto min-h-screen w-full max-w-6xl space-y-5 px-4 pb-28 pt-5 sm:px-6">
       <div className="flex flex-wrap justify-between gap-2">
@@ -175,7 +224,7 @@ export default function CourseExamPlanner({ language, userId, onBack, onManage, 
       </div>
       <header data-home-tone="schedule" className="home-illustrated-card flex items-center justify-between gap-4 rounded-3xl border p-5">
         <div><h1 className="text-2xl font-black sm:text-3xl">{ar ? "دورات تميّزك" : "Tamayzak Courses"}</h1>
-          <p className="mt-2 text-sm">{ar ? "اختَر فصولك ورتّب مواعيد امتحاناتك." : "Choose chapters and schedule your exams."}</p></div>
+          <p className="mt-2 text-sm">{ar ? "بعد إكمال كل امتحان، يفتح التالي بنفس المادة بعد 48 ساعة." : "The next exam in each subject unlocks 48 hours after completion."}</p></div>
         <span className="w-16 shrink-0 sm:w-20"><FeatureIcon3D icon={GraduationCap} /></span>
       </header>
       {!plan.data && (plan.isError
@@ -239,6 +288,24 @@ export default function CourseExamPlanner({ language, userId, onBack, onManage, 
           {showTelegramSetup && !plan.data.linked && <TelegramLinkCard language={language} source="course-exams" onConnected={onTelegramConnected} />}
         </div>
       </section>}
+      {!setup && <section className="space-y-3 rounded-2xl border border-border bg-card p-4">
+        <button type="button" className="flex w-full items-center justify-between gap-3 text-start" onClick={() => setShowMissed(value => !value)} aria-expanded={showMissed}>
+          <span className="flex items-center gap-3">
+            <Clock3 className="size-5 text-amber-500" />
+            <span><span className="block font-black">{ar ? "الامتحانات الفائتة" : "Missed exams"}</span>
+              <span className="block text-xs text-muted-foreground">{ar ? "الامتحانات التي فات موعدها ولم تكملها" : "Past-due exams you haven't completed"}</span></span>
+          </span>
+          <span className="rounded-full bg-amber-500/10 px-3 py-1 font-bold text-amber-600">{progress.isError || !progress.data ? "—" : missed.length}</span>
+        </button>
+        {progress.isError ? <Button variant="outline" onClick={() => void progress.refetch()}>{ar ? "تعذّر تحميل حالة الامتحانات. حاول مجدداً." : "Couldn't load exam progress. Retry."}</Button>
+          : showMissed && (!progress.data ? <p role="status">{ar ? "جاري التحميل…" : "Loading…"}</p>
+            : missed.length === 0 ? <p className="text-sm text-muted-foreground">{ar ? "ما عندك امتحانات فائتة." : "You have no missed exams."}</p>
+            : <ul className="space-y-2">{missed.map(item => <li key={progressKey(item)} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/25 p-3">
+              <div><p className="font-bold" dir="auto">{item.title}</p>
+                <p className="text-xs text-muted-foreground">{missionsData[item.subject]?.[language]} · {formatDue(item.dueAt!)}</p></div>
+              <Button variant="outline" size="sm" onClick={() => { pickCourse(item.subject); setChapter(item.chapter); }}>{ar ? "تعويض الامتحان" : "Make up exam"}</Button>
+            </li>)}</ul>)}
+      </section>}
       {!setup && course && subject && <section aria-label={course[language]} className="space-y-3">
         <h2 className="text-lg font-black">{course[language]}</h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -254,15 +321,27 @@ export default function CourseExamPlanner({ language, userId, onBack, onManage, 
       </section>}
       {!setup && subject && chapter && <section className="space-y-3 rounded-2xl border border-border bg-card p-4" aria-live="polite">
         <h2 className="font-black">{chapters.find(x => x.key === chapter)?.[language]}</h2>
-        {packs.isFetching ? <p>{ar ? "جاري تحميل الملفات…" : "Loading files…"}</p> : packs.isError ? <p>{ar ? "تعذّر تحميل الملفات." : "Couldn't load the files."}</p>
-          : !visiblePacks.length && <p className="text-sm text-muted-foreground">{ar ? "ما مرفوعة ملفات PDF لهذا المنهج بعد." : "No PDFs have been uploaded for this curriculum yet."}</p>}
-        {visiblePacks.map(pack => <article key={pack.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-border py-2">
-          <p className="font-semibold" dir="auto">{pack.title}</p><div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" disabled={openingPdf} onClick={() => void openPdf(pack, "questions")}>{ar ? "ورقة الامتحان" : "Exam paper"}</Button>
-            <Button type="button" variant="outline" disabled={openingPdf} onClick={() => void openPdf(pack, "answers")}>{ar ? "الأجوبة" : "Answer key"}</Button>
-          </div>
-        </article>)}
-        <Button variant="outline" className="min-h-11" onClick={() => onCourseExams(subject, chapter, subjectCurriculum)}>{ar ? "امتحانات الدورة" : "Course exams"}</Button>
+        {progress.isError ? <p role="alert" className="text-sm text-destructive">{ar ? "تعذّر تحميل حالة الامتحانات." : "Couldn't load exam progress."}</p>
+          : !progress.data ? <p role="status">{ar ? "جاري تحميل الامتحانات…" : "Loading exams…"}</p>
+          : !visibleItems.length && <p className="text-sm text-muted-foreground">{ar ? "لا توجد امتحانات لهذا المنهج بعد." : "No exams for this curriculum yet."}</p>}
+        {!progress.isError && visibleItems.map(item => {
+          const available = canTake(item.status);
+          const completed = item.status === "completed";
+          return <article key={progressKey(item)} className="space-y-3 rounded-xl border border-border p-3">
+            <div className="flex items-start justify-between gap-2">
+              <p className="font-semibold" dir="auto">{item.title}</p>
+              {completed ? <CheckCircle2 className="size-5 shrink-0 text-emerald-500" /> : !available ? <Lock className="size-5 shrink-0 text-muted-foreground" /> : <Clock3 className="size-5 shrink-0 text-primary" />}
+            </div>
+            <p className={`text-sm ${item.status === "missed" ? "text-amber-600" : completed ? "text-emerald-600" : "text-muted-foreground"}`}>{statusText(item)}</p>
+            {item.source === "pdf" ? <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" disabled={openingPdf || (!available && !completed)} onClick={() => void openPdf(item, "questions")}>{ar ? "ورقة الامتحان" : "Exam paper"}</Button>
+              {completed ? <Button type="button" variant="outline" disabled={openingPdf} onClick={() => void openPdf(item, "answers")}>{ar ? "الأجوبة" : "Answer key"}</Button>
+                : <Button type="button" disabled={!available || Boolean(completingPdf)} onClick={() => void finishPdf(item)}>{completingPdf === item.id ? (ar ? "جاري الحفظ…" : "Saving…") : (ar ? "أكملت الامتحان" : "I've completed the exam")}</Button>}
+            </div> : <Button type="button" variant="outline" disabled={!available && !completed} onClick={() => onCourseExams(item.subject, item.chapter, subjectCurriculum, item.id)}>
+              {completed ? (ar ? "مراجعة الامتحان" : "Review exam") : (ar ? "افتح الامتحان" : "Open exam")}
+            </Button>}
+          </article>;
+        })}
       </section>}
       {plan.data && setup && curriculum && <section className="space-y-4 rounded-3xl border border-border bg-card p-4 sm:p-6">
         <h2 className="flex items-center gap-2 text-lg font-black"><CalendarClock className="size-5 text-primary" />{ar ? "خطة امتحاناتي" : "My exam plan"}</h2>
