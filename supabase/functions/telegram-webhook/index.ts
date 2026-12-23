@@ -1,3 +1,4 @@
+// Quiz reply labels deployment revision: 2026-12-23.
 // DHS Telegram integration deployment revision: 2026-12-23.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {
