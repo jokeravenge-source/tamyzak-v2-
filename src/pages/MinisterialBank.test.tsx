@@ -56,3 +56,15 @@ describe("MinisterialBank exam provenance", () => {
     expect(invoke).not.toHaveBeenCalled();
   });
 });
+
+it.each([3, 4])("does not offer AI exam generation in Physics chapter %i", (initialChapter) => {
+  render(<MinisterialBank language="en" initialSubject="physics" initialChapter={initialChapter} onBack={vi.fn()} />);
+
+  expect(screen.queryByRole("button", { name: /Generate Full Exam|Take a new AI-generated exam/i })).not.toBeInTheDocument();
+  if (initialChapter === 3) {
+    expect(screen.getByRole("button", { name: "Show model answer" })).toBeEnabled();
+  } else {
+    expect(screen.getByRole("heading", { name: "Questions coming soon" })).toBeVisible();
+  }
+  expect(invoke).not.toHaveBeenCalled();
+});

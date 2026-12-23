@@ -62,6 +62,7 @@ const subjectIcons: Record<BankSubject, React.ComponentType<{ className?: string
 
 // Islamic units 1 and 2 still ship with the app, so the card stays open.
 const lockedSubjects = new Set<BankSubject>(["math", "english", "french"]);
+const fullExamGenerationEnabled = false;
 
 const subjectVisuals: Record<BankSubject, { color: string; soft: string; glow: string }> = {
   physics: { color: "#38bdf8", soft: "rgba(56,189,248,.14)", glow: "rgba(56,189,248,.25)" },
@@ -252,6 +253,7 @@ const copy = {
   };
 
   const generateExam = async (subj: BankSubject, n: number) => {
+    if (!fullExamGenerationEnabled) return;
     setExamOpen(true);
     setExamLoading(true);
     setExamText("");
@@ -902,7 +904,7 @@ const copy = {
                   ))}
                 </div>
               )}
-              {subject && chapterN !== null && (
+              {fullExamGenerationEnabled && subject && chapterN !== null && (
                 <button
                   onClick={() => generateExam(subject, chapterN)}
                   className="w-full rounded-2xl p-4 border border-primary/40 bg-primary/10 hover:bg-primary/20 transition-all inline-flex items-center gap-3"
@@ -969,7 +971,7 @@ const copy = {
             <h3 className="text-2xl font-semibold text-foreground mb-2">{t.soon}</h3>
             <p className="text-muted-foreground">{t.soonBody}</p>
           </div>
-          {subject && chapterN !== null && (
+          {fullExamGenerationEnabled && subject && chapterN !== null && (
             <button
               onClick={() => generateExam(subject, chapterN)}
               className="w-full rounded-3xl p-6 border border-primary/40 bg-primary/10 hover:bg-primary/20 transition-all inline-flex items-center gap-4"
