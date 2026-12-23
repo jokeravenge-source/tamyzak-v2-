@@ -1170,6 +1170,41 @@
       "when": 1797711900000,
       "tag": "0166_lock_champagne_gown_character",
       "breakpoints": true
+    },
+    {
+      "idx": 167,
+      "version": "7",
+      "when": 1797867180000,
+      "tag": "0167_session_daily_ranks",
+      "breakpoints": true
+    },
+    {
+      "idx": 168,
+      "version": "7",
+      "when": 1798011900000,
+      "tag": "0168_telegram_study_sessions",
+      "breakpoints": true
+    },
+    {
+      "idx": 169,
+      "version": "7",
+      "when": 1798013700000,
+      "tag": "0169_combined_study_reports",
+      "breakpoints": true
+    },
+    {
+      "idx": 170,
+      "version": "7",
+      "when": 1798013701000,
+      "tag": "0171_daily_telegram_quiz",
+      "breakpoints": true
+    },
+    {
+      "idx": 171,
+      "version": "7",
+      "when": 1798013702000,
+      "tag": "0172_daily_telegram_quiz_packs",
+      "breakpoints": true
     }
   ]
 }
