@@ -1,7 +1,14 @@
+// DHS Telegram integration deployment revision: 2026-12-23.
 import { createHash, timingSafeEqual } from "node:crypto";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { botCanPostBattle, resolvedBattleChatId, telegramGroupTarget } from "../_shared/battle-group-target.ts";
-import { dueSessionPosts, makeSessionNotice, sessionAnnouncementSlot, type SessionNotice, type SessionTopic } from "../_shared/session-notice.ts";
+import {
+  dueSessionPosts,
+  makeSessionNotice,
+  sessionAnnouncementSlot,
+  type SessionNotice,
+  type SessionTopic,
+} from "../_shared/session-notice.ts";
 import { authenticateCronRequest } from "../_shared/cron-auth.ts";
 import { callTelegramGateway, TAMAYZAK_BOT_USERNAME } from "../_shared/telegram-gateway.ts";
 import { deliverMarketPrivateBatch } from "../_shared/code-market-private.ts";
@@ -38,40 +45,56 @@ Deno.serve(async (req) => {
     const slot = new Date(slotTime).toISOString();
     const due = dueSessionPosts(slotTime, now);
     const timerStops = deliverStudyTimerStops(admin).catch(() => ({ sent: 0, state: "queue_unavailable" }));
-    const botStudyNotices = Deno.env.get("TELEGRAM_STUDY_ENABLED") === "true"
-      ? deliverBotStudyNotices(admin).catch(() => ({ sent: 0, state: "queue_unavailable" }))
-      : Promise.resolve({ sent: 0, state: "disabled" });
-    const courseReminders = deliverCustomCourseReminders(admin, now).catch(() => ({ sent: 0, state: "queue_unavailable" }));
+    const botStudyNotices =
+      Deno.env.get("TELEGRAM_STUDY_ENABLED") === "true"
+        ? deliverBotStudyNotices(admin).catch(() => ({ sent: 0, state: "queue_unavailable" }))
+        : Promise.resolve({ sent: 0, state: "disabled" });
+    const courseReminders = deliverCustomCourseReminders(admin, now).catch(() => ({
+      sent: 0,
+      state: "queue_unavailable",
+    }));
     // Daily contest is independent of the ordinary session & battle reservation.
     // Leave the flag unset until bank and gateway smoke tests have succeeded.
-    const dailyQuiz = Deno.env.get("TELEGRAM_QUIZ_ENABLED") === "true" &&
-      Deno.env.get("TELEGRAM_DAILY_QUIZ_ENABLED") === "true"
-      ? runDailyQuiz(now, {
-        tg: callTelegramGateway,
-        rpc: async (name, args) => {
-          const { data, error } = await admin.rpc(name, args);
-          if (error) throw new Error("daily_quiz_rpc_failed");
-          return data;
-        },
-        validateChannel: async () => {
-          const [me,chat] = await Promise.all([callTelegramGateway("getMe", {}),
-            callTelegramGateway("getChat", {chat_id: DHS_DAILY_QUIZ_CHANNEL})]);
-          const bot = me.data?.result as {id?:number;username?:string}|undefined;
-          const destination = chat.data?.result as {type?:string;username?:string}|undefined;
-          const chatId = resolvedBattleChatId(destination);
-          if (!me.ok || !bot?.id || bot.username?.toLowerCase() !== TAMAYZAK_BOT_USERNAME ||
-              !chat.ok || !chatId || destination?.type !== "channel" ||
-              destination.username?.toLowerCase() !== DHS_DAILY_QUIZ_CHANNEL.slice(1).toLowerCase()) return null;
-          const member = await callTelegramGateway("getChatMember", {chat_id:chatId,user_id:bot.id});
-          return member.ok && botCanPostBattle(destination,member.data?.result) ? chatId : null;
-        },
-      }).then(state => {
-        if (/unconfirmed|unavailable/.test(state)) console.warn("DHS daily quiz:",state);
-        return state;
-      }).catch(() => {
-        console.error("DHS daily quiz scheduler failed; inspect private day state");
-        return "scheduler_unavailable";
-      }) : Promise.resolve("disabled");
+    const dailyQuiz =
+      Deno.env.get("TELEGRAM_QUIZ_ENABLED") === "true" && Deno.env.get("TELEGRAM_DAILY_QUIZ_ENABLED") === "true"
+        ? runDailyQuiz(now, {
+            tg: callTelegramGateway,
+            rpc: async (name, args) => {
+              const { data, error } = await admin.rpc(name, args);
+              if (error) throw new Error("daily_quiz_rpc_failed");
+              return data;
+            },
+            validateChannel: async () => {
+              const [me, chat] = await Promise.all([
+                callTelegramGateway("getMe", {}),
+                callTelegramGateway("getChat", { chat_id: DHS_DAILY_QUIZ_CHANNEL }),
+              ]);
+              const bot = me.data?.result as { id?: number; username?: string } | undefined;
+              const destination = chat.data?.result as { type?: string; username?: string } | undefined;
+              const chatId = resolvedBattleChatId(destination);
+              if (
+                !me.ok ||
+                !bot?.id ||
+                bot.username?.toLowerCase() !== TAMAYZAK_BOT_USERNAME ||
+                !chat.ok ||
+                !chatId ||
+                destination?.type !== "channel" ||
+                destination.username?.toLowerCase() !== DHS_DAILY_QUIZ_CHANNEL.slice(1).toLowerCase()
+              )
+                return null;
+              const member = await callTelegramGateway("getChatMember", { chat_id: chatId, user_id: bot.id });
+              return member.ok && botCanPostBattle(destination, member.data?.result) ? chatId : null;
+            },
+          })
+            .then((state) => {
+              if (/unconfirmed|unavailable/.test(state)) console.warn("DHS daily quiz:", state);
+              return state;
+            })
+            .catch(() => {
+              console.error("DHS daily quiz scheduler failed; inspect private day state");
+              return "scheduler_unavailable";
+            })
+        : Promise.resolve("disabled");
     // Drain private deliveries outside the session, battle and break posting windows.
     if (!due.length) {
       const [market, usernames, timers, courses, botStudy, quiz] = await Promise.all([
@@ -88,7 +111,8 @@ Deno.serve(async (req) => {
     // deno-lint-ignore no-explicit-any
     const rt = (globalThis as any).EdgeRuntime;
     const privateReminders = Promise.all([timerStops, courseReminders, botStudyNotices, dailyQuiz]);
-    if (rt?.waitUntil) rt.waitUntil(privateReminders); else await privateReminders;
+    if (rt?.waitUntil) rt.waitUntil(privateReminders);
+    else await privateReminders;
     const stillDue = (kind: SessionNotice["kind"]) => dueSessionPosts(slotTime, Date.now()).includes(kind);
 
     const lookup = await admin.from("session_telegram_posts").select("kind").eq("slot", slot).in("kind", due);
@@ -115,7 +139,10 @@ Deno.serve(async (req) => {
     const target = telegramGroupTarget(sessionsChannel, "");
     if (!target) return Response.json({ due: true, delivery: "destination_not_configured" });
 
-    const [me, chat] = await Promise.all([callTelegramGateway("getMe", {}), callTelegramGateway("getChat", { chat_id: target })]);
+    const [me, chat] = await Promise.all([
+      callTelegramGateway("getMe", {}),
+      callTelegramGateway("getChat", { chat_id: target }),
+    ]);
     const bot = me.data?.result as { id?: number; username?: string } | undefined;
     const destination = chat.data?.result;
     const chatId = resolvedBattleChatId(destination);
@@ -123,7 +150,8 @@ Deno.serve(async (req) => {
       return Response.json({ error: "BOT_OR_GROUP_UNAVAILABLE" }, { status: 409 });
     }
     const member = await callTelegramGateway("getChatMember", { chat_id: chatId, user_id: bot.id });
-    if (!member.ok || !botCanPostBattle(destination, member.data?.result)) return Response.json({ error: "BOT_POST_PERMISSION_REQUIRED" }, { status: 409 });
+    if (!member.ok || !botCanPostBattle(destination, member.data?.result))
+      return Response.json({ error: "BOT_POST_PERMISSION_REQUIRED" }, { status: 409 });
 
     if (!stillDue(pending[0])) return Response.json({ due: false });
     let studentCount = 0;
@@ -138,14 +166,17 @@ Deno.serve(async (req) => {
     const origin = Deno.env.get("PUBLIC_SITE_URL") || "https://tamyzak.lovable.app";
     const notices: SessionNotice[] = winner
       ? [{ kind: "battle", winner }]
-      : pending.flatMap((kind) => kind === "battle" ? [] : [{ kind, studentCount }]);
+      : pending.flatMap((kind) => (kind === "battle" ? [] : [{ kind, studentCount }]));
     const deliveries: Record<string, string> = {};
     for (const notice of notices) {
       const { kind } = notice;
       if (!stillDue(kind)) continue;
       const message = makeSessionNotice(slot, origin, notice);
-      const reservation = await admin.from("session_telegram_posts")
-        .upsert({ slot, kind }, { onConflict: "slot,kind", ignoreDuplicates: true }).select("slot").maybeSingle();
+      const reservation = await admin
+        .from("session_telegram_posts")
+        .upsert({ slot, kind }, { onConflict: "slot,kind", ignoreDuplicates: true })
+        .select("slot")
+        .maybeSingle();
       if (reservation.error) throw reservation.error;
       if (!reservation.data) {
         deliveries[kind] = "already_reserved";
@@ -158,12 +189,13 @@ Deno.serve(async (req) => {
       let result;
       if (kind === "session" || kind === "break") {
         const banner = kind === "session" ? "session-start" : "session-break";
-        const photo = (filename: string) => callTelegramGateway("sendPhoto", {
-          chat_id: chatId,
-          photo: SESSION_BANNER_BASE + filename,
-          caption: message.text,
-          reply_markup: message.reply_markup,
-        });
+        const photo = (filename: string) =>
+          callTelegramGateway("sendPhoto", {
+            chat_id: chatId,
+            photo: SESSION_BANNER_BASE + filename,
+            caption: message.text,
+            reply_markup: message.reply_markup,
+          });
         const rejected = (response: Awaited<ReturnType<typeof callTelegramGateway>>) =>
           !response.ok && [400, 404, 405, 413, 415, 422].includes(response.status);
         // Telegram compresses sendPhoto uploads. Fetch the pinned original and
@@ -177,9 +209,11 @@ Deno.serve(async (req) => {
           if (asset.ok) {
             const bytes = await asset.arrayBuffer();
             const signature = new Uint8Array(bytes, 0, Math.min(8, bytes.byteLength));
-            if (bytes.byteLength <= 10_000_000 &&
-                signature.length === 8 &&
-                [137, 80, 78, 71, 13, 10, 26, 10].every((value, i) => signature[i] === value)) {
+            if (
+              bytes.byteLength <= 10_000_000 &&
+              signature.length === 8 &&
+              [137, 80, 78, 71, 13, 10, 26, 10].every((value, i) => signature[i] === value)
+            ) {
               original = new Blob([bytes], { type: "image/png" });
             }
           }
@@ -211,8 +245,13 @@ Deno.serve(async (req) => {
         result = await callTelegramGateway("sendMessage", { chat_id: chatId, ...message });
       }
       const messageId = (result.data?.result as { message_id?: number } | undefined)?.message_id;
-      const state = result.ok && messageId ? "sent" : result.status >= 400 && result.status < 500 ? "failed" : "unknown";
-      const { error } = await admin.from("session_telegram_posts").update({ state, telegram_message_id: messageId ? String(messageId) : null }).eq("slot", slot).eq("kind", kind);
+      const state =
+        result.ok && messageId ? "sent" : result.status >= 400 && result.status < 500 ? "failed" : "unknown";
+      const { error } = await admin
+        .from("session_telegram_posts")
+        .update({ state, telegram_message_id: messageId ? String(messageId) : null })
+        .eq("slot", slot)
+        .eq("kind", kind);
       if (error) throw error;
       deliveries[kind] = state;
     }
