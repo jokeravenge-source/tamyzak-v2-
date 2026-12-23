@@ -1,5 +1,10 @@
+// DHS Telegram integration deployment revision: 2026-12-23.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { callTelegramGateway, TAMAYZAK_BOT_USERNAME, verifyTamayzakBotConnection } from "../_shared/telegram-gateway.ts";
+import {
+  callTelegramGateway,
+  TAMAYZAK_BOT_USERNAME,
+  verifyTamayzakBotConnection,
+} from "../_shared/telegram-gateway.ts";
 import { handleWeeklyQuiz } from "./weekly-quiz.ts";
 import { handleBotStudy } from "./bot-study.ts";
 import { forwardedChannelId } from "../_shared/battle-channel-message.ts";
@@ -9,7 +14,9 @@ async function deriveSecret(apiKey: string): Promise<string> {
   const data = new TextEncoder().encode(`telegram-webhook:${apiKey}`);
   const digest = await crypto.subtle.digest("SHA-256", data);
   return btoa(String.fromCharCode(...new Uint8Array(digest)))
-    .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/g, "");
 }
 
 function safeEqual(a: string | null, b: string): boolean {
@@ -57,113 +64,160 @@ Deno.serve(async (req) => {
   }
 
   try {
-  const supabase = createClient(
-    Deno.env.get("SUPABASE_URL")!,
-    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-  );
+    const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
-  const update = await req.json().catch(() => null);
-  if (Deno.env.get("TELEGRAM_QUIZ_ENABLED") === "true" && await handleWeeklyQuiz(update, {
-    tg,
-    inlineCallbacks: Deno.env.get("TELEGRAM_QUIZ_INLINE_CALLBACKS") === "true",
-    testerTelegramId: Deno.env.get("TELEGRAM_QUIZ_TESTER_ID"),
-    testerBindCode: Deno.env.get("TELEGRAM_QUIZ_BIND_CODE"),
-    testerBindUsername: Deno.env.get("TELEGRAM_QUIZ_BIND_USERNAME"),
-    bindTester: async (player) => await supabase.rpc("telegram_quiz_bind_tester", { _player: player }),
-    attemptLookup: {
-      aliasFor: async (player,attempt) => {
-        const {data,error} = await supabase.from("telegram_quiz_attempts").select("alias")
-          .eq("telegram_id",player).eq("id",attempt).maybeSingle();
-        if (error) throw Error("quiz_attempt_lookup_failed");
-        return typeof data?.alias === "string" ? data.alias : null;
-      },
-      byPrefix: async (player,prefix) => {
-        if (!/^[a-f0-9]{4,12}$/.test(prefix)) return [];
-        const {data,error} = await supabase.from("telegram_quiz_attempts").select("id")
-          .eq("telegram_id",player).like("alias","Player "+prefix+"%").limit(2);
-        if (error) throw Error("quiz_attempt_lookup_failed");
-        return (data ?? []).map((entry: {id:string}) => entry.id);
-      },
-    },
-    verifiedOwner: async (player) => {
-      const {data,error} = await supabase.from("telegram_quiz_tester").select("singleton")
-        .eq("singleton",true).eq("telegram_id",player).maybeSingle();
-      if (error) throw Error("quiz_owner_lookup_failed");
-      return data?.singleton === true;
-    },
-    closePublicRound: async (slug) => {
-      const {data,error} = await supabase.from("telegram_quiz_rounds").update({status:"closed"})
-        .eq("slug",slug).eq("test_only",false).eq("status","published")
-        .lte("opens_at",new Date().toISOString()).gt("closes_at",new Date().toISOString()).select("slug").maybeSingle();
-      if (error) throw Error("quiz_round_close_failed");
-      return data?.slug === slug;
-    },
-    step: async (args) => await supabase.rpc("telegram_quiz_step", args),
-  })) return new Response(JSON.stringify({ ok: true }));
-  if (Deno.env.get("TELEGRAM_STUDY_ENABLED") === "true" && await handleBotStudy(update, {
-    tg, step: async (args) => await supabase.rpc("telegram_study_step", args),
-  })) return new Response(JSON.stringify({ ok: true }));
-  const message = update?.message;
-  const chatId = message?.chat?.id;
-  const chatType = message?.chat?.type;
-  const fromId = message?.from?.id;
-  const username = message?.from?.username ?? null;
-  const text: string = message?.text ?? "";
+    const update = await req.json().catch(() => null);
+    if (
+      Deno.env.get("TELEGRAM_QUIZ_ENABLED") === "true" &&
+      (await handleWeeklyQuiz(update, {
+        tg,
+        inlineCallbacks: Deno.env.get("TELEGRAM_QUIZ_INLINE_CALLBACKS") === "true",
+        testerTelegramId: Deno.env.get("TELEGRAM_QUIZ_TESTER_ID"),
+        testerBindCode: Deno.env.get("TELEGRAM_QUIZ_BIND_CODE"),
+        testerBindUsername: Deno.env.get("TELEGRAM_QUIZ_BIND_USERNAME"),
+        bindTester: async (player) => await supabase.rpc("telegram_quiz_bind_tester", { _player: player }),
+        attemptLookup: {
+          aliasFor: async (player, attempt) => {
+            const { data, error } = await supabase
+              .from("telegram_quiz_attempts")
+              .select("alias")
+              .eq("telegram_id", player)
+              .eq("id", attempt)
+              .maybeSingle();
+            if (error) throw Error("quiz_attempt_lookup_failed");
+            return typeof data?.alias === "string" ? data.alias : null;
+          },
+          byPrefix: async (player, prefix) => {
+            if (!/^[a-f0-9]{4,12}$/.test(prefix)) return [];
+            const { data, error } = await supabase
+              .from("telegram_quiz_attempts")
+              .select("id")
+              .eq("telegram_id", player)
+              .like("alias", "Player " + prefix + "%")
+              .limit(2);
+            if (error) throw Error("quiz_attempt_lookup_failed");
+            return (data ?? []).map((entry: { id: string }) => entry.id);
+          },
+        },
+        verifiedOwner: async (player) => {
+          const { data, error } = await supabase
+            .from("telegram_quiz_tester")
+            .select("singleton")
+            .eq("singleton", true)
+            .eq("telegram_id", player)
+            .maybeSingle();
+          if (error) throw Error("quiz_owner_lookup_failed");
+          return data?.singleton === true;
+        },
+        closePublicRound: async (slug) => {
+          const { data, error } = await supabase
+            .from("telegram_quiz_rounds")
+            .update({ status: "closed" })
+            .eq("slug", slug)
+            .eq("test_only", false)
+            .eq("status", "published")
+            .lte("opens_at", new Date().toISOString())
+            .gt("closes_at", new Date().toISOString())
+            .select("slug")
+            .maybeSingle();
+          if (error) throw Error("quiz_round_close_failed");
+          return data?.slug === slug;
+        },
+        step: async (args) => await supabase.rpc("telegram_quiz_step", args),
+      }))
+    )
+      return new Response(JSON.stringify({ ok: true }));
+    if (
+      Deno.env.get("TELEGRAM_STUDY_ENABLED") === "true" &&
+      (await handleBotStudy(update, {
+        tg,
+        step: async (args) => await supabase.rpc("telegram_study_step", args),
+      }))
+    )
+      return new Response(JSON.stringify({ ok: true }));
+    const message = update?.message;
+    const chatId = message?.chat?.id;
+    const chatType = message?.chat?.type;
+    const fromId = message?.from?.id;
+    const username = message?.from?.username ?? null;
+    const text: string = message?.text ?? "";
 
-  if (!chatId || !fromId) return new Response(JSON.stringify({ ok: true }));
-  // Group setup is read-only and responds only to an explicit command.
-  const groupId = groupIdCommand(message, TAMAYZAK_BOT_USERNAME);
-  if (groupId) {
-    await tg("sendMessage", { chat_id: chatId, text: `معرّف هذا الكروب: ${groupId}\n\nانسخه إلى قسم «كروب التحدّيات» بلوحة أدمن تميّزك. هذا الأمر ما يغيّر إعدادات النشر.` });
-    return new Response(JSON.stringify({ ok: true }));
-  }
-  // Account binding still handles 1:1 chats only; other group messages are ignored.
-  if (chatType !== "private") return new Response(JSON.stringify({ ok: true, ignored: "non_private_chat" }));
+    if (!chatId || !fromId) return new Response(JSON.stringify({ ok: true }));
+    // Group setup is read-only and responds only to an explicit command.
+    const groupId = groupIdCommand(message, TAMAYZAK_BOT_USERNAME);
+    if (groupId) {
+      await tg("sendMessage", {
+        chat_id: chatId,
+        text: `معرّف هذا الكروب: ${groupId}\n\nانسخه إلى قسم «كروب التحدّيات» بلوحة أدمن تميّزك. هذا الأمر ما يغيّر إعدادات النشر.`,
+      });
+      return new Response(JSON.stringify({ ok: true }));
+    }
+    // Account binding still handles 1:1 chats only; other group messages are ignored.
+    if (chatType !== "private") return new Response(JSON.stringify({ ok: true, ignored: "non_private_chat" }));
 
-  const channelId = forwardedChannelId(message);
-  if (channelId) {
-    await tg("sendMessage", { chat_id: chatId, text: `معرّف القناة: ${channelId}\n\nنشر التحدّيات حالياً للكروبات. للكروب العام استخدم رابطه، وللخاص أرسل /groupid داخل الكروب للحصول على معرّفه. إعادة التوجيه هنا لا تغيّر إعدادات الموقع.` });
-    return new Response(JSON.stringify({ ok: true }));
-  }
+    const channelId = forwardedChannelId(message);
+    if (channelId) {
+      await tg("sendMessage", {
+        chat_id: chatId,
+        text: `معرّف القناة: ${channelId}\n\nنشر التحدّيات حالياً للكروبات. للكروب العام استخدم رابطه، وللخاص أرسل /groupid داخل الكروب للحصول على معرّفه. إعادة التوجيه هنا لا تغيّر إعدادات الموقع.`,
+      });
+      return new Response(JSON.stringify({ ok: true }));
+    }
 
-  // A new connection requires the actual code as a private message.
-  // /start (with or without a payload) is informational only.
-  const code = typeof text === "string" ? text.trim().toLowerCase() : "";
-  if (code === "/stop" || code === "/offers") {
-    const action = code === "/stop"
-      ? supabase.from("code_market_dm_opt_out").upsert({ telegram_id: fromId })
-      : supabase.from("code_market_dm_opt_out").delete().eq("telegram_id", fromId);
-    const { error } = await action;
-    await tg("sendMessage", { chat_id: chatId, text: error ? "تعذّر حفظ الإعداد. حاول مرة ثانية." : code === "/stop" ? "تم إيقاف إعلانات بيع الكودات بالخاص. لإعادتها أرسل /offers." : "تم السماح بإعلانات بيع الكودات بالخاص." });
-    return new Response(JSON.stringify({ ok: true }));
-  }
-  if (!/^[a-f0-9]{48}$/.test(code)) {
-    await tg("sendMessage", {
-      chat_id: chatId, text: WELCOME_TEXT, parse_mode: "HTML",
-      disable_web_page_preview: true, reply_markup: WELCOME_KEYBOARD,
+    // A new connection requires the actual code as a private message.
+    // /start (with or without a payload) is informational only.
+    const code = typeof text === "string" ? text.trim().toLowerCase() : "";
+    if (code === "/stop" || code === "/offers") {
+      const action =
+        code === "/stop"
+          ? supabase.from("code_market_dm_opt_out").upsert({ telegram_id: fromId })
+          : supabase.from("code_market_dm_opt_out").delete().eq("telegram_id", fromId);
+      const { error } = await action;
+      await tg("sendMessage", {
+        chat_id: chatId,
+        text: error
+          ? "تعذّر حفظ الإعداد. حاول مرة ثانية."
+          : code === "/stop"
+            ? "تم إيقاف إعلانات بيع الكودات بالخاص. لإعادتها أرسل /offers."
+            : "تم السماح بإعلانات بيع الكودات بالخاص.",
+      });
+      return new Response(JSON.stringify({ ok: true }));
+    }
+    if (!/^[a-f0-9]{48}$/.test(code)) {
+      await tg("sendMessage", {
+        chat_id: chatId,
+        text: WELCOME_TEXT,
+        parse_mode: "HTML",
+        disable_web_page_preview: true,
+        reply_markup: WELCOME_KEYBOARD,
+      });
+      return new Response(JSON.stringify({ ok: true }));
+    }
+    const { data: redeemed, error: redeemError } = await supabase.rpc("redeem_telegram_connection_code", {
+      _code: code,
+      _telegram_id: fromId,
+      _username: username,
     });
-    return new Response(JSON.stringify({ ok: true }));
-  }
-  const { data: redeemed, error: redeemError } = await supabase.rpc("redeem_telegram_connection_code", {
-    _code: code, _telegram_id: fromId, _username: username,
-  });
-  if (redeemError || redeemed !== true) {
+    if (redeemError || redeemed !== true) {
+      await tg("sendMessage", {
+        chat_id: chatId,
+        text: redeemError ? "تعذّر الربط حالياً. حاول مرة ثانية أو تواصل مع الدعم @ias404." : EXPIRED_TEXT,
+        parse_mode: "HTML",
+        disable_web_page_preview: true,
+        reply_markup: WELCOME_KEYBOARD,
+      });
+      return new Response(JSON.stringify({ ok: true, linked: false }));
+    }
+
     await tg("sendMessage", {
-      chat_id: chatId, text: redeemError ? "تعذّر الربط حالياً. حاول مرة ثانية أو تواصل مع الدعم @ias404." : EXPIRED_TEXT,
-      parse_mode: "HTML", disable_web_page_preview: true, reply_markup: WELCOME_KEYBOARD,
+      chat_id: chatId,
+      text: "✅ <b>تم الربط بنجاح!</b>\n\nارجع الآن إلى الموقع وأكمل تسجيل الدخول لتصلك تذكيرات الامتحانات والمهام.",
+      parse_mode: "HTML",
+      disable_web_page_preview: true,
+      reply_markup: WELCOME_KEYBOARD,
     });
-    return new Response(JSON.stringify({ ok: true, linked: false }));
-  }
 
-  await tg("sendMessage", {
-    chat_id: chatId,
-    text: "✅ <b>تم الربط بنجاح!</b>\n\nارجع الآن إلى الموقع وأكمل تسجيل الدخول لتصلك تذكيرات الامتحانات والمهام.",
-    parse_mode: "HTML",
-    disable_web_page_preview: true,
-    reply_markup: WELCOME_KEYBOARD,
-  });
-
-  return new Response(JSON.stringify({ ok: true }));
+    return new Response(JSON.stringify({ ok: true }));
   } catch (_e) {
     // Always 200 so Telegram stops re-delivering the same update in a loop.
     return new Response(JSON.stringify({ ok: true, handled: false }));
