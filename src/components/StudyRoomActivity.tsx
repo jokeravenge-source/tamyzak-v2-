@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { HandHeart, Headphones, Mic, MicOff, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,7 @@ import { censorText } from "@/lib/censor";
 
 const copy = {
   ar: {
-    encourage: "شجّع", sent: "وصل تشجيعك", cooldown: "تمهّل شوي قبل ما ترسل تشجيع ثاني",
+    encourage: "شجّع", sent: "وصل تشجيعك", cooldown: "انتظر دقيقة بين التشجيعات و10 دقائق لنفس الطالب.", recipientCooldown: "هذا الطالب استلم تشجيع قبل شوي، حاول بعدين.",
     encouragement: "شجّعك تكمّل دراستك", dismiss: "إخفاء الإشعارات",
     voice: "صوت الغرفة", request: "اطلب فتح المايك", pending: "طلبك بانتظار صاحب الغرفة",
     declined: "صاحب الغرفة ما سمح بفتح المايك", open: "شغّل المايك", mute: "سكّر المايك",
@@ -22,7 +22,7 @@ const copy = {
     busy: "المايك مفتوح لطالب ثاني حالياً.",
   },
   en: {
-    encourage: "Cheer", sent: "Cheer sent", cooldown: "Wait a moment before sending another cheer",
+    encourage: "Cheer", sent: "Cheer sent", cooldown: "Wait a minute between cheers and 10 minutes for the same student.", recipientCooldown: "This student just received a cheer. Try again shortly.",
     encouragement: "cheered you on", dismiss: "Dismiss notifications",
     voice: "Room audio", request: "Request mic", pending: "Waiting for the room owner",
     declined: "The room owner did not grant mic access", open: "Turn on mic", mute: "Turn off mic",
@@ -44,16 +44,23 @@ export function EncourageStudyRoomMember({ room, user, name, language }: {
   language: Language;
 }) {
   const [busy, setBusy] = useState(false);
+  const sending = useRef(false);
   const t = copy[language];
   const send = async () => {
+    if (sending.current) return;
+    sending.current = true;
     setBusy(true);
     try {
       const { error } = await studyRoomActivityRpc("encourage_study_room_member", { _room: room, _recipient: user });
       if (error) throw error;
-      toast.success(t.sent);
+      toast.success(t.sent, { id: "study-room-cheer-status" });
     } catch (error) {
-      toast.error((error as { message?: string })?.message === "ENCOURAGEMENT_COOLDOWN" ? t.cooldown : t.error);
+      const message = (error as { message?: string })?.message;
+      toast.error(message === "ENCOURAGEMENT_COOLDOWN" ? t.cooldown
+        : message === "ENCOURAGEMENT_RECIPIENT_COOLDOWN" ? t.recipientCooldown : t.error,
+        { id: "study-room-cheer-status" });
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   };
