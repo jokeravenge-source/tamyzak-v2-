@@ -5495,6 +5495,107 @@ export type Database = {
         }
         Relationships: []
       }
+      telegram_daily_quiz_days: {
+        Row: {
+          announcement_message_id: number | null
+          announcement_state: string
+          channel_id: string
+          day: string
+          duration_minutes: number
+          options: NonNullable<Json>
+          poll_id: string | null
+          poll_message_id: number | null
+          poll_state: string
+          round_slug: string | null
+          tie_count: number | null
+          voter_count: number | null
+          votes: Json | null
+          winner_key: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          announcement_message_id?: number | null
+          announcement_state?: string
+          channel_id: string
+          day: string
+          duration_minutes: number
+          options: NonNullable<Json>
+          poll_id?: string | null
+          poll_message_id?: number | null
+          poll_state: string
+          round_slug?: string | null
+          tie_count?: number | null
+          voter_count?: number | null
+          votes?: Json | null
+          winner_key?: string | null
+        }
+        Update: {
+          announcement_message_id?: number | null
+          announcement_state?: string
+          channel_id?: string
+          day?: string
+          duration_minutes?: number
+          options?: NonNullable<Json>
+          poll_id?: string | null
+          poll_message_id?: number | null
+          poll_state?: string
+          round_slug?: string | null
+          tie_count?: number | null
+          voter_count?: number | null
+          votes?: Json | null
+          winner_key?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "telegram_daily_quiz_days_round_slug_fkey"
+            columns: ["round_slug"]
+            isOneToOne: false
+            referencedRelation: "telegram_quiz_rounds"
+            referencedColumns: ["slug"]
+          },
+        ]
+      }
+      telegram_daily_quiz_packs: {
+        Row: {
+          enabled: boolean
+          key: string
+          label: string
+          questions: NonNullable<Json>
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          enabled?: boolean
+          key: string
+          label: string
+          questions: NonNullable<Json>
+          title: string
+        }
+        Update: {
+          enabled?: boolean
+          key?: string
+          label?: string
+          questions?: NonNullable<Json>
+          title?: string
+        }
+        Relationships: []
+      }
+      telegram_daily_quiz_settings: {
+        Row: {
+          duration_minutes: number
+          singleton: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          duration_minutes?: number
+          singleton?: boolean
+        }
+        Update: {
+          duration_minutes?: number
+          singleton?: boolean
+        }
+        Relationships: []
+      }
       telegram_notifications_sent: {
         Row: {
           id: string
@@ -5624,6 +5725,105 @@ export type Database = {
           bound_at?: string
           singleton?: boolean
           telegram_id?: number
+        }
+        Relationships: []
+      }
+      telegram_study_preferences: {
+        Row: {
+          break_minutes: number | null
+          public_name_opt_in: boolean
+          stage: string
+          study_minutes: number | null
+          subject: string | null
+          telegram_id: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          break_minutes?: number | null
+          public_name_opt_in?: boolean
+          stage?: string
+          study_minutes?: number | null
+          subject?: string | null
+          telegram_id: number
+          updated_at?: string
+        }
+        Update: {
+          break_minutes?: number | null
+          public_name_opt_in?: boolean
+          stage?: string
+          study_minutes?: number | null
+          subject?: string | null
+          telegram_id?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      telegram_study_sessions: {
+        Row: {
+          break_minutes: number
+          break_notice_claimed_at: string | null
+          ended_at: string | null
+          focus_notice_claimed_at: string | null
+          id: string
+          planned_break_end_at: string
+          planned_focus_end_at: string
+          started_at: string
+          study_minutes: number
+          subject: string
+          telegram_display_name: string
+          telegram_id: number
+          website_user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          break_minutes: number
+          break_notice_claimed_at?: string | null
+          ended_at?: string | null
+          focus_notice_claimed_at?: string | null
+          id?: string
+          planned_break_end_at: string
+          planned_focus_end_at: string
+          started_at: string
+          study_minutes: number
+          subject: string
+          telegram_display_name: string
+          telegram_id: number
+          website_user_id?: string | null
+        }
+        Update: {
+          break_minutes?: number
+          break_notice_claimed_at?: string | null
+          ended_at?: string | null
+          focus_notice_claimed_at?: string | null
+          id?: string
+          planned_break_end_at?: string
+          planned_focus_end_at?: string
+          started_at?: string
+          study_minutes?: number
+          subject?: string
+          telegram_display_name?: string
+          telegram_id?: number
+          website_user_id?: string | null
+        }
+        Relationships: []
+      }
+      telegram_study_updates: {
+        Row: {
+          created_at: string
+          telegram_id: number
+          update_id: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          telegram_id: number
+          update_id: number
+        }
+        Update: {
+          created_at?: string
+          telegram_id?: number
+          update_id?: number
         }
         Relationships: []
       }
@@ -6128,6 +6328,17 @@ export type Database = {
         }
         Returns: Json
       }
+      _combined_study_report_rows: {
+        Args: { _window_end: string }
+        Returns: {
+          identity_key: string
+          overlap_seconds: number
+          subjects: string[]
+          telegram_seconds: number
+          total_seconds: number
+          website_seconds: number
+        }[]
+      }
       _nadawi_admin_contest_step: {
         Args: {
           _accept?: boolean
@@ -6451,6 +6662,16 @@ export type Database = {
           title: string
         }[]
       }
+      claim_telegram_study_notices: {
+        Args: { _limit?: number }
+        Returns: {
+          break_minutes: number
+          kind: string
+          study_minutes: number
+          subject: string
+          telegram_id: number
+        }[]
+      }
       claim_username_request_telegram: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -6636,6 +6857,14 @@ export type Database = {
       }
       get_channel_battle: {
         Args: { _heartbeat?: boolean; _id: string }
+        Returns: Json
+      }
+      get_combined_study_report_private: {
+        Args: { _window_end: string }
+        Returns: Json
+      }
+      get_combined_study_report_summary: {
+        Args: { _window_end: string }
         Returns: Json
       }
       get_due_mcq_bank_reviews: {
@@ -7225,6 +7454,48 @@ export type Database = {
         Returns: Json
       }
       take_study_room_ownership: { Args: { _room: string }; Returns: undefined }
+      telegram_daily_quiz_claim_announcement: {
+        Args: { _channel: string; _day: string }
+        Returns: Json
+      }
+      telegram_daily_quiz_claim_close: {
+        Args: { _channel: string; _day: string }
+        Returns: Json
+      }
+      telegram_daily_quiz_claim_poll: {
+        Args: { _channel: string; _day: string }
+        Returns: Json
+      }
+      telegram_daily_quiz_labels: { Args: { _options: Json }; Returns: Json }
+      telegram_daily_quiz_needs_work: {
+        Args: { _day: string; _phase: string }
+        Returns: boolean
+      }
+      telegram_daily_quiz_record_announcement: {
+        Args: { _channel: string; _day: string; _message_id: number }
+        Returns: boolean
+      }
+      telegram_daily_quiz_record_poll: {
+        Args: {
+          _channel: string
+          _day: string
+          _message_id: number
+          _poll_id: string
+        }
+        Returns: boolean
+      }
+      telegram_daily_quiz_record_votes: {
+        Args: { _channel: string; _day: string; _votes: Json }
+        Returns: boolean
+      }
+      telegram_daily_quiz_valid_pack: {
+        Args: { _questions: Json }
+        Returns: boolean
+      }
+      telegram_daily_quiz_window: {
+        Args: { _day: string; _end: string; _start: string }
+        Returns: boolean
+      }
       telegram_quiz_bind_tester: { Args: { _player: number }; Returns: boolean }
       telegram_quiz_shuffle: { Args: { _questions: Json }; Returns: Json }
       telegram_quiz_step: {
@@ -7236,6 +7507,20 @@ export type Database = {
           _player: number
           _position?: number
           _slug?: string
+        }
+        Returns: Json
+      }
+      telegram_study_notices_due: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      telegram_study_step: {
+        Args: {
+          _action: string
+          _display_name: string
+          _telegram_id: number
+          _update_id: number
+          _value?: string
         }
         Returns: Json
       }
