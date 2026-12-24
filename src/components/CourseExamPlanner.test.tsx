@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import CourseExamPlanner from "./CourseExamPlanner";
 
 const backend = vi.hoisted(() => ({
-  saved: null as any, linked: true, upsert: vi.fn(), completions: [] as any[],
+  saved: null as any, linked: true, supportsModes: true, upsert: vi.fn(), completions: [] as any[],
   items: [
     { id: "p1", source: "pdf", subject: "physics", chapter: "phys-1", curriculum: "ar", title: "Capacitors paper", createdAt: "2026-12-01T00:00:00Z" },
     { id: "p2", source: "pdf", subject: "physics", chapter: "phys-1", curriculum: "ar", title: "Capacitors second paper", createdAt: "2026-12-02T00:00:00Z" },
@@ -28,7 +28,10 @@ vi.mock("@/integrations/supabase/client", () => ({
       throw new Error("Unexpected RPC " + name);
     },
     from: (table: string) => ({
-      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: table === "telegram_verifications" ? { verified: backend.linked } : backend.saved }) }) }),
+      select: (fields: string) => ({ eq: () => ({ maybeSingle: async () =>
+        table === "course_exam_plans" && fields.includes("exam_mode") && !backend.supportsModes
+          ? { data: null, error: {code:"42703",message:"column exam_mode does not exist"} }
+          : { data: table === "telegram_verifications" ? { verified: backend.linked } : backend.saved } }) }),
       upsert: backend.upsert.mockImplementation(async row => { backend.saved = { ...backend.saved, ...row }; return { error: null }; }),
     }),
   },
@@ -54,6 +57,7 @@ function openPlanner() {
 beforeEach(() => {
   backend.saved = null;
   backend.completions = [];
+  backend.supportsModes = true;
   backend.linked = true;
   backend.upsert.mockClear();
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -167,4 +171,14 @@ it("preserves an existing schedule and completion through changing modes", async
   expect(backend.completions).toHaveLength(1);
   expect(screen.getByText("2027-01-14 · 18:40")).toBeVisible();
   expect(screen.queryByRole("button",{name:"Chemistry"})).not.toBeInTheDocument();
+});
+
+it("keeps scheduled exams working if the new database migration is still pending", async () => {
+  backend.supportsModes = false;
+  backend.saved = {user_id:"student-a",subjects:[],start_date:"2027-01-14",
+    custom_exams:[{subject:"physics", chapter:"phys-3", curriculum:"ar",date:"2027-01-14",time:"18:40"}]};
+  openPlanner();
+  expect(await screen.findByRole("button",{name:/Exams without schedule/})).toBeDisabled();
+  expect(await screen.findByRole("heading",{name:"My selected subjects"})).toBeVisible();
+  expect(screen.getByRole("button",{name:/Physics/})).toBeEnabled();
 });
