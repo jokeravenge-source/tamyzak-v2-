@@ -4895,6 +4895,25 @@ export type Database = {
           },
         ]
       }
+      study_room_cheer_limits: {
+        Row: {
+          last_sent_at: string
+          recipient_id: string
+          sender_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          last_sent_at: string
+          recipient_id: string
+          sender_id: string
+        }
+        Update: {
+          last_sent_at?: string
+          recipient_id?: string
+          sender_id?: string
+        }
+        Relationships: []
+      }
       study_room_encouragements: {
         Row: {
           created_at: string
@@ -7164,6 +7183,7 @@ export type Database = {
         Returns: Json
       }
       redeem_referral: { Args: { _code: string }; Returns: Json }
+      redeem_space_crown_code: { Args: { access_code: string }; Returns: Json }
       redeem_telegram_connection_code: {
         Args: { _code: string; _telegram_id: number; _username: string }
         Returns: boolean
