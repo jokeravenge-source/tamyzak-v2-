@@ -1,3 +1,4 @@
+// Telegram bank menu deployment revision: 2026-12-24.
 // Owner callback verification deployment revision: 2026-12-23.
 // Quiz reply labels deployment revision: 2026-12-23.
 // DHS Telegram integration deployment revision: 2026-12-23.
@@ -138,17 +139,25 @@ Deno.serve(async (req) => {
       }))
     )
       return new Response(JSON.stringify({ ok: true }));
-    if (await handleBank(update, {
-      tg,
-      list: async (subject) => {
-        const { data, error } = await supabase.from("malazam")
-          .select("id,name,topic").eq("subject", subject).eq("is_published", true)
-          .eq("library_section", "malazam").order("created_at", { ascending: false })
-          .order("id", { ascending: true }).limit(50);
-        if (error) throw Error("booklet_catalog_failed");
-        return data ?? [];
-      },
-    })) return new Response(JSON.stringify({ ok: true }));
+    if (
+      await handleBank(update, {
+        tg,
+        list: async (subject) => {
+          const { data, error } = await supabase
+            .from("malazam")
+            .select("id,name,topic")
+            .eq("subject", subject)
+            .eq("is_published", true)
+            .eq("library_section", "malazam")
+            .order("created_at", { ascending: false })
+            .order("id", { ascending: true })
+            .limit(50);
+          if (error) throw Error("booklet_catalog_failed");
+          return data ?? [];
+        },
+      })
+    )
+      return new Response(JSON.stringify({ ok: true }));
     const message = update?.message;
     const chatId = message?.chat?.id;
     const chatType = message?.chat?.type;
