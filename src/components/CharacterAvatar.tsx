@@ -39,13 +39,14 @@ import { CharacterDressBody } from "./CharacterDressBody";
 import { champagneGownArt } from "@/lib/champagneGownArt";
 import { CHAMPAGNE_GOWN_NAME, isChampagneGown } from "@/lib/champagneGownCharacter";
 import { getPixelCharacter, getPixelCharacterOptions, type PixelCharacterVariant } from "@/lib/pixelCharacters";
+import { SPACE_CROWN_NAME, SPACE_CROWN_VARIANT, spaceCrownArt } from "@/lib/spaceCrownCharacter";
 import "./CharacterAvatar.css";
 
 export type Gender = "male" | "female";
 
 export const MALE_VARIANTS = [boy1, boy2, boy3, boy4, boy5, boy6, boy7, boy8, boy9, boy10, boy11] as const;
 export const FEMALE_VARIANTS = [girl1, girl2, girl3, girl4, girl5, girl6, girl7, girl8.url, girl9.url, girl10, girl11, girl12, girl13, girl14, girl15.url] as const;
-export type CharacterVariant = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | PixelCharacterVariant;
+export type CharacterVariant = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | typeof SPACE_CROWN_VARIANT | PixelCharacterVariant;
 
 export function getSelectableCharacterOptions(gender: Gender) {
   const entries = (gender === "female" ? FEMALE_VARIANTS : MALE_VARIANTS).map((src, i) => ({
@@ -90,6 +91,7 @@ export type CharacterTraits = {
   variant?: CharacterVariant;
   /** Projected by the profile trigger; never used to authorize writes. */
   champagneGownUnlocked?: boolean;
+  spaceCrownUnlocked?: boolean;
 };
 
 export function getAvatarStyle(_seed: string, gender: Gender): CharacterTraits {
@@ -137,19 +139,22 @@ function CharacterAvatarComponent({
   const variants = g === "female" ? FEMALE_VARIANTS : MALE_VARIANTS;
   const appearance = traits ?? {};
   const savedVariant = getCharacterVariant(g, appearance.variant);
-  const variant = isChampagneGown(g, savedVariant) && appearance.champagneGownUnlocked !== true ? 1 : savedVariant;
+  const locked = (isChampagneGown(g, savedVariant) && appearance.champagneGownUnlocked !== true)
+    || (savedVariant === SPACE_CROWN_VARIANT && appearance.spaceCrownUnlocked !== true);
+  const variant = locked ? 1 : savedVariant;
+  const isSpaceCrown = variant === SPACE_CROWN_VARIANT;
   const fallbackSrc = variants[0];
   const isSamar = g === "male" && variant === 17;
   const prefersChampagneGown = isChampagneGown(g, variant);
   const champagne = prefersChampagneGown && champagneGownArt;
   const pixelCharacter = getPixelCharacter(variant);
-  const outfitPreference = prefersChampagneGown ? "regular" : appearance.winterOutfit;
+  const outfitPreference = prefersChampagneGown || isSpaceCrown ? "regular" : appearance.winterOutfit;
   // Koki is a separate, code-unlocked choice; never add her to the free catalog.
-  const src = champagne || pixelCharacter?.src || (g === "female" && variant === 16 ? koki : isSamar ? samar : variants[variant - 1] ?? fallbackSrc);
+  const src = isSpaceCrown ? spaceCrownArt : champagne || pixelCharacter?.src || (g === "female" && variant === 16 ? koki : isSamar ? samar : variants[variant - 1] ?? fallbackSrc);
   const skin = traits?.skin ?? SKIN_COLORS[0];
   // Skin detection would also recolor this illustration's pale gown. Preserve
   // the original illustration and restore the saved skin on other characters.
-  const tinted = useSkinTinted(src, skin, size, !prefersChampagneGown);
+  const tinted = useSkinTinted(src, skin, size, !prefersChampagneGown && !isSpaceCrown);
   const avatarSrc = tinted ?? src;
   const dress = g === "female" && isFeminineDress(outfitPreference) ? outfitPreference : null;
   const dressKey = dress ? `${variant}:${dress}` : null;
@@ -187,7 +192,7 @@ function CharacterAvatarComponent({
     >
       <img
         src={avatarSrc}
-        alt={champagne ? CHAMPAGNE_GOWN_NAME.en : isSamar ? "Samar character avatar" : g === "female" ? "Female student character avatar" : "Male student character avatar"}
+        alt={isSpaceCrown ? SPACE_CROWN_NAME.en : champagne ? CHAMPAGNE_GOWN_NAME.en : isSamar ? "Samar character avatar" : g === "female" ? "Female student character avatar" : "Male student character avatar"}
         className={isSamar ? "character-avatar__samar" : undefined}
         width={size}
         height={size}
@@ -240,7 +245,7 @@ function CharacterAvatarComponent({
           />
           );
         })}
-      {getWornAccessories(appearance).map(accessory => {
+      {!isSpaceCrown && getWornAccessories(appearance).map(accessory => {
         const { width, ...placement } = getAccessoryPlacement(g, appearance, accessory);
         const style = { position: "absolute", pointerEvents: "none", ...placement } as const;
         if (accessory === "crown") {
@@ -257,7 +262,7 @@ function CharacterAvatarComponent({
           style={{ ...style, zIndex: art.layer, width: `${width}%`, height: "auto", maxWidth: "none", imageRendering: "pixelated",
             filter: `drop-shadow(0 ${size / 100}px ${size / 100}px rgb(0 0 0 / 28%))` }} />;
       })}
-      {reading && (
+      {reading && !isSpaceCrown && (
         <span aria-hidden="true" className="character-avatar__book"
           style={{ fontSize: size, ...getCharacterBookPlacement(g, variant), "--character-avatar-hand": skin } as React.CSSProperties}>
           <span className="character-avatar__page character-avatar__page--left" />

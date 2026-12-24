@@ -3,8 +3,17 @@ import { afterEach, expect, it, vi } from "vitest";
 import { CharacterAvatar, FEMALE_VARIANTS, MALE_VARIANTS, getSelectableCharacterOptions } from "./CharacterAvatar";
 import koki from "@/assets/character-koki.png";
 import samar from "@/assets/character-samar.webp";
+import { SPACE_CROWN_VARIANT, spaceCrownArt } from "@/lib/spaceCrownCharacter";
 
 afterEach(cleanup);
+
+it.each(["male", "female"] as const)("renders Space Crown for %s only with the saved entitlement", (gender) => {
+  const { rerender } = render(<CharacterAvatar gender={gender} traits={{ variant: SPACE_CROWN_VARIANT }} />);
+  expect(screen.queryByRole("img", { name: "Space Crown" })).not.toBeInTheDocument();
+  expect(getSelectableCharacterOptions(gender).map(({ variant }) => variant)).not.toContain(SPACE_CROWN_VARIANT);
+  rerender(<CharacterAvatar gender={gender} traits={{ variant: SPACE_CROWN_VARIANT, spaceCrownUnlocked: true }} />);
+  expect(screen.getByRole("img", { name: "Space Crown" })).toHaveAttribute("src", spaceCrownArt);
+});
 
 it("renders the saved Koki image across shared avatar consumers, outside the free catalog", () => {
   render(<CharacterAvatar gender="female" traits={{ variant: 16 }} />);

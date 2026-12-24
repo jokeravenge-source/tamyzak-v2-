@@ -21,7 +21,8 @@ import ProfileDetailsCard from "@/components/ProfileDetailsCard";
 import AccountOverview, { type AccountProgress } from "@/components/AccountOverview";
 import AccessoryFitEditor from "@/components/AccessoryFitEditor";
 import { CHAMPAGNE_GOWN_VARIANT, isChampagneGown } from "@/lib/champagneGownCharacter";
-import ChampagneGownCharacterCard from "@/components/ChampagneGownCharacterCard";
+import ChampagneGownCharacterCard, { CodeLockedCharacterCard } from "@/components/ChampagneGownCharacterCard";
+import { SPACE_CROWN_NAME, SPACE_CROWN_VARIANT, spaceCrownArt } from "@/lib/spaceCrownCharacter";
 import WinterOutfitPicker from "@/components/WinterOutfitPicker";
 import { getPixelCharacter } from "@/lib/pixelCharacters";
 import KokiCharacterCard, { KOKI_VARIANT } from "@/components/KokiCharacterCard";
@@ -320,6 +321,19 @@ const AccountCenter = ({
     notifyProfileCharacterChanged(userId);
   };
 
+  const selectSpaceCrown = async () => {
+    if (!userId || !gender) throw new Error("Character unavailable");
+    const next = { ...(traits ?? getAvatarStyle(userId, gender)), variant: SPACE_CROWN_VARIANT };
+    const { data, error } = await supabase.from("profiles").update({ character: next })
+      .eq("user_id", userId).select("user_id, character").single();
+    const saved = data?.character as CharacterTraits | null | undefined;
+    if (error || data?.user_id !== userId || saved?.variant !== SPACE_CROWN_VARIANT || saved.spaceCrownUnlocked !== true) {
+      throw new Error("Character was not saved");
+    }
+    setTraits(saved);
+    notifyProfileCharacterChanged(userId);
+  };
+
   const selectChampagneGown = async () => {
     if (!userId || gender !== "female") throw new Error("Character unavailable");
     const next = { ...(traits ?? getAvatarStyle(userId, "female")), variant: CHAMPAGNE_GOWN_VARIANT };
@@ -615,6 +629,13 @@ const AccountCenter = ({
                     userId={userId} language={language}
                     selected={effective?.variant === CHAMPAGNE_GOWN_VARIANT && effective?.champagneGownUnlocked === true}
                     onSelect={selectChampagneGown} />}
+                  <CodeLockedCharacterCard key={`space-crown:${userId}`} userId={userId} language={language}
+                    character={{
+                      key: "space-crown", name: SPACE_CROWN_NAME, art: spaceCrownArt, redeem: "redeem_space_crown_code",
+                      english: { current: "Space Crown is your current character", use: "Use Space Crown", code: "Space Crown unlock code", unlock: "Unlock Space Crown" },
+                    }}
+                    selected={effective?.variant === SPACE_CROWN_VARIANT && effective?.spaceCrownUnlocked === true}
+                    onSelect={selectSpaceCrown} />
                   <KokiCharacterCard key={userId} userId={userId} language={language}
                     selected={gender === "female" && effective?.variant === KOKI_VARIANT} onSelect={selectKoki} />
                   <SamarCharacterCard key={`samar:${userId}`} userId={userId} language={language}

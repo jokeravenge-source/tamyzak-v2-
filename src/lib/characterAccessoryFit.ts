@@ -1,3 +1,4 @@
+import { SPACE_CROWN_VARIANT } from "./spaceCrownCharacter";
 import { isChampagneGown } from "./champagneGownCharacter";
 import type { CharacterTraits, Gender } from "@/components/CharacterAvatar";
 import { isCharacterHat, type CharacterHat } from "@/lib/characterHats";
@@ -78,7 +79,7 @@ export function getCharacterVariant(gender: Gender, requested: CharacterTraits["
   if (!Number.isFinite(variant)) return 1;
   const pixelCharacter = getPixelCharacter(variant);
   if (pixelCharacter) return pixelCharacter.gender === gender ? variant : 1;
-  if (isChampagneGown(gender, variant) || (gender === "female" && variant === 16) || (gender === "male" && variant === 17)) return variant;
+  if (variant === SPACE_CROWN_VARIANT || isChampagneGown(gender, variant) || (gender === "female" && variant === 16) || (gender === "male" && variant === 17)) return variant;
   const regularVariants = gender === "female" ? landmarks.female.length - 1 : landmarks.male.length - 1;
   return Math.max(1, Math.min(regularVariants, variant));
 }

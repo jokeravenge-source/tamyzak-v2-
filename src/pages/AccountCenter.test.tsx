@@ -30,7 +30,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
       return { data: { user: api.user } };
     },
   },
-  rpc: (name: string) => api.rpc(name),
+  rpc: (name: string, args?: { access_code: string }) => args ? api.rpc(name, args) : api.rpc(name),
   from: (table: string) => {
     let updatedCharacter: Partial<CharacterTraits> | undefined;
     const query = { select: () => query, eq: () => query, order: () => query, limit: () => query,
@@ -39,6 +39,10 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
         if (api.saveError) return { data: null, error: new Error("save rejected") };
         if (updatedCharacter?.variant === 18) {
           api.character = { ...updatedCharacter, champagneGownUnlocked: true };
+          return { data: { user_id: "student", character: api.character }, error: null };
+        }
+        if (updatedCharacter?.variant === 29) {
+          api.character = { ...updatedCharacter, spaceCrownUnlocked: true };
           return { data: { user_id: "student", character: api.character }, error: null };
         }
         return { data: { user_id: "student" }, error: null };
@@ -282,6 +286,26 @@ it("shows a retry button when loading the session fails and recovers on retry", 
 });
 
 vi.mock("@/lib/champagneGownArt", () => ({ champagneGownArt: "/test/champagne-gown.webp" }));
+
+it("unlocks Space Crown with the matching signed-in account, then saves it without changing gender", async () => {
+  api.gender = "male";
+  api.rpc.mockImplementation(async (name: string) => {
+    if (name === "redeem_space_crown_code") {
+      return { data: { ok: true, character_key: "space-crown", user_id: "student" }, error: null };
+    }
+    return { data: name === "character_unlock_status" ? { user_id: "student", unlocked: [] } : { lifetime_points: 0 }, error: null };
+  });
+  render(<AccountCenter language="en" onBack={() => {}} />);
+  fireEvent.click(await screen.findByText("Customize your character"));
+  const code = await screen.findByLabelText("Space Crown unlock code");
+  expect(screen.queryByRole("button", { name: "Use Space Crown" })).not.toBeInTheDocument();
+  fireEvent.change(code, { target: { value: "test-code" } });
+  fireEvent.click(screen.getByRole("button", { name: "Unlock Space Crown" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Use Space Crown" }));
+  expect(await screen.findByRole("button", { name: "Space Crown is your current character" })).toBeDisabled();
+  expect(api.rpc).toHaveBeenCalledWith("redeem_space_crown_code", { access_code: "test-code" });
+  expect(api.update).toHaveBeenCalledWith({ character: expect.objectContaining({ variant: 29, pets: ["cat"] }) });
+});
 
 it("requires authenticated redemption, saves variant 18 and retains the previous outfit", async () => {
   api.gender = "female";
