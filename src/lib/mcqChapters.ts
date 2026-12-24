@@ -10,9 +10,11 @@ const arabicNegation: ChapterMeta = { n: 8, title: "Negation", arTitle: "الن�
 
 const arabicPraiseBlame: ChapterMeta = { n: 9, title: "Praise and Blame", arTitle: "المدح والذم", subtitle: "", locked: false };
 
+const arabicOfferUrge: ChapterMeta = { n: 10, title: "Offer and Urging", arTitle: "العرض والتحضيض", subtitle: "", locked: false };
+
 export function getMcqChapters(subject: string): ChapterMeta[] {
   const chapters = getFlashcardChapters(subject);
-  return subject === "arabic" ? [...chapters, arabicNegation, arabicPraiseBlame] : chapters;
+  return subject === "arabic" ? [...chapters, arabicNegation, arabicPraiseBlame, arabicOfferUrge] : chapters;
 }
 
 /** Preserve question IDs and answers; reconcile only known chapter metadata. */

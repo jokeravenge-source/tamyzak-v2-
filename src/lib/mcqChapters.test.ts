@@ -31,6 +31,15 @@ describe("shared flashcard chapter divisions", () => {
     expect(groups.find(g => g.chapter === 2)?.count).toBe(1);
     expect(groups.flatMap(g => g.questionIds).sort()).toEqual(rows.map(r => r.id).sort());
   });
+  it("keeps offer and urging separate from praise and blame and flashcards", () => {
+    const rows = [row("arabic", 9, "المدح والذم"), row("arabic", 10, "العرض والتحضيض")];
+    const groups = getMcqChapterGroups("arabic", rows, "ar");
+    expect(groups.find(g => g.chapter === 9)?.count).toBe(1);
+    expect(groups.find(g => g.chapter === 10)?.title).toBe("العرض والتحضيض");
+    expect(groups.find(g => g.chapter === 10)?.count).toBe(1);
+    expect(groups.some(g => g.key === "unclassified")).toBe(false);
+    expect(getFlashcardChapters("arabic").some(c => c.n === 10)).toBe(false);
+  });
   it("does not mislabel Islamic units as the Meanings flashcard chapter", () => {
     expect(getFlashcardChapters("islamic")[0].title).toBe("Meanings");
     expect(resolveMcqChapter(row("islamic", 1, "الوحدة الأولى"))).toBeNull();
