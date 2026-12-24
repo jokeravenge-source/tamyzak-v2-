@@ -9,6 +9,7 @@ import {
 } from "../_shared/telegram-gateway.ts";
 import { handleWeeklyQuiz } from "./weekly-quiz.ts";
 import { handleBotStudy } from "./bot-study.ts";
+import { BANK_MENU, handleBank } from "./bank-menu.ts";
 import { forwardedChannelId } from "../_shared/battle-channel-message.ts";
 import { groupIdCommand } from "../_shared/battle-group-target.ts";
 
@@ -137,6 +138,17 @@ Deno.serve(async (req) => {
       }))
     )
       return new Response(JSON.stringify({ ok: true }));
+    if (await handleBank(update, {
+      tg,
+      list: async (subject) => {
+        const { data, error } = await supabase.from("malazam")
+          .select("id,name,topic").eq("subject", subject).eq("is_published", true)
+          .eq("library_section", "malazam").order("created_at", { ascending: false })
+          .order("id", { ascending: true }).limit(50);
+        if (error) throw Error("booklet_catalog_failed");
+        return data ?? [];
+      },
+    })) return new Response(JSON.stringify({ ok: true }));
     const message = update?.message;
     const chatId = message?.chat?.id;
     const chatType = message?.chat?.type;
@@ -191,7 +203,7 @@ Deno.serve(async (req) => {
         text: WELCOME_TEXT,
         parse_mode: "HTML",
         disable_web_page_preview: true,
-        reply_markup: WELCOME_KEYBOARD,
+        reply_markup: BANK_MENU,
       });
       return new Response(JSON.stringify({ ok: true }));
     }
