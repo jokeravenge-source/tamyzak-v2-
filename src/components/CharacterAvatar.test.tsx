@@ -7,12 +7,12 @@ import { SPACE_CROWN_VARIANT, spaceCrownArt } from "@/lib/spaceCrownCharacter";
 
 afterEach(cleanup);
 
-it.each(["male", "female"] as const)("renders Space Crown for %s only with the saved entitlement", (gender) => {
+it.each(["male", "female"] as const)("renders Mustafa for %s only with the saved entitlement", (gender) => {
   const { rerender } = render(<CharacterAvatar gender={gender} traits={{ variant: SPACE_CROWN_VARIANT }} />);
-  expect(screen.queryByRole("img", { name: "Space Crown" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("img", { name: "Mustafa" })).not.toBeInTheDocument();
   expect(getSelectableCharacterOptions(gender).map(({ variant }) => variant)).not.toContain(SPACE_CROWN_VARIANT);
   rerender(<CharacterAvatar gender={gender} traits={{ variant: SPACE_CROWN_VARIANT, spaceCrownUnlocked: true }} />);
-  expect(screen.getByRole("img", { name: "Space Crown" })).toHaveAttribute("src", spaceCrownArt);
+  expect(screen.getByRole("img", { name: "Mustafa" })).toHaveAttribute("src", spaceCrownArt);
 });
 
 it("renders the saved Koki image across shared avatar consumers, outside the free catalog", () => {

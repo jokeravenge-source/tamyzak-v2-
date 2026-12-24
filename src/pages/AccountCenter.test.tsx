@@ -287,7 +287,7 @@ it("shows a retry button when loading the session fails and recovers on retry", 
 
 vi.mock("@/lib/champagneGownArt", () => ({ champagneGownArt: "/test/champagne-gown.webp" }));
 
-it("unlocks Space Crown with the matching signed-in account, then saves it without changing gender", async () => {
+it("unlocks Mustafa with the matching signed-in account, then saves it without changing gender", async () => {
   api.gender = "male";
   api.rpc.mockImplementation(async (name: string) => {
     if (name === "redeem_space_crown_code") {
@@ -297,12 +297,12 @@ it("unlocks Space Crown with the matching signed-in account, then saves it witho
   });
   render(<AccountCenter language="en" onBack={() => {}} />);
   fireEvent.click(await screen.findByText("Customize your character"));
-  const code = await screen.findByLabelText("Space Crown unlock code");
-  expect(screen.queryByRole("button", { name: "Use Space Crown" })).not.toBeInTheDocument();
+  const code = await screen.findByLabelText("Mustafa unlock code");
+  expect(screen.queryByRole("button", { name: "Use Mustafa" })).not.toBeInTheDocument();
   fireEvent.change(code, { target: { value: "test-code" } });
-  fireEvent.click(screen.getByRole("button", { name: "Unlock Space Crown" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Use Space Crown" }));
-  expect(await screen.findByRole("button", { name: "Space Crown is your current character" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "Unlock Mustafa" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Use Mustafa" }));
+  expect(await screen.findByRole("button", { name: "Mustafa is your current character" })).toBeDisabled();
   expect(api.rpc).toHaveBeenCalledWith("redeem_space_crown_code", { access_code: "test-code" });
   expect(api.update).toHaveBeenCalledWith({ character: expect.objectContaining({ variant: 29, pets: ["cat"] }) });
 });

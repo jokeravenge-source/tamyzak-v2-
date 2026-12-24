@@ -632,7 +632,7 @@ const AccountCenter = ({
                   <CodeLockedCharacterCard key={`space-crown:${userId}`} userId={userId} language={language}
                     character={{
                       key: "space-crown", name: SPACE_CROWN_NAME, art: spaceCrownArt, redeem: "redeem_space_crown_code",
-                      english: { current: "Space Crown is your current character", use: "Use Space Crown", code: "Space Crown unlock code", unlock: "Unlock Space Crown" },
+                      english: { current: "Mustafa is your current character", use: "Use Mustafa", code: "Mustafa unlock code", unlock: "Unlock Mustafa" },
                     }}
                     selected={effective?.variant === SPACE_CROWN_VARIANT && effective?.spaceCrownUnlocked === true}
                     onSelect={selectSpaceCrown} />
