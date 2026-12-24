@@ -143,6 +143,14 @@ Deno.serve(async (req) => {
     if (
       await handleBank(update, {
         tg,
+        rounds: async () => {
+          if (Deno.env.get("TELEGRAM_QUIZ_ENABLED") !== "true") return [];
+          const { data, error } = await supabase.from("telegram_quiz_rounds")
+            .select("slug,title,opens_at,closes_at").eq("test_only", false).eq("status", "published")
+            .gt("closes_at", new Date().toISOString()).order("opens_at", { ascending: true }).limit(10);
+          if (error) throw Error("public_challenge_catalog_failed");
+          return data ?? [];
+        },
         list: async (subject) => {
           const { data, error } = await supabase
             .from("malazam")
