@@ -45,3 +45,5 @@ test("duplicate delivery is not sent again; errors handled without raw SQL or na
   assert.equal(await handleBotStudy(msg,{tg,step:async()=>({data:null,error:"secret SQL details"})}),true);
   assert.equal(sent,1);
 });
+
+test("main session menu button opens existing study flow; all study keyboards offer Options",()=>{assert.deepEqual(parseStudyCommand("⏱️ سشنات"),{action:"open"}); for(const state of ["study","break","subject","confirm","started","focus","rest","finished","none","sharing","website_active","link_conflict"]){const k=renderStudyReply({state})!.reply_markup as {keyboard:{text:string}[][]};assert.ok(k.keyboard.flat().some(x=>x.text==="⚙️ الخيارات"));}});

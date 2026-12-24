@@ -7,6 +7,8 @@ export const STUDY_SUBJECTS = {
 type Subject = keyof typeof STUDY_SUBJECTS;
 type Action = { action: string; value?: string };
 const OPEN = "📚 سشن دراسة";
+const SESSIONS = "⏱️ سشنات";
+const OPTIONS = "⚙️ الخيارات";
 const STATUS = "⏱ حالة سشني";
 const START = "✅ ابدأ الدراسة";
 const FINISH = "⏹ إنهاء السشن";
@@ -19,7 +21,7 @@ const subjectLabel = (s: unknown) => typeof s==="string" && Object.hasOwn(STUDY_
 export function parseStudyCommand(raw: unknown): Action | null {
   if (typeof raw !== "string") return null;
   const text = numerals(raw.trim());
-  if (["/session","/study","/start study","/start session",OPEN].includes(text)) return {action:"open"};
+  if (["/session","/study","/start study","/start session",OPEN,SESSIONS,"سشنات"].includes(text)) return {action:"open"};
   if (["/studystatus",STATUS].includes(text)) return {action:"status"};
   if (["/studystart",START].includes(text)) return {action:"start"};
   if (["/studyfinish",FINISH].includes(text)) return {action:"finish"};
@@ -44,7 +46,7 @@ type Inputs = { _telegram_id: number; _update_id: number; _display_name: string;
 type Reply = {text:string; reply_markup?:unknown; disable_web_page_preview?:boolean};
 type Gateway = (method:string, body:unknown) => Promise<unknown>;
 type StudyDeps = { tg:Gateway; step:(input:Inputs)=>Promise<{data:unknown;error:unknown}> };
-const keyboard = (rows:string[][]) => ({keyboard:rows.map(row=>row.map(text=>({text}))),resize_keyboard:true,is_persistent:true});
+const keyboard = (rows:string[][]) => ({keyboard:[...rows,[OPTIONS]].map(row=>row.map(text=>({text}))),resize_keyboard:true,is_persistent:true});
 const idle = keyboard([[OPEN,STATUS],[SHARE]]);
 const active = keyboard([[STATUS,FINISH],[SHARE]]);
 const min = (n:unknown) => Number.isSafeInteger(n) && Number(n)>=0 ? Number(n) : 0;
