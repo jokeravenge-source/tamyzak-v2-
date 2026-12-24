@@ -1240,6 +1240,13 @@
       "when": 1798140375277,
       "tag": "0176_course_exam_modes",
       "breakpoints": true
+    },
+    {
+      "idx": 177,
+      "version": "7",
+      "when": 1798141438643,
+      "tag": "0177_apply_course_exam_modes",
+      "breakpoints": true
     }
   ]
 }

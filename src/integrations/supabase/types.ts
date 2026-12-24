@@ -1166,6 +1166,8 @@ export type Database = {
           acknowledged_step: number
           created_at: string
           custom_exams: Json | null
+          exam_mode: string
+          free_curriculum: string | null
           full_name: string | null
           interval_days: number
           start_date: string
@@ -1179,6 +1181,8 @@ export type Database = {
           acknowledged_step?: number
           created_at?: string
           custom_exams?: Json | null
+          exam_mode?: string
+          free_curriculum?: string | null
           full_name?: string | null
           interval_days?: number
           start_date?: string
@@ -1191,6 +1195,8 @@ export type Database = {
           acknowledged_step?: number
           created_at?: string
           custom_exams?: Json | null
+          exam_mode?: string
+          free_curriculum?: string | null
           full_name?: string | null
           interval_days?: number
           start_date?: string
@@ -7288,6 +7294,10 @@ export type Database = {
           like_count: number
           viewer_reaction: string
         }[]
+      }
+      set_course_exam_mode: {
+        Args: { p_curriculum?: string; p_mode: string }
+        Returns: undefined
       }
       set_site_visits: { Args: { _count: number }; Returns: number }
       set_study_room_mic: {
