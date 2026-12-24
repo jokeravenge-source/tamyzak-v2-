@@ -1,0 +1,13 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {BANKS,SUMMARIES,BANK_MENU,bookletReply,handleBank} from "./bank-menu.ts";
+const make=(text:string, type="private", fromId=123, chatId=123)=>({message:{text,chat:{id:chatId,type},from:{id:fromId,is_bot:false}}});
+const rows=Array.from({length:61},(_,i)=>({id:"f1234567-1234-4567-8123-"+(i+1).toString(16).padStart(12,"0"),name:"ملزمة "+(i+1)}));
+test("main menu preserves session controls and both bank buttons",()=>{assert.deepEqual(BANK_MENU.keyboard[0].map(x=>x.text),[BANKS,SUMMARIES]);assert.ok(BANK_MENU.keyboard.flat().some(x=>x.text==="⏹ إنهاء السشن"));});
+test("subject options before fetching; summaries link",async()=>{const calls:any[]=[];let count=0;const deps={tg:async(_:string,b:unknown)=>calls.push(b),list:async()=>{count++;return rows}};
+assert.equal(await handleBank(make(BANKS),deps),true);
+assert.equal(count,0);assert.equal(calls[0].reply_markup.keyboard.flat().filter((b:any)=>b.text.startsWith("ملازم:")).length,9);
+assert.equal(await handleBank(make(SUMMARIES),deps),true);assert.equal(calls[1].reply_markup.inline_keyboard[0][0].url,"https://tamyzak.lovable.app/summaries?lang=ar");});
+test("cap 50 and individual canonical links",async()=>{let subject:string|undefined;const calls:any[]=[];await handleBank(make("ملازم: الفيزياء"),{tg:async(_,b)=>calls.push(b),list:async(s)=>{subject=s;return rows}});assert.equal(subject,"physics");const buttons=calls[0].reply_markup.inline_keyboard;assert.equal(buttons.length,51);assert.ok(buttons[0][0].url.includes(rows[0].id));assert.ok(buttons[49][0].url.includes(rows[49].id));assert.ok(!JSON.stringify(buttons).includes(rows[50].id));});
+test("do not handle other bot functions or groups",async()=>{const deps={tg:async()=>{throw Error("unexpected")},list:async()=>{throw Error("unexpected")}};for(const t of ["/study","/quiz abc","a".repeat(48),"مادة: الفيزياء","/studyfinish"])assert.equal(await handleBank(make(t),deps),false);assert.equal(await handleBank(make(BANKS,"group"),deps),false);assert.equal(await handleBank(make(BANKS,"private",123,124),deps),false);});
+test("empty and fail closed, no bad ids",async()=>{assert.equal(bookletReply("physics",[{id:"bad",name:"bad"}]).reply_markup.inline_keyboard.length,1);const calls:any[]=[];await handleBank(make("ملازم: الفيزياء"),{tg:async(_,b)=>calls.push(b),list:async()=>{throw Error("unavailable")}});assert.match(calls[0].text,/تعذّر/);});
