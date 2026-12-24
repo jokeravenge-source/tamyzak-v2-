@@ -8,9 +8,11 @@ const normalize = (s: string) => s.normalize("NFKC").toLowerCase().replace(/[\u0
 
 const arabicNegation: ChapterMeta = { n: 8, title: "Negation", arTitle: "النفي", subtitle: "", locked: false };
 
+const arabicPraiseBlame: ChapterMeta = { n: 9, title: "Praise and Blame", arTitle: "المدح والذم", subtitle: "", locked: false };
+
 export function getMcqChapters(subject: string): ChapterMeta[] {
   const chapters = getFlashcardChapters(subject);
-  return subject === "arabic" ? [...chapters, arabicNegation] : chapters;
+  return subject === "arabic" ? [...chapters, arabicNegation, arabicPraiseBlame] : chapters;
 }
 
 /** Preserve question IDs and answers; reconcile only known chapter metadata. */
