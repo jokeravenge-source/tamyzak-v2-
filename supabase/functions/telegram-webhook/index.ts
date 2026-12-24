@@ -1,4 +1,5 @@
-// Compact booklet result deployment: 2026-12-24.
+// Options command deployment: 2026-12-24.
+// Telegram bank menu deployment revision: 2026-12-24.
 // Owner callback verification deployment revision: 2026-12-23.
 // Quiz reply labels deployment revision: 2026-12-23.
 // DHS Telegram integration deployment revision: 2026-12-23.
