@@ -1233,6 +1233,13 @@
       "when": 1798127100000,
       "tag": "0175_space_crown_character",
       "breakpoints": true
+    },
+    {
+      "idx": 176,
+      "version": "7",
+      "when": 1798140375277,
+      "tag": "0176_course_exam_modes",
+      "breakpoints": true
     }
   ]
 }

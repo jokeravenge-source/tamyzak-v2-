@@ -72,7 +72,7 @@ export default function OurCourses({ language, userId, onBack }: { language: App
   const [admin, setAdmin] = useState(false);
   const [manage, setManage] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [opened, setOpened] = useState<{ course: Course; exam: ExamRow; curriculum: Curriculum } | null>(null);
+  const [opened, setOpened] = useState<{ course: Course; exam: ExamRow; curriculum: Curriculum; freeMode: boolean } | null>(null);
   const queryClient = useQueryClient();
   const refreshProgress = () => { void queryClient.invalidateQueries({ queryKey: courseProgressQueryKey(userId) }); };
   useEffect(() => {
@@ -86,16 +86,16 @@ export default function OurCourses({ language, userId, onBack }: { language: App
     return () => { active = false; };
   }, [userId]);
 
-  async function openCourseExams(subject: string, chapter: string, curriculum: Curriculum, examId: string) {
+  async function openCourseExams(subject: string, chapter: string, curriculum: Curriculum, examId: string, freeMode: boolean) {
     if (loading) return;
     setLoading(true);
     try {
       const { data, error } = await supabase.from("course_exams").select("id,course_id,title,exam_path,created_at,chapter")
         .eq("course_id", subject).eq("id", examId).single();
       if (error) throw error;
-      if (!data || matchCourseChapter(subject, data.chapter) !== chapter ||
+      if (!data || matchCourseChapter(subject, data.chapter, freeMode) !== chapter ||
         curriculumForTitle(data.title + (/en|english|إنكليزي|انكليزي|عربي/i.test(data.chapter) ? " " + data.chapter : "")) !== curriculum) throw new Error("Exam unavailable");
-      setOpened({ course: makeCourse(subject), exam: data, curriculum });
+      setOpened({ course: makeCourse(subject), exam: data, curriculum, freeMode });
     } catch {
       toast.error(language === "ar" ? "تعذّر تحميل امتحان الدورة." : "Couldn't load the course exam.");
     } finally { setLoading(false); }
@@ -104,7 +104,7 @@ export default function OurCourses({ language, userId, onBack }: { language: App
   return <>
     <CourseExamPlanner language={language} userId={userId} onBack={onBack} onManage={admin ? () => setManage(true) : undefined} onCourseExams={openCourseExams} />
     {loading && <p role="status" className="sr-only">{language === "ar" ? "جاري تحميل الامتحان…" : "Loading exam…"}</p>}
-    {opened && <CourseRunner key={opened.exam.id} course={opened.course} exams={[opened.exam]} isAr={opened.curriculum === "ar"}
+    {opened && <CourseRunner key={opened.exam.id} course={opened.course} exams={[opened.exam]} isAr={opened.curriculum === "ar"} freeMode={opened.freeMode}
       onCompleted={refreshProgress} onClose={() => { setOpened(null); refreshProgress(); }} />}
   </>;
 }
@@ -381,6 +381,7 @@ function ManageModal({
 function CourseRunner({
   course,
   isAr,
+  freeMode,
   exams,
   onClose,
   onCompleted,
@@ -388,6 +389,7 @@ function CourseRunner({
   course: Course;
   isAr: boolean;
   exams: ExamRow[];
+  freeMode: boolean;
   onClose: () => void;
   onCompleted: () => void;
 }) {
@@ -500,7 +502,8 @@ function CourseRunner({
   };
   const markComplete = async () => {
     if (!selected || markingComplete || completed[selected.id]) return;
-    if (!confirm(isAr ? "هل حللت الامتحان؟ سيُفتح الامتحان التالي بنفس المادة بعد 48 ساعة." : "Have you solved the exam? The next exam in this subject unlocks in 48 hours.")) return;
+    if (!confirm(freeMode ? (isAr ? "هل حللت الامتحان؟" : "Have you solved the exam?")
+      : (isAr ? "هل حللت الامتحان؟ سيُفتح الامتحان التالي بنفس المادة بعد 48 ساعة." : "Have you solved the exam? The next exam in this subject unlocks in 48 hours."))) return;
     setMarkingComplete(true);
     try {
       await saveCompletion(selected);
@@ -713,7 +716,7 @@ function CourseRunner({
 
             <div className="rounded-2xl border border-border bg-card p-4 flex flex-wrap items-center justify-between gap-3">
               <div><p className="font-bold">{completed[selected.id] ? (isAr ? "تم إكمال الامتحان" : "Exam completed") : (isAr ? "بعد ما تحل الامتحان بالدفتر" : "After solving the exam on paper")}</p>
-              <p className="text-xs text-muted-foreground">{isAr ? "الامتحان التالي بنفس المادة يفتح بعد يومين من الإكمال." : "The next exam in this subject unlocks 48 hours after completion."}</p></div>
+              <p className="text-xs text-muted-foreground">{freeMode ? (isAr ? "تگدر تحل أي امتحان ثاني مباشرة." : "You can choose any other exam immediately.") : (isAr ? "الامتحان التالي بنفس المادة يفتح بعد يومين من الإكمال." : "The next exam in this subject unlocks 48 hours after completion.")}</p></div>
               <button type="button" disabled={markingComplete || Boolean(completed[selected.id])} onClick={() => void markComplete()} className="min-h-11 rounded-xl bg-primary px-4 font-bold text-primary-foreground disabled:opacity-60">
                 {completed[selected.id] ? (isAr ? "مكتمل" : "Completed") : markingComplete ? (isAr ? "جاري الحفظ…" : "Saving…") : (isAr ? "أكملت الامتحان" : "I've completed the exam")}
               </button>

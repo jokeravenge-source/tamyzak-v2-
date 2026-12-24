@@ -48,3 +48,17 @@ export function calculateCourseProgress(
   return result;
 }
 export const canTake = (status: CourseStatus) => status === "available" || status === "missed";
+
+// Free exams keep genuine completions but never impose the plan's due date or
+// 48-hour lock. Imported inventory is still filtered by the selected curriculum.
+export function calculateFreeCourseProgress(items: readonly CourseItem[], completions: readonly CourseCompletion[],
+  curriculum: Curriculum): CourseProgressItem[] {
+  const done = new Map(completions.map(entry => [progressKey(entry), entry]));
+  return items.filter(item => item.curriculum === curriculum)
+    .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt) || progressKey(a).localeCompare(progressKey(b)))
+    .map(item => {
+      const completion = done.get(progressKey(item));
+      return completion ? { ...item, status: "completed", dueAt: null, completedAt: completion.completedAt }
+        : { ...item, status: "available", dueAt: null };
+    });
+}

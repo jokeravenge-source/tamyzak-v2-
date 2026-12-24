@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateCourseProgress, COURSE_WAIT_MS, deadlineFor, scheduledTime, type CourseItem } from "./courseProgress";
+import { calculateCourseProgress, calculateFreeCourseProgress, COURSE_WAIT_MS, deadlineFor, scheduledTime, type CourseItem } from "./courseProgress";
 import type { CourseExam } from "./courseSchedule";
 const plan = (subject: string): CourseExam => ({ subject, chapter: "ch-3", curriculum: "ar", date: "2026-12-24", time: "21:00" });
 const entry = (id: string, subject: string, source: CourseItem["source"], createdAt: string): CourseItem =>
@@ -28,4 +28,11 @@ describe("Tamayzak course progression", () => {
     const done = [{ id: "past", source: "graded" as const, subject: "chemistry", completedAt: new Date(due).toISOString() }];
     expect(calculateCourseProgress(plans, items, done, due+1).map(x => x.status)).toEqual(["waiting", "locked", "available"]);
   });
+});
+
+it("free catalog keeps completions and exposes other papers immediately", () => {
+  const mixed = [...items, { ...items[0], id: "en-only", curriculum: "en" as const }];
+  const done = [{ id: "B", source: "graded" as const, subject: "chemistry", completedAt: new Date(due).toISOString() }];
+  expect(calculateFreeCourseProgress(mixed, done, "ar").map(e => [e.id,e.status,e.dueAt]))
+    .toEqual([["A","available",null],["B","completed",null],["C","available",null]]);
 });
