@@ -27,7 +27,7 @@ export function bookletReply(subject: Subject, rows: Booklet[]) {
   const items=rows.filter(row=>typeof row.id==="string" && uuid.test(row.id) && typeof row.name==="string" && clean(row.name)).slice(0,50);
   const lines=items.map((row,i)=>(i+1)+'. <a href="'+itemLink(row)+'">'+esc(title(row.name))+'</a>');
   return {
-    text: items.length ? "📚 ملازم "+SUBJECTS[subject]+"\n"+items.length+" ملزمة متاحة (بحد أقصى 50).\nاضغط على اسم الملزمة لفتحها في تميّزك.\n\n"+lines.join("\n")+"\n\nللتبديل اضغط رجوع للبنوك أو أرسل /banks." : "ماكو ملازم منشورة لهالمادة حالياً. جرّب مادة ثانية.",
+    text: items.length ? "📚 ملازم "+SUBJECTS[subject]+"\n"+items.length+" ملزمة متاحة (بحد أقصى 50).\nاضغط على اسم الملزمة لفتحها في تميّزك.\n\n"+lines.join("\n")+"\n\nللتبديل اضغط رجوع للبنوك أو أرسل /options." : "ماكو ملازم منشورة لهالمادة حالياً. جرّب مادة ثانية.",
     parse_mode:"HTML",
     reply_markup: {inline_keyboard:[[{text:"المزيد على تميّزك",url:SITE+"/malazam/"+subject+"/"}]]}
   };
@@ -40,14 +40,14 @@ export async function handleBank(update: unknown, deps: Deps): Promise<boolean> 
   if (typeof id!=="number" || !Number.isSafeInteger(id) || id<=0 || m.chat.id!==id) return false;
   const input=m.text.trim();
   const send=async (body: {text:string;reply_markup?:unknown;parse_mode?:string})=>await deps.tg("sendMessage",{chat_id:id,disable_web_page_preview:true,...body});
-  if (["/banks","/start banks",BACK].includes(input)) {
-    await send({text:"📚 بنوك تميّزك — اختار الملازم أو الملخصات.",reply_markup:BANK_MENU});return true;
+  if (["/options","options","/start options","الخيارات","خيارات","/banks","/start banks",BACK].includes(input.toLowerCase())) {
+    await send({text:"⚙️ خيارات تميّزك — اختار الملازم أو الملخصات.",reply_markup:BANK_MENU});return true;
   }
   if ([BANKS,"/malazam","/start malazam","ملازم"].includes(input)) {
     await send({text:"📚 اختار المادة حتى أعرض لك أحدث الملازم المنشورة (حد أقصى 50).",reply_markup:SUBJECT_MENU});return true;
   }
   if ([SUMMARIES,"/summaries","/start summaries","ملخصات"].includes(input)) {
-    await send({text:"📝 بنك ملخصات تميّزك\nاختار المادة وتصفح ملخصات الطلاب المعتمدة من الرابط.\nللرجوع أرسل /banks.",reply_markup:{inline_keyboard:[[{text:"افتح الملخصات",url:SITE+"/summaries?lang=ar"}]]}});return true;
+    await send({text:"📝 بنك ملخصات تميّزك\nاختار المادة وتصفح ملخصات الطلاب المعتمدة من الرابط.\nللرجوع أرسل /options.",reply_markup:{inline_keyboard:[[{text:"افتح الملخصات",url:SITE+"/summaries?lang=ar"}]]}});return true;
   }
   const subject=(Object.keys(SUBJECTS) as Subject[]).find(s=>input==="ملازم: "+SUBJECTS[s]);
   if (!subject) return false;
