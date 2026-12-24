@@ -20,6 +20,17 @@ describe("shared flashcard chapter divisions", () => {
     expect(resolveMcqChapter(row("arabic", 4, "أسلوب التعجب"))?.n).toBe(2);
     expect(resolveMcqChapter(row("arabic", 4, "التعجب"))?.n).toBe(2);
   });
+  it("classifies praise and blame as its own Arabic bank without relabeling literature or flashcards", () => {
+    const rows = [row("arabic", 9, "المدح والذم"), row("arabic", 7, "الأدب · ملحقات"), row("arabic", 2, "التعجب")];
+    expect(getFlashcardChapters("arabic").some(c => c.n === 9)).toBe(false);
+    expect(resolveMcqChapter(rows[0])?.n).toBe(9);
+    const groups = getMcqChapterGroups("arabic", rows, "ar");
+    expect(groups.find(g => g.chapter === 9)?.title).toBe("المدح والذم");
+    expect(groups.find(g => g.chapter === 9)?.count).toBe(1);
+    expect(groups.find(g => g.chapter === 7)?.count).toBe(1);
+    expect(groups.find(g => g.chapter === 2)?.count).toBe(1);
+    expect(groups.flatMap(g => g.questionIds).sort()).toEqual(rows.map(r => r.id).sort());
+  });
   it("does not mislabel Islamic units as the Meanings flashcard chapter", () => {
     expect(getFlashcardChapters("islamic")[0].title).toBe("Meanings");
     expect(resolveMcqChapter(row("islamic", 1, "الوحدة الأولى"))).toBeNull();
