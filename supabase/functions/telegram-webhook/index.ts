@@ -1,5 +1,6 @@
-// Four-button student home deployment: 2026-12-24.
-// Compact booklet result deployment: 2026-12-24.
+// Two-channel subscription deployment: 2026-12-24.
+// Options command deployment: 2026-12-24.
+// Telegram bank menu deployment revision: 2026-12-24.
 // Owner callback verification deployment revision: 2026-12-23.
 // Quiz reply labels deployment revision: 2026-12-23.
 // DHS Telegram integration deployment revision: 2026-12-23.
@@ -147,9 +148,14 @@ Deno.serve(async (req) => {
         tg,
         rounds: async () => {
           if (Deno.env.get("TELEGRAM_QUIZ_ENABLED") !== "true") return [];
-          const { data, error } = await supabase.from("telegram_quiz_rounds")
-            .select("slug,title,opens_at,closes_at").eq("test_only", false).eq("status", "published")
-            .gt("closes_at", new Date().toISOString()).order("opens_at", { ascending: true }).limit(10);
+          const { data, error } = await supabase
+            .from("telegram_quiz_rounds")
+            .select("slug,title,opens_at,closes_at")
+            .eq("test_only", false)
+            .eq("status", "published")
+            .gt("closes_at", new Date().toISOString())
+            .order("opens_at", { ascending: true })
+            .limit(10);
           if (error) throw Error("public_challenge_catalog_failed");
           return data ?? [];
         },
