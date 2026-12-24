@@ -67,10 +67,18 @@ export default function CourseExamPlanner({ language, userId, onBack, onManage, 
     queryFn: async () => {
       const { data: { user }, error: authError } = await supabase.auth.getUser();
       if (authError || user?.id !== userId || !user) throw authError ?? new Error("Sign-in required");
-      const { data, error } = await plans().select("user_id,subjects,start_date,custom_exams,exam_mode,free_curriculum").eq("user_id", user.id).maybeSingle();
+      let { data, error } = await plans().select("user_id,subjects,start_date,custom_exams,exam_mode,free_curriculum").eq("user_id", user.id).maybeSingle();
+      let supportsModes = true;
+      // During rolling deployment, keep the existing scheduled planner available
+      // until the registered DB migration and schema cache have both caught up.
+      if (error && /exam_mode|free_curriculum/i.test(error.message) &&
+          ["42703", "PGRST204"].includes((error as { code?: string }).code ?? "")) {
+        supportsModes = false;
+        ({ data, error } = await plans().select("user_id,subjects,start_date,custom_exams").eq("user_id", user.id).maybeSingle());
+      }
       if (error) throw error;
       const { data: telegram, error: telegramError } = await supabase.from("telegram_verifications").select("verified").eq("user_id", user.id).maybeSingle();
-      return { userId: user.id, row: data, linked: telegramError ? null : telegram?.verified === true };
+      return { userId: user.id, row: data, supportsModes, linked: telegramError ? null : telegram?.verified === true };
     },
   });
   const { refetch: refreshPlan } = plan;
@@ -84,7 +92,7 @@ export default function CourseExamPlanner({ language, userId, onBack, onManage, 
   }, [plan.data, language]);
   const confirmed = Boolean(plan.data?.row?.custom_exams?.length);
   const persistedExams = plan.data?.row?.custom_exams ?? [];
-  const mode = plan.data?.row ? (plan.data.row.exam_mode ?? "scheduled") : null;
+  const mode = plan.data?.supportsModes === false ? "scheduled" : plan.data?.row ? (plan.data.row.exam_mode ?? "scheduled") : null;
   const freeMode = mode === "free";
   const freeCurriculum = plan.data?.row?.free_curriculum ?? null;
   const setup = mode === "scheduled" && (editing || !confirmed);
@@ -121,7 +129,7 @@ export default function CourseExamPlanner({ language, userId, onBack, onManage, 
   };
 
   async function switchMode(next: CourseExamMode, freeChoice: Curriculum | null = null) {
-    if (!plan.data || saving || changingMode || completingPdf || openingPdf) return;
+    if (!plan.data?.supportsModes || saving || changingMode || completingPdf || openingPdf) return;
     setChangingMode(true);
     try {
       await setCourseExamMode(next, freeChoice);
@@ -265,12 +273,12 @@ export default function CourseExamPlanner({ language, userId, onBack, onManage, 
           { value: "free", icon: BookOpen, tone: "continue", title: ar ? "امتحان بدون جدول" : "Exams without schedule",
             detail: ar ? "كل الامتحانات المنشورة مفتوحة، اختَر الوقت والموضوع براحَتك." : "Choose any published exam at any time." },
         ] as const).map(option => <button key={option.value} type="button" aria-pressed={mode === option.value}
-          disabled={changingMode || saving || Boolean(completingPdf) || openingPdf}
+          disabled={changingMode || saving || Boolean(completingPdf) || openingPdf || (!plan.data.supportsModes && option.value === "free")}
           onClick={() => { if (mode !== option.value) void switchMode(option.value); }}
           data-home-tone={option.tone} className={`home-illustrated-card flex min-h-24 items-center gap-4 rounded-3xl border p-4 text-start focus-visible:outline focus-visible:outline-2 ${mode === option.value ? "ring-2 ring-primary ring-offset-2 ring-offset-background" : ""}`}>
           <span className="w-12 shrink-0"><FeatureIcon3D icon={option.icon} /></span>
           <span className="min-w-0"><span className="block text-base font-black">{option.title}</span>
-            <span className="home-card-muted mt-1 block text-xs">{option.detail}</span></span>
+            <span className="home-card-muted mt-1 block text-xs">{!plan.data.supportsModes && option.value === "free" ? (ar ? "قيد التفعيل حالياً" : "Pending activation") : option.detail}</span></span>
           {mode === option.value && <CheckCircle2 aria-hidden="true" className="ms-auto size-5 shrink-0" />}
         </button>)}
       </section>}
