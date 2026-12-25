@@ -1247,6 +1247,13 @@
       "when": 1798141438643,
       "tag": "0177_apply_course_exam_modes",
       "breakpoints": true
+    },
+    {
+      "idx": 178,
+      "version": "7",
+      "when": 1798212780000,
+      "tag": "0178_telegram_quiz_attempt_identities",
+      "breakpoints": true
     }
   ]
 }
