@@ -1,7 +1,7 @@
 /** The existing webhook calls this only after validating Telegram's secret and bot identity. */
 type Message = {
   chat?: { id?: number; type?: string };
-  from?: { id?: number; is_bot?: boolean; username?: string };
+  from?: { id?: number; is_bot?: boolean; username?: string; first_name?: string; last_name?: string };
   text?: string;
   message_id?: number;
 };
@@ -17,6 +17,8 @@ type Dependencies = {
     aliasFor: (owner: number, attempt: string) => Promise<string | null>;
     byPrefix: (owner: number, prefix: string) => Promise<string[]>;
   };
+  // Private, best-effort metadata write. Never affects quiz scoring or public aliases.
+  captureIdentity?: (attempt: string, player: number, displayName: string | null, username: string | null) => Promise<unknown>;
   verifiedOwner?: (player: number) => Promise<boolean>;
   closePublicRound?: (slug: string) => Promise<boolean>;
   testerTelegramId?: string;
@@ -92,6 +94,27 @@ function privatePlayer(message: Message | undefined, user: Message["from"]): num
   const id = user?.id;
   return message?.chat?.type === "private" && id === message.chat.id && Number.isSafeInteger(id)
     && (id ?? 0) > 0 && !user?.is_bot ? id! : null;
+}
+
+function identityText(value: unknown): string {
+  return typeof value === "string"
+    ? value.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g," ").replace(/\s+/g," ").trim()
+    : "";
+}
+
+// Only use the authenticated Telegram actor, not message text, message sender
+// on a callback, contact fields or a mutable website profile. The ID must
+// still match the already validated private chat/action.
+export function quizAttemptIdentity(update: Update, player: number): {displayName: string | null; username: string | null} | null {
+  const callback = update?.callback_query;
+  const actor = callback ? callback.from : update?.message?.from;
+  const message = callback ? callback.message : update?.message;
+  if (privatePlayer(message,actor) !== player) return null;
+  const name = [identityText(actor?.first_name),identityText(actor?.last_name)].filter(Boolean).join(" ");
+  const displayName = Array.from(name).slice(0,160).join("") || null;
+  const username = typeof actor?.username === "string" && /^[A-Za-z0-9_]{1,32}$/.test(actor.username)
+    ? actor.username : null;
+  return {displayName,username};
 }
 
 export function quizAction(update: Update): Action | null {
@@ -248,7 +271,7 @@ export function quizTester(player: number, configuredId: string | undefined): bo
 
 export async function handleWeeklyQuiz(update: Update, dependencies: Dependencies): Promise<boolean> {
   const {tg,step,testerTelegramId,testerBindCode,testerBindUsername,bindTester,attemptLookup,
-    verifiedOwner,closePublicRound} = dependencies;
+    verifiedOwner,closePublicRound,captureIdentity} = dependencies;
   // Owner-only harmless callback probe. Never invokes the scoring RPC or changes a round.
   const probeMessage = update?.message;
   const probeCallback = update?.callback_query;
@@ -353,25 +376,47 @@ export async function handleWeeklyQuiz(update: Update, dependencies: Dependencie
       return true;
     }
     const state = (data as {state?: string})?.state;
-    let code: string | undefined;
-    if (!inline && state === "question") {
-      const id = (data as Question).attempt;
-      code = action.attemptCode && id === targetAttempt ? action.attemptCode
-        : await chooseAttemptCode(attemptLookup,action.player,id);
-      if (!code) {
-        await reply("تعذّر تجهيز أزرار قصيرة لهالمحاولة. افتح رابط الجولة حتى تستأنف.",REMOVE_KEYBOARD);
-        return true;
+    // Capture at a confirmed entry/resume or the final timely answer. This is
+    // separate from scoring; board-only, rejected and expired requests never
+    // write identities. The database separately verifies attempt ownership and
+    // excludes test-only rounds. Start this best-effort write after scoring, and
+    // run it alongside UI delivery so it cannot delay a first question.
+    const captureAttempt = action.mode === "start" && state === "question"
+      ? (data as Question).attempt
+      : action.mode === "answer" && state === "completed" ? targetAttempt : undefined;
+    const identity = captureAttempt && UUID_FULL.test(captureAttempt) && captureIdentity
+      ? quizAttemptIdentity(update,action.player) : null;
+    // No raw identity or error details are logged or shown in chat.
+    const capture = identity && captureAttempt && captureIdentity
+      ? Promise.resolve().then(() => captureIdentity(captureAttempt,action.player,identity.displayName,identity.username))
+        .catch(() => undefined)
+      : null;
+    try {
+      let code: string | undefined;
+      if (!inline && state === "question") {
+        const id = (data as Question).attempt;
+        code = action.attemptCode && id === targetAttempt ? action.attemptCode
+          : await chooseAttemptCode(attemptLookup,action.player,id);
+        if (!code) {
+          await reply("تعذّر تجهيز أزرار قصيرة لهالمحاولة. افتح رابط الجولة حتى تستأنف.",REMOVE_KEYBOARD);
+          return true;
+        }
       }
+      const message = formatQuizSnapshot(data,inline,code);
+      if (captureIdentity && state === "question" && (data as Question).position === 0 && action.mode === "start") {
+        message.text += "\n\n🔒 يُحفظ اسم حساب تليگرام ومعرّفه لإدارة التحدي فقط. الترتيب العام يبقى باسم مستعار.";
+      }
+      if (action.mode === "answer" && action.originalMessage && (state === "question" || state === "completed")) {
+        const edit = await tg("editMessageText", { chat_id: action.chat, message_id: action.originalMessage,
+          ...message, reply_markup: message.reply_markup ?? { inline_keyboard: [] } });
+        if (!edit.ok && !edit.error?.includes("message is not modified")) await reply(message.text, message.reply_markup);
+      } else {
+        await reply(message.text, message.reply_markup);
+      }
+      return true;
+    } finally {
+      await capture;
     }
-    const message = formatQuizSnapshot(data,inline,code);
-    if (action.mode === "answer" && action.originalMessage && (state === "question" || state === "completed")) {
-      const edit = await tg("editMessageText", { chat_id: action.chat, message_id: action.originalMessage,
-        ...message, reply_markup: message.reply_markup ?? { inline_keyboard: [] } });
-      if (!edit.ok && !edit.error?.includes("message is not modified")) await reply(message.text, message.reply_markup);
-    } else {
-      await reply(message.text, message.reply_markup);
-    }
-    return true;
   } catch {
     await reply("تعذّر تأكيد هالخطوة هسه. افتح رابط الجولة حتى تستأنف بأمان.");
     return true;

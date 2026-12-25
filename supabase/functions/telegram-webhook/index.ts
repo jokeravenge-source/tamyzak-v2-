@@ -131,6 +131,14 @@ Deno.serve(async (req) => {
           if (error) throw Error("quiz_round_close_failed");
           return data?.slug === slug;
         },
+        captureIdentity: async (attempt, player, displayName, username) => {
+          // Never store or log raw update data. The private RPC validates
+          // attempt ownership and ignores test-only rounds.
+          const { error } = await supabase.rpc("telegram_quiz_capture_identity", {
+            _attempt: attempt, _player: player, _display_name: displayName, _username: username,
+          });
+          if (error) throw Error("quiz_identity_capture_failed");
+        },
         step: async (args) => await supabase.rpc("telegram_quiz_step", args),
       }))
     )
