@@ -1254,6 +1254,13 @@
       "when": 1798212780000,
       "tag": "0178_telegram_quiz_attempt_identities",
       "breakpoints": true
+    },
+    {
+      "idx": 179,
+      "version": "7",
+      "when": 1798213398372,
+      "tag": "0179_apply_telegram_quiz_attempt_identities",
+      "breakpoints": true
     }
   ]
 }

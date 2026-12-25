@@ -5646,6 +5646,36 @@ export type Database = {
         }
         Relationships: []
       }
+      telegram_quiz_attempt_identities: {
+        Row: {
+          attempt_id: string
+          captured_at: string
+          display_name: string | null
+          username: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          attempt_id: string
+          captured_at?: string
+          display_name?: string | null
+          username?: string | null
+        }
+        Update: {
+          attempt_id?: string
+          captured_at?: string
+          display_name?: string | null
+          username?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "telegram_quiz_attempt_identities_attempt_id_fkey"
+            columns: ["attempt_id"]
+            isOneToOne: true
+            referencedRelation: "telegram_quiz_attempts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       telegram_quiz_attempts: {
         Row: {
           alias: string
@@ -7527,6 +7557,15 @@ export type Database = {
         Returns: boolean
       }
       telegram_quiz_bind_tester: { Args: { _player: number }; Returns: boolean }
+      telegram_quiz_capture_identity: {
+        Args: {
+          _attempt: string
+          _display_name: string
+          _player: number
+          _username: string
+        }
+        Returns: boolean
+      }
       telegram_quiz_shuffle: { Args: { _questions: Json }; Returns: Json }
       telegram_quiz_step: {
         Args: {
