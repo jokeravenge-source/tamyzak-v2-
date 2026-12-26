@@ -2,7 +2,7 @@
 const PREMIUM_TOOLS = new Set([
   "mcq", "essay", "videoNotes", "podcastTutor", "mindmap", "textToVideo",
   "subjectTutor", "physicsProblemSolver", "problemGenerator", "examGenerator",
-  "physicsLaws", "organicEquations", "islamicSurahs",
+  "physicsLaws", "organicEquations",
   "hadithChecker", "poemsChecker", "englishEssays", "englishIsqat",
   "englishVerbForms",
 ]);
