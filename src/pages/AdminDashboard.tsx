@@ -7,6 +7,7 @@ import * as pdfjsLib from "pdfjs-dist";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import AdminNotesTab from "@/components/AdminNotesTab";
 import AdminTelegramDelivery from "@/components/AdminTelegramDelivery";
+import AdminTelegramBotDirectory from "@/components/AdminTelegramBotDirectory";
 import TelegramLinkCard from "@/components/TelegramLinkCard";
 import AdminBankTab from "@/components/AdminBankTab";
 import AdminAnalyticsTab from "@/components/AdminAnalyticsTab";
@@ -1095,6 +1096,7 @@ const AdminDashboard = ({ onLogout, language = "ar" }: { onLogout: () => void; l
           </div>
         ) : tab === "notifications" ? (
           <div className="space-y-6">
+            {isOwner && <AdminTelegramBotDirectory />}
             <div className="rounded-2xl p-5 border border-white/10 bg-secondary/40 backdrop-blur space-y-3">
               <h3 className="font-semibold flex items-center gap-2"><Send className="w-4 h-4 text-primary" /> Send notification to everyone</h3>
               <input aria-label="Title" value={notifForm.title} onChange={(e) => setNotifForm({ ...notifForm, title: e.target.value })} placeholder="Title" className="w-full h-10 px-3 rounded-lg bg-background border border-white/10 text-sm" />

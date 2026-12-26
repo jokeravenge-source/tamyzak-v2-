@@ -14,6 +14,7 @@ import { handleWeeklyQuiz } from "./weekly-quiz.ts";
 import { handleBotStudy } from "./bot-study.ts";
 import { BANK_MENU, handleBank, SUMMARY_LIMIT } from "./bank-menu.ts";
 import { handleForcedJoin } from "./force-join.ts";
+import { handleBotDirectory } from "./bot-directory.ts";
 import { forwardedChannelId } from "../_shared/battle-channel-message.ts";
 import { groupIdCommand } from "../_shared/battle-group-target.ts";
 
@@ -74,6 +75,20 @@ Deno.serve(async (req) => {
     const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
     const update = await req.json().catch(() => null);
+    // Record verified private contacts before checking membership, so /start
+    // users are recorded without weakening the content gate. Preference commands
+    // work even if a user has left the required channels.
+    if (await handleBotDirectory(update, {
+      tg,
+      record: async actor => {
+        const {data,error}=await supabase.rpc("telegram_bot_record_user",{
+          _telegram_id:actor.telegramId,_username:actor.username,
+          _is_start:actor.isStart,_notice_choice:actor.noticeChoice
+        });
+        if(error)throw Error("bot_directory_record_failed");
+        return data ?? {recorded:false};
+      }
+    })) return new Response(JSON.stringify({ok:true}));
     if (await handleForcedJoin(update, tg)) return new Response(JSON.stringify({ ok: true }));
     if (
       Deno.env.get("TELEGRAM_QUIZ_ENABLED") === "true" &&
