@@ -5520,6 +5520,40 @@ export type Database = {
         }
         Relationships: []
       }
+      telegram_bot_users: {
+        Row: {
+          first_seen_at: string
+          first_start_at: string | null
+          last_seen_at: string
+          last_start_at: string | null
+          notice_decided_at: string | null
+          notices_enabled: boolean
+          telegram_id: number
+          username: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          first_seen_at?: string
+          first_start_at?: string | null
+          last_seen_at?: string
+          last_start_at?: string | null
+          notice_decided_at?: string | null
+          notices_enabled?: boolean
+          telegram_id: number
+          username?: string | null
+        }
+        Update: {
+          first_seen_at?: string
+          first_start_at?: string | null
+          last_seen_at?: string
+          last_start_at?: string | null
+          notice_decided_at?: string | null
+          notices_enabled?: boolean
+          telegram_id?: number
+          username?: string | null
+        }
+        Relationships: []
+      }
       telegram_daily_quiz_days: {
         Row: {
           announcement_message_id: number | null
@@ -7514,6 +7548,19 @@ export type Database = {
         Returns: Json
       }
       take_study_room_ownership: { Args: { _room: string }; Returns: undefined }
+      telegram_bot_directory_page: {
+        Args: { _offset?: number; _subscribed_only?: boolean }
+        Returns: Json
+      }
+      telegram_bot_record_user: {
+        Args: {
+          _is_start: boolean
+          _notice_choice?: boolean
+          _telegram_id: number
+          _username: string
+        }
+        Returns: Json
+      }
       telegram_daily_quiz_claim_announcement: {
         Args: { _channel: string; _day: string }
         Returns: Json

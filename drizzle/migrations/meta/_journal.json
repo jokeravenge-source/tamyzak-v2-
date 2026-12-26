@@ -1268,6 +1268,13 @@
       "when": 1798286280000,
       "tag": "0180_telegram_bot_users",
       "breakpoints": true
+    },
+    {
+      "idx": 181,
+      "version": "7",
+      "when": 1798286902519,
+      "tag": "0181_apply_telegram_bot_users",
+      "breakpoints": true
     }
   ]
 }
