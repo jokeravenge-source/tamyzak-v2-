@@ -4,6 +4,8 @@ import { ArrowLeft, Upload, Heart, FileText, X, Loader2, Hash, Download, Sparkle
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { AppLanguage } from "@/components/LanguageGate";
+import { parseSummaryDeepLink } from "@/lib/summaryDeepLink";
+import { summaryNameScore } from "../../supabase/functions/_shared/summary-search";
 
 export const SUMMARY_SUBJECTS = [
   { code: "physics", en: "Physics", ar: "الفيزياء", tag: "#Physics" },
@@ -39,8 +41,15 @@ const Summaries = ({ language, onBack }: { language: AppLanguage; onBack: () => 
   const [likes, setLikes] = useState<Record<string, number>>({});
   const [myLikes, setMyLikes] = useState<Set<string>>(new Set());
   const [userId, setUserId] = useState<string | null>(null);
-  const [filter, setFilter] = useState<SubjectCode | "all">("all");
-  const [searchQuery, setSearchQuery] = useState("");
+  const [deepLink] = useState(() => parseSummaryDeepLink(
+    typeof window === "undefined" ? "" : window.location.search,
+    SUMMARY_SUBJECTS.map(s => s.code)
+  ));
+  const [filter, setFilter] = useState<SubjectCode | "all">(deepLink.filter);
+  const [searchQuery, setSearchQuery] = useState(deepLink.query);
+  const [selectedId, setSelectedId] = useState<string | null>(deepLink.selectedId);
+  const resultsRef = useRef<HTMLDivElement>(null);
+  const scrolledToResults = useRef(false);
   const [loading, setLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
   const [pending, setPending] = useState<SummaryRow[]>([]);
@@ -143,10 +152,17 @@ const Summaries = ({ language, onBack }: { language: AppLanguage; onBack: () => 
   }, [rows, likes, filter]);
 
   const visibleRows = useMemo(() => {
+    if (selectedId) return sorted.filter(row => row.id.toLowerCase() === selectedId);
     const query = searchQuery.trim().toLocaleLowerCase();
     if (!query) return sorted;
-    return sorted.filter((row) => row.name.toLocaleLowerCase().includes(query));
-  }, [searchQuery, sorted]);
+    return sorted.map(row => ({row, score: summaryNameScore(row, query)})).filter(result => result.score >= 0).sort((a,b)=>b.score-a.score).map(result=>result.row);
+  }, [searchQuery, sorted, selectedId]);
+
+  useEffect(() => {
+    if (loading || scrolledToResults.current || (deepLink.filter === "all" && !deepLink.selectedId && !deepLink.query)) return;
+    scrolledToResults.current = true;
+    resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [loading, deepLink]);
 
   const toggleLike = async (id: string) => {
     if (!userId) return;
@@ -378,13 +394,19 @@ const Summaries = ({ language, onBack }: { language: AppLanguage; onBack: () => 
         </div>
       )}
 
-      <div className="max-w-6xl mx-auto mt-10 relative z-10">
+      <div ref={resultsRef} className="max-w-6xl mx-auto mt-10 relative z-10 scroll-mt-6">
+        {selectedId && (
+          <div className="mb-3 rounded-2xl border border-primary/25 bg-primary/10 px-4 py-3 flex items-center justify-between gap-3">
+            <span className="text-sm font-semibold">{t("Selected summary", "الملخص المحدد")}</span>
+            <button type="button" onClick={() => setSelectedId(null)} className="text-sm text-primary underline">{t("Show all in this subject", "اعرض بقية الملخصات")}</button>
+          </div>
+        )}
         <div className="relative mb-4">
           <Search className="pointer-events-none absolute left-4 rtl:left-auto rtl:right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
           <input
             type="search"
             value={searchQuery}
-            onChange={(event) => setSearchQuery(event.target.value)}
+            onChange={(event) => { setSelectedId(null); setSearchQuery(event.target.value); }}
             placeholder={t("Search by file name…", "ابحث باسم الملف…")}
             aria-label={t("Search summaries by file name", "البحث في الملخصات باسم الملف")}
             className="h-12 w-full rounded-2xl border border-white/10 bg-secondary/60 pl-12 pr-12 rtl:pl-12 rtl:pr-12 text-foreground outline-none backdrop-blur transition placeholder:text-muted-foreground focus:border-primary/60 focus:ring-4 focus:ring-primary/10"
@@ -402,11 +424,11 @@ const Summaries = ({ language, onBack }: { language: AppLanguage; onBack: () => 
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">
-          <button onClick={() => setFilter("all")} className={`px-3 py-1.5 rounded-full text-xs border transition-all ${filter === "all" ? "bg-primary text-primary-foreground border-primary" : "border-white/10 bg-secondary/40 text-muted-foreground hover:text-foreground"}`}>
+          <button onClick={() => { setSelectedId(null); setFilter("all"); }} className={`px-3 py-1.5 rounded-full text-xs border transition-all ${filter === "all" ? "bg-primary text-primary-foreground border-primary" : "border-white/10 bg-secondary/40 text-muted-foreground hover:text-foreground"}`}>
             <Hash className="w-3 h-3 inline mr-1" />{t("All", "الكل")}
           </button>
           {SUMMARY_SUBJECTS.map((s) => (
-            <button key={s.code} onClick={() => setFilter(s.code)} className={`px-3 py-1.5 rounded-full text-xs border transition-all ${filter === s.code ? "bg-primary text-primary-foreground border-primary" : "border-white/10 bg-secondary/40 text-muted-foreground hover:text-foreground"}`}>
+            <button key={s.code} onClick={() => { setSelectedId(null); setFilter(s.code); }} className={`px-3 py-1.5 rounded-full text-xs border transition-all ${filter === s.code ? "bg-primary text-primary-foreground border-primary" : "border-white/10 bg-secondary/40 text-muted-foreground hover:text-foreground"}`}>
               {s.tag}
             </button>
           ))}
@@ -444,7 +466,9 @@ const Summaries = ({ language, onBack }: { language: AppLanguage; onBack: () => 
           <div className="col-span-full flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
         ) : visibleRows.length === 0 ? (
           <p className="col-span-full text-center text-muted-foreground py-16">
-            {searchQuery.trim()
+            {selectedId
+              ? t("This summary is not available. Try viewing other summaries.", "هذا الملخص غير متاح حالياً. تصفّح بقية الملخصات.")
+              : searchQuery.trim()
               ? t("No files match your search.", "لا توجد ملفات تطابق بحثك.")
               : t("No summaries yet. Be the first to upload!", "لا توجد ملخصات بعد. كن أول من يرفع!")}
           </p>
