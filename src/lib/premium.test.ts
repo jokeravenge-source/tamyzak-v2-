@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FREE_DAY_ENDS_AT, hasActivePremiumSubscription, isPremiumTool, isStudentToolVisible, PREMIUM_INSTAGRAM_URL } from "./premium";
-import { PREMIUM_AI_FEATURES, verifyPremiumAccess } from "../../supabase/functions/_shared/premium-access";
+import { PREMIUM_AI_FEATURES, authorizeFeature, verifyPremiumAccess } from "../../supabase/functions/_shared/premium-access";
 
 describe("Premium access policy", () => {
   const now = Date.parse("2026-09-16T12:00:00Z");
@@ -21,6 +21,17 @@ describe("Premium access policy", () => {
   });
   it.each(["flashcards", "mcqBank", "ministerialBank", "malazam", "sessions", "todo", "chemicalEquations", "physicsActivities", "chemistryExperiments", "notes"])("keeps %s free", (tool) => {
     expect(isPremiumTool(tool)).toBe(false);
+  });
+  it("opens Islamic Surahs and its code-only grading to every signed-in student", async () => {
+    expect(isPremiumTool("islamicSurahs", FREE_DAY_ENDS_AT)).toBe(false);
+    expect(isStudentToolVisible("islamicSurahs", false)).toBe(true);
+    expect(isStudentToolVisible("islamicSurahs", true)).toBe(true);
+    expect(isStudentToolVisible("hadithChecker", false)).toBe(false);
+    expect(PREMIUM_AI_FEATURES.has("surah-verify")).toBe(false);
+    expect(PREMIUM_AI_FEATURES.has("hadith-verify")).toBe(true);
+    const noPremiumLookup = async () => { throw new Error("should not call membership lookup"); };
+    expect(await authorizeFeature("student", "surah-verify", noPremiumLookup)).toEqual({ ok: true, userId: "student", bypassed: false });
+    expect(await authorizeFeature(undefined, "surah-verify", noPremiumLookup)).toMatchObject({ ok: false, status: 401 });
   });
   it("keeps Live Battle free without a Premium membership", () => {
     expect(isPremiumTool("liveBattle")).toBe(false);
