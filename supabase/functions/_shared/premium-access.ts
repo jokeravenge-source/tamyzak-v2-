@@ -1,6 +1,6 @@
 export const PREMIUM_AI_FEATURES = new Set([
   "mcq", "essay", "video-notes", "video", "agent", "problem_generator",
-  "physics_solver", "surah-verify", "poem-verify", "hadith-verify",
+  "physics_solver", "poem-verify", "hadith-verify",
   "english_essay", "english_reading_generate", "english_reading_grade",
   "exam_generator", "exam_grade",
 ]);
