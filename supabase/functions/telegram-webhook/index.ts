@@ -12,7 +12,7 @@ import {
 } from "../_shared/telegram-gateway.ts";
 import { handleWeeklyQuiz } from "./weekly-quiz.ts";
 import { handleBotStudy } from "./bot-study.ts";
-import { BANK_MENU, handleBank } from "./bank-menu.ts";
+import { BANK_MENU, handleBank, SUMMARY_LIMIT } from "./bank-menu.ts";
 import { handleForcedJoin } from "./force-join.ts";
 import { forwardedChannelId } from "../_shared/battle-channel-message.ts";
 import { groupIdCommand } from "../_shared/battle-group-target.ts";
@@ -179,6 +179,25 @@ Deno.serve(async (req) => {
             .limit(50);
           if (error) throw Error("booklet_catalog_failed");
           return data ?? [];
+        },
+        listSummaries: async ({subject, query}) => {
+          // Search only approved catalogue metadata. Never read or issue file URLs.
+          const pageSize = query ? 200 : SUMMARY_LIMIT + 1;
+          const maxRows = query ? 1000 : SUMMARY_LIMIT + 1;
+          const rows: {id:string;name:string;subject:string;approved:boolean}[] = [];
+          for (let offset=0;offset<maxRows;offset+=pageSize) {
+            let request = supabase.from("summaries")
+              .select("id,name,subject,approved").eq("approved", true);
+            if (subject) request = request.eq("subject", subject);
+            const { data, error } = await request
+              .order("created_at", { ascending: false })
+              .order("id", { ascending: true })
+              .range(offset, Math.min(maxRows,offset+pageSize)-1);
+            if (error) throw Error("summary_catalog_failed");
+            rows.push(...(data ?? []));
+            if ((data?.length ?? 0)<pageSize) break;
+          }
+          return rows;
         },
       })
     )
