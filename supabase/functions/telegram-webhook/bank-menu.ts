@@ -28,7 +28,7 @@ const SUMMARY_SITE = "https://tamyazak.site";
 
 type Booklet = {id: string; name: string; topic?: string | null};
 type Gateway = (method: string, body: unknown) => Promise<unknown>;
-type Round = {slug:string; title:string; opens_at:string; closes_at:string};
+type Round = {slug:string; title:string; opens_at:string; closes_at:string; has_english?:boolean};
 type Deps = { tg: Gateway; list: (subject: Subject) => Promise<Booklet[]>; rounds?: () => Promise<Round[]>; listSummaries?: (filter: SummaryFilter) => Promise<Summary[]> };
 const keyboard = (rows: string[][]) => ({ keyboard: rows.map(row => row.map(text => ({text}))), resize_keyboard: true, is_persistent: true });
 export const BANK_MENU = keyboard([[SESSIONS, CHALLENGES], [BANKS, SUMMARIES]]);
@@ -106,7 +106,10 @@ export async function handleBank(update: unknown, deps: Deps): Promise<boolean> 
       const active=rounds.filter(r=>Date.parse(r.opens_at)<=now).slice(0,5);
       const next=rounds.find(r=>Date.parse(r.opens_at)>now);
       const nextTime=next ? new Intl.DateTimeFormat("ar-IQ",{timeZone:"Asia/Baghdad",dateStyle:"short",timeStyle:"short"}).format(new Date(next.opens_at)) : null;
-      const buttons=active.map(r=>[{text:"ابدأ: "+title(r.title),url:"https://t.me/sovforcejoin_bot?start=tq_"+r.slug}]);
+      const buttons=active.flatMap(r=>r.has_english ? [
+        [{text:"ابدأ العربي: "+title(r.title),url:"https://t.me/sovforcejoin_bot?start=tq_"+r.slug+"_ar"}],
+        [{text:"Start English: "+title(r.title),url:"https://t.me/sovforcejoin_bot?start=tq_"+r.slug+"_en"}],
+      ] : [[{text:"ابدأ: "+title(r.title),url:"https://t.me/sovforcejoin_bot?start=tq_"+r.slug}]]);
       await send({text: active.length ? "🏆 التحديات المفتوحة\nاختار التحدي اللي تريد تشارك بيه. ما تبدأ المحاولة إلا من تفتح رابط التحدي." : (nextTime ? "🏆 التحدي الجاي يفتح "+nextTime+" بتوقيت بغداد." : "🏆 حالياً ماكو تحدي مفتوح. تابع إعلان التحدي الجاي بقناة DHS Sessions.") ,
         reply_markup:{inline_keyboard:[...buttons,[{text:"📢 قناة DHS Sessions",url:"https://t.me/DHSSession"}]]}});
     } catch {await send({text:"تعذّر التحقق من التحديات المفتوحة. جرّب بعد شويّة."});}
