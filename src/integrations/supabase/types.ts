@@ -5718,6 +5718,7 @@ export type Database = {
           elapsed_ms: number | null
           finished_at: string | null
           id: string
+          quiz_language: string | null
           round_id: string
           shuffled: NonNullable<Json>
           started_at: string
@@ -5731,6 +5732,7 @@ export type Database = {
           elapsed_ms?: number | null
           finished_at?: string | null
           id?: string
+          quiz_language?: string | null
           round_id: string
           shuffled: NonNullable<Json>
           started_at?: string
@@ -5743,6 +5745,7 @@ export type Database = {
           elapsed_ms?: number | null
           finished_at?: string | null
           id?: string
+          quiz_language?: string | null
           round_id?: string
           shuffled?: NonNullable<Json>
           started_at?: string
@@ -5762,6 +5765,8 @@ export type Database = {
         Row: {
           attempt_seconds: number
           closes_at: string | null
+          english_questions: Json | null
+          has_english: boolean | null
           id: string
           opens_at: string | null
           question_count: number
@@ -5775,6 +5780,8 @@ export type Database = {
         Insert: {
           attempt_seconds?: number
           closes_at?: string | null
+          english_questions?: Json | null
+          has_english?: never
           id?: string
           opens_at?: string | null
           question_count?: number
@@ -5787,6 +5794,8 @@ export type Database = {
         Update: {
           attempt_seconds?: number
           closes_at?: string | null
+          english_questions?: Json | null
+          has_english?: never
           id?: string
           opens_at?: string | null
           question_count?: number
