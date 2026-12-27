@@ -173,7 +173,7 @@ Deno.serve(async (req) => {
           if (Deno.env.get("TELEGRAM_QUIZ_ENABLED") !== "true") return [];
           const { data, error } = await supabase
             .from("telegram_quiz_rounds")
-            .select("slug,title,opens_at,closes_at")
+            .select("slug,title,opens_at,closes_at,has_english")
             .eq("test_only", false)
             .eq("status", "published")
             .gt("closes_at", new Date().toISOString())
