@@ -212,9 +212,18 @@ function formatTime(ms: number) {
 
 export function formatQuizSnapshot(data: unknown, inline = true, code?: string): { text: string; reply_markup?: unknown } {
   const state = (data as {state?: string} | null)?.state;
+  if (state === "choose_language") {
+    const r = data as {slug:string;title:string;total:number;limit_seconds:number};
+    const url = "https://t.me/sovforcejoin_bot?start=tq_" + r.slug;
+    return {text:r.title+"\n"+r.total+" سؤال لكل منهج • "+Math.ceil(r.limit_seconds/60)+" دقيقة أو لوقت غلق التحدي، أيهما أقرب.\nاختار منهج واحد، الترتيب مشترك والمحاولة واحدة فقط.",
+      reply_markup:{inline_keyboard:[
+        [{text:"🇮🇶 ابدأ المنهج العربي",url:url+"_ar"}],
+        [{text:"🇬🇧 Start English",url:url+"_en"}],
+      ]}};
+  }
   if (state === "question") {
-    const q = data as Question;
-    const duration = q.position === 0 ? " • " + Math.ceil(q.limit_seconds / 60) + " دقيقة للمحاولة كلها" : "";
+    const q = data as Question & {quiz_language?:string};
+    const duration = q.position === 0 ? " • " + Math.ceil(q.limit_seconds / 60) + " دقيقة للمحاولة كلها" + (q.quiz_language ? " أو لوقت غلق التحدي، أيهما أقرب" : "") : "";
     return {
       text: q.title + "\nسؤال " + (q.position + 1) + " / " + q.total + duration + "\n\n" + q.stem + "\n\n"
         + q.options.map((option,i) => choices[i] + ". " + option).join("\n"),
