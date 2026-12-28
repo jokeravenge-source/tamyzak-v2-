@@ -16,9 +16,10 @@ import { hasDueSubjectMistakes } from "@/lib/mistakes";
 import { readStudySubjectFocus, rememberStudySubjectFocus, subscribeStudySubjectFocus } from "@/lib/studySubjectFocus";
 import { scopedMcqSubject } from "@/lib/studySubjectTools";
 import StudyStartIntake from "@/components/StudyStartIntake";
+import { isStudyStartSubject } from "@/lib/studyStart";
 
 type Tool = {
-  key: MainMenuChoice | "theoremVisualizer";
+  key: MainMenuChoice | "theoremVisualizer" | "enhancedYoutube";
   en: string;
   ar: string;
   Icon: LucideIcon;
@@ -65,6 +66,8 @@ const GENERAL_TOOLS: Tool[] = [
   { key: "summaries", en: "Summaries", ar: "الملخصات", Icon: FileText },
   { key: "adminNotes", en: "Question Bank", ar: "بنك الأسئلة", Icon: BookOpen },
   { key: "youtube", en: "Video Player", ar: "مشغّل الفيديو", Icon: Youtube },
+  { key: "enhancedYoutube", en: "Enhanced YouTube", ar: "اليوتيوب المحسّن", Icon: Youtube, disabled: true,
+    descEn: "Coming soon.", descAr: "قريبًا." },
   { key: "report", en: "Daily Report", ar: "تقريري", Icon: Sparkles },
 ];
 
@@ -198,16 +201,18 @@ const TOOL_TONES = {
   green:  { light: "#A8EDC7", mid: "#336C4D", deep: "#234F3A", start: "#386A4B" },
   cyan:   { light: "#A9E5F8", mid: "#2C6279", deep: "#214758", start: "#30677A" },
   olive:  { light: "#E8E6A5", mid: "#66622F", deep: "#484722", start: "#6A642E" },
+  red:    { light: "#FFC1CA", mid: "#A83249", deep: "#762037", start: "#A12B43" },
+  media:  { light: "#FFD1E3", mid: "#9A4A86", deep: "#482B77", start: "#8A3E78" },
 } as const;
 type ToolTone = keyof typeof TOOL_TONES;
 
 const TOOL_COLOR: Partial<Record<Tool["key"], ToolTone>> = {
-  flashcards: "violet", mcqBank: "teal", malazam: "orange", mistakes: "rose",
+  flashcards: "violet", mcqBank: "teal", malazam: "orange", mistakes: "red",
   mutamayiz: "blue", paperReview: "teal", mcq: "violet", examGenerator: "amber",
   essay: "rose", podcastTutor: "indigo", videoNotes: "orange", mindmap: "cyan",
   textToVideo: "violet", physicsProblemSolver: "blue", problemGenerator: "green",
   notes: "indigo", canvas: "rose", pdfBuilder: "orange", summaries: "teal",
-  adminNotes: "violet", youtube: "rose", report: "cyan", physicsActivities: "blue",
+  adminNotes: "violet", youtube: "rose", enhancedYoutube: "media", report: "cyan", physicsActivities: "blue",
   physicsQuickMcq: "amber", physicsLaws: "teal", physicsSchemes: "violet",
   ministerialBank: "amber", atomAtlas: "indigo", chemistryExperiments: "green",
   organicEquations: "rose", chemicalEquations: "cyan", biologySchemes: "violet",
@@ -239,7 +244,7 @@ const GENERAL_SECTIONS: { id: string; en: string; ar: string; keys: Tool["key"][
   { id: "practice", en: "Practice & exams", ar: "التدريب والامتحانات", keys: ["paperReview", "mcq", "examGenerator", "essay", "physicsProblemSolver", "problemGenerator"] },
   { id: "learn", en: "Learn & understand", ar: "تعلّم وافهم", keys: ["podcastTutor", "videoNotes", "mindmap", "textToVideo"] },
   { id: "workspace", en: "Personal workspace", ar: "مساحتك الدراسية", keys: ["notes", "canvas", "pdfBuilder", "report"] },
-  { id: "resources", en: "Study resources", ar: "المصادر الدراسية", keys: ["summaries", "adminNotes", "youtube"] },
+  { id: "resources", en: "Study resources", ar: "المصادر الدراسية", keys: ["summaries", "adminNotes", "youtube", "enhancedYoutube"] },
 ];
 function catalogSections(tools: Tool[], group: ToolGroup, subject: (typeof SUBJECTS)[number]): CatalogSection[] {
   if (group === "subject") return [
@@ -287,12 +292,12 @@ function StudyToolCard({ tool, isRTL, onClick }: { tool: Tool; isRTL: boolean; o
         data-study-tool={tool.key} data-study-tone={tone} data-featured={featured || undefined}
         onClick={onClick} disabled={tool.disabled}
         style={toneStyle(tone)}
-        className={`home-illustrated-card group relative flex h-full w-full min-w-0 gap-3 overflow-hidden rounded-[1.4rem] border p-3.5 text-start motion-safe:hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-70 sm:p-4 ${featured ? "min-h-32 flex-row items-center justify-between" : "min-h-[9.5rem] flex-col justify-between"}`}>
+        className={`home-illustrated-card group relative flex h-full w-full min-w-0 gap-3 overflow-hidden rounded-[1.4rem] border p-3.5 text-start motion-safe:hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed ${tool.key === "enhancedYoutube" ? "disabled:opacity-100" : "disabled:opacity-70"} sm:p-4 ${featured ? "min-h-32 flex-row items-center justify-between" : "min-h-[9.5rem] flex-col justify-between"}`}>
         {!featured && <span className="flex w-full items-start justify-between gap-2">
           <span className="block w-12 shrink-0 p-0.5 sm:w-14"><FeatureIcon3D icon={tool.Icon} /></span>
           {status ? <span id={statusId} className={`inline-flex min-w-0 items-center gap-1 rounded-full bg-black/25 px-1.5 py-1 text-[10px] font-bold leading-tight ${locked ? "text-amber-100" : "text-emerald-100"}`}>
             {locked && <Lock className="size-3.5 shrink-0" aria-hidden="true" />}
-            <span className={locked ? "sr-only sm:not-sr-only" : ""}>{status}</span>
+            <span className={locked && tool.key !== "enhancedYoutube" ? "sr-only sm:not-sr-only" : ""}>{status}</span>
           </span> : <ArrowRight aria-hidden="true" className={`mt-1 size-4 shrink-0 text-white/90 ${isRTL ? "rotate-180" : ""}`} />}
         </span>}
         <span className="min-w-0 flex-1">
@@ -306,6 +311,43 @@ function StudyToolCard({ tool, isRTL, onClick }: { tool: Tool; isRTL: boolean; o
         {featured && <MutamayizMascot className="size-20 sm:size-24" />}
       </button>
     </li>
+  );
+}
+
+function SubjectMistakeCard({ isRTL, dueState, onReview, onAll }: {
+  isRTL: boolean;
+  dueState: boolean | null;
+  onReview: () => void;
+  onAll: () => void;
+}) {
+  const title = isRTL ? "أخطائي بهذه المادة" : "My mistakes in this subject";
+  const description = dueState === true
+    ? (isRTL ? "عندك أخطاء مستحقة. ارجع حلها وثبّت المعلومة." : "Review your due mistakes and make the concepts stick.")
+    : dueState === false
+      ? (isRTL ? "ماكو أخطاء مستحقة للمراجعة حاليًا." : "No mistakes are due for review right now.")
+      : (isRTL ? "ارجع لأخطائك المسجلة وتعلّم منها." : "Revisit your recorded mistakes and learn from them.");
+  return (
+    <section data-study-action="mistakes" className="flex h-full min-w-0 flex-col overflow-hidden rounded-[1.5rem] border border-border bg-card shadow-sm">
+      <div style={toneStyle("red")} className="home-illustrated-card group flex min-h-[10.5rem] flex-1 flex-col-reverse items-start justify-end gap-2 border-b p-3 sm:min-h-36 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:p-4">
+        <div className="min-w-0 flex-1">
+          <p className="home-card-muted text-xs font-bold">{isRTL ? "راجع أخطاءك" : "Review mistakes"}</p>
+          <h2 className="mt-1 break-words text-sm font-black leading-snug sm:text-lg">{title}</h2>
+          <p className="home-card-muted mt-1 text-xs leading-relaxed sm:text-sm">{description}</p>
+        </div>
+        <span className="block w-10 shrink-0 p-0.5 sm:w-16"><FeatureIcon3D icon={RotateCcw} /></span>
+      </div>
+      <div className="flex min-h-[7rem] flex-col justify-center gap-2 p-3 sm:p-4">
+        <button type="button" onClick={dueState === true ? onReview : onAll}
+          className="inline-flex min-h-12 w-full items-center justify-center gap-1.5 rounded-md bg-[#A12B43] px-2 py-2 text-center text-xs font-semibold leading-snug text-white hover:bg-[#842238] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A12B43] focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:text-sm">
+          <RotateCcw className="size-4 shrink-0" aria-hidden="true" />
+          <span className="min-w-0 break-words">{dueState === true ? (isRTL ? "راجع المستحقة" : "Review due mistakes") : (isRTL ? "عرض أخطائي" : "View mistakes")}</span>
+        </button>
+        {dueState === true && <button type="button" onClick={onAll}
+          className="inline-flex min-h-12 w-full items-center justify-center rounded-md border border-border bg-background px-2 py-2 text-center text-xs font-semibold leading-snug text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:text-sm">
+          {isRTL ? "كل أخطائي" : "All my mistakes"}
+        </button>}
+      </div>
+    </section>
   );
 }
 
@@ -356,9 +398,11 @@ const SubjectsHub = ({ language, onBack, onSelect, canOpenTool }: {
   const canReviewDue = mistakesVisible && !!due && due.owner === userId && due.subject === open && due.available;
 
   const available = (tool: Tool) => !hiddenTools.has(tool.key) &&
-    (tool.free || (canOpenTool?.(tool.key) ?? isStudentToolVisible(tool.key, !subscriptionLoading && isPremium, winterToolFree(tool.key, winter))));
+    (tool.key === "enhancedYoutube" || tool.free || (canOpenTool?.(tool.key) ?? isStudentToolVisible(tool.key, !subscriptionLoading && isPremium, winterToolFree(tool.key, winter))));
+  const showMistakeReview = available(MISTAKES);
+  const showStudyStart = mcqSubject !== null && isStudyStartSubject(mcqSubject) && available(MCQ);
   const handleToolClick = (tool: Tool, startReview = false) => {
-    if (!current || !available(tool) || tool.disabled) return;
+    if (!current || !available(tool) || tool.disabled || tool.key === "enhancedYoutube") return;
     const premium = !tool.free && isPremiumTool(tool.key);
     trackFeature(`tool_${tool.key}`);
     if (premium && isPremium) {
@@ -445,13 +489,15 @@ const SubjectsHub = ({ language, onBack, onSelect, canOpenTool }: {
               <span className="block w-20 shrink-0 p-1 sm:w-24"><FeatureIcon3D icon={current.Icon} /></span>
             </header>
 
-            {canReviewDue && <button type="button" onClick={() => handleToolClick(MISTAKES, true)}
-              className="mb-4 flex min-h-12 w-full items-center gap-3 rounded-2xl border border-primary/25 bg-primary/10 px-3.5 py-2 text-start font-bold text-primary hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-              <RotateCcw aria-hidden="true" className="size-4 shrink-0" />
-              <span className="flex-1">{isRTL ? "راجع أخطاءك المستحقة بهالمادة" : "Review your due mistakes in this subject"}</span>
-              <ArrowRight aria-hidden="true" className={`size-4 shrink-0 ${isRTL ? "rotate-180" : ""}`} />
-            </button>}
-            {mcqSubject && !hiddenTools.has("mcqBank") && <StudyStartIntake key={current.code} subject={mcqSubject} language={language} onStart={() => onSelect("mcqBank")} />}
+            {(showMistakeReview || showStudyStart) && (
+              <div data-study-actions className={`grid gap-2.5 sm:gap-4 ${showMistakeReview && showStudyStart ? "grid-cols-2" : "grid-cols-1"}`}>
+                {showMistakeReview && <SubjectMistakeCard isRTL={isRTL}
+                  dueState={due && due.owner === userId && due.subject === open ? due.available : null}
+                  onReview={() => handleToolClick(MISTAKES, canReviewDue)} onAll={() => handleToolClick(MISTAKES)} />}
+                {showStudyStart && mcqSubject && <StudyStartIntake key={current.code} subject={mcqSubject}
+                  language={language} onStart={() => onSelect("mcqBank")} compact={showMistakeReview} />}
+              </div>
+            )}
 
             <div role="group" aria-label={isRTL ? "أقسام الأدوات" : "Tool categories"}
               className="mt-6 grid grid-cols-2 gap-1 rounded-2xl border border-border bg-muted/45 p-1">
