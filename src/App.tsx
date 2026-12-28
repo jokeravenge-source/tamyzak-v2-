@@ -1,3 +1,4 @@
+import SeoHead from "@/components/SeoHead";
 import { useCommunityChatUnread } from "@/hooks/useCommunityChatUnread";
 import { safeLocalStorage, safeSessionStorage } from "@/lib/safeStorage";
 import { captureBattleChannelLink, pendingBattleChannelId } from "./lib/battleChannelLink";
@@ -1146,6 +1147,7 @@ const StudentApp = () => {
     <WinterAccount.Provider value={winter}>
     <StudyRoomActivityProvider user={authed && language ? userId : null} language={language ?? "ar"} inSessions={menuChoice === "sessions"}>
     <TooltipProvider>
+      {window.location.pathname === "/" && !authed && <SeoHead title="تميزك Tamayzak | ملازم السادس العلمي 2027 والأسئلة الوزارية" description="تميزك منصة دراسة لطلاب السادس العلمي في العراق. تصفح ملازم 2027 والملخصات والكتب والأسئلة الوزارية حسب المادة والفصل؛ القراءة والتحميل بحساب تميّزك." path="/" />}
       <Toaster />
       <Sonner />
       <ZombieGuard />
