@@ -1,11 +1,13 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { bookletTitle, bookletDescription, bookletRoute, matchesRoute } from "../src/lib/bookletSeo.mjs";
 import { loadEnv } from "vite";
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const distDir = path.join(projectRoot, "dist");
 const catalog = JSON.parse(await readFile(path.join(projectRoot, "src/data/malazamSeo.json"), "utf8"));
+const routes = JSON.parse(await readFile(path.join(projectRoot, "src/data/malazamRoutes.json"), "utf8"));
 const template = await readFile(path.join(distDir, "malazam/index.html"), "utf8");
 const siteUrl = "https://tamyzak.lovable.app";
 
@@ -32,10 +34,6 @@ const publishedPath = (item) => {
 };
 const publishedCards = published.map((item) => ({ ...item, title: item.name, href: publishedPath(item), description: item.topic }));
 const sectionQuery = (item) => item.library_section === "marked_book" ? "?section=marked-books" : item.library_section === "curriculum_book" ? "?section=curriculum-books" : "";
-const resourceLabel = (item) => item.library_section === "marked_book" ? "كتاب مؤشّر" : item.library_section === "curriculum_book" ? "كتاب منهج" : "ملزمة دراسية";
-const detailTitle = (item, label) => `${item.name} | ${label} - السادس العلمي PDF | تميزك`;
-const detailDescription = (item, label) => `${item.name} — ${resourceLabel(item)} ضمن ${label}${item.topic ? `، ${item.topic}` : ""} للسادس العلمي في العراق. القراءة والتحميل بحساب تميّزك.`;
-
 const escapeHtml = (value) => String(value)
   .replaceAll("&", "&amp;")
   .replaceAll("<", "&lt;")
@@ -66,15 +64,16 @@ function pageData(resource) {
       path: "/malazam/",
       title: "ملازم السادس العلمي 2027 PDF | تميزك",
       description: "تصفح ملازم السادس العلمي 2027 لجميع المواد والأساتذة في العراق، واقرأ الملفات وحمّلها بحساب تميّزك.",
-      body: `<span class="seo-badge">منصة تميزك التعليمية</span><h1>ملازم السادس العلمي 2027 PDF</h1><p>اختر المادة أو الملزمة التي تبحث عنها. جمعنا روابط الملازم وملفات الدراسة والمراجعة في صفحات واضحة وسريعة لطلاب السادس العلمي في العراق.</p><h2>الملازم حسب المادة</h2><div class="seo-grid">${renderCards(catalog.categories)}</div><h2>الملازم المنشورة</h2><div class="seo-grid">${renderCards(publishedCards)}</div><h2>ملازم مختارة</h2><div class="seo-grid">${renderCards(catalog.items)}</div>`,
+      body: `<span class="seo-badge">منصة تميزك التعليمية</span><h1>ملازم السادس العلمي 2027 PDF</h1><p>اختر المادة أو الملزمة التي تبحث عنها. جمعنا روابط الملازم وملفات الدراسة والمراجعة في صفحات واضحة وسريعة لطلاب السادس العلمي في العراق.</p><h2>الملازم حسب المادة</h2><div class="seo-grid">${renderCards(catalog.categories)}</div><h2>الملازم المنشورة</h2><div class="seo-grid">${renderCards(publishedCards)}</div>`,
       schemaType: "CollectionPage",
     };
   }
 
   if (resource.kind === "category") {
-    const items = [...publishedCards, ...catalog.items].filter((item) => item.subject === resource.slug);
+    const items = publishedCards.filter((item) => item.subject === resource.slug);
     return {
       path: `/malazam/${resource.slug}/`,
+      noindex: !items.length,
       title: `${resource.title} | تميزك`,
       description: resource.description,
       body: `<a class="seo-badge" href="/malazam/">الملازم</a><h1>${escapeHtml(resource.title)}</h1><p>${escapeHtml(resource.description)}</p><a class="seo-cta" href="${escapeHtml(resource.telegramUrl)}">افتح ملفات ${escapeHtml(resource.name)}</a>${items.length ? `<h2>ملازم ${escapeHtml(resource.name)}</h2><div class="seo-grid">${renderCards(items)}</div>` : ""}`,
@@ -82,15 +81,18 @@ function pageData(resource) {
     };
   }
 
+  const route = bookletRoute(routes, null, resource);
   const category = categoryFor(resource);
-  const related = catalog.items.filter((item) => item.subject === resource.subject && item.slug !== resource.slug);
+  const alternatives = (route?.alternatives ?? []).flatMap(id =>
+    publishedCards.filter(entry => entry.id === id && entry.subject === resource.subject && entry.library_section === "malazam"));
+  const description = "هذا الإصدار غير متاح حالياً. تگدر تختار من الملفات المنشورة أدناه.";
   return {
     path: `/malazam/${resource.slug}/`,
     title: `${resource.title} PDF | تميزك`,
-    description: resource.description,
-    body: `<a class="seo-badge" href="/malazam/${escapeHtml(category.slug)}/">ملازم ${escapeHtml(category.name)}</a><h1>${escapeHtml(resource.title)}</h1><p>${escapeHtml(resource.description)}</p>${resource.teacher ? `<p>إعداد: <strong>${escapeHtml(resource.teacher)}</strong></p>` : ""}<a class="seo-cta" href="${escapeHtml(category.telegramUrl)}">افتح ملفات ${escapeHtml(category.name)}</a>${related.length ? `<h2>ملازم مشابهة</h2><div class="seo-grid">${renderCards(related)}</div>` : ""}`,
-    schemaType: "LearningResource",
-    teacher: resource.teacher,
+    description,
+    noindex: true,
+    schemaType: "CollectionPage",
+    body: `<a class="seo-badge" href="/malazam/${escapeHtml(category.slug)}/">ملازم ${escapeHtml(category.name)}</a><h1>${escapeHtml(resource.title)}</h1><p>${description}</p>${alternatives.length ? `<h2>ملفات بديلة من نفس المادة</h2><div class="seo-grid">${renderCards(alternatives)}</div>` : ""}`,
   };
 }
 
@@ -108,10 +110,11 @@ function buildHtml(data) {
     ...(data.teacher ? { author: { "@type": "Person", name: data.teacher } } : {}),
   };
 
-  let html = template
+  const robots = data.noindex ? '<meta data-rh="true" name="robots" content="noindex, follow">' : "";
+  const html = template
     .replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(data.title)}</title>`)
     .replace(/<meta\s+(?:data-rh="true"\s+)?name="description"\s+content="[^"]*"\s*\/?\s*>/, () => `<meta data-rh="true" name="description" content="${escapeHtml(data.description)}">`)
-    .replace("</head>", () => `<link data-rh="true" rel="canonical" href="${canonical}"><meta data-rh="true" property="og:title" content="${escapeHtml(data.title)}"><meta data-rh="true" property="og:description" content="${escapeHtml(data.description)}"><meta data-rh="true" property="og:url" content="${canonical}"><meta data-rh="true" name="twitter:title" content="${escapeHtml(data.title)}"><meta data-rh="true" name="twitter:description" content="${escapeHtml(data.description)}">${staticStyles}<script data-rh="true" type="application/ld+json">${JSON.stringify(schema).replaceAll("<", "\\u003c")}</script></head>`)
+    .replace("</head>", () => `${robots}<link data-rh="true" rel="canonical" href="${canonical}"><meta data-rh="true" property="og:title" content="${escapeHtml(data.title)}"><meta data-rh="true" property="og:description" content="${escapeHtml(data.description)}"><meta data-rh="true" property="og:url" content="${canonical}"><meta data-rh="true" name="twitter:title" content="${escapeHtml(data.title)}"><meta data-rh="true" name="twitter:description" content="${escapeHtml(data.description)}">${staticStyles}<script data-rh="true" type="application/ld+json">${JSON.stringify(schema).replaceAll("<", "\\u003c")}</script></head>`)
     .replace('<div id="root"></div>', () => `<div id="root"><main class="seo-shell"><div class="seo-wrap">${data.body}</div></main></div>`);
   return html;
 }
@@ -119,21 +122,52 @@ function buildHtml(data) {
 const pages = [
   pageData(null),
   ...catalog.categories.map((category) => pageData({ ...category, kind: "category" })),
-  ...catalog.items.map((item) => pageData({ ...item, kind: "item" })),
   ...published.map((item) => {
     const category = categoryFor(item);
     const label = category?.name ?? (item.subject || "ملازم السادس العلمي");
-    const description = detailDescription(item, label);
+    const description = bookletDescription(item, label);
     const related = publishedCards.filter((entry) => entry.id !== item.id && entry.subject === item.subject && entry.library_section === item.library_section).slice(0, 8);
     return {
       path: publishedPath(item),
-      title: detailTitle(item, label),
+      title: bookletTitle(item, label),
       description,
       schemaType: "LearningResource",
       body: `<a class="seo-badge" href="/malazam/">بنك الملازم — تميزك</a><h1>${escapeHtml(item.name)}</h1><p>${escapeHtml(description)}</p><dl><dt>المادة</dt><dd>${escapeHtml(label)}</dd><dt>الموضوع</dt><dd>${escapeHtml(item.topic)}</dd><dt>نوع الملف</dt><dd>PDF</dd></dl><p>سجّل دخولك بحساب تميّزك لقراءة الملف وتحميله وحفظه.</p>${category ? `<a class="seo-cta" href="/malazam/${escapeHtml(category.slug)}/${sectionQuery(item)}">تصفح ملفات ${escapeHtml(label)}</a>` : ""}${related.length ? `<h2>ملفات ذات صلة</h2><div class="seo-grid">${renderCards(related)}</div>` : ""}`,
     };
   }),
 ];
+
+// Keep incoming links working, but advertise only actual published destinations.
+const aliases = [];
+function addAlias(source, route) {
+  const target = published.find(item => matchesRoute(item, route));
+  if (!target) return false;
+  const href = publishedPath(target);
+  aliases.push({ source, href });
+  return true;
+}
+for (const item of catalog.items) {
+  const route = bookletRoute(routes, null, item);
+  if (!route?.target || !addAlias(`/malazam/${item.slug}/`, route)) {
+    pages.push(pageData(item));
+  }
+}
+for (const route of routes.retired) {
+  if (!published.some(item => item.id === route.id)) {
+    addAlias(`/malazam/file/${route.id}/${encodeURIComponent(route.slug)}/`, route);
+  }
+}
+for (const { source, href } of aliases) {
+  const dest = path.join(distDir, decodeURIComponent(source.slice(1)));
+  const target = pages.find(page => page.path === href);
+  if (!target || href === source) throw new Error("Invalid booklet alias");
+  await mkdir(dest, { recursive: true });
+  // Serve the same public metadata even to clients without JavaScript.
+  const html = buildHtml(target).replace('<script src="/tamayzak-domain-redirect.js"', () =>
+    `<script data-booklet-target="${escapeHtml(href)}" src="/tamayzak-domain-redirect.js"`);
+  if (!html.includes('data-booklet-target=')) throw new Error("Missing domain script in booklet template");
+  await writeFile(path.join(dest, "index.html"), html);
+}
 
 for (const page of pages) {
   // URLs encode Arabic names; the web server decodes them before disk lookup.
@@ -145,7 +179,10 @@ for (const page of pages) {
 
 const sitemapPath = path.join(distDir, "sitemap.xml");
 let sitemap = await readFile(sitemapPath, "utf8");
+// Rebuild the whole library subset, including when a category becomes empty.
+sitemap = sitemap.replace(/<url>\s*<loc>https:\/\/tamyzak\.lovable\.app\/malazam\/[^<]*<\/loc>[\s\S]*?<\/url>\s*/g, "");
 const missingUrls = pages
+  .filter(page => !page.noindex)
   .filter((page) => !sitemap.includes(`<loc>${siteUrl}${page.path}</loc>`))
   .map((page) => `  <url>\n    <loc>${siteUrl}${page.path}</loc>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n  </url>`)
   .join("\n");

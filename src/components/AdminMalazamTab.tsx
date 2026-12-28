@@ -144,6 +144,38 @@ export default function AdminMalazamTab() {
     }
   };
 
+  // Keep the record ID and slug stable for shared links and search results.
+  const replacePdf = async (item: Malzama, pdf?: File) => {
+    if (!pdf || actionId || saving) return;
+    if (!pdf.size || pdf.size > MAX_MALAZAM_PDF_BYTES || !/\.pdf$/i.test(pdf.name) ||
+        !(await pdf.slice(0, 5).text().catch(() => "")).startsWith("%PDF-")) {
+      toast.error("اختر ملف PDF صالحاً بحجم لا يتجاوز 1 GB");
+      return;
+    }
+    if (!window.confirm(`تحديث «${item.name}» بملف «${pdf.name}» مع إبقاء الرابط نفسه؟`)) return;
+    setActionId(item.id);
+    const path = `${item.library_section}/${item.subject}/${crypto.randomUUID()}.pdf`;
+    try {
+      const bucket = supabase.storage.from("malazam-files");
+      const { error: uploadError } = await bucket.upload(path, pdf, { contentType: "application/pdf", upsert: false });
+      if (uploadError) throw uploadError;
+      // Do not overwrite a concurrent edit, or delete a file on an uncertain network response.
+      const { data, error } = await supabase.from("malazam").update({ file_path: path })
+        .eq("id", item.id).eq("file_path", item.file_path).select("id").maybeSingle();
+      if (error) throw error;
+      if (!data) {
+        await bucket.remove([path]);
+        throw new Error("تغيّر الملف أثناء الرفع. حدّث القائمة وحاول مرة ثانية.");
+      }
+      setItems(current => current.map(row => row.id === item.id ? { ...row, file_path: path } : row));
+      toast.success("تم تحديث الملف بنفس الرابط");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "تعذّر تأكيد التحديث. حدّث القائمة قبل المحاولة مجدداً.");
+    } finally {
+      setActionId(null);
+    }
+  };
+
   const togglePublished = async (item: Malzama) => {
     setActionId(item.id);
     const { error } = await supabase.from("malazam").update({ is_published: !item.is_published }).eq("id", item.id);
@@ -264,16 +296,27 @@ export default function AdminMalazamTab() {
                   <h3 className="mt-3 font-black leading-7">{item.name}</h3>
                   <p className="mt-1 text-sm text-muted-foreground">{item.topic}</p>
                   <div className="mt-4 grid grid-cols-2 gap-2">
+                    <label className="col-span-2 flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-primary/30 px-3 text-sm font-bold text-primary hover:bg-primary/5 focus-within:ring-2 focus-within:ring-primary">
+                      {actionId === item.id ? <Loader2 className="size-4 motion-safe:animate-spin" /> : <Upload className="size-4" />}
+                      تحديث PDF بنفس الرابط
+                      <input type="file" accept="application/pdf,.pdf" className="sr-only" disabled={!!actionId || saving}
+                        aria-label={`تحديث PDF بنفس الرابط لملف ${item.name}`}
+                        onChange={event => {
+                          const pdf = event.currentTarget.files?.[0];
+                          event.currentTarget.value = "";
+                          void replacePdf(item, pdf);
+                        }} />
+                    </label>
                     <button type="button" onClick={() => void copyLink(item)} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-primary/30 px-3 text-xs font-bold text-primary hover:bg-primary/5">
                       <Copy className="size-4" />نسخ الرابط
                     </button>
                     <a href={malzamaUrl(item)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-border px-3 text-xs font-bold hover:bg-secondary">
                       <ExternalLink className="size-4" />فتح الصفحة
                     </a>
-                    <button type="button" disabled={actionId === item.id} onClick={() => void togglePublished(item)} className="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-xl border border-border px-3 text-xs font-bold hover:bg-secondary disabled:opacity-50">
+                    <button type="button" disabled={!!actionId} onClick={() => void togglePublished(item)} className="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-xl border border-border px-3 text-xs font-bold hover:bg-secondary disabled:opacity-50">
                       {item.is_published ? <EyeOff className="size-4" /> : <Eye className="size-4" />}{item.is_published ? "إخفاء" : "نشر"}
                     </button>
-                    <button type="button" disabled={actionId === item.id} onClick={() => void remove(item)} className="inline-flex min-h-10 items-center justify-center rounded-xl border border-destructive/30 px-3 text-destructive hover:bg-destructive/10 disabled:opacity-50" aria-label={`حذف ${item.name}`}><Trash2 className="size-4" /></button>
+                    <button type="button" disabled={!!actionId} onClick={() => void remove(item)} className="inline-flex min-h-10 items-center justify-center rounded-xl border border-destructive/30 px-3 text-destructive hover:bg-destructive/10 disabled:opacity-50" aria-label={`حذف ${item.name}`}><Trash2 className="size-4" /></button>
                   </div>
                 </div>
               </article>

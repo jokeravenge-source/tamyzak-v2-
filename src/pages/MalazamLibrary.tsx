@@ -6,6 +6,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { invokeMalazamDownload } from "@/lib/malazamDownload";
 import { downloadMalzamaPdf, fetchMalzamaPdf, startMalzamaDownload, validateMalzamaPdf } from "@/lib/malazamPdf";
 import { getSavedMalzama, listSavedMalazam, removeSavedMalzama, saveMalzama, saveMalzamaPage, type MalzamaMetadata, type SavedMalzama } from "@/lib/savedMalazam";
+import routes from "@/data/malazamRoutes.json";
+import { bookletTitle, bookletDescription, bookletRoute, matchesRoute } from "@/lib/bookletSeo.mjs";
 import SeoHead from "@/components/SeoHead";
 import MalazamSectionTabs from "@/components/MalazamSectionTabs";
 import { malzamaPath, parseMalzamaId } from "@/lib/malazamLinks";
@@ -65,10 +67,12 @@ export default function MalazamLibrary({ onBack }: { onBack?: () => void } = {})
     ? "/malazam/"
     : window.location.pathname + window.location.search);
   const [pathname, search] = location.split("?");
-  const dynamicItemId = parseMalzamaId(pathname);
+  const originalId = parseMalzamaId(pathname);
   const slug = pathname.replace(/\/+$/, "").split("/")[2] ?? "";
   const requestedCategory = getMalazamSeoCategory(slug);
   const legacyItem = getMalazamSeoItem(slug);
+  const route = bookletRoute(routes, originalId, legacyItem);
+  const dynamicItemId = route?.target ?? originalId;
   const activeSubject = requestedCategory?.slug ?? legacyItem?.subject ?? null;
   const requestedSection = parseMalazamSection(search);
   const [downloadId, setDownloadId] = useState<string | null>(null);
@@ -153,7 +157,16 @@ export default function MalazamLibrary({ onBack }: { onBack?: () => void } = {})
       return entries;
     },
   });
-  const detailItem = detail.data ?? null;
+  const detailItem = route && !matchesRoute(detail.data, route) ? null : detail.data ?? null;
+  // Only normalize a URL after the public query confirms the destination.
+  useEffect(() => {
+    if (onBack || !detailItem || window.location.pathname !== pathname) return;
+    const next = malzamaPath(detailItem);
+    if (next === pathname) return;
+    const url = next + window.location.search;
+    window.history.replaceState(window.history.state, "", url + window.location.hash);
+    setLocation(url);
+  }, [onBack, detailItem, pathname]);
   const librarySection = detailItem?.library_section ?? requestedSection;
   const directoryEntries = useMemo(() => (directory.data ?? [])
     .filter((entry) => entry.library_section === librarySection &&
@@ -252,17 +265,20 @@ export default function MalazamLibrary({ onBack }: { onBack?: () => void } = {})
     ? `تصفّح ${bookDescription}${activeSubject ? ` لمادة ${subjectName(activeSubject)}` : " لجميع مواد السادس العلمي"}، واقرأها أو حمّلها بحسابك.`
     : requestedCategory?.description ?? "تصفح ملازم السادس العلمي 2027 لجميع المواد والأساتذة في العراق، واقرأ الملفات وحمّلها بحساب تميّزك.";
   const unavailable = !!dynamicItemId && detail.isSuccess && !detailItem;
-  const resourceLabel = librarySection === "marked_book" ? "كتاب مؤشّر" : librarySection === "curriculum_book" ? "كتاب منهج" : "ملزمة دراسية";
   const detailLabel = detailItem ? (subjectName(detailItem.subject) || "ملازم السادس العلمي") : "";
+  const retiredCatalog = !!legacyItem && !dynamicItemId;
+  const emptySection = !dynamicItemId && directory.isSuccess && directoryEntries.length === 0;
+  const alternatives = retiredCatalog ? (route?.alternatives ?? []).flatMap((id: string) =>
+    directoryEntries.filter(entry => entry.id === id)) : [];
   const title = detailItem
-    ? `${detailItem.name} | ${detailLabel} - السادس العلمي PDF | تميزك`
+    ? bookletTitle(detailItem, detailLabel)
     : unavailable ? "الملف غير متاح | تميزك"
     : legacyItem ? `${legacyItem.title} PDF | تميزك`
     : `${catalogTitle}${/\bPDF\b/i.test(catalogTitle) ? "" : " PDF"} | تميزك`;
   const description = detailItem
-    ? `${detailItem.name} — ${resourceLabel} ضمن ${detailLabel}${detailItem.topic ? `، ${detailItem.topic}` : ""} للسادس العلمي في العراق. القراءة والتحميل بحساب تميّزك.`
+    ? bookletDescription(detailItem, detailLabel)
     : unavailable ? "هذا الملف غير متاح حالياً. تصفّح الملفات المنشورة في مكتبة تميّزك."
-    : legacyItem?.description ?? catalogDescription;
+    : retiredCatalog ? "هذا الإصدار غير متاح حالياً. تگدر تختار من الملفات المنشورة أدناه." : catalogDescription;
   const canonicalPath = detailItem ? malzamaPath(detailItem) : dynamicItemId ? pathname : legacyItem ? `/malazam/${slug}/` : malazamCatalogPath(activeSubject ?? undefined, requestedSection);
   // Do not overwrite pre-rendered file metadata with the generic library title
   // while the public metadata request is pending or temporarily unavailable.
@@ -357,7 +373,7 @@ export default function MalazamLibrary({ onBack }: { onBack?: () => void } = {})
 
   return (
     <main dir="rtl" className="min-h-screen bg-background px-4 py-8 text-foreground md:py-14">
-      {seoReady && <SeoHead title={title} description={description} path={canonicalPath} noindex={unavailable} />}
+      {seoReady && <SeoHead title={title} description={description} path={canonicalPath} noindex={unavailable || retiredCatalog || emptySection} />}
       {seoReady && <Helmet>
         <html lang="ar" dir="rtl" />
         <script type="application/ld+json">{JSON.stringify({
@@ -393,6 +409,12 @@ export default function MalazamLibrary({ onBack }: { onBack?: () => void } = {})
             </div>
           </div>
         </header>
+
+        {!!alternatives.length && <nav aria-label="ملفات بديلة" className="mt-5 rounded-3xl border border-border bg-card p-5">
+          <h2 className="text-lg font-black">ملفات بديلة من نفس المادة</h2>
+          {alternatives.map((file: DirectoryEntry) => <a key={file.id} href={malzamaPath(file)} onClick={follow}
+            className="flex min-h-12 items-center py-2 font-bold text-primary underline underline-offset-4">{file.name}</a>)}
+        </nav>}
 
         {!dynamicItemId && <div role="search" className="relative mt-6 max-w-xl rounded-xl border border-border bg-card focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/25">
           <label htmlFor={searchId} className="sr-only">البحث في {sectionTitle}</label>
@@ -450,7 +472,7 @@ export default function MalazamLibrary({ onBack }: { onBack?: () => void } = {})
               <FileText className="mx-auto size-10 text-muted-foreground" />
               <h2 className="mt-4 text-xl font-black">الملزمة غير متاحة حالياً</h2>
               <p className="mt-2 text-sm text-muted-foreground">تگدر ترجع للمكتبة وتختار ملزمة منشورة.</p>
-              <a href="/malazam/" onClick={follow} className="mt-5 inline-flex min-h-12 items-center rounded-xl bg-primary px-5 font-bold text-primary-foreground">الرجوع للمكتبة</a>
+              <a href={route?.subject ? malazamCatalogPath(route.subject, "malazam") : "/malazam/"} onClick={follow} className="mt-5 inline-flex min-h-12 items-center rounded-xl bg-primary px-5 font-bold text-primary-foreground">{route?.subject ? "تصفح ملازم " + subjectName(route.subject) : "الرجوع للمكتبة"}</a>
             </div>
           ) : savedOnly && !userId ? (
             <div className="rounded-3xl border p-8 text-center"><h2 className="text-xl font-black">سجّل دخولك لعرض محفوظاتك</h2><a href="/" onClick={() => sessionStorage.setItem("tamayzak_return_after_auth", window.location.pathname)} className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-primary px-4 text-primary-foreground">تسجيل الدخول</a></div>

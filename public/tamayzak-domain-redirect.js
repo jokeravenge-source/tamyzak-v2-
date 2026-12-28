@@ -1,5 +1,22 @@
 (() => {
-  const { hostname, pathname, search, hash } = window.location;
+  const { hostname, search, hash } = window.location;
+  let { pathname } = window.location;
+  // The SPA shell also serves non-home paths. Never canonicalize them to /.
+  if (pathname === "/" && !document.querySelector('link[rel="canonical"]')) {
+    const link = document.createElement("link");
+    link.rel = "canonical";
+    link.href = "https://tamyzak.lovable.app/";
+    link.setAttribute("data-rh", "true");
+    document.head.appendChild(link);
+  }
+  // Generated only for known aliases with a published destination.
+  const target = document.currentScript?.getAttribute("data-booklet-target");
+  if (pathname.startsWith("/malazam/") && target && /^\/malazam\/file\/[0-9a-f-]{36}\/[\w%-]+\/$/.test(target)) {
+    try {
+      window.history.replaceState(window.history.state, "", target + search + hash);
+      pathname = target;
+    } catch { /* The library resolves the same route after loading. */ }
+  }
   if (hostname !== "tamyazak.site" && hostname !== "www.tamyazak.site") return;
   if (window.top !== window.self) return;
 
