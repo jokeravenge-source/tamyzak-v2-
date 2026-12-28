@@ -4865,6 +4865,34 @@ export type Database = {
         }
         Relationships: []
       }
+      study_hour_corrections: {
+        Row: {
+          approved_at: string
+          contest_starts_at: string | null
+          reason: string
+          request_id: string
+          seconds: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          approved_at?: string
+          contest_starts_at?: string | null
+          reason: string
+          request_id: string
+          seconds: number
+          user_id: string
+        }
+        Update: {
+          approved_at?: string
+          contest_starts_at?: string | null
+          reason?: string
+          request_id?: string
+          seconds?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
       study_room_bans: {
         Row: {
           banned_by: string
