@@ -1,9 +1,9 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {BANKS,SUMMARIES,SESSIONS,CHALLENGES,OPTIONS,COURSE_MENU,BANK_MENU,bookletReply,handleBank,SUMMARY_PROMPT,summaryReply,summaryLink,SUMMARY_LIMIT} from "./bank-menu.ts";
+import {BANKS,SUMMARIES,SESSIONS,CHALLENGES,OPTIONS,COURSE_MENU,MCQ_MENU,ARCHIVE_MENU,MINISTERIAL_ARCHIVES,BANK_MENU,bookletReply,handleBank,SUMMARY_PROMPT,summaryReply,summaryLink,SUMMARY_LIMIT} from "./bank-menu.ts";
 const make=(text:string, type="private", fromId=123, chatId=123)=>({message:{text,chat:{id:chatId,type},from:{id:fromId,is_bot:false}}});
 const rows=Array.from({length:61},(_,i)=>({id:"f1234567-1234-4567-8123-"+(i+1).toString(16).padStart(12,"0"),name:"ملزمة "+(i+1)}));
-test("main menu has five buttons including course exams",()=>{assert.deepEqual(BANK_MENU.keyboard.map(row=>row.map(x=>x.text)),[[SESSIONS,CHALLENGES],[BANKS,SUMMARIES],[COURSE_MENU]]);});
+test("main menu includes course exams, MCQ, and ministerial archives",()=>{assert.deepEqual(BANK_MENU.keyboard.map(row=>row.map(x=>x.text)),[[SESSIONS,CHALLENGES],[BANKS,SUMMARIES],[COURSE_MENU,MCQ_MENU],[ARCHIVE_MENU]]);});
 test("subject options before fetching; summaries ask for natural-language query",async()=>{const calls:any[]=[];let count=0;const deps={tg:async(_:string,b:unknown)=>calls.push(b),list:async()=>{count++;return rows}};
 assert.equal(await handleBank(make(BANKS),deps),true);
 assert.equal(count,0);assert.equal(calls[0].reply_markup.keyboard.flat().filter((b:any)=>b.text.startsWith("ملازم:")).length,9);
@@ -14,7 +14,7 @@ test("empty and fail closed, no bad ids",async()=>{assert.equal(bookletReply("ph
 test('options is the visible menu command; Arabic and old aliases still work',async()=>{for (const alias of ['/options','الخيارات','خيارات','/start options','/banks']) {const r:any[]=[];assert.equal(await handleBank(make(alias),{tg:async(_,body)=>r.push(body),list:async()=>[]}),true);assert.match(r[0].text,/خيارات تميّزك/);assert.deepEqual(r[0].reply_markup.keyboard[1].map((x:any)=>x.text),[BANKS,SUMMARIES]);}});
 
 test("challenge browsing only links currently open published rounds; never starts or submits an attempt",async()=>{const now=Date.now();const calls:any[]=[];const deps={tg:async(_:string,b:unknown)=>calls.push(b),list:async()=>[],rounds:async()=>[{slug:"live_round",title:"التحدي الحالي",opens_at:new Date(now-60000).toISOString(),closes_at:new Date(now+60000).toISOString()},{slug:"future_round",title:"التحدي القادم",opens_at:new Date(now+120000).toISOString(),closes_at:new Date(now+300000).toISOString()},{slug:"closed_round",title:"قديم",opens_at:new Date(now-300000).toISOString(),closes_at:new Date(now-120000).toISOString()}]};assert.equal(await handleBank(make(CHALLENGES),deps),true);const result=JSON.stringify(calls[0]);assert.match(result,/tq_live_round/);assert.doesNotMatch(result,/tq_future_round|tq_closed_round/);assert.equal(calls.length,1);});
-test("quiet menu when no challenge, and one tap back to home",async()=>{const calls:any[]=[];const deps={tg:async(_:string,b:unknown)=>calls.push(b),list:async()=>[],rounds:async()=>[]};await handleBank(make(CHALLENGES),deps);assert.match(calls[0].text,/ماكو تحدي مفتوح/);await handleBank(make(OPTIONS),deps);assert.equal(calls[1].reply_markup.keyboard.flat().length,5);});
+test("quiet menu when no challenge, and one tap back to home",async()=>{const calls:any[]=[];const deps={tg:async(_:string,b:unknown)=>calls.push(b),list:async()=>[],rounds:async()=>[]};await handleBank(make(CHALLENGES),deps);assert.match(calls[0].text,/ماكو تحدي مفتوح/);await handleBank(make(OPTIONS),deps);assert.equal(calls[1].reply_markup.keyboard.flat().length,7);});
 import {parseSummaryDeepLink} from "../../../src/lib/summaryDeepLink.ts";
 import {parseSummarySearch,summaryNameScore} from "../_shared/summary-search.ts";
 import {readFileSync} from "node:fs";
@@ -76,4 +76,31 @@ test("webhook queries approved summary metadata and leaves existing membership c
  const webhook=readFileSync(new URL("./index.ts",import.meta.url),"utf8");
  assert.match(webhook,/from\("summaries"\)\s*\.select\("id,name,subject,approved"\)\.eq\("approved", true\)/);
  assert.ok(webhook.indexOf("await handleForcedJoin")<webhook.indexOf("await handleBank"));
+});
+
+test("archive menu separates Arabic seven files and distinguished two files", async () => {
+ const calls:any[]=[]; let fetched=0; const deps={tg:async(_:string,b:unknown)=>calls.push(b),list:async()=>[],archiveDownload:async()=>{fetched++;return "https://storage.example/signed";}};
+ assert.equal(await handleBank(make(ARCHIVE_MENU),deps),true);
+ assert.match(calls[0].text,/الأرشيف قيد الاكتمال/);assert.equal(calls[0].reply_markup.keyboard.flat().length,3);
+ await handleBank(make("كنترول: منهج عربي"),deps);
+ await handleBank(make("كنترول: منهج المتميزين"),deps);
+ assert.equal(calls[1].reply_markup.keyboard.flat().filter((x:any)=>x.text.startsWith("كنترول عربي:")).length,7);
+ assert.equal(calls[2].reply_markup.keyboard.flat().filter((x:any)=>x.text.startsWith("كنترول متميزين:")).length,2);
+ assert.equal(fetched,0);assert.equal(MINISTERIAL_ARCHIVES.length,9);
+ assert.equal(MINISTERIAL_ARCHIVES.reduce((sum,item)=>sum+item.pages,0),2634);
+});
+test("archive download signs only exact selected record in private chat, no summary fallthrough",async()=>{
+ const calls:any[]=[];let chosen:any; const deps={tg:async(_:string,b:unknown)=>calls.push(b),list:async()=>[],listSummaries:async()=>{throw Error("unexpected")},archiveDownload:async(item:any)=>{chosen=item;return "https://storage.example/a?token=xyz";}};
+ await handleBank(make("كنترول متميزين: الفيزياء"),deps);
+ assert.equal(chosen.track,"distinguished");assert.equal(chosen.subject,"physics");assert.match(calls[0].text,/61 صفحة/);
+ assert.equal(calls[0].reply_markup.inline_keyboard[0][0].url,"https://storage.example/a?token=xyz");
+ assert.equal(await handleBank(make(ARCHIVE_MENU,"group"),deps),false);
+ assert.equal(await handleBank(make(ARCHIVE_MENU,"private",123,124),deps),false);
+ assert.equal(await handleBank({message:{...make("كنترول عربي: الأحياء").message,forward_origin:{type:"channel"}}},deps),false);
+});
+test("archive failures are safe and a new tap can request another link",async()=>{
+ const calls:any[]=[]; const deps={tg:async(_:string,b:unknown)=>calls.push(b),list:async()=>[],archiveDownload:async()=>null};
+ await handleBank(make("كنترول عربي: الأحياء"),deps);assert.match(calls[0].text,/تعذّر/);assert.equal(calls[0].reply_markup,undefined);
+ const webhook=readFileSync(new URL("./index.ts",import.meta.url),"utf8");
+ assert.match(webhook,/\.eq\("id", item.id\)\.eq\("subject", item.subject\)/);assert.match(webhook,/\.eq\("topic", ARCHIVE_TOPIC\)/);assert.match(webhook,/\.eq\("is_published", false\)/);assert.match(webhook,/createSignedUrl\(row.file_path, 7200\)/);
 });
