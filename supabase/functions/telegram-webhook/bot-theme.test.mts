@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {themeSelection,withBotTheme,type ThemeKey} from "./bot-theme.ts";
+import {themeSelection,withBotTheme,BOT_ANIMATION_TIMEOUT_MS,type ThemeKey} from "./bot-theme.ts";
 const keys=["home","sessions","challenges","booklets","summaries","courses","mcq","archives","support"] as const;
 const assets=Object.fromEntries(keys.map(key=>[key,btoa("fake")])) as Record<ThemeKey,string>;
 const msg=(text:string,id=321)=>({message:{chat:{type:"private",id},from:{id,is_bot:false},text}});
@@ -43,4 +43,42 @@ test("successful file ID is cached and used for next student, repeated tap is th
  await withBotTheme(raw,msg("❓ MCQ",988),assets,()=>2000)("sendMessage",{...body,chat_id:988});
  assert.deepEqual(calls.map(c=>c.method),["sendAnimation","sendMessage","sendMessage","sendAnimation","sendMessage"]);
  assert.deepEqual(calls[3].body,{chat_id:988,animation:"file-mcq",disable_notification:true});
+});
+
+test("a stalled media request is cancelled before the unchanged actionable prompt",async()=>{
+ const {callTelegramGateway}=await import("../_shared/telegram-gateway.ts");
+ const originalFetch=globalThis.fetch;
+ const denoDescriptor=Object.getOwnPropertyDescriptor(globalThis,"Deno");
+ const calls:string[]=[];
+ let aborted=false;
+ let deadlineTime=0;
+ let deliveredBody:unknown;
+ Object.defineProperty(globalThis,"Deno",{configurable:true,value:{env:{get:()=>"synthetic-test-key"}}});
+ globalThis.fetch=async(url,init)=>{
+  const method=String(url).split("/").at(-1)!;
+  calls.push(method);
+  if(method==="sendAnimation"){
+   await new Promise<void>((resolve,reject)=>{
+    const guard=setTimeout(()=>reject(Error("mock timeout failed to abort")),BOT_ANIMATION_TIMEOUT_MS+1500);
+    init?.signal?.addEventListener("abort",()=>{clearTimeout(guard);aborted=true;reject(Error("aborted"));},{once:true});
+   });
+  }
+  deadlineTime=Date.now();
+  deliveredBody=typeof init?.body==="string"?JSON.parse(init.body):null;
+  return Response.json({ok:true,result:{}});
+ };
+ try{
+  const raw=(method:string,body:unknown)=>callTelegramGateway(method,body,method==="sendAnimation"?BOT_ANIMATION_TIMEOUT_MS:undefined);
+  const expected={chat_id:888,text:"original prompt",reply_markup:{force_reply:true}};
+  const start=Date.now();
+  const result=await withBotTheme(raw,msg("💬 الدعم الفني",888),assets)("sendMessage",expected);
+  assert.equal(result.ok,true);assert.equal(aborted,true);
+  assert.deepEqual(calls,["sendAnimation","sendMessage"]);assert.deepEqual(deliveredBody,expected);
+  assert.ok(deadlineTime-start>=BOT_ANIMATION_TIMEOUT_MS-50);
+  assert.ok(deadlineTime-start<BOT_ANIMATION_TIMEOUT_MS+1000,"menu delayed beyond cosmetic budget");
+ }finally{
+  globalThis.fetch=originalFetch;
+  if(denoDescriptor)Object.defineProperty(globalThis,"Deno",denoDescriptor);
+  else Reflect.deleteProperty(globalThis,"Deno");
+ }
 });
