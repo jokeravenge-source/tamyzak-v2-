@@ -5,8 +5,8 @@ import {bulkTopicId,bulkTopicTitle,parseStoredTopicZip} from "./questionBankBulk
 const index={"phys-1-1":{subject:"physics" as const,chapterKey:"phys-1",ar:"المكثف",en:"Capacitor"}};
 const encoder=new TextEncoder();
 function zip(names:string[],method=0){
- const file=encoder.encode("%PDF-1.7\n%%EOF");
- const parts:Uint8Array[]=[],central:Uint8Array[]=[];let off=0;
+ const file=new Uint8Array(encoder.encode("%PDF-1.7\n%%EOF"));
+ const parts:Uint8Array<ArrayBuffer>[]=[],central:Uint8Array<ArrayBuffer>[]=[];let off=0;
  const b=(size:number)=>new Uint8Array(size);
  for(const name of names){
   const n=encoder.encode(name),h=b(30+n.length),v=new DataView(h.buffer);
