@@ -19,7 +19,7 @@ import StudyStartIntake from "@/components/StudyStartIntake";
 import { isStudyStartSubject } from "@/lib/studyStart";
 
 type Tool = {
-  key: MainMenuChoice | "theoremVisualizer" | "enhancedYoutube";
+  key: MainMenuChoice | "theoremVisualizer";
   en: string;
   ar: string;
   Icon: LucideIcon;
@@ -66,8 +66,8 @@ const GENERAL_TOOLS: Tool[] = [
   { key: "summaries", en: "Summaries", ar: "الملخصات", Icon: FileText },
   { key: "adminNotes", en: "Question Bank", ar: "بنك الأسئلة", Icon: BookOpen },
   { key: "youtube", en: "Video Player", ar: "مشغّل الفيديو", Icon: Youtube },
-  { key: "enhancedYoutube", en: "Enhanced YouTube", ar: "اليوتيوب المحسّن", Icon: Youtube, disabled: true,
-    descEn: "Coming soon.", descAr: "قريبًا." },
+  { key: "enhancedYoutube", en: "Enhanced YouTube", ar: "اليوتيوب المحسّن", Icon: Youtube,
+    descEn: "Watch lectures and practise their topics.", descAr: "شاهد المحاضرات وراجع مواضيعها بالبطاقات والأسئلة." },
   { key: "report", en: "Daily Report", ar: "تقريري", Icon: Sparkles },
 ];
 
@@ -402,7 +402,7 @@ const SubjectsHub = ({ language, onBack, onSelect, canOpenTool }: {
   const showMistakeReview = available(MISTAKES);
   const showStudyStart = mcqSubject !== null && isStudyStartSubject(mcqSubject) && available(MCQ);
   const handleToolClick = (tool: Tool, startReview = false) => {
-    if (!current || !available(tool) || tool.disabled || tool.key === "enhancedYoutube") return;
+    if (!current || !available(tool) || tool.disabled) return;
     const premium = !tool.free && isPremiumTool(tool.key);
     trackFeature(`tool_${tool.key}`);
     if (premium && isPremium) {
