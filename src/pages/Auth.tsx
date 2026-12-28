@@ -237,6 +237,9 @@ export const Auth = ({ onAuthed, onGuest, onLanguageChange, initialMode = "signi
           <p className="text-sm font-extrabold uppercase tracking-[0.28em] text-primary">Tamayzak</p>
           <p className="mt-1 text-sm text-muted-foreground">Your study space · مساحتك للدراسة</p>
         </header>
+        <a href="/malazam/" className="mb-5 block rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-center text-sm font-bold text-primary hover:bg-primary/10">
+          {language === "ar" ? "تصفح ملازم السادس العلمي 2027" : "Browse Sixth Scientific study booklets"}
+        </a>
 
         <div className="relative overflow-hidden rounded-2xl border border-border bg-background p-5 sm:p-7">
           <div className="pointer-events-none absolute end-0 top-0 h-20 w-20 bg-primary/10 [clip-path:polygon(100%_0,0_0,100%_100%)]" />
