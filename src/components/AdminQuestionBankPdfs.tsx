@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import type { AppLanguage } from "./LanguageGate";
 import { Button } from "./ui/button";
 import FeatureIcon3D from "./ui/FeatureIcon3D";
+import AdminQuestionBankBulk from "./AdminQuestionBankBulk";
 import {
   addQuestionBankSet, generalQuestionBankLabel, getQuestionBankChapters, listQuestionBankSets, parseQuestionBankChapter,
   QuestionBankFileError, questionBankQueryKey, questionBankSubjects, questionBankTitle, setQuestionBankChapter,
@@ -145,6 +146,7 @@ export default function AdminQuestionBankPdfs({ language }: { language: AppLangu
           </Button>
         </fieldset>
       </form>
+      <AdminQuestionBankBulk language={language} />
       {records.isPending ? (
         <p role="status" className="text-sm text-muted-foreground">{ar ? "دا نحمّل المجموعات…" : "Loading question sets…"}</p>
       ) : records.isError ? (
