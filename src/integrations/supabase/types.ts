@@ -7570,6 +7570,14 @@ export type Database = {
         }
         Returns: Json
       }
+      telegram_course_complete: {
+        Args: { p_id: string; p_source: string; p_telegram: number }
+        Returns: boolean
+      }
+      telegram_course_set_free: {
+        Args: { p_curriculum: string; p_telegram: number }
+        Returns: boolean
+      }
       telegram_daily_quiz_claim_announcement: {
         Args: { _channel: string; _day: string }
         Returns: Json
