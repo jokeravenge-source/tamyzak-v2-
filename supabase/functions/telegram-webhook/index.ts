@@ -15,6 +15,8 @@ import { handleBotStudy } from "./bot-study.ts";
 import { ARCHIVE_TOPIC, BANK_MENU, handleBank, SUMMARY_LIMIT } from "./bank-menu.ts";
 import { handleForcedJoin } from "./force-join.ts";
 import { handleSupport } from "./support-menu.ts";
+import { withBotTheme, BOT_ANIMATION_TIMEOUT_MS } from "./bot-theme.ts";
+import { BOT_THEME_ASSETS } from "./bot-theme-assets.ts";
 import { handleCourseMenu } from "./course-menu.ts";
 import { handleMcqPractice, type BankRow } from "./mcq-practice.ts";
 import { courseBotDb } from "./course-bot-db.ts";
@@ -52,8 +54,8 @@ const EXPIRED_TEXT =
   "كود الربط صالح لمدة 15 دقيقة ولمرة واحدة. ارجع إلى تميّزك وولّد كوداً جديداً، ثم أرسله هنا برسالة.";
 
 /** Never throws and never hangs: a slow connector must not crash the worker. */
-async function tg(method: string, body: unknown) {
-  return callTelegramGateway(method, body);
+async function rawTg(method: string, body: unknown) {
+  return callTelegramGateway(method, body, method === "sendAnimation" ? BOT_ANIMATION_TIMEOUT_MS : undefined);
 }
 
 Deno.serve(async (req) => {
@@ -79,6 +81,7 @@ Deno.serve(async (req) => {
     const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
     const update = await req.json().catch(() => null);
+    const tg = withBotTheme(rawTg, update, BOT_THEME_ASSETS);
     // Record verified private contacts before checking membership, so /start
     // users are recorded without weakening the content gate. Preference commands
     // work even if a user has left the required channels.
