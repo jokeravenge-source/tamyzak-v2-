@@ -18,7 +18,7 @@ if (!apiUrl || !apiKey) throw new Error("Missing public Supabase configuration f
 const published = [];
 for (let offset = 0; ; offset += 1000) {
   const url = new URL("/rest/v1/malazam", apiUrl);
-  url.search = new URLSearchParams({ select: "id,name,subject,topic", is_published: "eq.true", order: "id.asc", limit: "1000", offset: String(offset) }).toString();
+  url.search = new URLSearchParams({ select: "id,name,subject,topic,library_section", is_published: "eq.true", order: "id.asc", limit: "1000", offset: String(offset) }).toString();
   const response = await fetch(url, { headers: { apikey: apiKey, Authorization: `Bearer ${apiKey}` }, signal: AbortSignal.timeout(20000) });
   if (!response.ok) throw new Error(`Unable to fetch published booklet metadata (HTTP ${response.status})`);
   const batch = await response.json();
@@ -31,6 +31,10 @@ const publishedPath = (item) => {
   return `/malazam/file/${item.id}/${encodeURIComponent(slug)}/`;
 };
 const publishedCards = published.map((item) => ({ ...item, title: item.name, href: publishedPath(item), description: item.topic }));
+const sectionQuery = (item) => item.library_section === "marked_book" ? "?section=marked-books" : item.library_section === "curriculum_book" ? "?section=curriculum-books" : "";
+const resourceLabel = (item) => item.library_section === "marked_book" ? "كتاب مؤشّر" : item.library_section === "curriculum_book" ? "كتاب منهج" : "ملزمة دراسية";
+const detailTitle = (item, label) => `${item.name} | ${label} - السادس العلمي PDF | تميزك`;
+const detailDescription = (item, label) => `${item.name} — ${resourceLabel(item)} ضمن ${label}${item.topic ? `، ${item.topic}` : ""} للسادس العلمي في العراق. القراءة والتحميل بحساب تميّزك.`;
 
 const escapeHtml = (value) => String(value)
   .replaceAll("&", "&amp;")
@@ -61,7 +65,7 @@ function pageData(resource) {
     return {
       path: "/malazam/",
       title: "ملازم السادس العلمي 2027 PDF | تميزك",
-      description: "تصفح ملازم السادس العلمي 2027 لجميع المواد والأساتذة في العراق، مرتبة حسب المادة والفصل على منصة تميزك.",
+      description: "تصفح ملازم السادس العلمي 2027 لجميع المواد والأساتذة في العراق، واقرأ الملفات وحمّلها بحساب تميّزك.",
       body: `<span class="seo-badge">منصة تميزك التعليمية</span><h1>ملازم السادس العلمي 2027 PDF</h1><p>اختر المادة أو الملزمة التي تبحث عنها. جمعنا روابط الملازم وملفات الدراسة والمراجعة في صفحات واضحة وسريعة لطلاب السادس العلمي في العراق.</p><h2>الملازم حسب المادة</h2><div class="seo-grid">${renderCards(catalog.categories)}</div><h2>الملازم المنشورة</h2><div class="seo-grid">${renderCards(publishedCards)}</div><h2>ملازم مختارة</h2><div class="seo-grid">${renderCards(catalog.items)}</div>`,
       schemaType: "CollectionPage",
     };
@@ -105,10 +109,10 @@ function buildHtml(data) {
   };
 
   let html = template
-    .replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(data.title)}</title>`)
-    .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${escapeHtml(data.description)}">`)
-    .replace("</head>", `<link rel="canonical" href="${canonical}"><meta property="og:title" content="${escapeHtml(data.title)}"><meta property="og:description" content="${escapeHtml(data.description)}"><meta property="og:url" content="${canonical}">${staticStyles}<script type="application/ld+json">${JSON.stringify(schema).replaceAll("<", "\\u003c")}</script></head>`)
-    .replace('<div id="root"></div>', `<div id="root"><main class="seo-shell"><div class="seo-wrap">${data.body}</div></main></div>`);
+    .replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(data.title)}</title>`)
+    .replace(/<meta\s+(?:data-rh="true"\s+)?name="description"\s+content="[^"]*"\s*\/?\s*>/, () => `<meta data-rh="true" name="description" content="${escapeHtml(data.description)}">`)
+    .replace("</head>", () => `<link data-rh="true" rel="canonical" href="${canonical}"><meta data-rh="true" property="og:title" content="${escapeHtml(data.title)}"><meta data-rh="true" property="og:description" content="${escapeHtml(data.description)}"><meta data-rh="true" property="og:url" content="${canonical}"><meta data-rh="true" name="twitter:title" content="${escapeHtml(data.title)}"><meta data-rh="true" name="twitter:description" content="${escapeHtml(data.description)}">${staticStyles}<script data-rh="true" type="application/ld+json">${JSON.stringify(schema).replaceAll("<", "\\u003c")}</script></head>`)
+    .replace('<div id="root"></div>', () => `<div id="root"><main class="seo-shell"><div class="seo-wrap">${data.body}</div></main></div>`);
   return html;
 }
 
@@ -118,14 +122,15 @@ const pages = [
   ...catalog.items.map((item) => pageData({ ...item, kind: "item" })),
   ...published.map((item) => {
     const category = categoryFor(item);
-    const label = category?.name ?? "ملازم السادس العلمي";
-    const description = `تحميل ${item.name} ضمن ${label} — ${item.topic} لطلاب السادس العلمي بحساب تميّزك.`;
+    const label = category?.name ?? (item.subject || "ملازم السادس العلمي");
+    const description = detailDescription(item, label);
+    const related = publishedCards.filter((entry) => entry.id !== item.id && entry.subject === item.subject && entry.library_section === item.library_section).slice(0, 8);
     return {
       path: publishedPath(item),
-      title: `${item.name} ${label} PDF | تميزك`,
+      title: detailTitle(item, label),
       description,
       schemaType: "LearningResource",
-      body: `<a class="seo-badge" href="/malazam/">بنك الملازم — تميزك</a><h1>${escapeHtml(item.name)}</h1><p>${escapeHtml(description)}</p><dl><dt>المادة</dt><dd>${escapeHtml(label)}</dd><dt>الموضوع</dt><dd>${escapeHtml(item.topic)}</dd><dt>نوع الملف</dt><dd>PDF</dd></dl><p>سجّل دخولك بحساب تميّزك لقراءة الملزمة وتحميلها وحفظها.</p>${category ? `<a class="seo-cta" href="/malazam/${escapeHtml(category.slug)}/">تصفح ملازم ${escapeHtml(label)}</a>` : ""}`,
+      body: `<a class="seo-badge" href="/malazam/">بنك الملازم — تميزك</a><h1>${escapeHtml(item.name)}</h1><p>${escapeHtml(description)}</p><dl><dt>المادة</dt><dd>${escapeHtml(label)}</dd><dt>الموضوع</dt><dd>${escapeHtml(item.topic)}</dd><dt>نوع الملف</dt><dd>PDF</dd></dl><p>سجّل دخولك بحساب تميّزك لقراءة الملف وتحميله وحفظه.</p>${category ? `<a class="seo-cta" href="/malazam/${escapeHtml(category.slug)}/${sectionQuery(item)}">تصفح ملفات ${escapeHtml(label)}</a>` : ""}${related.length ? `<h2>ملفات ذات صلة</h2><div class="seo-grid">${renderCards(related)}</div>` : ""}`,
     };
   }),
 ];
