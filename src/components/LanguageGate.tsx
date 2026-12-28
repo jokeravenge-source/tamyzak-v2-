@@ -76,6 +76,10 @@ export const LanguageGate = ({ onSelect, showWelcome = true }: {
               </button>
             ))}
           </div>}
+          <a href="/malazam/" className="block rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-center text-sm font-bold text-primary hover:bg-primary/10">
+            <span lang="ar" dir="rtl">تصفح ملازم السادس العلمي 2027</span>
+            <span className="mt-1 block text-xs font-medium text-muted-foreground" lang="en">Browse the study booklet library</span>
+          </a>
         </div>
       </section>
     </main>
