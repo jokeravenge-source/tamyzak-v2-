@@ -1289,6 +1289,13 @@
       "when": 1798395194440,
       "tag": "0183_apply_bilingual_telegram_quiz",
       "breakpoints": true
+    },
+    {
+      "idx": 184,
+      "version": "7",
+      "when": 1798452000000,
+      "tag": "0184_telegram_course_exams",
+      "breakpoints": true
     }
   ]
 }

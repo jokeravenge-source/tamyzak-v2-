@@ -6,6 +6,7 @@ export const SUMMARIES = "📝 ملخصات";
 export const OPTIONS = "⚙️ الخيارات";
 export const SESSIONS = "⏱️ سشنات";
 export const CHALLENGES = "🏆 تحديات";
+export const COURSE_MENU = "📝 امتحانات الدورات";
 const BACK = OPTIONS;
 const SUBJECTS = {
   physics: "الفيزياء", chemistry: "الكيمياء", biology: "الأحياء", math: "الرياضيات",
@@ -31,7 +32,7 @@ type Gateway = (method: string, body: unknown) => Promise<unknown>;
 type Round = {slug:string; title:string; opens_at:string; closes_at:string; has_english?:boolean};
 type Deps = { tg: Gateway; list: (subject: Subject) => Promise<Booklet[]>; rounds?: () => Promise<Round[]>; listSummaries?: (filter: SummaryFilter) => Promise<Summary[]> };
 const keyboard = (rows: string[][]) => ({ keyboard: rows.map(row => row.map(text => ({text}))), resize_keyboard: true, is_persistent: true });
-export const BANK_MENU = keyboard([[SESSIONS, CHALLENGES], [BANKS, SUMMARIES]]);
+export const BANK_MENU = keyboard([[SESSIONS, CHALLENGES], [BANKS, SUMMARIES], [COURSE_MENU]]);
 const subjectRows = Object.values(SUBJECTS).map(label => "ملازم: " + label);
 const SUBJECT_MENU = keyboard([...Array.from({length: Math.ceil(subjectRows.length/2)}, (_, i) => subjectRows.slice(i*2,i*2+2)), [BACK]]);
 const summariesRows = Object.values(SUMMARY_SUBJECTS).map(label => "ملخصات: " + label);
