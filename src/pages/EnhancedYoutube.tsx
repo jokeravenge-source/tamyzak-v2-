@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Atom, BookOpen, ChevronLeft, ChevronRight, ExternalLink, Layers, ListChecks, Lock, Play, RotateCcw, Youtube } from "lucide-react";
 import type { AppLanguage } from "@/components/LanguageGate";
 import FeatureIcon3D from "@/components/ui/FeatureIcon3D";
@@ -12,7 +12,8 @@ import { gradeBankAnswer, type BankGrade, type BankQuestion } from "@/lib/gradeB
 import { supabase } from "@/integrations/supabase/client";
 
 type Curriculum = "ar" | "en";
-type Panel = "cards" | "mcqs";
+type Panel = "cards" | "mcqs" | "book";
+const InteractivePhysicsBook = lazy(() => import("@/components/InteractivePhysicsBook"));
 const button = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-sm font-bold text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50";
 const chapters = [...physicsChapters, { n: 9, title: "", arTitle: "", subtitle: "", locked: true }];
 
@@ -212,12 +213,13 @@ export default function EnhancedYoutube({ language, onBack, userId }: { language
           {([{ key:"cards", icon:Layers, label:"Flashcards", count:cardCount, tone:"challenge" }, { key:"mcqs", icon:ListChecks, label:"MCQs", count:mcqCount, tone:"schedule" }] as const).map(item => <button type="button" key={item.key} data-home-tone={item.tone} onClick={() => setPanel(prev => prev === item.key ? null : item.key)} aria-pressed={panel === item.key} className={`home-illustrated-card group flex min-h-32 min-w-0 flex-col items-center justify-center gap-2 rounded-[1.4rem] border px-2 py-3 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${panel === item.key ? "ring-2 ring-primary ring-offset-2 ring-offset-background" : ""}`}>
             <div className="w-11 sm:w-16"><FeatureIcon3D icon={item.icon}/></div><span className="break-words text-xs font-black sm:text-base">{item.label}</span><span className="text-[11px] font-semibold">{item.count} {item.key === "cards" ? (isAr ? "بطاقة" : "cards") : (isAr ? "سؤال" : "questions")}</span>
           </button>)}
-          <button type="button" disabled className="flex min-h-32 min-w-0 flex-col items-center justify-center gap-2 rounded-[1.4rem] border border-border bg-muted/50 px-2 py-3 text-center text-muted-foreground disabled:cursor-not-allowed">
-            <BookOpen className="h-7 w-7" /><span className="break-words text-xs font-black sm:text-base">Interactive Book</span><span className="flex items-center gap-1 text-[10px] font-medium"><Lock className="h-3 w-3"/>{isAr ? "قريباً" : "Coming soon"}</span>
+          <button type="button" data-home-tone="continue" aria-pressed={panel === "book"} onClick={() => setPanel("book")} className="home-illustrated-card group flex min-h-32 min-w-0 flex-col items-center justify-center gap-2 rounded-[1.4rem] border px-2 py-3 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            <div className="w-11 sm:w-16"><FeatureIcon3D icon={BookOpen}/></div><span className="break-words text-xs font-black sm:text-base">Interactive Book</span><span className="text-[11px] font-semibold">{isAr ? "29 رسماً تفاعلياً" : "29 interactive figures"}</span>
           </button>
         </div>
         {panel === "cards" && <LectureFlashcards key={`cards-${lecture.videoId}-${curriculum}`} lecture={lecture} curriculum={curriculum} isAr={isAr}/>}
         {panel === "mcqs" && <LectureMcqs key={`mcqs-${lecture.videoId}-${curriculum}`} lecture={lecture} curriculum={curriculum} isAr={isAr} userId={userId}/>}
+        {panel === "book" && <Suspense fallback={<p role="status" className="rounded-xl border border-border bg-card p-3 text-sm text-muted-foreground">{isAr ? "جاري فتح الكتاب…" : "Opening the interactive book…"}</p>}><InteractivePhysicsBook key={lecture.videoId} language={isAr ? "ar" : "en"} lectureNumber={lecture.n} onClose={() => setPanel(null)}/></Suspense>}
         <div className="flex justify-between gap-2">
           <button type="button" className={button} disabled={lecture.n === 1} onClick={() => openLecture(haydarChapter4Lectures[lecture.n - 2])}>{isAr ? "المحاضرة السابقة" : "Previous lecture"}</button>
           <button type="button" className={button} disabled={lecture.n === haydarChapter4Lectures.length} onClick={() => openLecture(haydarChapter4Lectures[lecture.n])}>{isAr ? "المحاضرة التالية" : "Next lecture"}</button>
