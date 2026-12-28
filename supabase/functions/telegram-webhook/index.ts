@@ -12,7 +12,7 @@ import {
 } from "../_shared/telegram-gateway.ts";
 import { handleWeeklyQuiz } from "./weekly-quiz.ts";
 import { handleBotStudy } from "./bot-study.ts";
-import { BANK_MENU, handleBank, SUMMARY_LIMIT } from "./bank-menu.ts";
+import { ARCHIVE_TOPIC, BANK_MENU, handleBank, SUMMARY_LIMIT } from "./bank-menu.ts";
 import { handleForcedJoin } from "./force-join.ts";
 import { handleCourseMenu } from "./course-menu.ts";
 import { handleMcqPractice, type BankRow } from "./mcq-practice.ts";
@@ -217,6 +217,25 @@ Deno.serve(async (req) => {
             .limit(50);
           if (error) throw Error("booklet_catalog_failed");
           return data ?? [];
+        },
+        archiveDownload: async (item) => {
+          // The handler supplies a compile-time allow-listed record. Check that the
+          // uploaded item is still in the private bot-only staging catalogue.
+          const { data: row, error } = await supabase.from("malazam")
+            .select("id,subject,file_path,topic,library_section,is_published")
+            .eq("id", item.id).eq("subject", item.subject)
+            .eq("topic", ARCHIVE_TOPIC).eq("library_section", "malazam")
+            .eq("is_published", false).maybeSingle();
+          if (error || !row || row.id !== item.id || row.subject !== item.subject ||
+            typeof row.file_path !== "string" ||
+            !new RegExp("^malazam/" + item.subject + "/[0-9a-f-]{36}\\.pdf$","i").test(row.file_path)) return null;
+          const { data: signed, error: signError } = await supabase.storage
+            .from("malazam-files").createSignedUrl(row.file_path, 7200);
+          if (signError || !signed?.signedUrl) return null;
+          const url=new URL(signed.signedUrl);
+          if (url.protocol !== "https:" || url.username || url.password) return null;
+          url.searchParams.set("download", "Tamayzak_" + item.track + "_" + item.subject + ".pdf");
+          return url.toString();
         },
         listSummaries: async ({subject, query}) => {
           // Search only approved catalogue metadata. Never read or issue file URLs.

@@ -8,6 +8,91 @@ export const SESSIONS = "⏱️ سشنات";
 export const CHALLENGES = "🏆 تحديات";
 export const COURSE_MENU = "📝 امتحانات الدورات";
 export const MCQ_MENU = "❓ MCQ";
+
+// Deliberately allow-list only the nine owner-uploaded archive records.
+// These are independent of the website's published booklet catalogue.
+export const ARCHIVE_MENU = "📑 النماذج الوزارية وحلول الكنترول";
+export const ARCHIVE_TOPIC = "نماذج وزارية وحلول الكنترول — أرشيف البوت فقط";
+export const ARCHIVE_TRACKS = {arabic:"منهج عربي",distinguished:"منهج المتميزين"} as const;
+type ArchiveTrack = keyof typeof ARCHIVE_TRACKS;
+export const MINISTERIAL_ARCHIVES = [
+  {
+    "track": "arabic",
+    "subject": "physics",
+    "label": "الفيزياء",
+    "id": "f628dcca-a9d6-4481-b45e-ce91a9afee9f",
+    "pages": 386,
+    "bytes": 89305668
+  },
+  {
+    "track": "arabic",
+    "subject": "chemistry",
+    "label": "الكيمياء",
+    "id": "abfdc99b-6823-4567-bf99-9b80db283cb8",
+    "pages": 366,
+    "bytes": 60684657
+  },
+  {
+    "track": "arabic",
+    "subject": "biology",
+    "label": "الأحياء",
+    "id": "ac696c7c-e791-4edf-ac95-e82e6f8acee5",
+    "pages": 528,
+    "bytes": 397630784
+  },
+  {
+    "track": "arabic",
+    "subject": "math",
+    "label": "الرياضيات",
+    "id": "24711dda-6140-475a-b9d1-c7bcd56ba748",
+    "pages": 386,
+    "bytes": 76744086
+  },
+  {
+    "track": "arabic",
+    "subject": "arabic",
+    "label": "العربي",
+    "id": "fe8fe43c-b98a-4435-847a-c6bd0e40bdb4",
+    "pages": 363,
+    "bytes": 52399556
+  },
+  {
+    "track": "arabic",
+    "subject": "english",
+    "label": "الإنكليزي",
+    "id": "210423b0-51ba-40b5-af6b-47c174e865bc",
+    "pages": 298,
+    "bytes": 45771997
+  },
+  {
+    "track": "arabic",
+    "subject": "islamic",
+    "label": "الإسلامية",
+    "id": "13074863-7ae6-40bb-8075-c7223af32358",
+    "pages": 206,
+    "bytes": 28202448
+  },
+  {
+    "track": "distinguished",
+    "subject": "physics",
+    "label": "الفيزياء",
+    "id": "9d6f30bd-9c6a-4932-baeb-4cca425a8c03",
+    "pages": 61,
+    "bytes": 27712402
+  },
+  {
+    "track": "distinguished",
+    "subject": "chemistry",
+    "label": "الكيمياء",
+    "id": "4a3514b6-4929-4ae1-8e1c-c2e5eaed4c71",
+    "pages": 40,
+    "bytes": 20561469
+  }
+] as const;
+export type MinisterialArchive = (typeof MINISTERIAL_ARCHIVES)[number];
+const archiveTrackText = (track: ArchiveTrack) => "كنترول: " + ARCHIVE_TRACKS[track];
+const archiveItemText = (item: MinisterialArchive) => "كنترول " + (item.track === "arabic" ? "عربي" : "متميزين") + ": " + item.label;
+
 const BACK = OPTIONS;
 const SUBJECTS = {
   physics: "الفيزياء", chemistry: "الكيمياء", biology: "الأحياء", math: "الرياضيات",
@@ -31,9 +116,9 @@ const SUMMARY_SITE = "https://tamyazak.site";
 type Booklet = {id: string; name: string; topic?: string | null};
 type Gateway = (method: string, body: unknown) => Promise<unknown>;
 type Round = {slug:string; title:string; opens_at:string; closes_at:string; has_english?:boolean};
-type Deps = { tg: Gateway; list: (subject: Subject) => Promise<Booklet[]>; rounds?: () => Promise<Round[]>; listSummaries?: (filter: SummaryFilter) => Promise<Summary[]> };
+type Deps = { tg: Gateway; list: (subject: Subject) => Promise<Booklet[]>; rounds?: () => Promise<Round[]>; listSummaries?: (filter: SummaryFilter) => Promise<Summary[]>; archiveDownload?: (item: MinisterialArchive) => Promise<string | null> };
 const keyboard = (rows: string[][]) => ({ keyboard: rows.map(row => row.map(text => ({text}))), resize_keyboard: true, is_persistent: true });
-export const BANK_MENU = keyboard([[SESSIONS, CHALLENGES], [BANKS, SUMMARIES], [COURSE_MENU, MCQ_MENU]]);
+export const BANK_MENU = keyboard([[SESSIONS, CHALLENGES], [BANKS, SUMMARIES], [COURSE_MENU, MCQ_MENU], [ARCHIVE_MENU]]);
 const subjectRows = Object.values(SUBJECTS).map(label => "ملازم: " + label);
 const SUBJECT_MENU = keyboard([...Array.from({length: Math.ceil(subjectRows.length/2)}, (_, i) => subjectRows.slice(i*2,i*2+2)), [BACK]]);
 const summariesRows = Object.values(SUMMARY_SUBJECTS).map(label => "ملخصات: " + label);
@@ -99,6 +184,32 @@ export async function handleBank(update: unknown, deps: Deps): Promise<boolean> 
   const send=async (body: {text:string;reply_markup?:unknown;parse_mode?:string})=>await deps.tg("sendMessage",{chat_id:id,disable_web_page_preview:true,...body});
   if (["/options","options","/start options","الخيارات","خيارات","/banks","/start banks","رجوع للبنوك",BACK].includes(input.toLowerCase())) {
     await send({text:"⚙️ خيارات تميّزك\nاختار الخدمة اللي تحتاجها 👇",reply_markup:BANK_MENU});return true;
+  }
+  // Only explicit archive buttons/commands can request an allow-listed file.
+  // No archive input is ever passed through as a storage path.
+  const archiveTrack = (Object.keys(ARCHIVE_TRACKS) as ArchiveTrack[]).find(t => input === archiveTrackText(t));
+  const archiveItem = MINISTERIAL_ARCHIVES.find(item => input === archiveItemText(item));
+  const archiveHome = [ARCHIVE_MENU,"النماذج الوزارية وحلول الكنترول","/archives","/start archives"].includes(input);
+  if (archiveHome || archiveTrack || archiveItem) {
+    if (m.forward_origin || m.forward_from || m.forward_from_chat || m.forward_date || m.is_automatic_forward) return false;
+    if (archiveHome) {
+      await send({text:"📑 النماذج الوزارية وحلول الكنترول\nاختار المنهج. الملفات تضم نماذج كاملة متوفرة من سنوات وأدوار مختلفة، وكل نموذج يتبعه حل الكنترول. الأرشيف قيد الاكتمال.",reply_markup:keyboard([[archiveTrackText("arabic")],[archiveTrackText("distinguished")],[BACK]])});
+      return true;
+    }
+    if (archiveTrack) {
+      const items=MINISTERIAL_ARCHIVES.filter(item=>item.track===archiveTrack).map(archiveItemText);
+      await send({text:"اختار المادة — "+ARCHIVE_TRACKS[archiveTrack]+"\nهذه النماذج المتوفرة حالياً.",reply_markup:keyboard([...Array.from({length:Math.ceil(items.length/2)},(_,i)=>items.slice(i*2,i*2+2)),[ARCHIVE_MENU,BACK]])});
+      return true;
+    }
+    if (archiveItem) {
+      try {
+        const link=await deps.archiveDownload?.(archiveItem);
+        if (!link || !link.startsWith("https://")) throw Error("archive_unavailable");
+        const mb=Math.round(archiveItem.bytes/1024/1024);
+        await send({text:"📄 "+archiveItem.label+" — "+ARCHIVE_TRACKS[archiveItem.track]+"\n"+archiveItem.pages+" صفحة · "+mb+" ميغابايت تقريباً\nالنماذج المتوفرة وحلول الكنترول، مرتبة داخل ملف PDF واحد.\nاضغط تحميل. الرابط صالح لساعتين؛ إذا انتهى اضغط المادة مرة ثانية."+(mb>100?"\nالملف كبير، يفضّل تحميله على واي فاي.":""),reply_markup:{inline_keyboard:[[{text:"⬇️ تحميل PDF",url:link}]]}});
+      } catch {await send({text:"تعذّر تجهيز رابط الملف حالياً. جرّب تضغط المادة مرة ثانية."});}
+      return true;
+    }
   }
   if ([CHALLENGES,"تحديات","/challenges","/start challenges"].includes(input)) {
     try {
