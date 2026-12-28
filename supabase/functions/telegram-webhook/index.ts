@@ -14,6 +14,7 @@ import { handleWeeklyQuiz } from "./weekly-quiz.ts";
 import { handleBotStudy } from "./bot-study.ts";
 import { ARCHIVE_TOPIC, BANK_MENU, handleBank, SUMMARY_LIMIT } from "./bank-menu.ts";
 import { handleForcedJoin } from "./force-join.ts";
+import { handleSupport } from "./support-menu.ts";
 import { handleCourseMenu } from "./course-menu.ts";
 import { handleMcqPractice, type BankRow } from "./mcq-practice.ts";
 import { courseBotDb } from "./course-bot-db.ts";
@@ -92,6 +93,31 @@ Deno.serve(async (req) => {
         return data ?? {recorded:false};
       }
     })) return new Response(JSON.stringify({ok:true}));
+    // Support remains available even if a student cannot satisfy the membership
+    // gate; it never returns restricted content or changes an account.
+    if (await handleSupport(update, {
+      tg, menu: BANK_MENU,
+      owner: async () => {
+        // Existing owner-only quiz binding, cross-checked against the known
+        // support contact and a currently verified administrator account.
+        const { data: tester, error: testerError } = await supabase
+          .from("telegram_quiz_tester").select("telegram_id").eq("singleton", true).maybeSingle();
+        if (testerError || !tester) return null;
+        const id = Number(tester.telegram_id);
+        if (!Number.isSafeInteger(id) || id <= 0) return null;
+        const { data: contact, error: contactError } = await supabase
+          .from("telegram_bot_users").select("username").eq("telegram_id", id).maybeSingle();
+        if (contactError || contact?.username?.toLowerCase() !== "ias404") return null;
+        const { data: links, error: linkError } = await supabase
+          .from("telegram_verifications").select("user_id")
+          .eq("telegram_user_id", id).eq("verified", true);
+        if (linkError || !links?.length) return null;
+        const { data: admins, error: adminError } = await supabase
+          .from("user_roles").select("user_id").in("user_id", links.map(link => link.user_id))
+          .eq("role", "admin").limit(1);
+        return !adminError && admins?.length ? id : null;
+      },
+    })) return new Response(JSON.stringify({ ok: true }));
     if (await handleForcedJoin(update, tg)) return new Response(JSON.stringify({ ok: true }));
     if (await handleMcqPractice(update, {
       tg, secret: TELEGRAM_API_KEY,

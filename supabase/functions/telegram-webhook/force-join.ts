@@ -1,5 +1,6 @@
 // Enforce subscription only in the private student bot, never on the website.
 import { BANK_MENU } from "./bank-menu.ts";
+import { SUPPORT_MENU } from "./support-menu.ts";
 import { isMcqAnswer, isMcqCallback } from "./mcq-practice.ts";
 import { parseStudyCommand } from "./bot-study.ts";
 import { quizAction, quizMembership, ownerCloseAction, quizBindRequest } from "./weekly-quiz.ts";
@@ -11,7 +12,7 @@ export const REQUIRED_CHANNELS = [
 ] as const;
 const VERIFY = "✅ تحقّق من الاشتراك";
 const SAFE_STUDY = new Set(["status", "finish", "sharing", "share_yes", "share_no"]);
-const RETRY_KEYBOARD = {keyboard:[[{text:VERIFY}],[{text:"⏱ حالة سشني"},{text:"⏹ إنهاء السشن"}]],resize_keyboard:true,is_persistent:true};
+const RETRY_KEYBOARD = {keyboard:[[{text:VERIFY}],[{text:"⏱ حالة سشني"},{text:"⏹ إنهاء السشن"}],[{text:SUPPORT_MENU}]],resize_keyboard:true,is_persistent:true};
 type Gateway = (method:string,body:unknown)=>Promise<{ok:boolean;data:Record<string,unknown>|null;error?:string|null}>;
 type Update = Parameters<typeof quizAction>[0];
 
