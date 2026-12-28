@@ -1,5 +1,6 @@
 // Enforce subscription only in the private student bot, never on the website.
 import { BANK_MENU } from "./bank-menu.ts";
+import { isMcqAnswer, isMcqCallback } from "./mcq-practice.ts";
 import { parseStudyCommand } from "./bot-study.ts";
 import { quizAction, quizMembership, ownerCloseAction, quizBindRequest } from "./weekly-quiz.ts";
 import { forwardedChannelId } from "../_shared/battle-channel-message.ts";
@@ -26,8 +27,8 @@ export async function handleForcedJoin(update: Update, tg: Gateway): Promise<boo
   let quiz:ReturnType<typeof quizAction> = null;
   try { quiz=quizAction(update); } catch { /* invalid old answer button cannot bypass checks */ }
   // Finishing a running quiz must not require another membership lookup.
-  if (quiz?.mode==="answer") return false;
-  if (cb && !quiz && !(typeof cb.data === "string" && cb.data.startsWith("ce:"))) return false;
+  if (quiz?.mode==="answer" || isMcqAnswer(cb?.data)) return false;
+  if (cb && !quiz && !isMcqCallback(cb.data) && !(typeof cb.data === "string" && cb.data.startsWith("ce:"))) return false;
   // Retain owner-only control routes and account linking. Their own handlers still
   // enforce authentication, one-use codes and owner identity.
   if (!cb && (ownerCloseAction(update) || quizBindRequest(update) || forwardedChannelId(message)
