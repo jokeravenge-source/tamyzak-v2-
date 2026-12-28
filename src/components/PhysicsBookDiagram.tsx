@@ -15,28 +15,37 @@ const tr = (l: AppLanguage, ar: string, en: string) => l === "ar" ? ar : en;
 const fmt = (n: number, dec = 2) => Number(n.toFixed(dec)).toString();
 
 // A single clock drives just the displayed model; times are slowed down for teaching.
-const MotionContext=createContext({time:0,playing:false});
+const MotionContext=createContext({time:0});
+const PlayingContext=createContext(false);
 const useMotion=()=>useContext(MotionContext);
 const cycle=(time:number,seconds:number)=>((time/seconds)%1+1)%1;
 const phaseAt=(time:number,seconds:number)=>2*pi*cycle(time,seconds);
 const mix=(a:number,b:number,t:number)=>a+(b-a)*t;
+const clamp01=(x:number)=>Math.min(1,Math.max(0,x));
+const smoothstep=(x:number)=>{const t=clamp01(x);return t*t*(3-2*t);};
+// Pulses enter and leave smoothly; do not teleport across a loop boundary.
+const edgeFade=(t:number)=>smoothstep(t/.10)*smoothstep((1-t)/.10);
+const coord=(value:number)=>Math.round(value*10)/10;
 function useSequence(initial:number,order:number[],seconds:number){
  const {time}=useMotion();
  const [anchor,setAnchor]=useState({index:Math.max(0,order.indexOf(initial)),time:0});
  const advance=Math.floor(Math.max(0,time-anchor.time)/seconds);
  const stage=order[(anchor.index+advance)%order.length];
+ const next=order[(anchor.index+advance+1)%order.length];
  const progress=cycle(Math.max(0,time-anchor.time),seconds);
+ const transition=smoothstep((progress-.76)/.24);
+ const activation=(n:number)=>(n===stage?1-transition:0)+(n===next?transition:0);
  const select=(n:number)=>setAnchor({index:Math.max(0,order.indexOf(n)),time});
- return {stage,select,progress};
+ return {stage,next,select,progress,transition,activation};
 }
 function FlowDot({x,y,color="fill-sky-500",alpha=1}:{x:number;y:number;color?:string;alpha?:number}){
  return <g opacity={alpha} aria-hidden="true"><circle cx={x} cy={y} r="10" className={color} opacity=".18"/><circle cx={x} cy={y} r="5" className={color} stroke="white" strokeWidth="1.4"/></g>;
 }
 function DotOnLine({x1,y1,x2,y2,t,color,alpha}:{x1:number;y1:number;x2:number;y2:number;t:number;color?:string;alpha?:number}){
- return <FlowDot x={mix(x1,x2,t)} y={mix(y1,y2,t)} color={color} alpha={alpha}/>;
+ return <FlowDot x={mix(x1,x2,t)} y={mix(y1,y2,t)} color={color} alpha={(alpha??1)*edgeFade(t)}/>;
 }
-function DotOnQuadratic({a,b,c,t,color}:{a:[number,number];b:[number,number];c:[number,number];t:number;color?:string}){
- return <FlowDot x={(1-t)**2*a[0]+2*(1-t)*t*b[0]+t*t*c[0]} y={(1-t)**2*a[1]+2*(1-t)*t*b[1]+t*t*c[1]} color={color}/>;
+function DotOnQuadratic({a,b,c,t,color,alpha}:{a:[number,number];b:[number,number];c:[number,number];t:number;color?:string;alpha?:number}){
+ return <FlowDot x={(1-t)**2*a[0]+2*(1-t)*t*b[0]+t*t*c[0]} y={(1-t)**2*a[1]+2*(1-t)*t*b[1]+t*t*c[1]} color={color} alpha={alpha??edgeFade(t)}/>;
 }
 function Frame({ children, title, height = 290 }: { children: ReactNode; title: string; height?: number }) {
   return <svg role="img" aria-label={title} viewBox={"0 0 520 " + height} className="block h-auto w-full overflow-hidden rounded-2xl border border-border bg-background text-foreground" xmlns="http://www.w3.org/2000/svg">
@@ -55,10 +64,12 @@ function Arrow({ x1, y1, x2, y2, color = blue, width = 3, dashed = false }: { x1
 }
 function Curve({ d, color=blue, width=3, dash }: {d:string;color?:string;width?:number;dash?:string}) {return <path d={d} className={color} fill="none" strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={dash}/>;}
 function wavePath(x:number,y:number,w:number,fn:(t:number)=>number) {
-  return Array.from({length:241},(_,i)=>(i?"L":"M")+fmt(x+w*i/240,1)+" "+fmt(y-fn(i/240),1)).join(" ");
+  // Keep the original sampling resolution but avoid expensive string formatting on every frame.
+  let path="";for(let i=0;i<=240;i++){const t=i/240;path+=(i?"L":"M")+coord(x+w*t)+" "+coord(y-fn(t))+" ";}return path;
 }
-function Box({ x,y,w,h,label,active=false, color=blue }: {x:number;y:number;w:number;h:number;label:string;active?:boolean;color?:string}) {
-  return <g><rect x={x} y={y} width={w} height={h} rx="10" className={active?"fill-primary/15 "+color:"fill-card stroke-border"} strokeWidth={active?2.8:1.5}/><Label x={x+w/2} y={y+h/2+5} size={13}>{label}</Label></g>;
+function Box({ x,y,w,h,label,active=false,activation,color=blue }: {x:number;y:number;w:number;h:number;label:string;active?:boolean;activation?:number;color?:string}) {
+  const weight=activation??(active?1:0);
+  return <g><rect x={x} y={y} width={w} height={h} rx="10" className="fill-card stroke-border" strokeWidth="1.5"/><rect x={x} y={y} width={w} height={h} rx="10" className={"fill-primary/15 "+color} strokeWidth="2.8" opacity={weight}/><Label x={x+w/2} y={y+h/2+5} size={13}>{label}</Label></g>;
 }
 function Controls({children}: {children:ReactNode}) {return <div className="mt-3 space-y-3">{children}</div>;}
 function Range({label,value,min,max,step=1,onChange,unit=""}: {label:string;value:number;min:number;max:number;step?:number;onChange:(v:number)=>void;unit?:string}) {
@@ -67,7 +78,7 @@ function Range({label,value,min,max,step=1,onChange,unit=""}: {label:string;valu
 function Choices({values,selected,onSelect,label}: {values:string[];selected:number;onSelect:(n:number)=>void;label:string}) {
   return <div role="group" aria-label={label} className="flex flex-wrap gap-2">{values.map((s,i)=><button type="button" key={i} aria-pressed={selected===i} onClick={()=>onSelect(i)} className={"min-h-11 flex-1 rounded-xl border px-3 py-2 text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary "+(selected===i?"border-primary bg-primary text-primary-foreground":"border-border bg-card hover:bg-accent")}>{s}</button>)}</div>;
 }
-function Note({children}: {children:ReactNode}) {const {playing}=useMotion();return <p role="status" aria-live={playing?"off":"polite"} className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm leading-relaxed">{children}</p>;}
+function Note({children}: {children:ReactNode}) {const playing=useContext(PlayingContext);return <p role="status" aria-live={playing?"off":"polite"} className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm leading-relaxed">{children}</p>;}
 function Ground({y=230}: {y?:number}) {return <g><path d={"M28 "+y+" Q260 "+(y+85)+" 492 "+y+" L492 290 L28 290Z"} className="fill-emerald-500/15"/><Curve d={"M28 "+y+" Q260 "+(y+85)+" 492 "+y} color={green} width={4}/></g>;}
 function Antenna({ x,y, flip=false, scale=1 }: {x:number;y:number;flip?:boolean;scale?:number}) {
   return <g transform={"translate("+x+" "+y+") scale("+scale+")"} className={ink} fill="none" strokeWidth="3" strokeLinecap="round">
@@ -128,8 +139,8 @@ function Diffraction({figure,language:l}:ModelProps) {
     <Label x={260} y={27}>Wavefronts bending around an obstacle</Label>
     <path d="M20 233L95 233Q158 217 207 136Q251 64 291 132Q345 227 409 233H500V273H20Z" className="fill-emerald-500/20 stroke-emerald-500" strokeWidth="2"/>
     <Antenna x={55} y={231}/>
-    {[0,1,2].map(i=>{const x=77+(i+motion)*27;return <g key={i} opacity={i===2?1-motion:1}><Curve d={"M"+x+" 118Q"+(x+24)+" 151 "+x+" 184"} color={blue} width={2.5}/></g>})}
-    {[0,1,2,3].map(i=>{const n=i+motion;return <g key={i} opacity={i===3?1-motion:1}><Curve d={"M"+(272+n*30)+" "+(105-n*5)+"Q"+(317+n*24)+" "+(110+spread*(n+1)/4)+" "+Math.min(500,311+n*42)+" "+Math.min(240,110+spread*(n+1)/1.7)} color={blue} dash={i>1?"5 4":undefined}/></g>})}
+    {[0,1,2].map(i=>{const x=77+(i+motion)*27;return <g key={i} opacity={i===0?smoothstep(motion):i===2?1-smoothstep(motion):1}><Curve d={"M"+x+" 118Q"+(x+24)+" 151 "+x+" 184"} color={blue} width={2.5}/></g>})}
+    {[0,1,2,3].map(i=>{const n=i+motion;return <g key={i} opacity={i===0?smoothstep(motion):i===3?1-smoothstep(motion):1}><Curve d={"M"+(272+n*30)+" "+(105-n*5)+"Q"+(317+n*24)+" "+(110+spread*(n+1)/4)+" "+Math.min(500,311+n*42)+" "+Math.min(240,110+spread*(n+1)/1.7)} color={blue} dash={i>1?"5 4":undefined}/></g>})}
     <Arrow x1={300} y1={114} x2={470} y2={160+spread/2} color={purple} dashed/><Antenna x={463} y={233} scale={.75}/>
     <Label x={260} y={264} size={13}>Obstacle</Label>
   </Frame><Controls><Range label={tr(l,"الطول الموجي النسبي","Relative wavelength")} min={10} max={100} value={length} onChange={setLength} unit="%"/><Note>{tr(l,"يزداد أثر الحيود عندما يكون الطول الموجي كبيراً بالنسبة للعائق، فينتشر جزء من الموجة حوله.","Diffraction is more pronounced when the wavelength is large relative to the obstacle. The drawing is qualitative.")}</Note></Controls></>;
@@ -156,9 +167,9 @@ function Hertz({figure,language:l}:ModelProps) {
   <Box x={24} y={104} w={115} h={85} label="Induction coil" active={pulse}/>
   <Curve d="M139 132H185V92 M139 160H185V200" color={ink}/>
   <circle cx="185" cy="105" r="9" className="fill-sky-500"/><circle cx="185" cy="186" r="9" className="fill-violet-500"/>
-  {pulse&&progress<.24&&<Curve d="M185 115L175 139L194 143L185 176" color={gold} width={5}/> }
+  {pulse&&progress<.24&&<g opacity={edgeFade(progress/.24)}><Curve d="M185 115L175 139L194 143L185 176" color={gold} width={5}/></g>}
   {[0,1,2].map(i=>{const travel=cycle(progress+i*.16,1);const x=208+travel*155;return <g key={i} opacity={pulse?Math.sin(pi*travel):.15}><Curve d={"M"+x+" 100Q"+(x+37)+" 146 "+x+" 192"} color={blue}/></g>})}
-  <g transform={"rotate("+alignment+" 427 146)"}><path d="M418 104 A44 44 0 1 0 436 104" className={ink} fill="none" strokeWidth={6}/>{received&&<Curve d="M418 104L426 96L430 108L436 104" color={gold} width={4}/>}</g>
+  <g transform={"rotate("+alignment+" 427 146)"}><path d="M418 104 A44 44 0 1 0 436 104" className={ink} fill="none" strokeWidth={6}/>{received&&<g opacity={edgeFade((progress-.72)/.28)}><Curve d="M418 104L426 96L430 108L436 104" color={gold} width={4}/></g>}</g>
   <Label x={185} y={221}>Transmitter</Label><Label x={427} y={221}>Ring receiver</Label>
   <Label x={260} y={264} color={received?"fill-emerald-600 dark:fill-emerald-400":font}>{received?"Spark detected":pulse?(progress<.72?"Pulse travelling": "Weak / no visible spark"):"Ready"}</Label>
  </Frame><Controls><Range label={tr(l,"زاوية محاذاة فتحة الحلقة","Ring gap alignment")} min={0} max={90} step={5} unit="°" value={alignment} onChange={setAlignment}/><button type="button" onClick={()=>{setSentAt(time);setPulse(p=>!p)}} aria-pressed={pulse} className="min-h-11 w-full rounded-xl bg-primary px-4 font-bold text-primary-foreground">{pulse?tr(l,"إيقاف الإشارة","Reset pulse"):tr(l,"إرسال نبضة افتراضية","Send simulated pulse")}</button><Note>{tr(l,"تظهر الشرارة في حلقة الاستقبال عند شروط التجربة، منها محاذاة الفتحة مع قطبي المرسل. محاكاة مفاهيمية فقط.","The receiver spark depends on the experimental conditions, including alignment of its gap with the transmitter poles. Conceptual simulation only.")}</Note></Controls></>;
@@ -171,8 +182,8 @@ const dipoleSteps=[
  ["Wavefront emission","انبعاث جبهة الموجة","Closed field loops propagate outward from the dipole."]
 ];
 function Dipole({figure,language:l}:ModelProps) {
- const {stage,select:setStage,progress}=useSequence(Math.max(0,Math.min(4,figure.id-7)),[0,1,2,3,4],1.65),[showB,setShowB]=useState(true);
- const reverse=stage>=3, radiate=stage>=3, spread=[56,95,63,78,126][stage]+(stage===1?0:Math.sin(progress*pi)*11);
+ const {stage,next,select:setStage,progress,activation}=useSequence(Math.max(0,Math.min(4,figure.id-7)),[0,1,2,3,4],1.65),[showB,setShowB]=useState(true);
+ const widths=[56,95,63,78,126];const reverse=stage>=3, radiate=activation(3)+activation(4), spread=mix(widths[stage],widths[next],smoothstep(progress));
  return <><Frame title={figure.en}>
   <Label x={260} y={27} size={17}>{dipoleSteps[stage][0]}</Label>
   <Box x={14} y={110} w={107} h={65} label="Oscillator" active/>
@@ -185,7 +196,7 @@ function Dipole({figure,language:l}:ModelProps) {
     <Arrow x1={273+spread+i*18} y1={reverse?162:125} x2={273+spread+i*18} y2={reverse?125:162} color={blue} width={1.6}/>
     {showB&&<g><circle cx={285+i*22} cy="145" r="7" className={purple} strokeWidth="2" fill="none"/><Label x={285+i*22} y={150} color="fill-violet-500" size={13}>{reverse?"•":"×"}</Label></g>}
   </g>)}
-  {radiate&&<><ellipse cx={430+progress*30} cy="145" rx={22+progress*14} ry={65+progress*16} className={blue} fill="none" strokeWidth="3" strokeDasharray="5 4"/><Arrow x1={438} y1={245} x2={492} y2={245} color={gold}/></>}
+  {radiate>0&&<g opacity={radiate*edgeFade(progress)}><ellipse cx={430+progress*30} cy="145" rx={22+progress*14} ry={65+progress*16} className={blue} fill="none" strokeWidth="3" strokeDasharray="5 4"/><Arrow x1={438} y1={245} x2={492} y2={245} color={gold}/></g>}
   {stage!==1&&stage!==4&&<><DotOnLine x1={240} y1={stage===2?65:115} x2={240} y2={stage===2?115:65} t={progress} color="fill-amber-500"/><DotOnLine x1={240} y1={stage===2?228:172} x2={240} y2={stage===2?172:228} t={progress} color="fill-amber-500"/><Arrow x1={235} y1={stage===2?64:117} x2={235} y2={stage===2?117:64} color={gold}/><Arrow x1={235} y1={stage===2?228:172} x2={235} y2={stage===2?172:228} color={gold}/></>}
   <Label x={260} y={278} size={13}>Electric dipole · stage {stage+1}/5</Label>
  </Frame><Controls><Choices values={["7","8","9","10","11"]} selected={stage} onSelect={setStage} label={tr(l,"خطوات توليد الموجة","Wave generation stages")}/><label className="flex min-h-11 items-center gap-3 rounded-xl border p-3 text-sm font-semibold"><input type="checkbox" checked={showB} onChange={e=>setShowB(e.target.checked)} className="size-5 accent-primary"/>{tr(l,"إظهار رموز المجال المغناطيسي","Show magnetic field symbols")}</label><Note><strong>{l==="ar"?dipoleSteps[stage][1]:dipoleSteps[stage][0]}</strong> · {l==="ar"?["تزداد الفولتية وتمتد خطوط المجال.","تبلغ الشحنات نهايتي القضيبين وتصبح سرعتها اللحظية صفراً.","تقل الفولتية وتتقارب خطوط المجال.","تنعكس القطبية وتنفصل خطوط المجال السابقة.","تنتشر الحلقات المغلقة مبتعدة عن ثنائي القطب."][stage]:dipoleSteps[stage][2]}</Note></Controls></>;
@@ -229,20 +240,20 @@ function AntennaLength({figure,language:l}:ModelProps) {
 }
 function Circuit({figure,language:l}:ModelProps) {
  const tx=figure.id===15;
- const {stage,select:setStage,progress}=useSequence(0,[0,1,2],1.7),[tune,setTune]=useState(90);
+ const {stage,select:setStage,progress,activation}=useSequence(0,[0,1,2],1.7),[tune,setTune]=useState(90);
  const {time}=useMotion(),theta=phaseAt(time,1.4);
  const match=Math.abs(100-tune),strength=Math.max(0,1-match/35);
  const labels=tx?["Oscillator / LC","Mutual induction","Antenna / wave"]:["Antenna / wave","Mutual induction","Resonance / output"];
  return <><Frame title={figure.en}>
   <Label x={260} y={25}>{tx?"Transmission circuit":"Receiving circuit"}</Label>
-  <Box x={20} y={93} w={128} h={93} label={tx?"Oscillator (LC)":"Antenna"} active={stage===0}/>
-  <Box x={196} y={93} w={128} h={93} label="Induction" active={stage===1} color={purple}/>
-  <Box x={372} y={93} w={128} h={93} label={tx?"Antenna":"LC / Output"} active={stage===2} color={gold}/>
+  <Box x={20} y={93} w={128} h={93} label={tx?"Oscillator (LC)":"Antenna"} activation={activation(0)}/>
+  <Box x={196} y={93} w={128} h={93} label="Induction" activation={activation(1)} color={purple}/>
+  <Box x={372} y={93} w={128} h={93} label={tx?"Antenna":"LC / Output"} activation={activation(2)} color={gold}/>
   <Arrow x1={149} y1={139} x2={194} y2={139} color={stage>=1?blue:ink}/>
   <Arrow x1={325} y1={139} x2={370} y2={139} color={stage>=2?purple:ink}/>
   <Curve d={wavePath(31,62,105,t=>12*Math.sin(2*pi*5*t-theta))} color={blue}/>
   <Curve d={wavePath(384,220,104,t=>(tx?14:14*strength)*Math.sin(2*pi*5*t-theta))} color={gold}/>
-  {tx?<><Antenna x={436} y={91} scale={.65}/><g opacity={stage===2?1:.25}><Curve d="M453 39Q475 54 453 69" color={blue}/><Curve d="M465 27Q498 54 465 81" color={blue}/></g></>:<><Antenna x={85} y={93} scale={.55}/><Label x={436} y={251} size={13}>Tuned output</Label></>}
+  {tx?<><Antenna x={436} y={91} scale={.65}/><g opacity={.25+.75*activation(2)}><Curve d="M453 39Q475 54 453 69" color={blue}/><Curve d="M465 27Q498 54 465 81" color={blue}/></g></>:<><Antenna x={85} y={93} scale={.55}/><Label x={436} y={251} size={13}>Tuned output</Label></>}
   {stage<2&&<DotOnLine x1={stage===0?149:325} y1={139} x2={stage===0?194:370} y2={139} t={progress} color="fill-sky-500"/>}
   <Label x={260} y={278} size={14}>{labels[stage]}</Label>
  </Frame><Controls><Choices values={l==="ar"?(tx?["دائرة الرنين","الحث المتبادل","الإرسال"]:["التقاط الموجة","الحث المتبادل","الموالفة"]):labels} label={tr(l,"مراحل الدائرة","Circuit stages")} selected={stage} onSelect={setStage}/>{!tx&&<Range label={tr(l,"تردد الموالفة (الإشارة 100 MHz)","Tuned frequency (signal 100 MHz)")} min={65} max={135} step={1} unit=" MHz" value={tune} onChange={setTune}/>}<Note>{tx?tr(l,["تولّد دائرة الرنين إشارة كهربائية.","يُستحث تيار متناوب بالتردد نفسه في ملف الهوائي.","يشع الهوائي موجات كهرومغناطيسية."][stage],["The LC circuit generates the electrical signal.","Mutual induction produces AC in the antenna coil at the same frequency.","The antenna radiates the electromagnetic wave."][stage]):tr(l,"تبلغ الاستجابة أقصاها عند تطابق تردد دائرة الرنين مع تردد الإشارة. شريط الاستجابة نوعي لا يمثل دارة حقيقية بعامل جودة محدد.","At resonance, the tuned circuit frequency equals the incoming signal frequency. Relative response is illustrative.")}</Note></Controls></>;
@@ -265,13 +276,24 @@ function Detection({figure,language:l}:ModelProps) {
  </Frame><Controls><Range label={tr(l,magnetic?"زاوية العمود على الحلقة مع الفيض B":"زاوية الهوائي مع المجال E",magnetic?"Angle between loop normal and B":"Angle between antenna and E")} min={0} max={90} step={5} unit="°" value={angle} onChange={setAngle}/><Note>{tr(l,magnetic?"تزداد الاستجابة عندما يكون مستوى الحلقة عمودياً على اتجاه الفيض المغناطيسي (عمود الحلقة موازٍ للفيض).":"تزداد الاستجابة عندما يكون الهوائي موازياً للمجال الكهربائي.",magnetic?"Reception is strongest when the loop plane is perpendicular to magnetic flux (its normal is parallel to B).":"Reception is strongest when the antenna is aligned with the electric field.")} <bdi>|cos θ| = {fmt(gain)}</bdi></Note></Controls></>;
 }
 function Digital({figure,language:l}:ModelProps) {
- const [bits,setBits]=useState([1,0,1,1,0,1]);const {stage,select:setStage,progress}=useSequence(0,[0,1,2,3],2.2);
- const {time}=useMotion(),scan=cycle(time,3.6),bitIndex=Math.min(5,Math.floor(scan*6));
+ const [bits,setBits]=useState([1,0,1,1,0,1]);const {stage,select:setStage,activation}=useSequence(0,[0,1,2,3],2.2);
+ const {time}=useMotion(),scan=cycle(time,3.6);
  const y=174,w=450/6;
+ // Travel along both the horizontal runs and the vertical edges of the digital trace.
+ const segments:{a:[number,number];b:[number,number];length:number}[]=[];
+ for(let i=0;i<bits.length;i++){
+   const x=35+i*w,level=y-bits[i]*50;
+   if(i>0&&bits[i-1]!==bits[i])segments.push({a:[x,y-bits[i-1]*50],b:[x,level],length:50});
+   segments.push({a:[x,level],b:[x+w,level],length:w});
+ }
+ let remaining=scan*segments.reduce((sum,segment)=>sum+segment.length,0);
+ let cursor=segments[0].a;
+ for(const segment of segments){if(remaining<=segment.length){const t=remaining/segment.length;cursor=[mix(segment.a[0],segment.b[0],t),mix(segment.a[1],segment.b[1],t)];break;}remaining-=segment.length;cursor=segment.b;}
+ const bitIndex=Math.min(5,Math.max(0,Math.floor((cursor[0]-35)/w)));
  const trace=bits.map((b,i)=>{const x=35+i*w;return (i?"L":"M")+x+" "+(y-b*50)+" H"+(x+w)}).join(" ");
  return <><Frame title={figure.en}>
-  {["Analog","Encoder","Channel","Decoder"].map((s,i)=><g key={s}><Box x={12+i*127} y={38} w={115} h={48} label={s} active={i===stage}/>{i<3&&<Arrow x1={127+i*127} y1={62} x2={138+i*127} y2={62} color={blue} width={1.5}/>}</g>)}
-  <rect x={35+bitIndex*w} y="107" width={w} height="88" rx="5" className="fill-primary/10"/><Curve d={trace} color={blue} width={4}/><FlowDot x={35+scan*450} y={y-bits[bitIndex]*50}/>{bits.map((b,i)=><g key={i}><line x1={35+i*w} y1="108" x2={35+i*w} y2="195" className="stroke-border" strokeDasharray="4 4"/><Label x={35+i*w+w/2} y={213}>{b}</Label></g>)}
+  {["Analog","Encoder","Channel","Decoder"].map((s,i)=><g key={s}><Box x={12+i*127} y={38} w={115} h={48} label={s} activation={activation(i)}/>{i<3&&<Arrow x1={127+i*127} y1={62} x2={138+i*127} y2={62} color={blue} width={1.5}/>}</g>)}
+  <rect x={35+bitIndex*w} y="107" width={w} height="88" rx="5" className="fill-primary/10"/><Curve d={trace} color={blue} width={4}/><FlowDot x={cursor[0]} y={cursor[1]} alpha={edgeFade(scan)}/>{bits.map((b,i)=><g key={i}><line x1={35+i*w} y1="108" x2={35+i*w} y2="195" className="stroke-border" strokeDasharray="4 4"/><Label x={35+i*w+w/2} y={213}>{b}</Label></g>)}
   <Label x={260} y={263} size={14}>{["Information signal","Represent data as bits","Transmit encoded data","Recover information"][stage]}</Label>
  </Frame><Controls><div className="grid grid-cols-6 gap-2" dir="ltr">{bits.map((bit,i)=><button type="button" key={i} aria-label={"Bit "+(i+1)+": "+bit+"; toggle"} aria-pressed={bit===1} onClick={()=>setBits(b=>b.map((v,j)=>j===i?1-v:v))} className={"min-h-11 rounded-xl border text-lg font-black "+(bit?"bg-primary text-primary-foreground border-primary":"bg-card border-border")}>{bit}</button>)}</div><Choices values={l==="ar"?["تماثلي","ترميز","نقل","فك الترميز"]:["Analog","Encode","Transmit","Decode"]} selected={stage} onSelect={setStage} label="Digital stages"/><Note>{tr(l,"يحوّل التضمين الرقمي المعلومات إلى تمثيل رقمي للنقل ثم تُستعاد عند الاستقبال. غيّر البتات وشاهد الإشارة الرقمية.","Digital modulation encodes information for transmission and recovers it at the receiver. Toggle bits to explore the digital signal.")}</Note></Controls></>;
 }
@@ -300,23 +322,23 @@ function Propagation({figure,language:l}:ModelProps) {
   <Curve d="M28 46Q260 5 492 46" color={purple} width={4}/><Label x={260} y={23} size={13}>F-layer</Label>
   {!night&&<><Curve d="M28 99Q260 58 492 99" color={gold} width={3} dash="6 5"/><Label x={260} y={76} size={13}>D-layer</Label></>}
   {ground?<><Curve d="M65 210Q147 233 296 241" color={blue} width={5}/><Arrow x1={170} y1={228} x2={286} y2={241} color={blue}/></>:<><Curve d={"M65 157 Q120 100 185 "+peak+" Q"+(reach-90)+" 100 "+reach+" 165"} color={blue} width={4}/><Arrow x1={reach-40} y1={127} x2={reach} y2={165} color={blue}/></>}
-  {ground?<DotOnQuadratic a={[65,210]} b={[147,233]} c={[296,241]} t={travel}/>:travel<.5?<DotOnQuadratic a={[65,157]} b={[120,100]} c={[185,peak]} t={travel*2}/>:<DotOnQuadratic a={[185,peak]} b={[reach-90,100]} c={[reach,165]} t={(travel-.5)*2}/>}
+  {ground?<DotOnQuadratic a={[65,210]} b={[147,233]} c={[296,241]} t={travel}/>:travel<.5?<DotOnQuadratic a={[65,157]} b={[120,100]} c={[185,peak]} t={travel*2} alpha={edgeFade(travel)}/>:<DotOnQuadratic a={[185,peak]} b={[reach-90,100]} c={[reach,165]} t={(travel-.5)*2} alpha={edgeFade(travel)}/>}
   <Label x={260} y={280} size={13}>{ground?"Ground wave follows Earth":night?"Night: higher F-layer":"Day: lower layer / shorter range"}</Label>
  </Frame><Controls><Choices label={sky?tr(l,"وقت اليوم","Time of day"):tr(l,"طريقة الانتشار","Propagation mode")} values={sky?(l==="ar"?["نهار","ليل"]:["Day","Night"]):(l==="ar"?["أرضية","سماوية"]:["Ground wave","Sky wave"])} selected={mode} onSelect={setMode}/><Note>{ground?tr(l,"تنتشر الموجات الأرضية قرب سطح الأرض وتتبع انحناءه.","Ground waves travel close to Earth’s surface and follow its curvature."):night?tr(l,"تختفي طبقة D ليلاً وتبقى F؛ يزداد مدى الاستقبال وفق الشرح في الكتاب.","The D-layer disappears at night while F remains; reception range increases in the textbook model."):tr(l,"تعتمد الموجات السماوية على طبقات الأيونوسفير، ويكون المدى أقصر نهاراً وفق نموذج الكتاب.","Sky waves depend on ionospheric layers; the textbook model shows a shorter daytime range.")}</Note></Controls></>;
 }
 function SatCom({figure,language:l}:ModelProps) {
- const {stage,select:setStage,progress}=useSequence(0,[0,1,2],1.6);
+ const {stage,select:setStage,progress,activation}=useSequence(0,[0,1,2],1.6);
  return <><Frame title={figure.en}>
   <Ground y={218}/><SatelliteIcon x={260} y={59}/><Antenna x={65} y={231} scale={.9}/><Antenna x={455} y={231} scale={.9}/>
   <Curve d="M20 122Q260 90 500 122" color={purple} width={2} dash="6 6"/><Label x={260} y={112} size={12}>Ionosphere</Label>
-  <g opacity={stage===0?1:.25}><Arrow x1={68} y1={168} x2={239} y2={81} color={blue} width={5}/><Label x={132} y={102} size={13}>Uplink</Label></g>
-  <g opacity={stage===2?1:.25}><Arrow x1={281} y1={81} x2={450} y2={168} color={gold} width={5}/><Label x={392} y={102} size={13}>Downlink</Label></g>
-  {stage===0&&<DotOnLine x1={68} y1={168} x2={239} y2={81} t={progress}/>}{stage===2&&<DotOnLine x1={281} y1={81} x2={450} y2={168} t={progress} color="fill-amber-500"/>}{stage===1&&<rect x={185-progress*7} y={15-progress*5} width={150+progress*14} height={88+progress*10} rx="18" opacity={1-progress*.7} className="stroke-emerald-500" strokeWidth="3" fill="none"/>}
+  <g opacity={.25+.75*activation(0)}><Arrow x1={68} y1={168} x2={239} y2={81} color={blue} width={5}/><Label x={132} y={102} size={13}>Uplink</Label></g>
+  <g opacity={.25+.75*activation(2)}><Arrow x1={281} y1={81} x2={450} y2={168} color={gold} width={5}/><Label x={392} y={102} size={13}>Downlink</Label></g>
+  {stage===0&&<DotOnLine x1={68} y1={168} x2={239} y2={81} t={progress}/>}{stage===2&&<DotOnLine x1={281} y1={81} x2={450} y2={168} t={progress} color="fill-amber-500"/>}{stage===1&&<rect x={185-progress*7} y={15-progress*5} width={150+progress*14} height={88+progress*10} rx="18" opacity={edgeFade(progress)*(1-progress*.7)} className="stroke-emerald-500" strokeWidth="3" fill="none"/>}
   <Label x={65} y={258} size={13}>Station A</Label><Label x={455} y={258} size={13}>Station B</Label>
  </Frame><Controls><Choices label="Satellite communication stages" values={l==="ar"?["إرسال","تقوية","إعادة إرسال"]:["Uplink","Repeat","Downlink"]} selected={stage} onSelect={setStage}/><Note>{tr(l,["تخترق الموجات الفضائية الأيونوسفير في اتجاه القمر.","القمر الصناعي يعمل محطة إعادة وتقوية للإشارة.","يعيد القمر بث الإشارة نحو محطة أرضية بعيدة."][stage],["Space waves pass through the ionosphere towards the satellite.","The satellite acts as a repeater and boosts the received signal.","The satellite rebroadcasts the signal to a distant Earth station."][stage])}</Note></Controls></>;
 }
 function Radar({figure,language:l}:ModelProps) {
- const [time,setTime]=useState(40);const {stage:step,select:setStep,progress}=useSequence(0,[0,1],1.7);
+ const [time,setTime]=useState(40);const {stage:step,select:setStep,progress,activation}=useSequence(0,[0,1],1.7);
  const d=3e8*time*1e-6/2/1000;
  const target=212+time*2.4;
  return <><Frame title={figure.en}>
@@ -324,8 +346,8 @@ function Radar({figure,language:l}:ModelProps) {
   <g transform="translate(72 145)"><path d="M-33 -35Q-50 34 33 39Q2 5 -33 -35Z" className="fill-sky-500/20 stroke-sky-500" strokeWidth="3"/><line x1="-2" y1="14" x2="-2" y2="73" className={ink} strokeWidth="5"/><path d="M-30 73H25" className={ink} strokeWidth="5"/></g>
   <rect x={target-16} y="119" width="32" height="40" rx="6" className="fill-card stroke-muted-foreground" strokeWidth="2"/>
   <Label x={target} y={110} size={14}>Target</Label>
-  <g opacity={step===0?1:.25}><Arrow x1={107} y1={126} x2={target-20} y2={126} color={blue} width={4}/><Label x={(107+target)/2} y={106} size={13}>Sent pulse</Label></g>
-  <g opacity={step===1?1:.25}><Arrow x1={target-20} y1={153} x2={107} y2={153} color={gold} width={4}/><Label x={(107+target)/2} y={176} size={13}>Echo</Label></g>
+  <g opacity={.25+.75*activation(0)}><Arrow x1={107} y1={126} x2={target-20} y2={126} color={blue} width={4}/><Label x={(107+target)/2} y={106} size={13}>Sent pulse</Label></g>
+  <g opacity={.25+.75*activation(1)}><Arrow x1={target-20} y1={153} x2={107} y2={153} color={gold} width={4}/><Label x={(107+target)/2} y={176} size={13}>Echo</Label></g>
   {step===0?<DotOnLine x1={107} y1={126} x2={target-20} y2={126} t={progress}/>:<DotOnLine x1={target-20} y1={153} x2={107} y2={153} t={progress} color="fill-amber-500"/>}
   <Curve d={"M107 221H"+target} color={ink} dash="5 5"/><Label x={(107+target)/2} y={247}>{fmt(d)} km</Label>
  </Frame><Controls><Range label={tr(l,"زمن الذهاب والإياب","Round-trip pulse time")} min={10} max={100} step={5} value={time} unit=" μs" onChange={setTime}/><Choices label="Pulse direction" values={l==="ar"?["إرسال","انعكاس"]:["Transmit","Echo"]} selected={step} onSelect={setStep}/><Note><bdi>d = c Δt / 2 = {fmt(d)} km</bdi> · {tr(l,"يقاس الزمن الكلي للنبضة من المرسل إلى الهدف ثم العودة.","The measured pulse time is the round trip to the target and back.")}</Note></Controls></>;
@@ -342,7 +364,7 @@ const radarParts=[
  ["Monitor","الشاشة","Displays reflected target signals.","يعرض الإشارات المرتدة من الأهداف."]
 ];
 function RadarSystem({figure,language:l}:ModelProps) {
- const {stage:part,select:setPart,progress}=useSequence(0,[5,0,1,2,3,4,6,7,8],1.4);
+ const {stage:part,select:setPart,progress,activation}=useSequence(0,[5,0,1,2,3,4,6,7,8],1.4);
  const positions=[[16,105],[145,105],[274,105],[403,105],[403,21],[145,20],[403,219],[210,219],[16,219]];
  return <><Frame title={figure.en} height={325}>
   {[0,1,2].map(i=><Arrow key={i} x1={positions[i][0]+111} y1={132} x2={positions[i+1][0]} y2={132} color={blue} width={2}/>)}
@@ -350,14 +372,14 @@ function RadarSystem({figure,language:l}:ModelProps) {
   <Arrow x1={459} y1={159} x2={459} y2={219} color={gold}/>
   <Arrow x1={403} y1={245} x2={321} y2={245} color={gold}/><Arrow x1={210} y1={245} x2={127} y2={245} color={gold}/>
   <Curve d="M200 70V86H71V105 M200 86H459V105" color={purple} dash="5 4"/>
-  {radarParts.map((p,i)=><Box key={p[0]} x={positions[i][0]} y={positions[i][1]} w={111} h={50} label={p[0]} active={i===part} color={i===5?purple:blue}/>)}
+  {radarParts.map((p,i)=><Box key={p[0]} x={positions[i][0]} y={positions[i][1]} w={111} h={50} label={p[0]} activation={activation(i)} color={i===5?purple:blue}/>)}
   {part<3&&<DotOnLine x1={positions[part][0]+111} y1={132} x2={positions[part+1][0]} y2={132} t={progress}/>}
   {part===3&&<DotOnLine x1={459} y1={105} x2={459} y2={70} t={progress}/>}
   {part===4&&<DotOnLine x1={479} y1={70} x2={479} y2={105} t={progress} color="fill-amber-500"/>}
   {part===5&&<DotOnLine x1={200} y1={86} x2={71} y2={86} t={progress} color="fill-violet-500"/>}
   {part===6&&<DotOnLine x1={403} y1={245} x2={321} y2={245} t={progress} color="fill-amber-500"/>}
   {part===7&&<DotOnLine x1={210} y1={245} x2={127} y2={245} t={progress} color="fill-amber-500"/>}
-  {part===8&&<rect x="21" y="224" width="101" height="40" rx="8" fill="none" className="stroke-emerald-500" strokeWidth={1+progress*3}/>}
+  {part===8&&<rect x="21" y="224" width="101" height="40" rx="8" fill="none" className="stroke-emerald-500" strokeWidth={1+progress*3} opacity={edgeFade(progress)}/>}
   <Label x={260} y={307} size={13}>TX → antenna → echo → RX → display</Label>
  </Frame><Controls><div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{radarParts.map((p,i)=><button key={p[0]} type="button" aria-pressed={part===i} onClick={()=>setPart(i)} className={"min-h-11 rounded-xl border px-2 py-2 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary "+(part===i?"border-primary bg-primary text-primary-foreground":"bg-card border-border")}>{i+1}. {l==="ar"?p[1]:p[0]}</button>)}</div><Note><strong>{l==="ar"?radarParts[part][1]:radarParts[part][0]}</strong> · {l==="ar"?radarParts[part][3]:radarParts[part][2]}</Note></Controls></>;
 }
@@ -405,31 +427,56 @@ function DiagramModel(props: ModelProps) {
  }
 }
 
+// Use the browser's display-synchronised clock. Time advances by the actual
+// elapsed frame duration, not by an assumed refresh rate or a fixed interval.
+function MotionClock({playing,speed,children}:{playing:boolean;speed:number;children:ReactNode}){
+ const [time,setTime]=useState(0);
+ useEffect(()=>{
+  if(!playing)return;
+  let frame:number|undefined;
+  let previous:number|null=null;
+  let running=true;
+  const tick=(timestamp:number)=>{
+   if(!running)return;
+   if(document.visibilityState==="hidden"){previous=null;frame=undefined;return;}
+   if(previous!==null){
+    // Do not catch up by jumping through several stages after a stalled/hidden frame.
+    const elapsed=Math.min(50,Math.max(0,timestamp-previous))/1000;
+    if(elapsed>0)setTime(t=>t+elapsed*speed);
+   }
+   previous=timestamp;
+   frame=window.requestAnimationFrame(tick);
+  };
+  const visibility=()=>{
+   if(frame!==undefined)window.cancelAnimationFrame(frame);
+   frame=undefined;previous=null;
+   if(running&&document.visibilityState!=="hidden")frame=window.requestAnimationFrame(tick);
+  };
+  document.addEventListener("visibilitychange",visibility);
+  visibility();
+  return ()=>{running=false;if(frame!==undefined)window.cancelAnimationFrame(frame);document.removeEventListener("visibilitychange",visibility);};
+ },[playing,speed]);
+ return <MotionContext.Provider value={{time}}>{children}</MotionContext.Provider>;
+}
+
 export default function PhysicsBookDiagram(props:ModelProps){
  const l=props.language;
  const [playing,setPlaying]=useState(()=>typeof window==="undefined"||!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
  const [speed,setSpeed]=useState(1);
- const [time,setTime]=useState(0);
  useEffect(()=>{
   const preference=window.matchMedia?.("(prefers-reduced-motion: reduce)");
   const change=()=>{if(preference?.matches)setPlaying(false);};
   preference?.addEventListener?.("change",change);
   return ()=>preference?.removeEventListener?.("change",change);
  },[]);
- useEffect(()=>{
-  if(!playing)return;
-  // 25 updates per second, only while the displayed diagram is visible.
-  const timer=window.setInterval(()=>{if(document.visibilityState!=="hidden")setTime(t=>t+.04*speed);},40);
-  return ()=>window.clearInterval(timer);
- },[playing,speed]);
- return <MotionContext.Provider value={{time,playing}}>
+ return <PlayingContext.Provider value={playing}>
   <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-background p-2">
    <button type="button" onClick={()=>setPlaying(v=>!v)} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-primary px-3 text-sm font-bold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background" aria-label={playing?tr(l,"إيقاف الحركة مؤقتاً","Pause animation"):tr(l,"تشغيل الحركة","Play animation")}>
     {playing?<Pause className="size-4" aria-hidden="true"/>:<Play className="size-4" aria-hidden="true"/>}{playing?tr(l,"إيقاف مؤقت","Pause"):tr(l,"تشغيل الحركة","Play animation")}
    </button>
    <label className="flex min-h-11 items-center gap-2 rounded-lg border border-border bg-card px-2 text-xs font-semibold"><span>{tr(l,"السرعة","Speed")}</span><select aria-label={tr(l,"سرعة الحركة","Animation speed")} value={speed} onChange={e=>setSpeed(Number(e.target.value))} dir="ltr" className="h-10 rounded-md bg-card text-sm font-bold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><option value="0.5">0.5×</option><option value="1">1×</option><option value="2">2×</option></select></label>
   </div>
-  <div data-testid="physics-model"><DiagramModel {...props}/></div>
+  <div data-testid="physics-model"><MotionClock playing={playing} speed={speed}><DiagramModel {...props}/></MotionClock></div>
   <p className="mt-2 text-xs text-muted-foreground">{tr(l,"الحركة مبطّأة للتوضيح وليست بالزمن الفيزيائي الحقيقي.","Motion is slowed down for learning, not shown in real physical time.")}</p>
- </MotionContext.Provider>;
+ </PlayingContext.Provider>;
 }

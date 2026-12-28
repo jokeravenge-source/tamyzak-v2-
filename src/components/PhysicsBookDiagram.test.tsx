@@ -44,6 +44,38 @@ describe("interactive physics textbook figures", () => {
     });
   }
 
+  it("advances with real frame timestamps rather than frame count",()=>{
+    let callback:FrameRequestCallback|undefined;
+    const request=vi.spyOn(window,"requestAnimationFrame").mockImplementation(cb=>{callback=cb;return 1;});
+    vi.spyOn(window,"cancelAnimationFrame").mockImplementation(()=>{callback=undefined;});
+    const simulate=(hz:number)=>{
+      const {getByRole,unmount}=render(<PhysicsBookDiagram figure={BOOK_DIAGRAMS[0]} language="en"/>);
+      for(let i=0;i<=hz;i++){
+        const fn=callback;expect(fn).toBeDefined();
+        act(()=>fn!(i*1000/hz));
+      }
+      const svg=getByRole("img").innerHTML;
+      unmount();
+      expect(callback).toBeUndefined();
+      return svg;
+    };
+    expect(simulate(60)).toEqual(simulate(120));
+    expect(request).toHaveBeenCalled();
+  });
+
+  it("continues smoothly after a stalled frame and does not catch up by jumping",()=>{
+    let callback:FrameRequestCallback|undefined;
+    vi.spyOn(window,"requestAnimationFrame").mockImplementation(cb=>{callback=cb;return 1;});
+    vi.spyOn(window,"cancelAnimationFrame").mockImplementation(()=>{callback=undefined;});
+    const simulate=(last:number)=>{
+      const {getByRole,unmount}=render(<PhysicsBookDiagram figure={BOOK_DIAGRAMS[4]} language="en"/>);
+      for(const t of [0,16,32,last]){const fn=callback;act(()=>fn!(t));}
+      const svg=getByRole("img").innerHTML;unmount();return svg;
+    };
+    // The long stall is clamped to 50 ms; it cannot fling the wave through its cycle.
+    expect(simulate(82)).toEqual(simulate(60000));
+  });
+
   it("starts paused when reduced motion is requested",()=>{
     const original=window.matchMedia;
     window.matchMedia=vi.fn().mockReturnValue({matches:true,addEventListener:vi.fn(),removeEventListener:vi.fn()});
