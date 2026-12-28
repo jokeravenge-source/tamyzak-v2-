@@ -122,6 +122,7 @@ const DailyReport = lazy(() => import("./pages/DailyReport"));
 const Notes = lazy(() => import("./pages/Notes"));
 const Canvas = lazy(() => import("./pages/Canvas"));
 const YoutubePlayer = lazy(() => import("./pages/YoutubePlayer"));
+const EnhancedYoutube = lazy(() => import("./pages/EnhancedYoutube"));
 const OrganicEquations = lazy(() => import("./pages/OrganicEquations"));
 const ChemicalEquations = lazy(() => import("./pages/ChemicalEquations"));
 const AtomAtlas = lazy(() => import("./pages/AtomAtlas"));
@@ -1406,6 +1407,8 @@ const StudentApp = () => {
         <Notes language={language} onBack={resetMenu} />
       ) : menuChoice === "canvas" ? (
         <Canvas language={language} onBack={resetMenu} onOpenNotes={() => chooseMenu("notes")} />
+      ) : menuChoice === "enhancedYoutube" ? (
+        <EnhancedYoutube language={language} userId={userId} onBack={() => { if (!sectionHistory.goBackTo("subjectsHub")) chooseMenu("subjectsHub"); }} />
       ) : menuChoice === "youtube" ? (
         <YoutubePlayer language={language} onBack={resetMenu} isAdmin={isAdmin} />
       ) : menuChoice === "organicEquations" ? (
