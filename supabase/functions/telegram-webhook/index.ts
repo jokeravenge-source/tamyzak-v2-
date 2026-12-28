@@ -15,6 +15,7 @@ import { handleBotStudy } from "./bot-study.ts";
 import { BANK_MENU, handleBank, SUMMARY_LIMIT } from "./bank-menu.ts";
 import { handleForcedJoin } from "./force-join.ts";
 import { handleCourseMenu } from "./course-menu.ts";
+import { handleMcqPractice, type BankRow } from "./mcq-practice.ts";
 import { courseBotDb } from "./course-bot-db.ts";
 import { handleBotDirectory } from "./bot-directory.ts";
 import { forwardedChannelId } from "../_shared/battle-channel-message.ts";
@@ -92,6 +93,24 @@ Deno.serve(async (req) => {
       }
     })) return new Response(JSON.stringify({ok:true}));
     if (await handleForcedJoin(update, tg)) return new Response(JSON.stringify({ ok: true }));
+    if (await handleMcqPractice(update, {
+      tg, secret: TELEGRAM_API_KEY,
+      load: async ({subject,language,chapter}) => {
+        const rows: BankRow[] = [];
+        const limit = 500;
+        for(let offset=0; offset<10000; offset+=limit) {
+          let query = supabase.from("mcq_banks").select("id,subject,language,chapter,chapter_title,question,choices,answer_index");
+          if(subject) query=query.eq("subject",subject);
+          if(language) query=query.eq("language",language);
+          if(chapter!==undefined) query=query.eq("chapter",chapter);
+          const {data,error}=await query.order("id",{ascending:true}).range(offset,offset+limit-1);
+          if(error) throw Error("practice_bank_unavailable");
+          rows.push(...(data??[]) as BankRow[]);
+          if((data?.length??0)<limit)return rows;
+        }
+        throw Error("practice_bank_too_large");
+      },
+    })) return new Response(JSON.stringify({ ok: true }));
     if (
       Deno.env.get("TELEGRAM_QUIZ_ENABLED") === "true" &&
       (await handleWeeklyQuiz(update, {
