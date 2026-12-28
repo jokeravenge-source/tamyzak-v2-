@@ -1,3 +1,4 @@
+import { SUPPORT_MENU } from "./support-menu.ts";
 // Public bank browser: only published booklet metadata, with normal site access checks.
 import { parseSummarySearch, summaryNameScore } from "../_shared/summary-search.ts";
 const SITE = "https://tamyzak.lovable.app";
@@ -118,7 +119,7 @@ type Gateway = (method: string, body: unknown) => Promise<unknown>;
 type Round = {slug:string; title:string; opens_at:string; closes_at:string; has_english?:boolean};
 type Deps = { tg: Gateway; list: (subject: Subject) => Promise<Booklet[]>; rounds?: () => Promise<Round[]>; listSummaries?: (filter: SummaryFilter) => Promise<Summary[]>; archiveDownload?: (item: MinisterialArchive) => Promise<string | null> };
 const keyboard = (rows: string[][]) => ({ keyboard: rows.map(row => row.map(text => ({text}))), resize_keyboard: true, is_persistent: true });
-export const BANK_MENU = keyboard([[SESSIONS, CHALLENGES], [BANKS, SUMMARIES], [COURSE_MENU, MCQ_MENU], [ARCHIVE_MENU]]);
+export const BANK_MENU = keyboard([[SESSIONS, CHALLENGES], [BANKS, SUMMARIES], [COURSE_MENU, MCQ_MENU], [ARCHIVE_MENU], [SUPPORT_MENU]]);
 const subjectRows = Object.values(SUBJECTS).map(label => "ملازم: " + label);
 const SUBJECT_MENU = keyboard([...Array.from({length: Math.ceil(subjectRows.length/2)}, (_, i) => subjectRows.slice(i*2,i*2+2)), [BACK]]);
 const summariesRows = Object.values(SUMMARY_SUBJECTS).map(label => "ملخصات: " + label);
