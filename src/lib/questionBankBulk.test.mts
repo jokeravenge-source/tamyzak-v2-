@@ -1,4 +1,5 @@
-import {test} from "node:test";
+// @vitest-environment node
+import {test} from "vitest";
 import assert from "node:assert/strict";
 import {bulkTopicId,bulkTopicTitle,parseStoredTopicZip} from "./questionBankBulk.ts";
 const index={"phys-1-1":{subject:"physics" as const,chapterKey:"phys-1",ar:"المكثف",en:"Capacitor"}};
