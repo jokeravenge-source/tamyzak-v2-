@@ -27,7 +27,7 @@ export async function handleForcedJoin(update: Update, tg: Gateway): Promise<boo
   try { quiz=quizAction(update); } catch { /* invalid old answer button cannot bypass checks */ }
   // Finishing a running quiz must not require another membership lookup.
   if (quiz?.mode==="answer") return false;
-  if (cb && !quiz) return false;
+  if (cb && !quiz && !(typeof cb.data === "string" && cb.data.startsWith("ce:"))) return false;
   // Retain owner-only control routes and account linking. Their own handlers still
   // enforce authentication, one-use codes and owner identity.
   if (!cb && (ownerCloseAction(update) || quizBindRequest(update) || forwardedChannelId(message)
