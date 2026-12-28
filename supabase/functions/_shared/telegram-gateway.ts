@@ -9,7 +9,7 @@ export type TelegramGatewayResult = {
   error: string | null;
 };
 
-export async function callTelegramGateway(method: string, body: unknown): Promise<TelegramGatewayResult> {
+export async function callTelegramGateway(method: string, body: unknown, timeoutMs = 8_000): Promise<TelegramGatewayResult> {
   const lovableApiKey = Deno.env.get("LOVABLE_API_KEY");
   const telegramApiKey = Deno.env.get("TELEGRAM_API_KEY");
   if (!lovableApiKey || !telegramApiKey) {
@@ -26,7 +26,7 @@ export async function callTelegramGateway(method: string, body: unknown): Promis
         ...(multipart ? {} : { "Content-Type": "application/json" }),
       },
       body: multipart ? body : JSON.stringify(body),
-      signal: AbortSignal.timeout(8_000),
+      signal: AbortSignal.timeout(Math.min(8_000, Math.max(1, timeoutMs))),
     });
     const responseBody = await response.text();
     let data: Record<string, unknown>;
