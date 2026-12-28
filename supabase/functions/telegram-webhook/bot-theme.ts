@@ -1,6 +1,8 @@
 // Section-only motion: never modify the content or reply markup of the original
 // bot response (especially the support and summaries ForceReply prompts).
 export type ThemeKey = "home"|"sessions"|"challenges"|"booklets"|"summaries"|"courses"|"mcq"|"archives"|"support";
+// Cosmetic media must never hold the actionable menu for the normal 8s gateway budget.
+export const BOT_ANIMATION_TIMEOUT_MS = 1_500;
 type Result = {ok:boolean; data?:Record<string,unknown>|null};
 type Gateway<R extends Result> = (method:string, body:unknown)=>Promise<R>;
 type Assets = Readonly<Record<ThemeKey,string>>;
