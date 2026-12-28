@@ -15,7 +15,7 @@ import { handleBotStudy } from "./bot-study.ts";
 import { ARCHIVE_TOPIC, BANK_MENU, handleBank, SUMMARY_LIMIT } from "./bank-menu.ts";
 import { handleForcedJoin } from "./force-join.ts";
 import { handleSupport } from "./support-menu.ts";
-import { withBotTheme } from "./bot-theme.ts";
+import { withBotTheme, BOT_ANIMATION_TIMEOUT_MS } from "./bot-theme.ts";
 import { BOT_THEME_ASSETS } from "./bot-theme-assets.ts";
 import { handleCourseMenu } from "./course-menu.ts";
 import { handleMcqPractice, type BankRow } from "./mcq-practice.ts";
@@ -55,7 +55,7 @@ const EXPIRED_TEXT =
 
 /** Never throws and never hangs: a slow connector must not crash the worker. */
 async function rawTg(method: string, body: unknown) {
-  return callTelegramGateway(method, body);
+  return callTelegramGateway(method, body, method === "sendAnimation" ? BOT_ANIMATION_TIMEOUT_MS : undefined);
 }
 
 Deno.serve(async (req) => {
