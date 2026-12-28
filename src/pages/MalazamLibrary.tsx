@@ -26,6 +26,8 @@ const SEARCH_MAX_LENGTH = 48;
 const SEARCH_VARIANTS = ["اأإآٱ", "يىئ", "هة", "وؤ", ...Array.from("٠١٢٣٤٥٦٧٨٩", (digit, index) => `${digit}${index}`)];
 type FileAction = "open" | "download" | "save";
 type Malzama = MalzamaMetadata & { library_section: MalazamSection };
+type DirectoryEntry = Pick<Malzama, "id" | "name" | "subject" | "topic" | "library_section">;
+const DIRECTORY_PAGE_SIZE = 500;
 
 type DownloadGate =
   | { type: "auth" }
@@ -129,8 +131,52 @@ export default function MalazamLibrary({ onBack }: { onBack?: () => void } = {})
       return (data ?? null) as Malzama | null;
     },
   });
+  // A lightweight, public, crawlable index of all published files. It does not
+  // fetch PDF objects, private paths, user data or cover image downloads.
+  const directory = useQuery({
+    queryKey: ["malazam", "public-directory"],
+    enabled: !onBack && !dynamicItemId,
+    staleTime: CATALOG_STALE_MS,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const entries: DirectoryEntry[] = [];
+      for (let offset = 0; ; offset += DIRECTORY_PAGE_SIZE) {
+        const { data, error } = await supabase.from("malazam")
+          .select("id, name, subject, topic, library_section")
+          .eq("is_published", true).order("id")
+          .range(offset, offset + DIRECTORY_PAGE_SIZE - 1).abortSignal(signal);
+        if (error) throw error;
+        const batch = (data ?? []) as DirectoryEntry[];
+        entries.push(...batch);
+        if (batch.length < DIRECTORY_PAGE_SIZE) break;
+      }
+      return entries;
+    },
+  });
   const detailItem = detail.data ?? null;
   const librarySection = detailItem?.library_section ?? requestedSection;
+  const directoryEntries = useMemo(() => (directory.data ?? [])
+    .filter((entry) => entry.library_section === librarySection &&
+      (!activeSubject || entry.subject === activeSubject))
+    .sort((a, b) => a.name.localeCompare(b.name, "ar")),
+  [directory.data, librarySection, activeSubject]);
+  const related = useQuery({
+    queryKey: ["malazam", "related", detailItem?.id, detailItem?.subject, librarySection],
+    enabled: !onBack && !!detailItem,
+    staleTime: CATALOG_STALE_MS,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      if (!detailItem) return [];
+      const { data, error } = await supabase.from("malazam")
+        .select("id, name, subject, topic, library_section")
+        .eq("is_published", true).eq("subject", detailItem.subject)
+        .eq("library_section", librarySection).neq("id", detailItem.id)
+        .order("created_at", { ascending: false }).limit(8).abortSignal(signal);
+      if (error) throw error;
+      return (data ?? []) as DirectoryEntry[];
+    },
+  });
+  const relatedEntries = related.data ?? [];
   const currentQuery = dynamicItemId ? detail : catalog;
   const items = useMemo(() => {
     const byId = new Map<string, Malzama>();
@@ -201,19 +247,27 @@ export default function MalazamLibrary({ onBack }: { onBack?: () => void } = {})
   }[librarySection];
   const catalogTitle = isBookSection
     ? activeSubject ? `${sectionTitle} — ${subjectName(activeSubject)}` : sectionTitle
-    : requestedCategory?.title ?? "مكتبة ملازم السادس العلمي";
+    : requestedCategory?.title ?? "ملازم السادس العلمي 2027 PDF";
   const catalogDescription = isBookSection
     ? `تصفّح ${bookDescription}${activeSubject ? ` لمادة ${subjectName(activeSubject)}` : " لجميع مواد السادس العلمي"}، واقرأها أو حمّلها بحسابك.`
     : requestedCategory?.description ?? "تصفح ملازم السادس العلمي 2027 لجميع المواد والأساتذة في العراق، واقرأ الملفات وحمّلها بحساب تميّزك.";
+  const unavailable = !!dynamicItemId && detail.isSuccess && !detailItem;
+  const resourceLabel = librarySection === "marked_book" ? "كتاب مؤشّر" : librarySection === "curriculum_book" ? "كتاب منهج" : "ملزمة دراسية";
+  const detailLabel = detailItem ? (subjectName(detailItem.subject) || "ملازم السادس العلمي") : "";
   const title = detailItem
-    ? `${detailItem.name} ${subjectName(detailItem.subject)} PDF | تميزك`
-    : legacyItem
-    ? `${legacyItem.title} PDF | تميزك`
-    : `${catalogTitle} PDF | تميزك`;
+    ? `${detailItem.name} | ${detailLabel} - السادس العلمي PDF | تميزك`
+    : unavailable ? "الملف غير متاح | تميزك"
+    : legacyItem ? `${legacyItem.title} PDF | تميزك`
+    : `${catalogTitle}${/\bPDF\b/i.test(catalogTitle) ? "" : " PDF"} | تميزك`;
   const description = detailItem
-    ? `تحميل ${detailItem.name} ضمن ${subjectName(detailItem.subject)} — ${detailItem.topic} لطلاب السادس العلمي بحساب تميّزك.`
+    ? `${detailItem.name} — ${resourceLabel} ضمن ${detailLabel}${detailItem.topic ? `، ${detailItem.topic}` : ""} للسادس العلمي في العراق. القراءة والتحميل بحساب تميّزك.`
+    : unavailable ? "هذا الملف غير متاح حالياً. تصفّح الملفات المنشورة في مكتبة تميّزك."
     : legacyItem?.description ?? catalogDescription;
-  const canonicalPath = detailItem ? malzamaPath(detailItem) : dynamicItemId ? pathname : slug ? `/malazam/${slug}/` : "/malazam/";
+  const canonicalPath = detailItem ? malzamaPath(detailItem) : dynamicItemId ? pathname : legacyItem ? `/malazam/${slug}/` : malazamCatalogPath(activeSubject ?? undefined, requestedSection);
+  // Do not overwrite pre-rendered file metadata with the generic library title
+  // while the public metadata request is pending or temporarily unavailable.
+  const seoReady = !dynamicItemId || detail.isSuccess;
+
 
   const coverUrl = (path: string) => supabase.storage.from("malazam-covers").getPublicUrl(path).data.publicUrl;
 
@@ -280,7 +334,7 @@ export default function MalazamLibrary({ onBack }: { onBack?: () => void } = {})
     }
   };
 
-  const visibleHeading = detailItem?.name ?? legacyItem?.title ?? catalogTitle;
+  const visibleHeading = unavailable ? "الملف غير متاح" : detailItem?.name ?? legacyItem?.title ?? catalogTitle;
   const categoryLinks = useMemo(() => MALAZAM_SEO_CATEGORIES.filter((category) => category.slug !== "revision"), []);
   const savedPatterns = useMemo(() => searchPatterns(words).map((pattern) => new RegExp(pattern, "iu")), [words]);
   const displayedItems = savedOnly ? savedItems.filter((item) =>
@@ -303,8 +357,8 @@ export default function MalazamLibrary({ onBack }: { onBack?: () => void } = {})
 
   return (
     <main dir="rtl" className="min-h-screen bg-background px-4 py-8 text-foreground md:py-14">
-      <SeoHead title={title} description={description} path={canonicalPath} />
-      <Helmet>
+      {seoReady && <SeoHead title={title} description={description} path={canonicalPath} noindex={unavailable} />}
+      {seoReady && <Helmet>
         <html lang="ar" dir="rtl" />
         <script type="application/ld+json">{JSON.stringify({
           "@context": "https://schema.org",
@@ -321,7 +375,7 @@ export default function MalazamLibrary({ onBack }: { onBack?: () => void } = {})
             provider: { "@type": "Organization", name: "تميزك", url: `${SITE_URL}/` },
           } : {}),
         })}</script>
-      </Helmet>
+      </Helmet>}
 
       <div className="mx-auto max-w-6xl">
         {onBack ? <button onClick={onBack} className="mb-8 inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-bold hover:bg-secondary"><ArrowLeft className="size-4" />الرجوع للرئيسية</button> : <a href="/" onClick={() => localStorage.removeItem("app_menu_choice_v1")} className="mb-8 inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-bold hover:bg-secondary"><ArrowLeft className="size-4" />الرجوع للرئيسية</a>}
@@ -449,6 +503,29 @@ export default function MalazamLibrary({ onBack }: { onBack?: () => void } = {})
             </button>
           )}
         </section>
+        {!onBack && !dynamicItemId && !savedOnly && !words && (
+          <div className="mt-10 border-t border-border pt-5">
+            <nav aria-label="أقسام المكتبة" className="flex flex-wrap gap-3 text-sm font-bold text-primary">
+              {(Object.keys(malazamSections) as MalazamSection[]).map((section) =>
+                <a key={section} href={malazamCatalogPath(activeSubject ?? undefined, section)} onClick={follow} className="underline underline-offset-4">{malazamSections[section].title}</a>
+              )}
+            </nav>
+            {!!directoryEntries.length && <details className="mt-5 rounded-xl border border-border bg-card p-4">
+              <summary className="cursor-pointer font-bold">فهرس جميع الملفات المنشورة ({directoryEntries.length})</summary>
+              <ul className="mt-4 grid max-h-96 gap-2 overflow-auto text-sm sm:grid-cols-2">
+                {directoryEntries.map((entry) => <li key={entry.id}>
+                  <a href={malzamaPath(entry)} onClick={follow} className="block rounded-md px-2 py-2 text-primary hover:bg-accent hover:underline">{entry.name} <span className="text-muted-foreground">— {subjectName(entry.subject)}</span></a>
+                </li>)}
+              </ul>
+            </details>}
+          </div>
+        )}
+        {!!relatedEntries.length && <aside className="mt-8 rounded-xl border border-border bg-card p-5" aria-label="ملفات ذات صلة">
+          <h2 className="font-black">ملفات ذات صلة</h2>
+          <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+            {relatedEntries.map((entry) => <li key={entry.id}><a href={malzamaPath(entry)} onClick={follow} className="block rounded-md px-2 py-2 text-sm font-bold text-primary hover:bg-accent hover:underline">{entry.name}</a></li>)}
+          </ul>
+        </aside>}
       </div>
 
       {gate && pendingItem && (
