@@ -10,7 +10,6 @@ import { BOOK_DIAGRAMS, BOOK_FIRST_PAGE, BOOK_LAST_PAGE, BOOK_PAGE_COUNT, BOOK_P
 import PhysicsBookDiagram from "@/components/PhysicsBookDiagram";
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
-const PDF_ASSET = import.meta.env.BASE_URL + "interactive-books/physics-ch4-dhs.pdf.b64";
 const control = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-card px-3 text-sm font-bold hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-40";
 const labels = {
  ar:{title:"الكتاب التفاعلي",sub:"الفيزياء · الفصل الرابع · الموجات الكهرومغناطيسية",original:"صفحة الكتاب الأصلية",model:"الرسم التفاعلي",page:"الصفحة",prev:"الصفحة السابقة",next:"الصفحة التالية",zoomIn:"تكبير",zoomOut:"تصغير",loading:"جاري عرض صفحة الكتاب…",failed:"تعذّر فتح الكتاب أو الصفحة. جرّب مرة ثانية.",retry:"إعادة المحاولة",figures:"رسومات هذه الصفحة",choose:"اضغط على أي رسم في صفحة الكتاب أو اختره من القائمة لتشغيل نموذج 2D.",noFig:"لا توجد رسومات مرقّمة في هذه الصفحة. يمكنك الاستمرار بالقراءة أو الانتقال لصفحة أخرى.",reference:"المحتوى الإنجليزي من الكتاب المرفق؛ النماذج التفاعلية تمثيل توضيحي ثنائي الأبعاد وليست قياسات مخبرية.",reset:"إعادة ضبط الرسم",lesson:"صفحات المحاضرة",all:"كل صفحات الفصل",hide:"إخفاء علامات الرسومات",show:"إظهار علامات الرسومات",calculator:"جرّب حاسبة طول الهوائي (الشكلان 13 و14)"},
@@ -37,14 +36,12 @@ export default function InteractivePhysicsBook({language,lectureNumber,onClose}:
  const Previous=isAr?ChevronRight:ChevronLeft, Next=isAr?ChevronLeft:ChevronRight;
  useEffect(()=>{
    let active=true;
-   const controller=new AbortController();
    let task:ReturnType<typeof pdfjs.getDocument>|undefined;
    setBusy(true);setError(false);setPdf(null);
    void (async()=>{
-     const response=await fetch(PDF_ASSET,{signal:controller.signal});
-     if(!response.ok)throw Error("Book asset unavailable");
-     const encoded=(await response.text()).trim();
-     const binary=atob(encoded);
+     // Load the exact source from a Vite-managed lazy chunk, not a hosting-specific static URL.
+     const {default:encoded}=await import("@/assets/interactive-books/physics-ch4-dhs.txt?raw");
+     const binary=atob(encoded.trim());
      const bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));
      if(!active)return;
      task=pdfjs.getDocument({data:bytes,useSystemFonts:true});
@@ -53,7 +50,7 @@ export default function InteractivePhysicsBook({language,lectureNumber,onClose}:
      if(doc.numPages!==BOOK_PAGE_COUNT) throw Error("Incorrect source page count");
      setPdf(doc);
    })().catch(()=>{if(active){setError(true);setBusy(false);}});
-   return ()=>{active=false;controller.abort();void task?.destroy().catch(()=>{});};
+   return ()=>{active=false;void task?.destroy().catch(()=>{});};
  },[loadAttempt]);
  useEffect(()=>{
    if(!pdf||!canvas.current)return;
