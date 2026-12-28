@@ -1,6 +1,6 @@
 // Two-channel subscription deployment: 2026-12-24.
 // Options command deployment: 2026-12-24.
-// Telegram bank menu deployment revision: 2026-12-24.
+// Telegram course examination menu deployment revision: 2026-12-28.
 // Owner callback verification deployment revision: 2026-12-23.
 // Quiz reply labels deployment revision: 2026-12-23.
 // DHS Telegram integration deployment revision: 2026-12-23.
@@ -14,6 +14,8 @@ import { handleWeeklyQuiz } from "./weekly-quiz.ts";
 import { handleBotStudy } from "./bot-study.ts";
 import { BANK_MENU, handleBank, SUMMARY_LIMIT } from "./bank-menu.ts";
 import { handleForcedJoin } from "./force-join.ts";
+import { handleCourseMenu } from "./course-menu.ts";
+import { courseBotDb } from "./course-bot-db.ts";
 import { handleBotDirectory } from "./bot-directory.ts";
 import { forwardedChannelId } from "../_shared/battle-channel-message.ts";
 import { groupIdCommand } from "../_shared/battle-group-target.ts";
@@ -165,6 +167,8 @@ Deno.serve(async (req) => {
         step: async (args) => await supabase.rpc("telegram_study_step", args),
       }))
     )
+      return new Response(JSON.stringify({ ok: true }));
+    if (await handleCourseMenu(update, { tg, ...courseBotDb(supabase) }))
       return new Response(JSON.stringify({ ok: true }));
     if (
       await handleBank(update, {
