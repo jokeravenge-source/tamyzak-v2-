@@ -8,6 +8,8 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import FeatureIcon3D from "@/components/ui/FeatureIcon3D";
 import { BOOK_DIAGRAMS, BOOK_FIRST_PAGE, BOOK_LAST_PAGE, BOOK_PAGE_COUNT, BOOK_PAGES, figuresForPage, lessonRange, type BookDiagram } from "@/data/interactivePhysicsBook";
 import PhysicsBookDiagram from "@/components/PhysicsBookDiagram";
+import { BookQuestionHighlights, BookQuestionReview } from "@/components/PhysicsBookQuestionReview";
+import { DIWAN_BOOK_QUESTIONS, questionsForBookPage } from "@/data/diwanBookQuestions";
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 const control = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-card px-3 text-sm font-bold hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-40";
@@ -24,13 +26,19 @@ export default function InteractivePhysicsBook({language,lectureNumber,onClose}:
  const [selected,setSelected]=useState<number|null>(()=>figuresForPage(first)[0]?.id??null);
  const [zoom,setZoom]=useState(1);
  const [showMarkers,setShowMarkers]=useState(true);
+ const [questionId,setQuestionId]=useState<string|null>(()=>questionsForBookPage(first)[0]?.id??null);
+ const [showHighlights,setShowHighlights]=useState(true);
+ const [answerShown,setAnswerShown]=useState(true);
+ const [panel,setPanel]=useState<"questions"|"diagram">("questions");
+ const question=DIWAN_BOOK_QUESTIONS.find(q=>q.id===questionId);
  const [busy,setBusy]=useState(true);
  const [error,setError]=useState(false);
  const [loadAttempt,setLoadAttempt]=useState(0);
  const [renderAttempt,setRenderAttempt]=useState(0);
  const [modelKey,setModelKey]=useState(0);
- const canvas=useRef<HTMLCanvasElement>(null), scroll=useRef<HTMLDivElement>(null), model=useRef<HTMLElement>(null), paperScroll=useRef<HTMLDivElement>(null);
+ const canvas=useRef<HTMLCanvasElement>(null), scroll=useRef<HTMLDivElement>(null), model=useRef<HTMLElement>(null), paperScroll=useRef<HTMLDivElement>(null), review=useRef<HTMLDivElement>(null);
  const figures=figuresForPage(page);
+ const questionCount=questionsForBookPage(page).length;
  const figure=selected===null?undefined:BOOK_DIAGRAMS.find(f=>f.id===selected);
  const pageInfo=BOOK_PAGES[page-BOOK_FIRST_PAGE];
  const Previous=isAr?ChevronRight:ChevronLeft, Next=isAr?ChevronLeft:ChevronRight;
@@ -71,18 +79,29 @@ export default function InteractivePhysicsBook({language,lectureNumber,onClose}:
    });
    return ()=>{active=false;task?.cancel();};
  },[pdf,page,renderAttempt]);
- function goTo(next:number, figureId?:number){
+ function goTo(next:number, figureId?:number, nextQuestionId?:string){
    if(!Number.isInteger(next)||next<BOOK_FIRST_PAGE||next>BOOK_LAST_PAGE)return;
    if(next!==page){setBusy(true);setError(false);}
    setPage(next);setSelected(figureId??figuresForPage(next)[0]?.id??null);setZoom(1);
+   setQuestionId(nextQuestionId??questionsForBookPage(next)[0]?.id??null);setAnswerShown(true);
    paperScroll.current?.scrollTo({top:0,left:0,behavior:"auto"});
    scroll.current?.scrollTo({top:0,behavior:"auto"});
  }
  function choose(f:BookDiagram) {
-   setSelected(f.id);setModelKey(k=>k+1);
+   setSelected(f.id);setModelKey(k=>k+1);setPanel("diagram");
    // On narrow screens, bring the activated diagram into view rather than leaving it below a full A4 page.
    if(window.matchMedia("(max-width: 767px)").matches)requestAnimationFrame(()=>model.current?.scrollIntoView({block:"start",behavior:"auto"}));
  }
+ function openReview(){
+   setPanel("questions");
+   if(window.matchMedia("(max-width: 767px)").matches)requestAnimationFrame(()=>review.current?.scrollIntoView({block:"start",behavior:"auto"}));
+ }
+ function locateQuestion(){
+   setShowHighlights(true);
+   requestAnimationFrame(()=>paperScroll.current?.querySelector("[data-question-anchor]")?.scrollIntoView({block:"center",inline:"nearest",behavior:"smooth"}));
+ }
+ function selectQuestion(id:string){setQuestionId(id);setAnswerShown(true);setShowHighlights(true);}
+ function jumpQuestion(targetPage:number,id:string){goTo(targetPage,undefined,id);setShowHighlights(true);setPanel("questions");}
  const retry=()=>{setBusy(true);setError(false);if(pdf)setRenderAttempt(n=>n+1);else setLoadAttempt(n=>n+1);};
  return <Dialog open onOpenChange={open=>{if(!open)onClose();}}>
    <DialogContent dir={isAr?"rtl":"ltr"} aria-describedby={undefined} className="z-[120] flex h-[96dvh] max-h-[96dvh] w-[96vw] max-w-6xl flex-col gap-0 overflow-hidden rounded-2xl border-border bg-background p-0 sm:rounded-3xl">
@@ -93,7 +112,7 @@ export default function InteractivePhysicsBook({language,lectureNumber,onClose}:
           <DialogTitle className="text-lg font-black leading-tight sm:text-xl">{t.title}</DialogTitle>
           <p className="mt-1 truncate text-xs font-semibold text-muted-foreground">{t.sub}</p>
         </div>
-        <span className="hidden shrink-0 rounded-full border border-border px-3 py-1 text-xs font-bold sm:block" dir="ltr">18 pages · 29 figures</span>
+        <span className="hidden shrink-0 rounded-full border border-border px-3 py-1 text-xs font-bold sm:block" dir="ltr">18 pages · 29 figures · 78 Q&A</span>
       </div>
     </div>
     <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-border bg-card px-2 py-2 sm:gap-2 sm:px-4">
@@ -127,6 +146,7 @@ export default function InteractivePhysicsBook({language,lectureNumber,onClose}:
                      <span className="absolute -left-1 -top-1 flex items-center gap-1 rounded-md bg-[#123a69] px-1.5 py-0.5 text-[10px] font-black leading-4 text-white shadow"><MousePointerClick className="size-3"/>F{f.id}</span>
                    </button>;
                 })}
+                {!busy&&!error&&<BookQuestionHighlights question={question} page={page} visible={showHighlights} answerShown={answerShown} onOpen={openReview} language={language}/>}
                 {busy&&!error&&<div role="status" className="absolute inset-0 grid place-items-center bg-card"><div className="flex items-center gap-2 p-3 text-center text-sm text-muted-foreground"><Loader2 className="size-5 animate-spin"/>{t.loading}</div></div>}
                 {error&&<div role="alert" className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-card p-4 text-center"><p className="text-sm text-destructive">{t.failed}</p><button className={control} type="button" onClick={retry}>{t.retry}</button></div>}
               </div>
@@ -134,6 +154,7 @@ export default function InteractivePhysicsBook({language,lectureNumber,onClose}:
           </div>
           <div className="mt-2 flex flex-wrap items-center justify-between">
             <span className="text-xs font-medium text-muted-foreground">{isAr?"صفحات المحاضرة":"Lecture range"} <bdi>{range[0]}–{range[1]}</bdi></span>
+            {questionCount>0&&<button type="button" onClick={openReview} className="min-h-11 rounded-lg px-2 text-xs font-bold text-amber-700 hover:bg-amber-500/10 dark:text-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500">{isAr?"أسئلة الصفحة":"Page Q&A"} · {questionCount}</button>}
             <button type="button" onClick={()=>setShowMarkers(v=>!v)} className="min-h-11 rounded-lg px-2 text-xs font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" aria-pressed={showMarkers}>{showMarkers?t.hide:t.show}</button>
           </div>
           {figures.length>0&&<div className="mt-1 space-y-2">
@@ -144,7 +165,12 @@ export default function InteractivePhysicsBook({language,lectureNumber,onClose}:
           </div>}
           {page===139&&<button type="button" className={control+" mt-2 w-full"} onClick={()=>choose(BOOK_DIAGRAMS.find(f=>f.id===13)!)}>{t.calculator}</button>}
         </section>
-        <section ref={model} className="min-w-0 scroll-mt-4 rounded-[1.4rem] border border-border bg-card p-3 md:sticky md:top-0 sm:p-4">
+        <div ref={review} className="min-w-0 scroll-mt-4 space-y-3 md:sticky md:top-0">
+         <div role="group" aria-label={isAr?"محتوى الصفحة التفاعلي":"Interactive page content"} className="flex rounded-xl border border-border bg-card p-1">
+          <button type="button" aria-pressed={panel==="questions"} onClick={()=>setPanel("questions")} className={"min-h-11 flex-1 rounded-lg px-2 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:text-sm "+(panel==="questions"?"bg-primary text-primary-foreground":"hover:bg-accent")}>{isAr?"الأسئلة والأجوبة":"Questions & answers"}</button>
+          <button type="button" aria-pressed={panel==="diagram"} onClick={()=>setPanel("diagram")} className={"min-h-11 flex-1 rounded-lg px-2 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:text-sm "+(panel==="diagram"?"bg-primary text-primary-foreground":"hover:bg-accent")}>{t.model}</button>
+         </div>
+         {panel==="questions"?<BookQuestionReview page={page} question={question} language={language} visible={showHighlights} answerShown={answerShown} onAnswerToggle={()=>setAnswerShown(v=>!v)} onToggle={()=>setShowHighlights(v=>!v)} onSelect={selectQuestion} onJump={jumpQuestion} onLocate={locateQuestion}/>:<section ref={model} className="min-w-0 scroll-mt-4 rounded-[1.4rem] border border-border bg-card p-3 sm:p-4">
           <div className="mb-3 flex items-start justify-between gap-2">
             <div className="min-w-0"><div className="flex flex-wrap items-center gap-2">
               <p className="text-sm font-bold text-primary">{t.model}</p>
@@ -157,9 +183,11 @@ export default function InteractivePhysicsBook({language,lectureNumber,onClose}:
             <div><MousePointerClick className="mx-auto mb-2 size-8 text-primary"/><p>{figures.length?t.choose:t.noFig}</p></div>
           </div>}
           <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{t.reference}</p>
-        </section>
+        </section>}
+        </div>
       </div>
     </div>
    </DialogContent>
  </Dialog>;
 }
+
