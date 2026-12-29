@@ -142,19 +142,92 @@ function Induction({figure,language:l}:ModelProps) {
  </Frame><Controls><Choices values={["E → B","B → E"]} selected={source} onSelect={setSource} label="Field direction"/><Range label={tr(l,"طور التغير","Phase of change")} value={phase} min={0} max={360} step={15} unit="°" onChange={setPhase}/><Note>{tr(l,"يدور المجال المغناطيسي وفق قاعدة اليد اليمنى مع معدل تغير E؛ أما المجال الكهربائي المستحث فيعارض تغير الفيض المغناطيسي وفق قانون فاراداي.","The magnetic circulation follows the right-hand rule for changing electric flux; induced electric circulation opposes the change in magnetic flux (Faraday’s law).")}</Note></Controls></>;
 }
 function Capacitor({figure,language:l}:ModelProps) {
-  const [phase,setPhase]=useState(45);
-  const {time}=useMotion();const theta=phase*pi/180+phaseAt(time,3.6);
-  const v=Math.sin(theta),rate=Math.cos(theta);
-  return <><Frame title={figure.en}>
-    <Curve d="M170 62H80V230H230 M350 62H440V230H290" color={ink}/>
-    <circle cx="260" cy="230" r="30" className="fill-card stroke-muted-foreground" strokeWidth="3"/><Curve d={wavePath(241,230,38,t=>9*Math.sin(t*pi*2))}/>
-    <rect x="166" y="46" width="12" height="145" rx="5" className="fill-sky-500"/>
-    <rect x="342" y="46" width="12" height="145" rx="5" className="fill-violet-500"/>
-    {[0,1,2,3,4].map(i=><g key={i}><Label x={191} y={71+25*i} color="fill-sky-500" size={20}>{v>=.05?"+":v<=-.05?"−":"·"}</Label><Label x={329} y={71+25*i} color="fill-violet-500" size={20}>{v>=.05?"−":v<=-.05?"+":"·"}</Label><g opacity={Math.abs(v)}><Arrow x1={v>=0?207:312} y1={65+i*25} x2={v>=0?312:207} y2={65+i*25} width={2} name="capacitor-electric-field"/></g></g>)}
-    {[30,50,68].map(r=><FieldLoop key={r} x={260} y={120} r={r} rate={rate} color={purple} name="displacement-magnetic-circulation"/>)}
-    <g opacity={Math.abs(rate)}><Arrow x1={260-48*rate} y1={195} x2={260+48*rate} y2={195} color={gold} width={2} name="displacement-current"/><Label x={326} y={199} size={12} color="fill-amber-600 dark:fill-amber-400">I_d</Label></g>
-    <Label x={260} y={25}>Time-varying E and induced B</Label><Label x={260} y={280}>AC source</Label>
-  </Frame><Controls><Range label={tr(l,"طور الفولتية المتناوبة","AC voltage phase")} min={0} max={360} step={15} unit="°" value={phase} onChange={setPhase}/><Note><bdi>I<sub>d</sub> ∝ ΔE / Δt</bdi> · {tr(l,"تيار الإزاحة يرتبط بمعدل تغير المجال الكهربائي، لا بانتقال الشحنات عبر الفراغ بين اللوحين.","Displacement current depends on the electric field’s rate of change, not charge crossing the gap.")} <bdi>{fmt(rate)} (relative dE/dt)</bdi></Note></Controls></>;
+  // One slowly advancing phase drives E, plate charge, conduction I, I_d and B.
+  // V and E are in phase; I = C dV/dt leads by 90 degrees.
+  const {time}=useMotion();
+  const degreesPerSecond=45;
+  const [offset,setOffset]=useState(45);
+  const rawAngle=offset+time*degreesPerSecond;
+  const angle=((rawAngle%360)+360)%360;
+  const theta=angle*pi/180;
+  const zero=(n:number)=>Math.abs(n)<1e-6?0:n;
+  const v=zero(Math.sin(theta)),rate=zero(Math.cos(theta));
+  const fieldStrength=Math.abs(v),currentStrength=Math.abs(rate);
+  const positive=v>0,currentRight=rate>0;
+  const leftCharge=v===0?"·":positive?"+":"−",rightCharge=v===0?"·":positive?"−":"+";
+  const chargeColor=(sign:string)=>sign==="+"?"fill-rose-500":sign==="−"?"fill-sky-500":"fill-muted-foreground";
+  const stage=v===0?tr(l,"المجال صفر • التيار أعظمي","E = 0 • current maximum"):rate===0?tr(l,"المجال أعظمي • التيار صفر","|E| maximum • I = 0"):v*rate>0?tr(l,"شحن المتسعة","Charging capacitor"):tr(l,"تفريغ المتسعة","Discharging capacitor");
+  const graphX=284,graphW=202,graphY=355;
+  const graphMarker=graphX+graphW*angle/360;
+  const phasePosition=angle<1e-8&&rawAngle>0?360:Math.min(360,Math.round(angle/15)*15);
+  const currentArrow=(a:number,b:number,y:number,name:string,dashed=false)=><Arrow x1={currentRight?a:b} y1={y} x2={currentRight?b:a} y2={y} width={3} color={gold} dashed={dashed} name={name}/>;
+  return <><Frame title={figure.en} height={432}>
+    <Label x={260} y={24} size={18}>{tr(l,"تيار الإزاحة في المتسعة","Displacement current in a capacitor")}</Label>
+    <rect x="16" y="38" width="488" height="226" rx="15" className="fill-card stroke-border" strokeWidth="1.5"/>
+    {/* A closed AC circuit with the sole insulating gap between the two plates. */}
+    <Curve d="M180 136 H61 V224 H238 M340 136 H459 V224 H282" color={ink} width={3.5}/>
+    <circle cx="260" cy="224" r="22" className="fill-background stroke-muted-foreground" strokeWidth="2.5"/>
+    <Curve d={wavePath(246,224,28,t=>6*Math.sin(2*pi*t))} color={ink} width={2}/>
+    <Label x={260} y={257} size={15}>{tr(l,"مصدر متناوب","AC source")}</Label>
+    <rect x="180" y="76" width="12" height="120" rx="4" className="fill-muted-foreground"/>
+    <rect x="328" y="76" width="12" height="120" rx="4" className="fill-muted-foreground"/>
+    <rect x="180" y="76" width="12" height="120" rx="4" className={chargeColor(leftCharge)} opacity={fieldStrength*.9}/>
+    <rect x="328" y="76" width="12" height="120" rx="4" className={chargeColor(rightCharge)} opacity={fieldStrength*.9}/>
+    <rect x="204" y="76" width="112" height="120" rx="8" className="fill-sky-500/5 stroke-sky-500/25" strokeDasharray="4 4"/>
+    <Label x={260} y={60} size={15}>{tr(l,"فراغ عازل","Vacuum gap")}</Label>
+    <Label x={118} y={111} size={15} color="fill-amber-500">{tr(l,"تيار توصيل","Wire current")}</Label>
+    <Label x={402} y={111} size={15} color="fill-amber-500">{tr(l,"تيار توصيل","Wire current")}</Label>
+    <g data-capacitor-charge="left" opacity={v===0?.45:.25+.75*fieldStrength}>
+      {[91,116,141,166,191].map(y=><Label key={y} x={198} y={y} size={14} color={chargeColor(leftCharge)}>{leftCharge}</Label>)}
+    </g>
+    <g data-capacitor-charge="right" opacity={v===0?.45:.25+.75*fieldStrength}>
+      {[91,116,141,166,191].map(y=><Label key={y} x={322} y={y} size={14} color={chargeColor(rightCharge)}>{rightCharge}</Label>)}
+    </g>
+    {/* Blue E arrows show field direction, not motion of charge. Gold is always current. */}
+    {v!==0&&<g data-capacitor-field="electric" opacity={fieldStrength}>
+      {[92,180].map(y=><Arrow key={y} x1={positive?213:307} y1={y} x2={positive?307:213} y2={y} color={blue} width={3} name="capacitor-electric-field"/>)}
+    </g>}
+    <Label x={260} y={115} size={14} color="fill-sky-500">{v===0?"E = 0":"E"}</Label>
+    {rate!==0&&<g data-capacitor-current="conduction" opacity={currentStrength}>
+      {currentArrow(75,165,136,"capacitor-wire-current")}
+      {currentArrow(355,445,136,"capacitor-wire-current")}
+    </g>}
+    {rate!==0&&<g data-capacitor-current="displacement" opacity={currentStrength}>
+      {currentArrow(213,307,136,"displacement-current",true)}
+    </g>}
+    <Label x={118} y={159} size={15} color="fill-amber-500">{rate===0?"I = 0":"I"}</Label>
+    <Label x={402} y={159} size={15} color="fill-amber-500">{rate===0?"I = 0":"I"}</Label>
+    <Label x={260} y={159} size={14} color="fill-amber-500">{rate===0?"I_d = 0":"I_d"}</Label>
+
+    {/* Magnetic circulation gets its own inset instead of obscuring the plates. */}
+    <rect x="16" y="274" width="242" height="144" rx="14" className="fill-card stroke-border"/>
+    <Label x={137} y={296} size={15} color="fill-violet-500">{tr(l,"المجال المغناطيسي B","Magnetic field B")}</Label>
+    <line x1="39" y1="352" x2="235" y2="352" className="stroke-border" strokeDasharray="4 5" strokeWidth="1.5"/>
+    {rate!==0&&<>
+      <g opacity={currentStrength}>{currentArrow(40,100,352,"magnetic-axis-current")}{currentArrow(174,234,352,"magnetic-axis-current")}</g>
+      <FieldLoop x={137} y={352} r={40} rate={rate} color={purple} name="displacement-magnetic-circulation"/>
+    </>}
+    <Label x={137} y={409} size={12} color="fill-violet-500">{rate===0?tr(l,"B = 0","B = 0"):tr(l,"دوران B حول اتجاه التيار","B circles the current axis")}</Label>
+
+    {/* A normalized phase plot makes the 90-degree lead immediately visible. */}
+    <rect x="268" y="274" width="236" height="144" rx="14" className="fill-card stroke-border"/>
+    <Label x={313} y={296} size={13} color="fill-sky-500">E ∝ V</Label>
+    <Label x={446} y={296} size={13} color="fill-amber-500">I = I_d</Label>
+    <line x1={graphX} y1={graphY} x2={graphX+graphW} y2={graphY} className="stroke-muted-foreground" strokeWidth="1" opacity=".6"/>
+    {[0,90,180,270,360].map(deg=><g key={deg}><line x1={graphX+graphW*deg/360} y1="312" x2={graphX+graphW*deg/360} y2="395" className="stroke-border" strokeDasharray="2 4"/><Label x={graphX+graphW*deg/360} y={409} size={12}>{deg}°</Label></g>)}
+    <Curve d={wavePath(graphX,graphY,graphW,t=>31*Math.sin(2*pi*t))} color={blue} width={2.5}/>
+    <Curve d={wavePath(graphX,graphY,graphW,t=>31*Math.cos(2*pi*t))} color={gold} width={2.5}/>
+    <line x1={graphMarker} y1="309" x2={graphMarker} y2="395" className="stroke-muted-foreground" strokeWidth="1.5"/>
+    <circle data-capacitor-phase-marker="E" cx={graphMarker} cy={graphY-31*v} r="4" className="fill-sky-500" stroke="white" strokeWidth="1"/>
+    <circle data-capacitor-phase-marker="I" cx={graphMarker} cy={graphY-31*rate} r="4" className="fill-amber-500" stroke="white" strokeWidth="1"/>
+  </Frame><Controls>
+    <div className="grid grid-cols-2 gap-2 text-center" aria-label={tr(l,"حالة المتسعة","Capacitor state")}>
+      <div className="rounded-xl border border-sky-500/25 bg-sky-500/5 p-2"><div className="text-xs font-semibold text-sky-600 dark:text-sky-400">E / Eₘ</div><bdi data-capacitor-value="E" className="font-mono font-bold tabular-nums">{fmt(v)}</bdi></div>
+      <div className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-2"><div className="text-xs font-semibold text-amber-600 dark:text-amber-400">I / Iₘ = I_d / Iₘ</div><bdi data-capacitor-value="I" className="font-mono font-bold tabular-nums">{fmt(rate)}</bdi></div>
+    </div>
+    <Range label={tr(l,"طور الفولتية المتناوبة","AC voltage phase")} min={0} max={360} step={15} unit="°" value={phasePosition} onChange={deg=>setOffset(deg-time*degreesPerSecond)}/>
+    <Note><strong>{stage}</strong> · <bdi>I<sub>c</sub> = I<sub>d</sub> = ε₀ dΦ<sub>E</sub>/dt</bdi><br/>{tr(l,"E يعتمد على الفولتية الآنية، بينما تيار الإزاحة والمجال المغناطيسي يعتمدان على معدل تغيرها. تيار التوصيل في الأسلاك وتيار الإزاحة في الفراغ متساويان في الدائرة المثالية، ولا تتنقل الشحنات بين اللوحين.","E follows the instantaneous voltage; displacement current and magnetic circulation follow its rate of change. In an ideal capacitor the conduction current in the wires equals the displacement current in the gap; no charges travel between the plates.")}</Note>
+  </Controls></>;
 }
 function Diffraction({figure,language:l}:ModelProps) {
  const [length,setLength]=useState(55);
@@ -531,3 +604,4 @@ export default function PhysicsBookDiagram(props:ModelProps){
   <p className="mt-2 text-xs text-muted-foreground">{tr(l,"الحركة مبطّأة للتوضيح وليست بالزمن الفيزيائي الحقيقي.","Motion is slowed down for learning, not shown in real physical time.")}</p>
  </PlayingContext.Provider>;
 }
+
