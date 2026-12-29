@@ -1,3 +1,7 @@
+import StudentTour from "@/components/StudentTour";
+import { LANGUAGE_STORAGE_KEY } from "@/components/LanguageGate";
+import { safeLocalStorage } from "@/lib/safeStorage";
+import { markUsageIntroAnswered } from "@/lib/usageIntro";
 import { motion } from "framer-motion";
 
 const CREAM = "#F7F4EC";
@@ -90,6 +94,18 @@ const DoorwayIllustration = () => {
 };
 
 const Welcome = () => {
+  if (new URLSearchParams(window.location.search).get("tour") === "1") {
+    const saved = safeLocalStorage.getItem(LANGUAGE_STORAGE_KEY);
+    return <StudentTour initialLanguage={saved === "en" ? "en" : "ar"} onFinish={language => {
+      // Replaying the tour must not change a returning student's interface.
+      if (saved !== "ar" && saved !== "en") {
+        safeLocalStorage.setItem(LANGUAGE_STORAGE_KEY, language);
+        markUsageIntroAnswered();
+      }
+      window.location.replace("/");
+    }} />;
+  }
+
   return (
     <main
       dir="rtl"
