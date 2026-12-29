@@ -164,6 +164,36 @@ describe("textbook arrow directions and geometry",()=>{
     fireEvent.change(slider,{target:{value:225}});
     expect(vector(arrows(svg,"capacitor-electric-field")[0])[0]).toBeLessThan(0);
   });
+  it("displacement current matches both wire currents and vanishes with B at peak voltage",()=>{
+    const {getByRole}=modelFor(3),svg=getByRole("img"),slider=getByRole("slider");
+    for(const phase of [0,45,90,135,180,225,270,315]){
+      fireEvent.change(slider,{target:{value:phase}});
+      const E=arrows(svg,"capacitor-electric-field"),I=arrows(svg,"displacement-current"),wire=arrows(svg,"capacitor-wire-current"),B=heads(svg,"displacement-magnetic-circulation");
+      const v=Math.sin(phase*Math.PI/180),i=Math.cos(phase*Math.PI/180);
+      if(Math.abs(v)<1e-6){expect(E).toHaveLength(0);expect(svg.querySelector('[data-capacitor-charge="left"]')?.textContent).not.toMatch(/[+−]/);}
+      else{expect(E).toHaveLength(2);expect(Math.sign(vector(E[0])[0])).toBe(Math.sign(v));}
+      if(Math.abs(i)<1e-6){expect(I).toHaveLength(0);expect(wire).toHaveLength(0);expect(B).toHaveLength(0);}
+      else {expect(I).toHaveLength(1);expect(wire).toHaveLength(2);expect(B).toHaveLength(2);expect(I[0].getAttribute("stroke-dasharray")).toBe("6 5");for(const line of [I[0],...wire])expect(Math.sign(vector(line)[0])).toBe(Math.sign(i));}
+      const e=svg.querySelector('[data-capacitor-phase-marker="E"]')!,c=svg.querySelector('[data-capacitor-phase-marker="I"]')!;
+      expect(Number(e.getAttribute("cx"))).toBeCloseTo(Number(c.getAttribute("cx")));
+      expect(Number(e.getAttribute("cy"))).toBeCloseTo(355-31*v);
+      expect(Number(c.getAttribute("cy"))).toBeCloseTo(355-31*i);
+    }
+  });
+  it("phase slider reflects the animation and changes the same phase used by the capacitor fields",()=>{
+    vi.useFakeTimers();
+    const {getByRole}=render(<PhysicsBookDiagram figure={BOOK_DIAGRAMS[2]} language="en"/>);
+    const slider=getByRole("slider") as HTMLInputElement,svg=getByRole("img");
+    const initial=Number(slider.value);
+    act(()=>vi.advanceTimersByTime(1200));
+    expect(Number(slider.value)).not.toBe(initial);
+    fireEvent.click(getByRole("button",{name:"Pause animation"}));
+    fireEvent.change(slider,{target:{value:90}});
+    expect(arrows(svg,"capacitor-electric-field")).toHaveLength(2);
+    expect(arrows(svg,"displacement-current")).toHaveLength(0);
+    expect(Number(slider.value)).toBe(90);
+    act(()=>vi.advanceTimersByTime(2000));expect(Number(slider.value)).toBe(90);
+  });
   it("diffraction arrows travel left from the textbook's right-side transmitter",()=>{
     const svg=modelFor(4).getByRole("img");
     expect(heads(svg,"diffraction-outgoing")[0].vector[0]).toBeLessThan(0);
@@ -241,3 +271,4 @@ describe("textbook arrow directions and geometry",()=>{
     }
   });
 });
+
