@@ -102,12 +102,14 @@ export default function PodcastTutor({
   language: _language,
   onBack,
   initialSubject,
+  initialFile,
 }: {
   language: AppLanguage;
   onBack: () => void;
   initialSubject?: BankSubject;
+  initialFile?: File;
 }) {
-  const [pdfFile, setPdfFile] = useState<File | null>(null);
+  const [pdfFile, setPdfFile] = useState<File | null>(initialFile ?? null);
   const [breakPlan, setBreakPlan] = useState<PodcastBreakPlan | null>(null);
   const [subject, setSubject] = useState(initialSubject ? SUBJECT_LABELS[initialSubject] ?? "" : "");
   const [history, setHistory] = useState<PodcastSession[]>([]);
@@ -403,8 +405,9 @@ export default function PodcastTutor({
                     <span className="mb-2 block text-sm font-bold text-slate-200">ملف المراجعة PDF</span>
                     <div className="flex items-center gap-3 rounded-2xl border border-white/15 bg-slate-950/40 px-4 focus-within:border-cyan-400/70">
                       <FileText className="h-5 w-5 shrink-0 text-cyan-300" />
-                      <input type="file" accept=".pdf,application/pdf" required disabled={busy} onChange={(e) => { setPdfFile(e.target.files?.[0] ?? null); setError(null); }} className="w-full py-4 text-sm" />
+                      <input type="file" accept=".pdf,application/pdf" required={!pdfFile} disabled={busy} onChange={(e) => { setPdfFile(e.target.files?.[0] ?? null); setError(null); }} className="w-full py-4 text-sm" />
                     </div>
+                    {pdfFile && <span className="block break-words">{pdfFile.name}</span>}
                     <p className="mt-2 text-sm text-slate-400">حد الجلسة ٢٠ صفحة و٢٠ ميغابايت، حتى نشرح الجزء بالكامل. يدعم الصفحات المصوّرة الواضحة.</p>
                   </label>
                   <label className="block">

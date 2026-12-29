@@ -65,3 +65,41 @@ test("canonical only for home and protected routes remain on their own origin", 
   assert.equal(run("/",{timer:true, origin}).redirect,undefined);
   assert.equal(run("/",{app:true, origin}).redirect,undefined);
 });
+
+import { teacherGroups, teacherAt, teacherFor, teacherCopy, relatedBooklets, crumbs, bookSchema } from "../src/lib/bookletDiscovery.mjs";
+
+const one = { id: "one", name: "الفصل الاول منهج عربي محمد زياد 2027", subject: "physics", library_section: "malazam", topic: "الفصل الأول" };
+const two = { ...one, id: "two", name: "الفصل الثاني منهج عربي محمد زياد 2027", topic: "الفصل الثاني" };
+test("teacher collections only include matching booklets and preserve chapter identity", () => {
+  const others = [
+    { ...one, name: "محمد زيادان" }, { ...one, library_section: "marked_book" },
+    { ...one, subject: "arabic" }, { ...one, name: "محمد زياد و دلير الخالدي" },
+    { ...one, name: "ملزمة خاصة", topic: "محمد زياد" },
+  ];
+  for (const row of others) assert.equal(teacherFor(row), undefined);
+  assert.deepEqual(teacherGroups([one, ...others]), []);
+  const [group] = teacherGroups([two, ...others, one]);
+  assert.deepEqual(group.entries, [one, two]);
+  assert.equal(teacherAt(group.path).name, "محمد زياد");
+  assert.equal(teacherAt("/malazam/teacher/%E0%80/"), undefined);
+  assert.match(teacherCopy(group,"الفيزياء").heading, /محمد زياد.*الفيزياء.*2027/);
+  assert.match(bookletTitle(two, "الفيزياء"), /محمد زياد.*الفصل الثاني/);
+  assert.doesNotMatch(bookletTitle(two, "الفيزياء"), /الجزء الاول/);
+  assert.equal(teacherFor({...one, name:"مُحَمّد زيـاد"}).name,"محمد زياد");
+  assert.equal(teacherFor({...one, subject:"arabic",name:"الواضح والمضمون عقيل الزبيدي 2027"}).name,"عقيل الزبيدي");
+});
+test("related resources promote the other chapter while excluding foreign subjects and book sections", () => {
+  const third = {...one, id:"3", name:"مسائل دلير الخالدي"};
+  assert.deepEqual(relatedBooklets(two, [third,one,two,{...one,subject:"math"}, {...one,library_section:"curriculum_book"}]), [one,third]);
+});
+test("schema uses canonical links, escapes unsafe text and omits all private metadata", () => {
+  const group = teacherGroups([one,two])[0];
+  const path = "/malazam/file/two/";
+  const trail = crumbs({slug:"physics",name:"الفيزياء"},group,{name:two.name,path});
+  const json = bookSchema({site:host,path,name:"</script>",description:"PDF",item:{...two,file_path:"secret.pdf"},subject:"الفيزياء",trail});
+  assert.doesNotMatch(json, /<|secret/);
+  const [resource,breadcrumbs] = JSON.parse(json)["@graph"];
+  assert.equal(resource.author.name,group.name);
+  assert.equal(breadcrumbs.itemListElement.at(-1).item,resource.url);
+  assert.equal(breadcrumbs.itemListElement[2].item,host + group.path);
+});

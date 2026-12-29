@@ -37,7 +37,7 @@ describe("MCQ generator chapter organization", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Subject" }), { target: { value: "english" } });
     expect(screen.getByRole("combobox", { name: "Chapter" })).toHaveValue("all");
     fireEvent.change(screen.getByRole("combobox", { name: "Section" }), { target: { value: "paragraphs" } });
-    expect(screen.getByRole("option", { name: "1 · Paragraphs" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "1 · Textbook Passages" })).toBeInTheDocument();
   });
   it("groups a mixed quiz by chapter, preserves unknown questions, and saves classified mistakes", async () => {
     mocks.invoke.mockResolvedValue({ data: { questions: [question(1, "Capacitor question"), question(2, "Induction question"), question(99, "Unknown question")] }, error: null });
@@ -84,5 +84,13 @@ it("opens the generator with the selected subject without generating automatical
   render(<MCQ language="en" onBack={vi.fn()} initialSubject="chemistry" />);
   expect(screen.getByRole("combobox", { name: "Subject" })).toHaveValue("chemistry");
   expect(screen.getByRole("combobox", { name: "Chapter" })).toBeEnabled();
+  expect(mocks.invoke).not.toHaveBeenCalled();
+});
+
+it("prefills the chosen booklet range without starting generation", () => {
+  const initialFile = new File(["pdf"], "chapter (2-5).pdf", { type: "application/pdf" });
+  render(<MCQ language="en" onBack={vi.fn()} initialSubject="physics" initialFile={initialFile} />);
+  expect(screen.getByText(initialFile.name)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Generate Questions" })).toBeEnabled();
   expect(mocks.invoke).not.toHaveBeenCalled();
 });

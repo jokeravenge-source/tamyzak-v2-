@@ -23,7 +23,7 @@ function visit(href, { session = new Map(), installed = false, standalone = fals
     },
   };
   window.top = window.self = window;
-  runInNewContext(script, { window, navigator: { userAgent, standalone }, URL, URLSearchParams });
+  runInNewContext(script, { window, document: { currentScript: null, querySelector: () => ({}) }, navigator: { userAgent, standalone }, URL, URLSearchParams });
   return redirects;
 }
 

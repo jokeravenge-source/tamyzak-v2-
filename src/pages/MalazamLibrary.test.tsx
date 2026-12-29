@@ -4,7 +4,7 @@ import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import MalazamLibrary from "./MalazamLibrary";
 
-const mocks = vi.hoisted(() => ({ result: vi.fn(), range: vi.fn(), or: vi.fn(), eq: vi.fn(), session: vi.fn(), authChange: vi.fn(), invoke: vi.fn(), fetchPdf: vi.fn(), directDownload: vi.fn(), download: vi.fn(), validate: vi.fn(), list: vi.fn(), save: vi.fn(), read: vi.fn(), remove: vi.fn() }));
+const mocks = vi.hoisted(() => ({ directory: vi.fn(), result: vi.fn(), range: vi.fn(), or: vi.fn(), eq: vi.fn(), session: vi.fn(), authChange: vi.fn(), invoke: vi.fn(), fetchPdf: vi.fn(), directDownload: vi.fn(), download: vi.fn(), validate: vi.fn(), list: vi.fn(), save: vi.fn(), read: vi.fn(), remove: vi.fn() }));
 const render = (page: ReactElement) => renderPage(page, {
   wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
 });
@@ -13,13 +13,14 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     auth: { getSession: mocks.session, onAuthStateChange: (callback: unknown) => { mocks.authChange(callback); return { data: { subscription: { unsubscribe: vi.fn() } } }; } },
     from: () => {
+      let directory = false;
       const query = {
-        select: () => query, order: () => query, abortSignal: () => query,
+        select: (fields: string) => { directory = !fields.includes("cover_path"); return query; }, order: () => query, abortSignal: () => query,
         eq: (column: string, value: unknown) => { mocks.eq(column, value); return query; },
         or: (expression: string) => { mocks.or(expression); return query; },
-        range: (from: number, to: number) => { mocks.range(from, to); return query; },
+        range: (from: number, to: number) => { if (!directory) mocks.range(from, to); return query; },
         maybeSingle: () => mocks.result(),
-        then: (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) => mocks.result().then(resolve, reject),
+        then: (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) => (directory ? mocks.directory() : mocks.result()).then(resolve, reject),
       };
       return query;
     },
@@ -44,6 +45,7 @@ const book = {
 beforeEach(() => {
   client = new QueryClient();
   window.history.replaceState({}, "", "/malazam/");
+  mocks.directory.mockReset().mockResolvedValue({ data: [], error: null });
   mocks.result.mockReset(); mocks.range.mockClear(); mocks.or.mockClear(); mocks.eq.mockClear();
   mocks.session.mockReset().mockResolvedValue({ data: { session: null } });
   mocks.list.mockReset().mockResolvedValue([]);
@@ -265,5 +267,30 @@ describe("Malazam catalog search", () => {
     expect(mocks.or).not.toHaveBeenCalled();
     fireEvent.change(searchBox, { target: { value: "كيمياء" } });
     expect(screen.getByRole("heading", { name: "ما لكينا نتائج للبحث" })).toBeInTheDocument();
+  });
+});
+
+describe("public teacher pages", () => {
+  const first = { ...book, name: "الفصل الأول محمد زياد 2027" };
+  const second = { ...book, id: "32345678-1234-4123-8123-123456789abc", name: "الفصل الثاني محمد زياد 2027", topic: "الفصل الثاني" };
+  it("opens only the chosen teacher’s files and links to the sibling chapter", async () => {
+    vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
+    window.history.replaceState({}, "", "/malazam/teacher/physics-محمد-زياد/");
+    mocks.directory.mockResolvedValue({ data: [second, { ...book, name: "دلير الخالدي" }, first] });
+    mocks.result.mockResolvedValue({ data: first });
+    render(<MalazamLibrary />);
+    expect(await screen.findByRole("heading", { name: /ملازم محمد زياد في الفيزياء/ })).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "ملفات الأستاذ" }).querySelectorAll("a")).toHaveLength(2);
+    fireEvent.click(screen.getByRole("link", { name: /الفصل الأول محمد زياد/ }));
+    expect(await screen.findByRole("link", { name: /كل ملازم محمد زياد/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: second.name })).toHaveAttribute("href", expect.stringContaining(second.id));
+    expect(mocks.invoke).not.toHaveBeenCalled();
+  });
+  it("does not substitute the full catalog for an absent teacher", async () => {
+    window.history.replaceState({}, "", "/malazam/teacher/invalid/");
+    mocks.directory.mockResolvedValue({ data: [first, second] });
+    render(<MalazamLibrary />);
+    expect(await screen.findByText("مجموعة غير متاحة")).toBeInTheDocument();
+    expect(screen.queryByText(first.name)).not.toBeInTheDocument();
   });
 });

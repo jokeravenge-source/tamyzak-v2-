@@ -51,3 +51,13 @@ describe("in-app PDF reader", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("تعذّر فتح PDF");
   });
 });
+
+it("navigates named PDF outline destinations without requesting private data", async () => {
+  const pdf = { numPages: 5, getPage: mocks.getPage, getOutline: async () => [{title:"المتسعات", dest:"topic", items:[]}],
+    getDestination: async () => [{num:4, gen:0}], getPageIndex: async () => 3 };
+  mocks.getDocument.mockReturnValue({ promise: Promise.resolve(pdf), destroy: mocks.destroy });
+  render(<MalzamaReader blob={blob} name="Physics" onClose={vi.fn()} />);
+  fireEvent.change(await screen.findByLabelText("فهرس الملزمة"), {target:{value:"0"}});
+  await waitFor(() => expect(mocks.getPage).toHaveBeenCalledWith(4));
+  expect(screen.queryByText("ادرس من الملزمة")).not.toBeInTheDocument();
+});

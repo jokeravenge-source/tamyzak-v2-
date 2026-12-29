@@ -82,11 +82,11 @@ const copy = {
 type MCQ = { question: string; choices: string[]; answer_index: number; explanation: string; hint?: string; subject: string; chapter: number | null };
 type Phase = "setup" | "chapters" | "quiz" | "result";
 
-const MCQ = ({ language, onBack, initialSubject }: { language: AppLanguage; onBack: () => void; initialSubject?: BankSubject }) => {
+const MCQ = ({ language, onBack, initialSubject, initialFile }: { language: AppLanguage; onBack: () => void; initialSubject?: BankSubject; initialFile?: File }) => {
   useFeatureUsed("mcq");
   const t = copy[language];
   const rtl = language === "ar";
-  const [file, setFile] = useState<File | null>(null);
+  const [file, setFile] = useState<File | null>(initialFile ?? null);
   const [subject, setSubject] = useState<string>(initialSubject ?? "");
   const [section, setSection] = useState<FlashcardSection>("grammar");
   const [chapterN, setChapterN] = useState<number | null>(null);
