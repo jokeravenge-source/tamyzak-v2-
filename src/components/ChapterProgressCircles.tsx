@@ -1,13 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { AppLanguage } from "@/components/LanguageGate";
 import { missionsData } from "@/data/missions";
-import { categoryLabel, chapterQuestionResults, loadTopicPractice, questionKey, topChaptersByPractice, type PracticeAttempt } from "@/lib/topicMastery";
+import { categoryLabel, chapterQuestionResults, chaptersForReview, loadTopicPractice, questionKey, topChaptersByPractice, type PracticeAttempt } from "@/lib/topicMastery";
 import { topicBaseline, type TopicPracticeTarget } from "@/lib/topicPracticeQuiz";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 
-export default function ChapterProgressCircles({ language, userId, onPracticeTopic }: { language: AppLanguage; userId?: string; onPracticeTopic?: (target: TopicPracticeTarget) => void }) {
+export default function ChapterProgressCircles({ language, userId, onPracticeTopic, prioritizeReview = false }: { language: AppLanguage; prioritizeReview?: boolean; userId?: string; onPracticeTopic?: (target: TopicPracticeTarget) => void }) {
   const [attempts, setAttempts] = useState<PracticeAttempt[]>([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -64,7 +64,8 @@ export default function ChapterProgressCircles({ language, userId, onPracticeTop
     return () => { active = false; };
   }, [selected, attempts]);
 
-  const chapters = topChaptersByPractice(attempts);
+  const review = prioritizeReview && !userId;
+  const chapters = useMemo(() => review ? chaptersForReview(attempts) : topChaptersByPractice(attempts), [attempts, review]);
   const isAr = language === "ar";
   const selectedChapter = selected && chapters.find((item) => item.subject === selected.subject && item.chapter === selected.chapter);
   const results = selected ? chapterQuestionResults(attempts.filter((row) => row.subject === selected.subject && row.chapter === selected.chapter)) : [];
@@ -75,12 +76,15 @@ export default function ChapterProgressCircles({ language, userId, onPracticeTop
   const selfRated = results.filter((row) => row.source !== "mcq_bank");
   return (
     <>
-    <section className="mt-5 rounded-3xl border border-border/70 bg-card/80 p-4 shadow-sm sm:p-6" aria-label={isAr ? "تقدم فصولك الأكثر دراسة" : "Your most studied chapters"}>
-      <h2 className="text-lg font-bold text-foreground">{userId
+    <section className="mt-5 rounded-3xl border border-border/70 bg-card/80 p-4 shadow-sm sm:p-6" aria-label={review ? (isAr ? "أولوية المراجعة" : "Review priorities") : (isAr ? "تقدم فصولك الأكثر دراسة" : "Your most studied chapters")}>
+      <h2 className="text-lg font-bold text-foreground">{review ? (isAr ? "أي فصل أراجع أول؟" : "Which chapter first?") : userId
         ? (isAr ? "فصول الطالب الأكثر دراسة" : "Student's most studied chapters")
         : (isAr ? "فصولك الأكثر دراسة" : "Your most studied chapters")}</h2>
       <p className="mt-1 text-xs text-muted-foreground">
-        {isAr ? "بعد ٣ أسئلة مصحّحة، تعرض الدائرة دقة الاختيار من متعدد. قبلها تعرض التقييم الذاتي أو دقة أولية."
+        {review ? (isAr
+          ? "نرتّب الفصول من الأقل دقّة بعد ٣ أسئلة اختيار مختلفة بكل فصل. اضغط على الفصل حتى تراجع إجاباتك."
+          : "Lowest accuracy first, once you answer 3 different MCQs per chapter. Select a chapter to review your answers.")
+          : isAr ? "بعد ٣ أسئلة مصحّحة، تعرض الدائرة دقة الاختيار من متعدد. قبلها تعرض التقييم الذاتي أو دقة أولية."
           : "After 3 graded questions, the circle shows MCQ accuracy. Before that, it shows self-rated review or an early MCQ score."}
       </p>
       {chapters.length ? (

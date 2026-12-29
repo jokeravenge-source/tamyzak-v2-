@@ -136,7 +136,7 @@ export function topicSummary(attempts: PracticeAttempt[]) {
   return { state, count: latest.length, objectiveCount: objective.length } as const;
 }
 
-export function topChaptersByPractice(attempts: PracticeAttempt[]) {
+function rankedChapters(attempts: PracticeAttempt[], prioritizeReview: boolean) {
   const chapters = new Map<string, { subject: string; chapter: string; attempts: PracticeAttempt[] }>();
   for (const attempt of attempts) {
     const key = `${attempt.subject}:${attempt.chapter}`;
@@ -144,11 +144,11 @@ export function topChaptersByPractice(attempts: PracticeAttempt[]) {
     entry.attempts.push(attempt);
     chapters.set(key, entry);
   }
-  return [...chapters.values()]
+  const ranked = [...chapters.values()]
     .sort((a, b) => b.attempts.length - a.attempts.length ||
       b.attempts.reduce((latest, row) => row.created_at > latest ? row.created_at : latest, "")
         .localeCompare(a.attempts.reduce((latest, row) => row.created_at > latest ? row.created_at : latest, "")))
-    .slice(0, 3)
+    .slice(0, prioritizeReview ? chapters.size : 3)
     .map(({ subject, chapter, attempts: chapterAttempts }) => {
       const evidence = chapterQuestionResults(chapterAttempts);
       const graded = evidence.filter((attempt) => attempt.source === "mcq_bank");
@@ -162,4 +162,17 @@ export function topChaptersByPractice(attempts: PracticeAttempt[]) {
         selfPercent: selfRated.length ? Math.round(100 * selfRated.filter((attempt) => attempt.correct).length / selfRated.length) : null,
       };
     });
+  if (prioritizeReview) {
+    // Preserve practice order for ties and chapters without enough graded evidence.
+    ranked.sort((a, b) => (a.percent ?? 101) - (b.percent ?? 101));
+  }
+  return ranked.slice(0, 3);
+}
+
+export function topChaptersByPractice(attempts: PracticeAttempt[]) {
+  return rankedChapters(attempts, false);
+}
+
+export function chaptersForReview(attempts: PracticeAttempt[]) {
+  return rankedChapters(attempts, true);
 }

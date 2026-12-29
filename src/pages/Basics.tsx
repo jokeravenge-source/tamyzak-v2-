@@ -9,7 +9,7 @@ import {
   X, ListChecks, Newspaper, Timer, ScrollText, Network, Search,
   Globe, Trophy, Target, HelpCircle, Headphones, Podcast, Lightbulb, Sparkles,
   UserCog, BookOpen, Heart, Users, Settings, Moon, PenLine, MousePointerClick, NotebookPen, Youtube, FlaskConical, Swords, Video, Palette, Lock,
-  CalendarCheck, CalendarDays, ChevronLeft, ChevronRight, Grid2X2, Orbit, RefreshCw,
+  ChevronLeft, ChevronRight, Orbit,
 } from "lucide-react";
 import { dueMistakesCount } from "@/lib/mistakes";
 
@@ -24,8 +24,6 @@ import VisitCounter from "@/components/VisitCounter";
 import { useTodos } from "@/lib/todoTopicProgress";
 import { getStudyWeek, getTodoDay } from "@/lib/todoSchedule";
 import { useWinterGifts, winterToolFree } from "@/lib/christmasGifts";
-import WinterPresent from "@/components/WinterPresent";
-import WinterVillage from "@/components/WinterVillage";
 import StreakTree from "@/components/StreakTree";
 import ChapterProgressCircles from "@/components/ChapterProgressCircles";
 import { RETURN_TO_PROGRESS_KEY, type TopicPracticeTarget } from "@/lib/topicPracticeQuiz";
@@ -34,7 +32,7 @@ import { rankFor, RANKS } from "@/lib/points";
 import { POINTS_TOTAL } from "@/lib/pointAwards";
 import { totalDueCount, dueBreakdown, type DueGroup } from "@/lib/srs";
 import GiftMcqButton from "@/components/GiftMcqButton";
-import MutamayizMascot from "@/components/MutamayizMascot";
+import StudyDashboard from "@/components/home/StudyDashboard";
 import { openMutamayizStudyGuide } from "@/lib/mutamayizLaunch";
 import { resetStudySubjectFocus } from "@/lib/studySubjectFocus";
 import HomeHighlights from "@/components/home/HomeHighlights";
@@ -385,7 +383,6 @@ const HOME_RANK_NAME_COLOR = {
   royal: "#7e22ce",
 } as const;
 
-const HOME_ICON_TILE = "home-card-tile home-card-art grid size-10 shrink-0 place-items-center rounded-xl";
 
 const TOOL_CATEGORY_TINTS: Record<string, { active: string; idle: string }> = {
   All: { active: "border-primary bg-primary text-primary-foreground", idle: "border-border bg-background text-foreground hover:bg-secondary" },
@@ -624,8 +621,6 @@ const Basics = ({
   const planTasks = todos.filter((todo) => getTodoDay(todo.day) === baghdadToday);
   const planDone = planTasks.filter((todo) => todo.done).length;
   const nextPlanTask = planTasks.find((todo) => !todo.done);
-  const planRatio = planTasks.length ? planDone / planTasks.length : 0;
-  const planSegments = Math.max(1, Math.min(5, planTasks.length));
   const heroProgressDone = todoTotal > 0 ? todoDone : missionsDone;
   const heroProgressTotal = todoTotal > 0 ? todoTotal : missionsTotal;
   const heroProgressPct = heroProgressTotal ? Math.min(100, Math.round((heroProgressDone / heroProgressTotal) * 100)) : 0;
@@ -1462,156 +1457,78 @@ const Basics = ({
           style={{ fontFamily: "'Cairo', 'Plus Jakarta Sans', sans-serif" }}
         >
         <div className="home-dashboard mx-auto max-w-6xl">
-          <section data-home-tone="schedule" aria-labelledby="home-plan-title" className="home-surface-card relative isolate mb-4 min-w-0 overflow-hidden rounded-[1.6rem] border p-4 sm:p-5">
-            <div aria-hidden="true" className="pointer-events-none absolute -end-8 -top-10 size-36 rounded-full bg-[color:var(--home-card-swatch)] opacity-15 blur-3xl" />
-            <div className="snowy-plan-scene" aria-hidden="true"><WinterVillage /></div>
-            <div aria-hidden="true" className="home-santa-mascot">
-              <MutamayizMascot className="size-full" />
-              <WinterPresent />
-            </div>
-            <div className="home-plan-heading relative flex items-center gap-3 sm:gap-4">
-              <span aria-hidden="true" className="home-card-art home-plan-art grid size-16 shrink-0 place-items-center rounded-[1.2rem] sm:size-20"><CalendarCheck className="size-8 sm:size-10" /></span>
-              <div className="min-w-0 flex-1">
-                <h2 id="home-plan-title" className="text-lg font-black leading-snug sm:text-2xl">{isRTL ? "خطة اليوم" : "Today's plan"}</h2>
-                <p className="home-card-muted mt-1 text-xs font-semibold sm:text-sm">
-                  {isRTL ? `${homeNumber(planDone)} من ${homeNumber(planTasks.length)} مهام منجزة` : `${planDone} of ${planTasks.length} tasks completed`}
-                </p>
-              </div>
-              <span aria-hidden="true" className="home-plan-percent shrink-0 text-xl font-black tabular-nums sm:text-3xl">{homeNumber(Math.round(planRatio * 100))}%</span>
-            </div>
-            <div role="progressbar" aria-labelledby="home-plan-title" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(planRatio * 100)}
-              className="relative mb-4 mt-5 flex gap-1.5 sm:mb-5 sm:mt-6">
-              {Array.from({ length: planSegments }, (_, index) => (
-                <span key={index} className="home-plan-track flex h-3 flex-1 overflow-hidden rounded-full ring-1 ring-inset ring-border/40">
-                  <span className="home-plan-fill h-full rounded-full motion-safe:transition-[width]" style={{ width: `${Math.max(0, Math.min(1, planRatio * planSegments - index)) * 100}%` }} />
-                </span>
-              ))}
-            </div>
-            <div className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5 home-card-inset rounded-2xl border p-2.5 sm:gap-4 sm:p-3">
-              {nextPlanTask ? <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-                <span className={`${HOME_ICON_TILE} hidden min-[380px]:grid`}><ListChecks aria-hidden="true" className="size-4" /></span>
-                <div className="min-w-0">
-                  <p className="home-card-muted text-[11px] font-semibold sm:text-xs">{isRTL ? "المهمة التالية" : "Next task"}</p>
-                  <p dir="auto" title={nextPlanTask.text} className="line-clamp-2 break-words text-start text-sm font-extrabold leading-snug">{nextPlanTask.text}</p>
-                </div>
-              </div> : <p className="home-card-muted text-xs font-semibold sm:text-sm">{planTasks.length
-                ? (isRTL ? "أنجزت كل مهام اليوم." : "All of today's tasks are complete.")
-                : (isRTL ? "ماكو مهام مجدولة لليوم." : "No tasks scheduled for today.")}</p>}
-              <button type="button" onClick={() => navigate("todo")}
-                className="home-card-action inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border px-2.5 text-start text-xs font-black shadow-sm hover:brightness-105 sm:px-4 sm:text-sm">
-                <CalendarDays aria-hidden="true" className="size-4 shrink-0" />{isRTL ? "افتح جدولي" : "Open my schedule"}
-              </button>
-            </div>
-          </section>
-
-          <div className="mb-4"><HomeTeslaCard language={language} /></div>
-
-          {userId && !subscriptionLoading && (
-            <YearRecapWelcome key={userId} userId={userId} language={language} onOpen={() => navigate("yearRecap")} />
-          )}
-
-          {userId && <EidiytakCard language={language} userId={userId} onOpen={() => navigate("eidiytak")} />}
-
-          <HomeHighlights
+          <StudyDashboard
             language={language}
-            pointsGuideTitle={pointsGuideTitle}
-            onOpenPointsGuide={() => openDetail("points")}
-            onOpenCourses={() => navigate("ourCourses")}
-            userId={userId}
-            authLoading={subscriptionLoading}
-            onOpenReport={() => navigate("report")}
+            name={username}
+            recentKeys={recentKeys}
+            available={(key) => showTool(key) && !hiddenStudyTools.has(key) && !TEMP_LOCKED_TOOLS.has(key)}
+            open={(key) => key === "subjectsHub" ? openSubjectPicker() : navigate(key)}
+            total={planTasks.length}
+            done={planDone}
+            nextTask={nextPlanTask?.text}
+            dueCards={dueCards}
+            dueMistakes={dueMistakes}
+            topic={dailyRecommendedProfile && recommendationTopic
+              ? `${subjectLabel(dailyRecommendedProfile.subject, language)} · ${recommendationTopic}` : undefined}
+            onPractice={openRecommendedMcqs}
+            onDueCards={openRecommendedFlashcards}
+            onReview={openRecommendedStudy}
+            onQuick={() => openDetail("quickStudy")}
+            onAsk={openMutamayizStudyGuide}
+            onAll={() => setShowAllTools(true)}
+            gift={<GiftMcqButton language={language} compact />}
           />
+          <ChapterProgressCircles language={language} onPracticeTopic={onPracticeTopic} prioritizeReview />
 
-          <section aria-label={isRTL ? "الخطوات الرئيسية" : "Main study actions"} className="grid gap-2.5 sm:gap-3">
-            <div data-home-tone="continue" className="home-illustrated-card relative overflow-hidden rounded-[1.4rem] border transition-colors">
-              <div className="relative">
-                <button
-                  type="button"
-                  aria-label={isRTL ? "كمّل دراستك" : "Continue studying"}
-                  onClick={openSubjectPicker}
-                  className="group grid min-h-[6.75rem] w-full grid-cols-[minmax(0,1fr)_35%] items-center gap-2 rounded-[1.4rem] py-2 pe-14 ps-3 text-start focus-visible:!outline-offset-[-3px] sm:min-h-32 sm:grid-cols-[minmax(0,1fr)_28%] sm:gap-4 sm:pe-20 sm:ps-5"
-                >
-                  <span className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-                    <span className="home-card-tile hidden size-8 shrink-0 place-items-center rounded-full border min-[380px]:grid"><HomeChevron aria-hidden="true" className="size-5" /></span>
-                    <span className="min-w-0">
-                      <span className="block text-[clamp(1rem,5.1vw,1.625rem)] font-black leading-snug tracking-tight">{isRTL ? "كمّل دراستك" : "Continue studying"}</span>
-                      <span className="home-card-muted mt-1 block text-xs leading-relaxed sm:text-sm">{isRTL ? "اختار مادة وابدأ بالأدوات اللي تحتاجها" : "Choose a subject and open its study tools"}</span>
-                    </span>
-                  </span>
-                  <FeatureIcon3D icon={BookOpen} />
-                </button>
-                <div className="absolute end-2 top-1/2 -translate-y-1/2 sm:end-5 [&>button]:rounded-full [&>button]:border-[color:var(--home-card-edge)] [&>button]:bg-[color:var(--home-card-tile-bg)] [&>button]:bg-none [&>button]:text-inherit [&>button]:shadow-none [&>button>span]:hidden"><GiftMcqButton language={language} compact /></div>
-              </div>
-              <div className="mx-2.5 mb-2.5 sm:mx-4 sm:mb-4">
-                <button
-                  type="button"
-                  onClick={openMutamayizStudyGuide}
-                  aria-labelledby="home-mutamayiz-action"
-                  aria-describedby="home-mutamayiz-title"
-                  className="home-card-inset flex min-h-12 w-full min-w-0 items-center gap-2 rounded-xl border px-2.5 py-1.5 text-start transition-colors sm:min-h-14 sm:gap-3 sm:px-3"
-                >
-                  <MutamayizMascot className="size-8 sm:size-10" />
-                  <span id="home-mutamayiz-title" className="min-w-0 flex-1 text-xs font-bold leading-snug sm:text-sm">
-                    {isRTL ? "محتار منين تبدي؟" : "Not sure where to start?"}
-                  </span>
-                  <span id="home-mutamayiz-action" className="shrink-0 text-xs font-extrabold sm:text-sm">
-                    {isRTL ? "اسأل متميّز" : "Ask متميّز"}
-                  </span>
-                  <HomeChevron aria-hidden="true" className="size-4 shrink-0" />
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-5">
+          <section className="mt-6" aria-labelledby="home-achievements">
+            <h2 className="study-title mb-3" id="home-achievements">{isRTL ? "تحدياتك وإنجازاتك" : "Challenges & achievements"}</h2>
+            <div className="study-panel mb-3 grid grid-cols-3 divide-x border-border p-2 rtl:divide-x-reverse sm:p-3">
               {[
-                { key: "quick-study", id: "quickStudy-details-trigger", Icon: CalendarDays, title: quickStudyTitle, copy: isRTL ? "اختار المادة والفصل وابدأ المراجعة" : "Choose a subject and chapter to review", action: () => openDetail("quickStudy") },
-                { key: "malazam", Icon: Layers, title: isRTL ? "بنك الملازم" : "Al Malazam", copy: isRTL ? "اقرأ واحفظ ملفات PDF" : "Read and save PDF booklets", action: () => navigate("malazam") },
-                { key: "subjectsHub", Icon: FlaskConical, title: isRTL ? "اختَر مادة" : "Choose a subject", copy: isRTL ? "الفصول وأدوات المادة" : "Chapters and subject tools", action: openSubjectPicker },
-                { key: "mistakes", Icon: RefreshCw, title: isRTL ? "راجع أخطاءك" : "Review mistakes", copy: dueMistakes > 0 ? (isRTL ? `${homeNumber(dueMistakes)} عناصر مستحقة` : `${dueMistakes} items due`) : (isRTL ? "الأخطاء والبطاقات المستحقة" : "Mistakes and due flashcards"), action: () => onNav("mistakes") },
-                { key: "more", Icon: Grid2X2, title: isRTL ? "كل الأدوات" : "All tools", copy: isRTL ? "ابحث حسب هدفك" : "Find tools by your goal", action: () => setShowAllTools(true) },
-              ].map(({ key, id, Icon, title, copy, action }) => (
-                <button key={key} id={id} data-home-tone={key} type="button" aria-label={title} onClick={action} className="home-surface-card flex min-h-[4.5rem] min-w-0 items-center gap-2.5 rounded-[1.35rem] border px-3 py-3 text-start motion-safe:hover:-translate-y-0.5 sm:min-h-20 sm:gap-3 sm:px-4">
-                  <span className={HOME_ICON_TILE}><Icon aria-hidden="true" className="size-[1.1rem]" /></span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-black leading-snug sm:text-base">{title}</span>
-                    <span className={`home-card-muted mt-0.5 text-[11px] sm:text-xs ${key === "mistakes" && dueMistakes > 0 ? "block" : "hidden lg:block"}`}>{copy}</span>
-                  </span>
+                { label: isRTL ? "أيام متواصلة" : "Day streak", value: streakDays, action: () => openDetail("streak"), id: "streak-details-trigger" },
+                { label: isRTL ? "نقطة" : "Points", value: totalPoints, action: () => openDetail("progress") },
+                { label: isRTL ? "مهام منجزة" : "Tasks done", value: planDone, action: () => openDetail("plan"), id: "plan-details-trigger" },
+              ].map(({ label, value, action, id }) => (
+                <button type="button" key={label} id={id} onClick={action} className="min-h-16 px-1 text-center hover:text-primary">
+                  <span className="block text-xl font-extrabold tabular-nums sm:text-2xl">{value == null ? "—" : homeNumber(value)}</span>
+                  <span className="mt-1 block text-xs font-semibold text-muted-foreground">{label}</span>
                 </button>
               ))}
             </div>
+            <div className="mb-3 grid gap-3 sm:grid-flow-col sm:auto-cols-fr">
+              {([
+                { key: "dailyGame", label: isRTL ? "لعبة اليوم" : "Daily game", Icon: Trophy, tone: "points" },
+                { key: "liveBattle", label: isRTL ? "المعركة المباشرة" : "Live battle", Icon: Swords, tone: "challenge" },
+                { key: "galaxy", label: isRTL ? "مجرة تميّزك" : "Study Galaxy", Icon: Orbit, tone: "galaxy" },
+              ] as const).filter(({ key }) => showTool(key) && !hiddenStudyTools.has(key) && !TEMP_LOCKED_TOOLS.has(key)
+                && (key !== "galaxy" || canOpenGalaxy)).map(({ key, label, Icon, tone }) => (
+                <button key={key} type="button" data-home-tone={tone} onClick={() => navigate(key)}
+                  className="study-panel group flex items-center gap-3 p-4 text-start text-sm font-extrabold sm:text-base">
+                  <span className="study-glyph"><FeatureIcon3D icon={Icon} /></span>
+                  {label}<HomeChevron aria-hidden="true" className="ms-auto size-4 shrink-0 text-muted-foreground" />
+                </button>
+              ))}
+            </div>
+            {userId && !subscriptionLoading && (
+              <YearRecapWelcome key={userId} userId={userId} language={language} onOpen={() => navigate("yearRecap")} />
+            )}
+
+            {userId && <EidiytakCard language={language} userId={userId} onOpen={() => navigate("eidiytak")} />}
+
+            <StreakTree language={language} ownerId={userId} onNavigate={navigate} daysOverride={streakDays ?? 0} />
           </section>
 
-          {canOpenGalaxy && <button type="button" data-home-tone="galaxy" onClick={() => navigate("galaxy")}
-            className="home-illustrated-card group mt-4 grid min-h-[6.5rem] w-full grid-cols-[minmax(0,1fr)_4.5rem] items-center gap-3 overflow-hidden rounded-[1.4rem] border p-3 text-start sm:grid-cols-[minmax(0,1fr)_5.25rem] sm:gap-4 sm:p-5">
-            <span className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-              <span className="home-card-tile hidden size-8 shrink-0 place-items-center rounded-full border min-[380px]:grid"><HomeChevron aria-hidden="true" className="size-5" /></span>
-              <span className="min-w-0">
-                <span className="block text-lg font-black leading-snug sm:text-2xl">{isRTL ? "مجرة تميّزك" : "Study Galaxy"}</span>
-                <span className="home-card-muted mt-1 block text-xs leading-relaxed sm:text-sm">
-                  {isRTL ? "ادرس واجمع قطع حتى تبني كوكبك" : "Study, collect structures, and build your planet"}
-                </span>
-              </span>
-            </span>
-            <FeatureIcon3D icon={Orbit} />
-          </button>}
-
-          <ChapterProgressCircles language={language} onPracticeTopic={onPracticeTopic} />
-          <section className="mt-6 grid grid-cols-3 divide-x divide-x-reverse divide-[var(--tmz-line)] rounded-2xl border border-[var(--tmz-line)] bg-[var(--tmz-surface)] p-3 sm:p-4" aria-label={isRTL ? "ملخص التقدم" : "Progress summary"}>
-            <div className="px-2 text-center">
-              <p className="text-xl font-normal tabular-nums text-[var(--tmz-ink)] sm:text-2xl">{streakDays ?? "—"}</p>
-              <p className="mt-1 text-xs text-[var(--tmz-muted)]">{isRTL ? "أيام متواصلة" : "day streak"}</p>
-            </div>
-            <div className="px-2 text-center">
-              <p className="text-xl font-normal tabular-nums text-[var(--tmz-ink)] sm:text-2xl">{totalPoints}</p>
-              <p className="mt-1 text-xs text-[var(--tmz-muted)]">{isRTL ? "نقطة" : "points"}</p>
-            </div>
-            <div className="px-2 text-center">
-              <p className="text-xl font-normal tabular-nums text-[var(--tmz-ink)] sm:text-2xl">{pendingTodos}</p>
-              <p className="mt-1 text-xs text-[var(--tmz-muted)]">{isRTL ? "مهام اليوم" : "tasks today"}</p>
-            </div>
-          </section>
-
-          <StreakTree language={language} ownerId={userId} onNavigate={navigate} daysOverride={streakDays ?? 0} />
+          <div className="study-secondary mt-6">
+            <HomeHighlights
+              language={language}
+              pointsGuideTitle={pointsGuideTitle}
+              onOpenPointsGuide={() => openDetail("points")}
+              onOpenCourses={() => navigate("ourCourses")}
+              userId={userId}
+              authLoading={subscriptionLoading}
+              onOpenReport={() => navigate("report")}
+            />
+          </div>
+          <div className="mt-5"><HomeTeslaCard language={language} /></div>
         </div>
         </motion.div>
         )}
