@@ -45,6 +45,32 @@ describe("Diwan Chapter 4 question mapping",()=>{
   const q=find("P1");const {container}=render(<BookQuestionHighlights question={q} page={137} visible answerShown onOpen={()=>{}} language="en"/>);
   expect(container.querySelector('[data-reference-only="true"]')).toBeTruthy();expect(container.querySelector('[data-highlight-kind="related"]')).toBeTruthy();
  });
+ it("maps the Maxwell lead-in and radar components separately from their answers",()=>{
+  expect(questionMatch(find("Q1"),134)?.topics?.length).toBe(4);
+  expect(questionMatch(find("Q46"),146)?.topics?.length).toBe(3);
+  expect(questionMatch(find("Q46"),147)?.answers.length).toBe(3);
+  expect(find("Q42").matches.map(m=>m.page)).toEqual([131]);
+ });
+ it("unifies complete formula regions, including denominators, and avoids unrelated example numbers",()=>{
+  for(const id of ["E4","P1"]){
+   const q=find(id);expect(q.matches.map(m=>m.page)).toEqual([137]);
+   expect(q.matches[0].answers.length).toBe(3);
+   expect(q.matches[0].related).toBe(true);
+  }
+  for(const id of ["P2","P4","P5"]){
+   const q=find(id);expect(q.matches.map(m=>m.page)).toEqual([139]);
+   expect(q.matches[0].answers.length).toBe(1);
+   expect(q.matches[0].answers[0][2]).toBeLessThan(8);
+   expect(q.matches[0].related).toBe(true);
+  }
+  expect(questionMatch(find("M3"),144)?.answers.length).toBe(4);
+  expect(find("M2").matches.every(m=>m.related)).toBe(true);
+ });
+ it("keeps reference-only highlights visually distinct from actual answer text",()=>{
+  const {container}=render(<BookQuestionHighlights question={find("P4")} page={139} visible answerShown onOpen={()=>{}} language="en"/>);
+  expect(container.querySelector('[data-highlight-kind="answer"]')).toBeNull();
+  expect((container.querySelector('[data-highlight-kind="related"]') as HTMLElement).style.outline).toContain("dashed");
+ });
  it("switches questions, reveals answers and navigates to all-source index or another reference page",()=>{
   const q=find("Q5"),select=vi.fn(),jump=vi.fn(),toggle=vi.fn(),locate=vi.fn(),answerToggle=vi.fn();
   const {getByRole,getByText,container,rerender}=render(<BookQuestionReview page={134} question={q} language="en" visible answerShown onAnswerToggle={answerToggle} onToggle={toggle} onSelect={select} onJump={jump} onLocate={locate}/>);

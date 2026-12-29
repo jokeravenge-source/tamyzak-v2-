@@ -7,7 +7,7 @@ const tr=(l:AppLanguage,ar:string,en:string)=>l==="ar"?ar:en;
 const colors={
  question:"rgba(250, 204, 21, .36)",
  answer:"rgba(34, 197, 94, .29)",
- related:"rgba(34, 197, 94, .19)"
+ related:"rgba(59, 130, 246, .13)"
 };
 const rectStyle=([x,y,w,h]:HighlightRect):CSSProperties=>({left:x+"%",top:y+"%",width:w+"%",height:h+"%"});
 const kindName=(q:BookQuestion,l:AppLanguage)=>({
@@ -20,7 +20,7 @@ export function BookQuestionHighlights({question,page,visible,answerShown,onOpen
  const anchor=m.topics?.[0]??m.answers[0];
  if(!anchor)return null;
  return <div data-book-question-highlights data-question-id={question.id} data-reference-only={m.related?"true":"false"} className="pointer-events-none absolute inset-0 z-[1]" aria-label={tr(l,"تظليل السؤال والجواب","Question and answer highlights")}>
-  {answerShown&&m.answers.map((r,i)=><span key={"answer-"+i} aria-hidden="true" data-highlight-kind={m.related?"related":"answer"} className="absolute rounded-[2px]" style={{...rectStyle(r),background:m.related?colors.related:colors.answer,mixBlendMode:"multiply"}}/>)}
+  {answerShown&&m.answers.map((r,i)=><span key={"answer-"+i} aria-hidden="true" data-highlight-kind={m.related?"related":"answer"} className="absolute rounded-[2px]" style={{...rectStyle(r),background:m.related?colors.related:colors.answer,mixBlendMode:"multiply",...(m.related?{outline:"1px dashed rgba(37, 99, 235, .85)",outlineOffset:"-1px"}:{})}}/>)}
   {m.topics?.map((r,i)=><span key={"topic-"+i} aria-hidden="true" data-highlight-kind="question" className="absolute rounded-[2px]" style={{...rectStyle(r),background:colors.question,mixBlendMode:"multiply"}}/>)}
   <button type="button" data-question-anchor aria-label={tr(l,"عرض السؤال ","Open question ")+code(question)} title={question.question} onClick={onOpen} className="pointer-events-auto absolute z-[2] flex min-h-6 items-center rounded-r-md border border-amber-500 bg-amber-200 px-1.5 text-[10px] font-black leading-4 text-amber-950 shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 sm:min-h-7 sm:text-xs" style={{left:0,top:Math.max(1,Math.min(anchor[1],94))+"%"}} dir="ltr">{code(question)}</button>
  </div>;
@@ -43,7 +43,8 @@ export function BookQuestionReview({page,question,language:l,visible,answerShown
   {expanded&&<div className="mt-3 space-y-3">
    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold">
     <span className="flex items-center gap-1.5"><span className="size-3.5 rounded-sm border border-amber-400 bg-amber-300/60"/>{tr(l,"السؤال / الموضوع","Question / topic")}</span>
-    <span className="flex items-center gap-1.5"><span className="size-3.5 rounded-sm border border-emerald-500 bg-emerald-400/40"/>{tr(l,"الجواب / المرجع","Answer / reference")}</span>
+    <span className="flex items-center gap-1.5"><span className="size-3.5 rounded-sm border border-emerald-500 bg-emerald-400/40"/>{tr(l,"نص الجواب","Answer text")}</span>
+    <span className="flex items-center gap-1.5"><span className="size-3.5 rounded-sm border border-dashed border-blue-500 bg-blue-400/15"/>{tr(l,"قانون أو مرجع فقط","Formula / reference only")}</span>
    </div>
    <button type="button" aria-pressed={visible} onClick={onToggle} className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-border bg-background px-3 text-xs font-bold hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><span>{visible?tr(l,"إخفاء التظليل من الكتاب","Hide book highlights"):tr(l,"إظهار التظليل على الكتاب","Show book highlights")}</span>{visible?<Eye className="size-4"/>:<EyeOff className="size-4"/>}</button>
    {questions.length>0?<><div className="flex items-center justify-between text-xs text-muted-foreground"><span>{tr(l,"أسئلة مرتبطة بهذه الصفحة","Questions linked to this page")}</span><bdi>{questions.length}</bdi></div>
@@ -60,7 +61,7 @@ export function BookQuestionReview({page,question,language:l,visible,answerShown
      {current.note&&answerShown&&<div className="rounded-lg border border-border bg-background p-2.5 text-xs leading-relaxed"><strong>{tr(l,"ملاحظة على المصدر:","Source note:")}</strong><p dir="ltr" className="mt-1 text-left">{current.note}</p></div>}
      <button type="button" onClick={onLocate} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/5 px-3 text-xs font-bold text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"><BookOpen className="size-4"/>{tr(l,"شاهد موضع التظليل في الكتاب","Locate highlights in the book")}</button>
      <div className="space-y-1.5 text-xs text-muted-foreground">
-      <p>{m?.related?tr(l,"التظليل يشير إلى القانون أو المفهوم المرتبط؛ نص المسألة نفسه في ملزمة ديوان.","The highlight marks the related formula or concept; the problem is in Diwan's booklet."):tr(l,"الأخضر يحدد النص المرتبط بالإجابة. العلامة الصفراء تربط السؤال بموضعه حتى لو لم يرد بصيغته في الكتاب.","Green marks the corresponding answer text. The yellow marker links the question to its topic, even when not printed verbatim in the book.")}</p>
+      <p>{m?.related?tr(l,"الإطار الأزرق المتقطع يحدد القانون أو المفهوم المرتبط فقط؛ نص السؤال أو المسألة في ملزمة ديوان، وليس مطبوعاً حرفياً هنا.","The dashed blue reference marks only the applicable formula or concept. The question or problem is in Diwan's booklet, not printed verbatim here."):tr(l,"الأخضر يحدد النص المرتبط بالإجابة. العلامة الصفراء تربط السؤال بموضعه حتى لو لم يرد بصيغته في الكتاب.","Green marks the corresponding answer text. The yellow marker links the question to its topic, even when not printed verbatim in the book.")}</p>
       {current.matches.length>1&&<div className="flex flex-wrap gap-1.5">{current.matches.map(match=><button key={match.page} type="button" aria-current={match.page===page?"page":undefined} onClick={()=>onJump(match.page,current.id)} className={"inline-flex min-h-10 items-center gap-1 rounded-md border px-2 font-bold "+(match.page===page?"border-emerald-500 bg-emerald-500/10 text-foreground":"border-border bg-background hover:bg-accent")}><bdi>{tr(l,"ص","p.")} {match.page}</bdi>{match.page!==page&&<ChevronRight className="size-3"/>}</button>)}</div>}
      </div>
     </article>}
