@@ -272,3 +272,37 @@ describe("textbook arrow directions and geometry",()=>{
   });
 });
 
+describe("clarified Chapter 4 models",()=>{
+  it("induction circulation vanishes at the field maximum and reverses after it",()=>{
+    const {getByRole}=render(<PhysicsBookDiagram figure={BOOK_DIAGRAMS[1]} language="en"/>);
+    fireEvent.click(getByRole("button",{name:"Pause animation"}));
+    const svg=getByRole("img"),slider=getByRole("slider",{name:"Phase of change"});
+    fireEvent.change(slider,{target:{value:0}});
+    const before=svg.querySelector('[data-arrow-head="induced-circulation"]')?.getAttribute("d");
+    expect(before).toBeTruthy();
+    fireEvent.change(slider,{target:{value:90}});
+    expect(svg.querySelector('[data-arrow-head="induced-circulation"]')).toBeNull();
+    fireEvent.change(slider,{target:{value:180}});
+    expect(svg.querySelector('[data-arrow-head="induced-circulation"]')?.getAttribute("d")).not.toBe(before);
+  });
+  it("the digital time cursor advances from left to right",()=>{
+    vi.useFakeTimers();
+    const {getByRole}=render(<PhysicsBookDiagram figure={BOOK_DIAGRAMS[18]} language="en"/>);
+    const cursor=()=>Number(getByRole("img").querySelector("[data-digital-scan]")?.getAttribute("x1"));
+    const start=cursor();act(()=>vi.advanceTimersByTime(1200));
+    expect(cursor()).toBeGreaterThan(start);
+  });
+  it("the incident and reflected sensing arrows meet at the same target",()=>{
+    const {getByRole}=render(<PhysicsBookDiagram figure={BOOK_DIAGRAMS[28]} language="en"/>);
+    fireEvent.click(getByRole("button",{name:"Pause animation"}));
+    const svg=getByRole("img");
+    for(const mode of ["Active","Passive"]){
+      fireEvent.click(getByRole("button",{name:mode}));
+      for(const target of ["Vegetation","Water","Buildings"]){
+        fireEvent.click(getByRole("button",{name:target}));
+        const a=svg.querySelector('[data-arrow="sensing-incident"] line')!,b=svg.querySelector('[data-arrow="sensing-return"] line')!;
+        expect(a.getAttribute("x2")).toBe(b.getAttribute("x1"));expect(a.getAttribute("y2")).toBe(b.getAttribute("y1"));
+      }
+    }
+  });
+});
