@@ -160,7 +160,7 @@ it.each(["en", "ar"] as const)("keeps physics-specific AI tools in Physics subje
   const solverName = rtl ? "حل مسائل الفيزياء" : "Physics Problem Solver";
   const generatorName = rtl ? "مولّد مسائل الفيزياء" : "Physics Problem Generator";
   for (const [index, name] of subjects.entries()) {
-    fireEvent.click(screen.getByRole("button", { name, exact: true }));
+    fireEvent.click(screen.getByRole("button", { name }));
     const subject = within(screen.getByRole("region", { name: subjectTools }));
     if (index === 0) {
       fireEvent.click(subject.getByRole("button", { name: solverName }));
