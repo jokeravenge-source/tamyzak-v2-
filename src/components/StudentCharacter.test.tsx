@@ -78,6 +78,9 @@ function open(inRoom = false, onReview?: (mode: CompanionReviewMode) => void) {
 }
 
 beforeEach(() => {
+  // These interaction tests expect the normal daytime greeting, independent of
+  // the CI clock; Baghdad evening mood is covered separately below.
+  vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-12-30T07:00:00Z"));
   vi.clearAllMocks();
   backend.row = null;
   backend.failSave = false;
@@ -88,6 +91,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 it.each([false, true])("saves and skips the dialog next visit (existing profile: %s)", async (hasProfile) => {
@@ -107,6 +111,13 @@ it.each([false, true])("saves and skips the dialog next visit (existing profile:
   open();
   expect(await screen.findByRole("button", { name: "Study partner; tap for menu or drag to move" })).toBeVisible();
   expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("shows the quiet-day message during Baghdad evening study inactivity", async () => {
+  vi.mocked(Date.now).mockReturnValue(Date.parse("2026-12-30T16:00:00Z"));
+  backend.row = { gender: "male", character: { variant: 1 } };
+  open();
+  expect(await screen.findByRole("status")).toHaveTextContent("Quiet day");
 });
 
 it("only closes permanently after a confirmed save", async () => {

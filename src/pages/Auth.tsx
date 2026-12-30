@@ -5,6 +5,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
 import {
   ArrowRight,
+  BookOpen,
+  Globe2,
   Check,
   Eye,
   EyeOff,
@@ -14,6 +16,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { toast } from "sonner";
+import "./Auth.css";
 import { LANGUAGE_STORAGE_KEY, type AppLanguage } from "@/components/LanguageGate";
 
 type AuthMode = "signin" | "signup";
@@ -222,29 +225,35 @@ export const Auth = ({ onAuthed, onGuest, onLanguageChange, initialMode = "signi
   const isSignin = mode === "signin";
 
   return (
-    <main dir={language === "ar" ? "rtl" : "ltr"} className="relative flex min-h-[100dvh] items-center justify-center bg-background px-4 py-8 sm:px-6 sm:py-12">
-      <section className="w-full max-w-[460px]">
-        <div className="mb-6 flex justify-end gap-1" role="group" aria-label="Language / اللغة">
+    <main dir={language === "ar" ? "rtl" : "ltr"} lang={language} className="tmz-auth relative flex min-h-[100dvh] items-center justify-center px-4 py-5 sm:px-6 sm:py-10">
+      <section className="tmz-auth-shell w-full max-w-[460px]">
+        <div className="mb-4 flex items-center justify-end gap-2" role="group" aria-label="Language / اللغة">
+          <Globe2 className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+          <div className="tmz-auth-language inline-flex items-center gap-1 rounded-2xl p-1">
           {(["ar", "en"] as const).map((next) => (
             <button key={next} type="button" onClick={() => changeLanguage(next)} aria-pressed={language === next}
-              className={`min-h-11 rounded-lg px-3 text-sm ${language === next ? "bg-secondary font-semibold text-secondary-foreground" : "text-muted-foreground hover:text-foreground"}`}>
+              className={`tmz-auth-language-button min-h-11 rounded-xl px-3 text-sm ${language === next ? "font-bold" : "font-medium"}`}>
               {next === "ar" ? "العربية" : "English"}
             </button>
           ))}
+          </div>
         </div>
-        <header className="mb-6 flex flex-col items-center text-center sm:mb-8">
-          <img src="/app-icon-192.png" alt="" className="mb-3 h-14 w-14 rounded-2xl" />
-          <p className="text-sm font-extrabold uppercase tracking-[0.28em] text-primary">Tamayzak</p>
-          <p className="mt-1 text-sm text-muted-foreground">Your study space · مساحتك للدراسة</p>
+        <header className="mb-5 flex flex-col items-center text-center">
+          <div className="tmz-auth-logo mb-3 grid h-[72px] w-[72px] place-items-center rounded-[22px]">
+            <img src="/app-icon-192.png" alt="" className="h-14 w-14 rounded-2xl" />
+          </div>
+          <p className="text-base font-extrabold uppercase tracking-[0.2em] text-primary" lang="en" dir="ltr">Tamayzak</p>
+          <p className="mt-1 text-sm text-muted-foreground">{language === "ar" ? "مساحتك للدراسة" : "Your study space"}</p>
         </header>
-        <a href="/malazam/" className="mb-5 block rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-center text-sm font-bold text-primary hover:bg-primary/10">
-          {language === "ar" ? "تصفح ملازم السادس العلمي 2027" : "Browse Sixth Scientific study booklets"}
+        <a href="/malazam/" className="tmz-auth-library mb-4 flex min-h-[58px] items-center gap-3 rounded-[18px] px-3 py-2.5 text-sm font-bold text-foreground">
+          <span className="tmz-auth-library-icon grid h-10 w-10 shrink-0 place-items-center rounded-xl text-white"><BookOpen className="h-5 w-5" aria-hidden="true" /></span>
+          <span className="min-w-0 flex-1 text-start">{language === "ar" ? "تصفح ملازم السادس العلمي 2027" : "Browse Sixth Scientific study booklets"}</span>
+          <ArrowRight aria-hidden="true" className={`h-4 w-4 shrink-0 text-primary ${language === "ar" ? "rotate-180" : ""}`} />
         </a>
 
-        <div className="relative overflow-hidden rounded-2xl border border-border bg-background p-5 sm:p-7">
-          <div className="pointer-events-none absolute end-0 top-0 h-20 w-20 bg-primary/10 [clip-path:polygon(100%_0,0_0,100%_100%)]" />
+        <div className="tmz-auth-panel relative rounded-[26px] p-4 sm:p-6">
 
-          <div className="relative grid grid-cols-2 gap-1 rounded-2xl border border-border/70 bg-muted/60 p-1" role="tablist" aria-label={language === "ar" ? "الدخول أو إنشاء حساب" : "Authentication mode"}>
+          <div className="tmz-auth-tabs relative grid grid-cols-2 gap-1 rounded-2xl p-1" role="tablist" aria-label={language === "ar" ? "الدخول أو إنشاء حساب" : "Authentication mode"}>
             {(["signin", "signup"] as const).map((item) => {
               const active = mode === item;
               return (
@@ -254,11 +263,7 @@ export const Auth = ({ onAuthed, onGuest, onLanguageChange, initialMode = "signi
                   role="tab"
                   aria-selected={active}
                   onClick={() => switchMode(item)}
-                  className={`h-11 rounded-xl text-sm font-bold transition-all ${
-                    active
-                      ? "bg-background text-foreground shadow-sm ring-1 ring-border/70"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
+                  className="tmz-auth-tab min-h-11 rounded-xl px-2 text-sm font-bold transition-all"
                 >
                   {item === "signin" ? text.signin : text.signup}
                 </button>
@@ -266,7 +271,7 @@ export const Auth = ({ onAuthed, onGuest, onLanguageChange, initialMode = "signi
             })}
           </div>
 
-          <div className="relative mb-6 mt-7">
+          <div className="relative mb-5 mt-5 sm:mt-6">
             <h1 className="text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
               {isSignin ? text.welcome : text.start}
             </h1>
@@ -275,13 +280,13 @@ export const Auth = ({ onAuthed, onGuest, onLanguageChange, initialMode = "signi
             </p>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="tmz-auth-providers grid gap-2.5">
             <button
               type="button"
               onClick={() => handleOAuth("google")}
               disabled={loading || oauthProvider !== null}
               aria-busy={oauthProvider === "google"}
-              className="flex h-12 items-center justify-center gap-2.5 rounded-2xl border border-border bg-background font-semibold text-foreground transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md disabled:pointer-events-none disabled:opacity-60"
+              className="tmz-auth-provider tmz-auth-google flex min-h-[52px] items-center justify-center gap-2 rounded-2xl px-3 font-semibold disabled:pointer-events-none disabled:opacity-60"
             >
               {oauthProvider === "google" ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : <GoogleIcon />}
               Google
@@ -291,26 +296,26 @@ export const Auth = ({ onAuthed, onGuest, onLanguageChange, initialMode = "signi
               onClick={() => handleOAuth("apple")}
               disabled={loading || oauthProvider !== null}
               aria-busy={oauthProvider === "apple"}
-              className="flex h-12 items-center justify-center gap-2.5 rounded-2xl bg-foreground font-semibold text-background transition hover:-translate-y-0.5 hover:opacity-90 hover:shadow-md disabled:pointer-events-none disabled:opacity-60"
+              className="tmz-auth-provider tmz-auth-apple flex min-h-[52px] items-center justify-center gap-2 rounded-2xl px-3 font-semibold disabled:pointer-events-none disabled:opacity-60"
             >
               {oauthProvider === "apple" ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : <AppleIcon />}
               Apple
             </button>
           </div>
 
-          <div className="my-6 flex items-center gap-3" aria-hidden="true">
+          <div className="my-5 flex items-center gap-3" aria-hidden="true">
             <div className="h-px flex-1 bg-border" />
-            <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">{text.alternative}</span>
+            <span className="text-xs font-semibold text-muted-foreground">{text.alternative}</span>
             <div className="h-px flex-1 bg-border" />
           </div>
 
-          <form onSubmit={handleEmail} className="space-y-4" noValidate aria-busy={loading}>
+          <form onSubmit={handleEmail} className="space-y-3.5" noValidate aria-busy={loading}>
             {authError && <p id="auth-error" role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm leading-6 text-destructive">{authError}</p>}
             <div>
               <label htmlFor="auth-email" className="mb-2 block text-sm font-bold text-foreground">
                 {text.email}
               </label>
-              <div className="relative">
+              <div className="relative" dir="ltr">
                 <Mail className="pointer-events-none absolute start-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <input
                   id="auth-email"
@@ -324,7 +329,7 @@ export const Auth = ({ onAuthed, onGuest, onLanguageChange, initialMode = "signi
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
                   placeholder="name@gmail.com"
-                  className="h-12 w-full rounded-2xl border border-border bg-background/80 ps-11 pe-4 text-base text-foreground outline-none transition placeholder:text-muted-foreground/65 focus:border-primary focus:ring-4 focus:ring-primary/10"
+                  className="tmz-auth-input h-[52px] w-full rounded-2xl ps-11 pe-4 text-base text-foreground outline-none transition"
                 />
               </div>
             </div>
@@ -339,7 +344,7 @@ export const Auth = ({ onAuthed, onGuest, onLanguageChange, initialMode = "signi
                     type="button"
                     onClick={handlePasswordReset}
                     disabled={resetting}
-                    className="text-xs font-semibold text-primary hover:underline disabled:opacity-60"
+                    className="tmz-auth-reset rounded-lg px-1 text-xs font-semibold text-primary hover:underline disabled:opacity-60"
                   >
                     {resetting ? text.sending : text.forgot}
                   </button>
@@ -356,12 +361,12 @@ export const Auth = ({ onAuthed, onGuest, onLanguageChange, initialMode = "signi
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   placeholder={isSignin ? text.password : text.passwordHint}
-                  className="h-12 w-full rounded-2xl border border-border bg-background/80 ps-11 pe-12 text-base text-foreground outline-none transition placeholder:text-muted-foreground/65 focus:border-primary focus:ring-4 focus:ring-primary/10"
+                  className="tmz-auth-input h-[52px] w-full rounded-2xl ps-11 pe-12 text-base text-foreground outline-none transition"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((shown) => !shown)}
-                  className="absolute end-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-xl text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                  className="tmz-auth-password-toggle absolute end-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground"
                   aria-label={showPassword ? text.hide : text.show}
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -379,7 +384,7 @@ export const Auth = ({ onAuthed, onGuest, onLanguageChange, initialMode = "signi
             <button
               type="submit"
               disabled={loading || password.length < 6 || !email.trim()}
-              className="group flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-primary px-5 text-sm font-extrabold text-primary-foreground shadow-[0_12px_30px_hsl(var(--primary)/0.22)] transition hover:-translate-y-0.5 hover:bg-primary/90 disabled:pointer-events-none disabled:translate-y-0 disabled:opacity-50 disabled:shadow-none"
+              className="tmz-auth-submit group flex min-h-[54px] w-full items-center justify-center gap-2 rounded-2xl px-5 text-sm font-extrabold disabled:pointer-events-none"
             >
               {loading ? (
                 <><Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /><span>{isSignin ? text.signin : text.submit}…</span></>
@@ -392,7 +397,7 @@ export const Auth = ({ onAuthed, onGuest, onLanguageChange, initialMode = "signi
             </button>
           </form>
 
-          <div className="mt-5 flex items-center justify-center gap-2 text-xs text-muted-foreground">
+          <div className="mt-5 flex items-center justify-center gap-2 text-center text-xs leading-5 text-muted-foreground">
             <ShieldCheck className="h-4 w-4 text-primary" />
             <span>{text.privacy}</span>
           </div>
@@ -402,7 +407,7 @@ export const Auth = ({ onAuthed, onGuest, onLanguageChange, initialMode = "signi
           <button
             type="button"
             onClick={onGuest}
-            className="mt-4 flex min-h-12 w-full items-center justify-center rounded-2xl border border-border/80 bg-card/65 px-4 text-sm font-bold text-foreground backdrop-blur transition hover:border-primary/40 hover:bg-card"
+            className="tmz-auth-library mt-4 flex min-h-12 w-full items-center justify-center rounded-2xl px-4 text-sm font-bold text-foreground"
           >
             متابعة كضيف · Continue as guest
           </button>

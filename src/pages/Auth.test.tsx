@@ -21,6 +21,36 @@ describe("bilingual sign-in", () => {
     expect(localStorage.getItem("app_language_v1")).toBe("en");
   });
 
+  it.each([
+    { language: "ar", signIn: "تسجيل الدخول", signUp: "إنشاء حساب", email: "بريد Gmail", password: "كلمة المرور", show: "إظهار كلمة المرور" },
+    { language: "en", signIn: "Sign in", signUp: "Create account", email: "Gmail address", password: "Password", show: "Show password" },
+  ])("preserves provider, guest, booklet and form controls in the $language layout", ({ language, signIn, signUp, email, password, show }) => {
+    localStorage.setItem("app_language_v1", language);
+    const onGuest = vi.fn();
+    render(<Auth onAuthed={vi.fn()} onGuest={onGuest} />);
+
+    expect(screen.getByRole("main")).toHaveClass("tmz-auth");
+    expect(screen.getByRole("link", { name: /ملازم السادس|Browse Sixth Scientific/ })).toHaveAttribute("href", "/malazam/");
+    expect(screen.getByRole("button", { name: "Google" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Apple" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: signIn })).toBeDisabled();
+    const emailInput = screen.getByLabelText(email);
+    expect(emailInput).toHaveAttribute("dir", "ltr");
+    expect(emailInput.parentElement).toHaveAttribute("dir", "ltr");
+    fireEvent.change(emailInput, { target: { value: "student@gmail.com" } });
+    const passwordInput = screen.getByLabelText(password);
+    fireEvent.change(passwordInput, { target: { value: "example-password" } });
+    expect(screen.getByRole("button", { name: signIn })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: show }));
+    expect(passwordInput).toHaveAttribute("type", "text");
+    fireEvent.click(screen.getByRole("tab", { name: signUp }));
+    expect(screen.getByRole("tab", { name: signUp })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByLabelText(password)).toHaveAttribute("type", "password");
+    expect(screen.getByLabelText(password)).toHaveValue("");
+    fireEvent.click(screen.getByRole("button", { name: /Continue as guest/ }));
+    expect(onGuest).toHaveBeenCalledTimes(1);
+  });
+
   it("explains an invalid address next to the form without submitting it", () => {
     render(<Auth onAuthed={vi.fn()} />);
     fireEvent.change(screen.getByLabelText("بريد Gmail"), { target: { value: "student@example.com" } });
