@@ -1,0 +1,48 @@
+/* No layout shifts or timer-dependent values: the only animation is the fill. */
+.home-progress-meter {
+  height: .4rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background-color: hsl(var(--primary) / .14);
+}
+.home-progress-meter[data-progress-tone="streak"] { background-color: hsl(var(--muted)); }
+.home-progress-meter[data-progress-tone="winter"] {
+  background-color: #fff2d825;
+  height: .3rem;
+  max-width: 12rem;
+  margin-inline: auto;
+}
+.home-progress-meter__fill {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  transform: scaleX(var(--home-progress, 0));
+  transform-origin: left center;
+  background: linear-gradient(90deg, hsl(var(--primary)), #48a3d6);
+}
+.home-progress-meter:dir(rtl) .home-progress-meter__fill {
+  transform-origin: right center;
+  background-image: linear-gradient(270deg, hsl(var(--primary)), #48a3d6);
+}
+.home-progress-meter[data-progress-tone="streak"] .home-progress-meter__fill {
+  background-image: linear-gradient(90deg, #6366f1, #8b5cf6, #fbbf24);
+}
+.home-progress-meter[data-progress-tone="streak"]:dir(rtl) .home-progress-meter__fill {
+  background-image: linear-gradient(270deg, #6366f1, #8b5cf6, #fbbf24);
+}
+.home-progress-meter[data-progress-tone="winter"] .home-progress-meter__fill {
+  background-image: linear-gradient(90deg, #e0ae5d, #ffe4a2);
+}
+.home-progress-meter[data-progress-tone="winter"]:dir(rtl) .home-progress-meter__fill {
+  background-image: linear-gradient(270deg, #e0ae5d, #ffe4a2);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .home-progress-meter[data-motion="on"] .home-progress-meter__fill {
+    animation: home-meter-arrive .48s cubic-bezier(.22,.75,.25,1) backwards;
+    transition: transform .44s cubic-bezier(.22,.75,.25,1);
+  }
+  @keyframes home-meter-arrive {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(var(--home-progress, 0)); }
+  }
+}

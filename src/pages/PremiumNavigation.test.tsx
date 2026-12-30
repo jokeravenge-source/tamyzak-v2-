@@ -141,6 +141,10 @@ describe("simplified home navigation", () => {
 
     fireEvent.click(screen.getByRole("button", { name: points }));
     expect(screen.getByRole("heading", { name: progressHeading })).toBeInTheDocument();
+    const meter = screen.getByRole("progressbar", { name: language === "ar" ? "التقدّم إلى الرتبة التالية" : "Progress to the next rank" });
+    expect(meter).toHaveAttribute("aria-valuenow", "68");
+    expect(meter).toHaveAttribute("aria-valuemax", "100");
+
   });
 
   it.each(["en", "ar"] as const)("keeps the full brand and every header control available in %s", async (language) => {

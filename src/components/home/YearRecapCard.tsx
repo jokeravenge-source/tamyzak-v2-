@@ -19,8 +19,8 @@ const YearRecapCard = forwardRef<HTMLButtonElement, { language: AppLanguage; onO
           <span className="flex items-center gap-1.5 text-[11px] font-bold text-sky-100 sm:text-xs">
             <Sparkles aria-hidden="true" className="size-3.5 shrink-0" /><bdi>2026</bdi>
           </span>
-          <span className="mt-1 block text-lg font-black leading-snug tracking-tight sm:text-2xl">{title}</span>
-          <span className="home-card-muted mt-1 block text-xs leading-relaxed sm:text-sm">
+          <span className="home-recap-title mt-1 block text-lg sm:text-2xl">{title}</span>
+          <span className="home-card-muted home-recap-description mt-1 block">
             {ar ? "شوف ساعات دراستك وأبرز إنجازات السنة" : "See your study time and your year’s highlights"}
           </span>
           <span className="mt-2 inline-flex items-center gap-1 text-xs font-black">

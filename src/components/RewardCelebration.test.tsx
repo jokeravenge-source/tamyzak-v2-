@@ -215,3 +215,39 @@ it("shows a deduction only for a decrease between this student's confirmed dashb
   expect(screen.queryByText("Points deducted")).toBeNull();
   expect(db.read).not.toHaveBeenCalled();
 });
+
+it.each(["ar", "en"] as const)("keeps the same single confirmed reward while motion is disabled (%s)", async language => {
+  const match = vi.spyOn(window, "matchMedia").mockImplementation(query => ({
+    matches: query === "(prefers-reduced-motion: reduce)",
+    media: query, onchange: null, addListener: vi.fn(), removeListener: vi.fn(),
+    addEventListener: vi.fn(), removeEventListener: vi.fn(), dispatchEvent: vi.fn(),
+  }));
+  try {
+    render(<RewardCelebration userId="student" language={language} />);
+    snapshot(100);
+    showAward("mcq", 5, { userId: "student", total: 105 });
+    await tick(250);
+    const status = screen.getByRole("status");
+    expect(status).toHaveAttribute("data-motion", "off");
+    expect(status).toHaveTextContent("+5");
+    expect(status.querySelector(".reward-sparks")).toBeNull();
+    expect(screen.getAllByText("+5")).toHaveLength(1);
+    await tick(1800);
+    expect(status).toBeEmptyDOMElement();
+    expect(db.read).not.toHaveBeenCalled();
+    expect(db.rpc).not.toHaveBeenCalled();
+  } finally { match.mockRestore(); }
+});
+
+it("uses one compact decorative burst per confirmed receipt batch", async () => {
+  render(<RewardCelebration userId="student" language="en" />);
+  snapshot(100);
+  showAward("mcq", 5, { userId: "student", total: 105 });
+  showAward("flashcard", 2, { userId: "student", total: 107 });
+  await tick(250);
+  const status = screen.getByRole("status");
+  expect(status).toHaveAttribute("data-motion", "on");
+  expect(status).toHaveTextContent("+7");
+  expect(status.querySelectorAll(".reward-burst")).toHaveLength(1);
+  expect(status.querySelectorAll(".reward-sparks i")).toHaveLength(8);
+});
