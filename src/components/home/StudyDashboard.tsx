@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, BookOpen, CalendarCheck, ChevronLeft, ChevronRight, CircleCheck,
   Grid2X2, Layers, MessagesSquare, RefreshCw, ScrollText, Sparkles, Target, Timer, BookMarked } from "lucide-react";
 import MutamayizMascot from "@/components/MutamayizMascot";
@@ -8,18 +8,27 @@ import "./studyDashboard.css";
 function NextTask({ task, ar }: { task: string; ar: boolean }) {
   const [expanded, setExpanded] = useState(false);
   const long = task.length > 50 || task.includes("\n");
-  const content = <bdi className="whitespace-pre-line text-sm font-bold leading-relaxed" dir="auto">{task}</bdi>;
+  const descriptionId = useId();
+  const content = (
+    <bdi id={descriptionId} dir="auto"
+      className={`whitespace-pre-line text-sm font-bold leading-relaxed ${long && !expanded ? "line-clamp-2" : "block"}`}>
+      {task}
+    </bdi>
+  );
   const title = ar ? "المهمة التالية" : "Next task";
   if (!long) return <div className="study-next">
     <span className="block text-xs font-bold text-muted-foreground">{title}</span>{content}
   </div>;
+  const toggleLabel = expanded ? (ar ? "اختصر" : "Show less") : (ar ? "عرض الكل" : "Show more");
   return (
-    <button type="button" className="study-next text-start" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+    <button type="button" className="study-next text-start" aria-expanded={expanded}
+      aria-label={`${title} · ${toggleLabel}`} aria-describedby={descriptionId}
+      onClick={() => setExpanded(value => !value)}>
       <span className="mb-1 flex items-center justify-between gap-2 text-xs font-bold text-muted-foreground">
         {title}
-        <span className="text-primary">{expanded ? (ar ? "اختصر" : "Show less") : (ar ? "عرض الكل" : "Show more")}</span>
+        <span className="text-primary">{toggleLabel}</span>
       </span>
-      <bdi dir="auto" className={`whitespace-pre-line text-sm font-bold leading-relaxed ${expanded ? "block" : "line-clamp-2"}`}>{task}</bdi>
+      {content}
     </button>
   );
 }
