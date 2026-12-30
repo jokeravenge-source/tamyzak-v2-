@@ -58,8 +58,6 @@ const GENERAL_TOOLS: Tool[] = [
   { key: "videoNotes", en: "Video to Notes", ar: "الفيديو إلى ملاحظات", Icon: Headphones },
   { key: "mindmap", en: "Mind Map", ar: "الخريطة الذهنية", Icon: Network },
   { key: "textToVideo", en: "Text to Video", ar: "النص إلى فيديو", Icon: Video },
-  { key: "physicsProblemSolver", en: "Physics Problem Solver", ar: "حل مسائل الفيزياء", Icon: Calculator },
-  { key: "problemGenerator", en: "Physics Problem Generator", ar: "مولّد مسائل الفيزياء", Icon: Wand2 },
   { key: "notes", en: "My Notes", ar: "ملاحظاتي", Icon: NotebookPen },
   { key: "canvas", en: "My Notebook", ar: "دفتري", Icon: Palette },
   { key: "pdfBuilder", en: "Build Your PDF", ar: "صمّم ملزمتك", Icon: FileText },
@@ -81,6 +79,8 @@ const SUBJECTS: { code: BankSubject; en: string; ar: string; Icon: LucideIcon; t
       { key: "physicsSchemes", en: "Schemes", ar: "مخططات", Icon: Images, free: true,
         descEn: "Illustrated, step-by-step Physics explanations for easier memorization.", descAr: "شرح مصوّر ومتسلسل لموضوعات الفيزياء لتسهيل الحفظ." },
       { key: "ministerialBank", en: "Ministerial Bank", ar: "بنك الوزاريات", Icon: ScrollText },
+      { key: "physicsProblemSolver", en: "Physics Problem Solver", ar: "حل مسائل الفيزياء", Icon: Calculator },
+      { key: "problemGenerator", en: "Physics Problem Generator", ar: "مولّد مسائل الفيزياء", Icon: Wand2 },
     ],
   },
   {
@@ -241,7 +241,7 @@ type CatalogSection = { id: string; en: string; ar: string; tools: Tool[] };
 const ESSENTIAL_KEYS = new Set<Tool["key"]>(["flashcards", "mcqBank", "malazam", "mistakes"]);
 const GENERAL_SECTIONS: { id: string; en: string; ar: string; keys: Tool["key"][] }[] = [
   { id: "assistant", en: "AI study assistant", ar: "مساعدك الدراسي الذكي", keys: ["mutamayiz"] },
-  { id: "practice", en: "Practice & exams", ar: "التدريب والامتحانات", keys: ["paperReview", "mcq", "examGenerator", "essay", "physicsProblemSolver", "problemGenerator"] },
+  { id: "practice", en: "Practice & exams", ar: "التدريب والامتحانات", keys: ["paperReview", "mcq", "examGenerator", "essay"] },
   { id: "learn", en: "Learn & understand", ar: "تعلّم وافهم", keys: ["podcastTutor", "videoNotes", "mindmap", "textToVideo"] },
   { id: "workspace", en: "Personal workspace", ar: "مساحتك الدراسية", keys: ["notes", "canvas", "pdfBuilder", "report"] },
   { id: "resources", en: "Study resources", ar: "المصادر الدراسية", keys: ["summaries", "adminNotes", "youtube", "enhancedYoutube"] },
