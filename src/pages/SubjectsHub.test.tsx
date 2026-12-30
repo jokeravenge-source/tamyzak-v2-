@@ -99,6 +99,7 @@ it("shows the same general and AI catalog for every subject", async () => {
     expect(labels).toEqual(baseline);
     expect(labels.join(" ")).toContain("Paper Review");
     expect(labels.join(" ")).not.toContain("Audio Tutor");
+    expect(labels.join(" ")).not.toContain("Physics Problem Solver");
     expect(labels.join(" ")).not.toContain("Physics Problem Generator");
     fireEvent.click(screen.getByRole("button", { name: "All Subjects" }));
   }
@@ -144,4 +145,45 @@ it("shows enabled study tools after the account gains access without showing an 
   expect(generator).not.toHaveTextContent(/premium|upgrade/i);
   fireEvent.click(generator);
   expect(onSelect).toHaveBeenCalledWith("mcq", { subject: "physics" });
+});
+
+it.each(["en", "ar"] as const)("keeps physics-specific AI tools in Physics subject tools only (%s)", (language) => {
+  test.subscription.isPremium = true;
+  const onSelect = vi.fn();
+  render(<SubjectsHub language={language} onBack={vi.fn()} onSelect={onSelect} />);
+  const rtl = language === "ar";
+  const subjects = rtl
+    ? ["الفيزياء", "الكيمياء", "الأحياء", "الرياضيات", "الإنجليزية", "الفرنسية", "العربية", "التربية الإسلامية"]
+    : ["Physics", "Chemistry", "Biology", "Mathematics", "English", "French", "Arabic", "Islamic"];
+  const subjectTools = rtl ? "أدوات المادة" : "Subject tools";
+  const generalTools = rtl ? "الأدوات العامة والذكاء الاصطناعي" : "General and AI tools";
+  const solverName = rtl ? "حل مسائل الفيزياء" : "Physics Problem Solver";
+  const generatorName = rtl ? "مولّد مسائل الفيزياء" : "Physics Problem Generator";
+  for (const [index, name] of subjects.entries()) {
+    fireEvent.click(screen.getByRole("button", { name }));
+    const subject = within(screen.getByRole("region", { name: subjectTools }));
+    if (index === 0) {
+      fireEvent.click(subject.getByRole("button", { name: solverName }));
+      expect(onSelect).toHaveBeenLastCalledWith("physicsProblemSolver");
+      fireEvent.click(subject.getByRole("button", { name: generatorName }));
+      expect(onSelect).toHaveBeenLastCalledWith("problemGenerator");
+    } else {
+      expect(subject.queryByRole("button", { name: solverName })).not.toBeInTheDocument();
+      expect(subject.queryByRole("button", { name: generatorName })).not.toBeInTheDocument();
+    }
+    fireEvent.click(screen.getByRole("button", { name: generalTools }));
+    const general = within(screen.getByRole("region", { name: generalTools }));
+    expect(general.queryByRole("button", { name: solverName })).not.toBeInTheDocument();
+    expect(general.queryByRole("button", { name: generatorName })).not.toBeInTheDocument();
+    expect(general.getByRole("button", { name: rtl ? "اسأل متميّز" : "Ask Mutamayiz" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: rtl ? "كل المواد" : "All Subjects" }));
+  }
+});
+
+it("preserves the physics AI tools' existing access restrictions", () => {
+  rememberStudySubjectFocus("physics");
+  render(<SubjectsHub language="en" onBack={vi.fn()} onSelect={vi.fn()} />);
+  const subject = within(screen.getByRole("region", { name: "Subject tools" }));
+  expect(subject.queryByRole("button", { name: "Physics Problem Solver" })).not.toBeInTheDocument();
+  expect(subject.queryByRole("button", { name: "Physics Problem Generator" })).not.toBeInTheDocument();
 });
