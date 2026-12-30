@@ -1,0 +1,96 @@
+/* Signed-out surfaces reuse the cream/navy canvas and the blue Home card gradient.
+   Scoped to Auth so the student dashboard and other screens keep their own styles. */
+.tmz-auth {
+  background: var(--gradient-bg, hsl(var(--background)));
+  padding-block-start: max(1.25rem, env(safe-area-inset-top));
+  padding-block-end: max(1.75rem, env(safe-area-inset-bottom));
+}
+.tmz-auth-shell { min-width: 0; }
+.tmz-auth-panel, .tmz-auth-library, .tmz-auth-language {
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--card));
+  box-shadow: var(--shadow-card, 0 8px 24px -20px rgb(17 39 74 / 0.35));
+}
+.tmz-auth-panel {
+  box-shadow: 0 18px 48px -28px rgb(26 49 82 / 0.35), 0 2px 5px rgb(26 49 82 / 0.05);
+}
+.tmz-auth-logo {
+  background: #fff;
+  border: 1px solid #d8e5f6;
+  box-shadow: 0 4px 0 #d5e2f3, 0 9px 24px -10px #6e91c780;
+}
+.tmz-auth-language { background: hsl(var(--card) / .85); }
+.tmz-auth-language-button { color: hsl(var(--muted-foreground)); }
+.tmz-auth-language-button[aria-pressed=true] {
+  background: hsl(var(--primary) / .12);
+  color: hsl(var(--foreground));
+}
+.tmz-auth-library { background: linear-gradient(125deg,hsl(var(--card)),hsl(var(--accent) / .65)); }
+.tmz-auth-library-icon {
+  background: linear-gradient(145deg,#78b6ed,#3e65bc 56%,#5353ac);
+  box-shadow: inset 0 1px 2px #ffffff80, 0 3px 0 #354989, 0 5px 10px #3e65bc44;
+}
+.tmz-auth-tabs {
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--muted) / .8);
+}
+.tmz-auth-tab { color: hsl(var(--muted-foreground)); }
+.tmz-auth-tab[aria-selected=true] {
+  color: #fff;
+  background: linear-gradient(125deg,#3376c0,#3e65bc 48%,#5353ac);
+  box-shadow: inset 0 1px 0 #ffffff36, 0 2px 0 #354989, 0 4px 10px #3e65bc40;
+}
+.tmz-auth-providers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 340px) { .tmz-auth-providers { grid-template-columns: minmax(0, 1fr); } }
+.tmz-auth-provider { border: 1px solid; }
+.tmz-auth-google {
+  background: #fff;
+  color: #26354f;
+  border-color: #d3ddeb;
+  box-shadow: 0 3px 0 #dbe3ef, 0 6px 12px -7px #334b7340;
+}
+.tmz-auth-apple {
+  color: white;
+  background: linear-gradient(135deg,#293447,#101827);
+  border-color: #111827;
+  box-shadow: inset 0 1px 0 #ffffff26, 0 3px 0 #0b1220, 0 6px 12px -7px #10182760;
+}
+.tmz-auth-provider > svg { flex: none; }
+.tmz-auth-input {
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--background) / .55);
+}
+.tmz-auth-input::placeholder { color: hsl(var(--muted-foreground)); }
+.tmz-auth-input:focus {
+  border-color: hsl(var(--ring));
+  box-shadow: 0 0 0 3px hsl(var(--ring) / .13);
+}
+.tmz-auth-input[aria-invalid=true] { border-color: hsl(var(--destructive)); }
+.tmz-auth-submit {
+  color: #fff;
+  background: linear-gradient(125deg,#3376c0 0%,#3e65bc 48%,#5353ac 100%);
+  border: 1px solid #354989;
+  box-shadow: inset 0 1px 0 #ffffff38, 0 4px 0 #354989, 0 8px 16px -9px #3e65bc88;
+}
+.tmz-auth-submit:disabled {
+  color: hsl(var(--muted-foreground));
+  background: hsl(var(--muted));
+  border-color: hsl(var(--border));
+  box-shadow: none;
+}
+.tmz-auth :is(button,a,input):focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 3px; }
+.tmz-auth :is(.tmz-auth-submit,.tmz-auth-provider,.tmz-auth-tab):not(:disabled):active {
+  transform: translateY(2px);
+  box-shadow: inset 0 1px 2px #00000020;
+}
+.tmz-auth-password-toggle:active:not(:disabled) { transform: translateY(-50%); }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .tmz-auth :is(.tmz-auth-submit,.tmz-auth-provider,.tmz-auth-library):not(:disabled):hover {
+    transform: translateY(-2px);
+    filter: saturate(1.08);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tmz-auth button:not(:disabled):active { transform: none; }
+  .tmz-auth .tmz-auth-password-toggle:not(:disabled):active { transform: translateY(-50%); }
+}
