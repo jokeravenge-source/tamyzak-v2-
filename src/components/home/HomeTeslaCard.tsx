@@ -21,11 +21,11 @@ export default function HomeTeslaCard({ language }: { language: AppLanguage }) {
       <img src={bundlePhoto} alt="" width={540} height={540} className="size-16 shrink-0 rounded-xl bg-white object-contain sm:size-20" loading="lazy" decoding="async" />
       <span className="min-w-0 flex-1">
         <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-          <span id="home-tesla-brand" className="text-xs font-bold text-muted-foreground">{ar ? "تيسلا ستور" : "Tesla Store"}</span>
+          <span id="home-tesla-brand" className="home-secondary-copy text-xs font-bold">{ar ? "تيسلا ستور" : "Tesla Store"}</span>
           <span id="home-tesla-title" className="text-sm font-black sm:text-base">{ar ? "بكج الطلاب" : "Student Bundle"}</span>
           <bdi id="home-tesla-price" className="text-sm font-extrabold text-foreground">{ar ? "٣٠٬٠٠٠ د.ع" : "30,000 IQD"}</bdi>
         </span>
-        <span id="home-tesla-description" className="mt-1 block text-xs leading-relaxed text-muted-foreground">
+        <span id="home-tesla-description" className="home-secondary-copy home-tesla-description mt-1 block">
           {ar ? "كيبورد وماوس، ستاند دوّار، قلم جوكر وسماعة تايب سي أو ٣٫٥ ملم" : "Keyboard, mouse, rotating stand, Joker stylus and a USB-C or 3.5 mm headset"}
         </span>
       </span>

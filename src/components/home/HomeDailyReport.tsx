@@ -58,8 +58,8 @@ export default function HomeDailyReport({ language, userId, authLoading, onOpen,
   if (highlightClassName) return (
     <button type="button" data-home-tone="report" onClick={onOpen} aria-labelledby="home-daily-report-title" aria-describedby="home-daily-report-summary" className={highlightClassName}>
       <span className="min-w-0">
-        <span id="home-daily-report-title" className="block text-[clamp(1.125rem,5.4vw,1.625rem)] font-black leading-snug tracking-tight">{t.title}</span>
-        <span id="home-daily-report-summary" className="home-card-muted mt-1.5 block text-[13px] leading-relaxed sm:text-sm">{description}</span>
+        <span id="home-daily-report-title" className="home-promo-title block">{t.title}</span>
+        <span id="home-daily-report-summary" className="home-card-muted home-promo-description mt-1.5 block">{description}</span>
       </span>
       <FeatureIcon3D icon={ChartNoAxesColumnIncreasing} />
     </button>

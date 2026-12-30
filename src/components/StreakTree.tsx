@@ -6,6 +6,7 @@ import { celebrateStreak, DAYS_PER_STAR, MAX_STREAK_DAYS, MAX_STARS, earnedStars
 import { ensureDailyLogin, fetchProgress } from "@/lib/unlocks";
 import { supabase } from "@/integrations/supabase/client";
 import StreakStar from "./StreakStar";
+import HomeProgressMeter from "./home/HomeProgressMeter";
 import { toast } from "sonner";
 
 type StreakState = { userId: string | null; days: number; loaded: boolean };
@@ -224,12 +225,9 @@ const StreakTree = ({
               <span className="mx-2 text-muted-foreground/40">·</span>
               <span className={`${compact ? "text-xs" : "text-sm"} font-medium text-amber-500`}>{earnedStars}/{MAX_STARS} {T.stars}</span>
             </p>
-            <div className={`${compact ? "mt-2" : "mt-4"} h-1.5 w-full rounded-full bg-muted overflow-hidden`}>
-              <div
-                className="h-full bg-gradient-to-r from-indigo-500 via-violet-500 to-amber-400 transition-all duration-700"
-                style={{ width: `${nextStarPct}%` }}
-              />
-            </div>
+            <HomeProgressMeter className={compact ? "mt-2" : "mt-4"} tone="streak"
+              label={language === "ar" ? "التقدّم نحو النجمة التالية" : "Progress to the next star"}
+              value={nextStarPct} />
           </div>
         </div>
       )}

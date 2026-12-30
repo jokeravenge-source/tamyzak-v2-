@@ -26,8 +26,8 @@ function PromoContent({ art, title, description }: { art: ReactElement; title: s
   return (
     <>
       <span className="min-w-0">
-        <span className="block text-[clamp(1.125rem,5.4vw,1.625rem)] font-black leading-snug tracking-tight">{title}</span>
-        {description && <span className="home-card-muted mt-1.5 block text-[13px] leading-relaxed sm:text-sm">{description}</span>}
+        <span className="home-promo-title block">{title}</span>
+        {description && <span className="home-card-muted home-promo-description mt-1.5 block">{description}</span>}
       </span>
       {art}
     </>
@@ -115,8 +115,8 @@ export default function HomeHighlights({ language, pointsGuideTitle, onOpenPoint
   return (
     <section className="min-w-0" aria-labelledby="home-highlights-title">
       <div className="mb-2.5 flex items-center justify-between gap-2">
-        <h2 id="home-highlights-title" className="text-lg font-black leading-snug tracking-tight sm:text-2xl">{isRTL ? "مختارات تميّزك" : "Tamayzak highlights"}</h2>
-        <span className="flex shrink-0 items-center gap-1 text-xs font-bold text-muted-foreground md:hidden">
+        <h2 id="home-highlights-title" className="study-title">{isRTL ? "مختارات تميّزك" : "Tamayzak highlights"}</h2>
+        <span className="home-secondary-copy flex shrink-0 items-center gap-1 text-xs font-semibold md:hidden">
           {isRTL ? "اسحب للمزيد" : "Swipe for more"}<Direction aria-hidden="true" className="size-4" />
         </span>
       </div>
@@ -153,7 +153,7 @@ export default function HomeHighlights({ language, pointsGuideTitle, onOpenPoint
             className="grid size-11 place-items-center rounded-full"
             onClick={() => showCard(index)}
           >
-            <span aria-hidden="true" className={`h-1.5 rounded-full transition-[width,background-color] ${index === position.index ? "w-4 bg-primary" : "w-1.5 bg-border"}`} />
+            <span aria-hidden="true" className={`h-1.5 rounded-full motion-safe:transition-[width,background-color] ${index === position.index ? "w-4 bg-primary" : "w-1.5 bg-border"}`} />
           </button>
         ))}
       </div>

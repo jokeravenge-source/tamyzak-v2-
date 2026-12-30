@@ -12,6 +12,7 @@ import ChristmasTree from "./ChristmasTree";
 import { christmasCountdown, useOrnaments } from "@/lib/christmasTree";
 import { earnedStars, MAX_STARS } from "@/lib/streakRewards";
 import StreakStar from "./StreakStar";
+import HomeProgressMeter from "./home/HomeProgressMeter";
 import Present from "./WinterPresent";
 
 type Props = { userId: string; days?: number; language: "ar" | "en"; onTimer: () => void; onLaws: () => void };
@@ -146,6 +147,10 @@ function GiftCard({ userId, days, language, onTimer, onLaws }: Props) {
         <bdi dir="ltr">{earnedStars(days)}/{MAX_STARS}</bdi>
         {ar ? "نجوم المثابرة" : "streak stars"}
       </div>}
+      {days !== undefined && <HomeProgressMeter tone="winter"
+        value={earnedStars(days)} max={MAX_STARS}
+        label={ar ? "التقدّم بنجوم المثابرة" : "Streak stars progress"}
+        valueText={ar ? `${earnedStars(days)} من ${MAX_STARS} نجمة` : `${earnedStars(days)} of ${MAX_STARS} stars`} />}
       <p className="winter-status" role="status">
         {readFailed && !next ? <button type="button" onClick={refresh} className="min-h-11 font-bold underline">{ar ? "تعذّر تحميل الهدايا، أعد المحاولة" : "Gifts unavailable. Retry"}</button>
           : status === undefined ? (ar ? "نتحقّق من هداياك…" : "Checking your gifts…")

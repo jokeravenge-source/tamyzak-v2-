@@ -79,10 +79,10 @@ export default function StudyDashboard({ language, name, recentKeys, available, 
           <MutamayizMascot className="size-[75%]" />
         </div>
         <div className="relative me-[32%]">
-          <h2 id="study-greeting" className="truncate text-2xl font-black leading-relaxed sm:text-3xl">
+          <h2 id="study-greeting" className="study-greeting-title truncate text-2xl sm:text-3xl">
             {ar ? "هلا" : "Hi"}{firstName && <>{ar ? "، " : ", "}<bdi>{firstName}</bdi></>}!
           </h2>
-          <p className="mt-1 text-sm font-semibold leading-relaxed text-blue-50 sm:text-base">
+          <p className="study-greeting-summary mt-1 text-sm text-blue-50 sm:text-base">
             {last ? <>{ar ? "آخر أداة دراسية" : "Last study tool"} · <bdi>{label(last)}</bdi></>
               : ar ? "جاهز لجلسة دراسة جديدة؟" : "Ready for a study session?"}
           </p>
@@ -108,8 +108,8 @@ export default function StudyDashboard({ language, name, recentKeys, available, 
             <button key={key} data-home-tone={tone} type="button" id={key === "quick" ? "quickStudy-details-trigger" : undefined}
               onClick={action} className="study-panel group flex min-w-0 flex-col items-center justify-start gap-3 px-1 py-3.5 text-center sm:py-4">
               <span className="study-glyph"><FeatureIcon3D icon={Icon} /></span>
-              <span className="text-xs font-extrabold leading-relaxed sm:text-sm">{title}</span>
-              {key === "mistakes" && dueMistakes > 0 && <span className="-mt-2 text-[11px] font-semibold text-muted-foreground">{ar ? `${number(dueMistakes)} مستحقة` : `${number(dueMistakes)} due`}</span>}
+              <span className="study-shortcut-title text-xs sm:text-sm">{title}</span>
+              {key === "mistakes" && dueMistakes > 0 && <span className="study-shortcut-caption -mt-2">{ar ? `${number(dueMistakes)} مستحقة` : `${number(dueMistakes)} due`}</span>}
             </button>
           ))}
         </div>

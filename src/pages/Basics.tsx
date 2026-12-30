@@ -35,6 +35,8 @@ import StudyDashboard from "@/components/home/StudyDashboard";
 import { openMutamayizStudyGuide } from "@/lib/mutamayizLaunch";
 import { resetStudySubjectFocus } from "@/lib/studySubjectFocus";
 import HomeHighlights from "@/components/home/HomeHighlights";
+import HomeProgressMeter from "@/components/home/HomeProgressMeter";
+import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import YearRecapWelcome from "@/components/home/YearRecapWelcome";
 import HomeTeslaCard from "@/components/home/HomeTeslaCard";
 import PointsGuideCards from "@/components/home/PointsGuideCards";
@@ -476,6 +478,7 @@ const Basics = ({
   onCompanionHomeChange?: (slot: HTMLDivElement | null) => void;
   initialShowAllTools?: boolean;
 }) => {
+  const reduceMotion = usePrefersReducedMotion();
   const phrases = MOTIVATIONAL_PHRASES[language];
   const [motivationalPhrase] = useState(() => phrases[Math.floor(Math.random() * phrases.length)]);
   const { isPremium, loading: subscriptionLoading, userId } = useSubscription();
@@ -961,6 +964,7 @@ const Basics = ({
                 rank={currentRank}
                 size={104}
                 fillProgress={stoneFill}
+                still={reduceMotion}
                 glow={currentRank === "royal" || currentRank === "diamond"}
                 className="shrink-0"
               />
@@ -981,6 +985,11 @@ const Basics = ({
                       : `${pointsToNextRank} points to ${nextRank.label.en}`)
                     : (language === "ar" ? "وصلت إلى أعلى رتبة" : "Highest rank achieved")}
                 </p>
+                <HomeProgressMeter className="mt-2.5" value={Math.round(stoneFill * 100)}
+                  label={isRTL ? "التقدّم إلى الرتبة التالية" : "Progress to the next rank"}
+                  valueText={nextRank
+                    ? (isRTL ? `${pointsToNextRank} نقطة حتى رتبة ${nextRank.label.ar}` : `${pointsToNextRank} points to ${nextRank.label.en}`)
+                    : (isRTL ? "وصلت إلى أعلى رتبة" : "Highest rank achieved")} />
                 <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-3">
                   <div className="rounded-2xl border border-border bg-background px-3 py-2.5">
                     <p className="font-mono text-ember text-xl font-semibold tabular-nums leading-none">{streakDays ?? "—"}</p>
@@ -1050,9 +1059,9 @@ const Basics = ({
                         fill="none"
                         strokeLinecap="round"
                         strokeDasharray={2 * Math.PI * 45}
-                        initial={{ strokeDashoffset: 2 * Math.PI * 45 }}
+                        initial={reduceMotion ? false : { strokeDashoffset: 2 * Math.PI * 45 }}
                         animate={{ strokeDashoffset: 2 * Math.PI * 45 * (1 - heroProgressPct / 100) }}
-                        transition={{ duration: 0.9, ease: "easeOut" }}
+                        transition={{ duration: reduceMotion ? 0 : 0.65, ease: "easeOut" }}
                       />
                     </svg>
                     <span className="absolute inset-0 flex items-center justify-center text-[11px] font-bold tabular-nums text-slate-950">
@@ -1305,6 +1314,7 @@ const Basics = ({
                 {username}
               </bdi>}
             </h1>
+            <span aria-hidden="true" className="hidden" data-student-companion-home-dock />
           </div>}
           <div className={showAllTools ? "contents" : "col-start-2 row-start-1 flex shrink-0 items-center gap-1.5 md:col-start-3"}>
             <button
@@ -1333,18 +1343,20 @@ const Basics = ({
             <button
               type="button"
               id="progress-details-trigger"
+              data-home-press="true"
               onClick={() => openDetail("progress")}
               className="flex min-h-11 min-w-0 items-center gap-2 rounded-xl border border-primary/20 bg-primary/10 px-2.5 py-1.5 text-start text-primary transition-colors hover:bg-primary/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 md:min-w-[7rem]"
               aria-label={dashboardPoints == null ? (isRTL ? "عرض تقدّمك" : "View study progress") : isRTL ? `عرض تقدّمك، ${pointsText} نقطة` : `View study progress, ${pointsText} points`}
             >
               <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/15"><Sparkles className="size-[1.1rem]" aria-hidden="true" /></span>
               <span className="min-w-0 flex-1">
-                <span className="block text-[10px] font-semibold leading-tight">{isRTL ? "نقاطك" : "Your points"}</span>
-                <bdi className="block break-all text-sm font-extrabold leading-tight tabular-nums">{pointsText}</bdi>
+                <span className="home-header-stat-label block">{isRTL ? "نقاطك" : "Your points"}</span>
+                <bdi className="home-header-stat-value block tabular-nums">{pointsText}</bdi>
               </span>
             </button>
             <button
               type="button"
+              data-home-press="true"
               onClick={() => navigate("leaderboard")}
               aria-label={isRTL ? `ترتيب الطلاب، مركزك ${boardPosition}` : `Leaderboard position ${boardPosition}`}
               title={dashboardPoints == null ? statsMessage : rankLabel}
@@ -1352,11 +1364,11 @@ const Basics = ({
             >
               <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-card" aria-hidden="true">
                 {dashboardPoints == null ? <Trophy className="size-4 text-muted-foreground" /> :
-                  <RankStone rank={currentRank} size={22} fillProgress={stoneFill} glow={currentRank === "diamond" || currentRank === "royal"} />}
+                  <RankStone rank={currentRank} size={22} fillProgress={stoneFill} still={reduceMotion} glow={currentRank === "diamond" || currentRank === "royal"} />}
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-[10px] font-semibold leading-tight text-muted-foreground">{isRTL ? "ترتيبك" : "Your rank"}</span>
-                <bdi dir="ltr" className="block break-all text-sm font-extrabold leading-tight tabular-nums">{boardPosition}</bdi>
+                <span className="home-header-stat-label home-secondary-copy block">{isRTL ? "ترتيبك" : "Your rank"}</span>
+                <bdi dir="ltr" className="home-header-stat-value block tabular-nums">{boardPosition}</bdi>
               </span>
             </button>
           </div>}
@@ -1466,7 +1478,7 @@ const Basics = ({
         <motion.div
           key="dashboard"
           className="relative text-foreground"
-          style={{ fontFamily: "'Cairo', 'Plus Jakarta Sans', sans-serif" }}
+          style={{ fontFamily: isRTL ? "'Cairo', 'Plus Jakarta Sans', sans-serif" : "'Plus Jakarta Sans', var(--font-body)" }}
         >
         <div className="home-dashboard mx-auto max-w-6xl">
           {statsUnavailable && <p role="status" className="mb-3 flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-xs font-semibold text-muted-foreground">
