@@ -792,8 +792,15 @@
 }
 .student-character[data-safe-home="dock"] { z-index:41; }
 .student-character[data-safe-home] .student-character__speech-bubble {
-  left:clamp(calc(8px - var(--partner-left)), 0px, calc(100vw - var(--partner-left) - min(196px,calc(100vw - 24px)) - 8px));
-  width:min(196px,calc(100vw - 24px));
+  left:clamp(calc(8px - var(--partner-left)), 0px, calc(var(--companion-viewport-width) - var(--partner-left) - min(196px,calc(var(--companion-viewport-width) - 24px)) - 8px));
+  width:min(196px,calc(var(--companion-viewport-width) - 24px));
+  max-width:min(196px,calc(var(--companion-viewport-width) - 24px));
+}
+.student-character[data-safe-home="dock"] .student-character__timer {
+  bottom:0;
+  max-width:48px;
+  padding-inline:3px;
+  font-size:9px;
 }
 /* Invisible, not display:none: retain accurate layout dimensions for the next
    scroll/resize, while visibility removes the hidden controls from tab order. */
