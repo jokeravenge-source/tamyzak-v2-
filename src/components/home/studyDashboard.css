@@ -3,13 +3,59 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 1.25rem;
 }
-.study-title {
-  font-size: clamp(1.125rem, 2vw, 1.375rem);
-  font-weight: 900;
-  line-height: 1.5;
+/* One typographic hierarchy, with logical reading order rather than
+   letter-spacing Arabic text. Secondary copy derives from the active theme. */
+.tmz-home, .study-start {
+  --home-readable-muted: hsl(var(--foreground));
+  --home-readable-muted: color-mix(in srgb, hsl(var(--foreground)) 64%, hsl(var(--muted-foreground)));
 }
+.study-start .study-title {
+  font-size: clamp(1.125rem, 2vw, 1.45rem);
+  font-weight: 800;
+  line-height: 1.4;
+}
+.study-start .study-greeting-title {
+  font-weight: 850;
+  line-height: 1.45;
+}
+.study-greeting-summary { font-weight: 600; line-height: 1.55; }
+.study-shortcut-title, .home-recap-title {
+  font-weight: 800;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.home-secondary-copy, .study-shortcut-caption {
+  color: var(--home-readable-muted);
+  line-height: 1.55;
+}
+.study-shortcut-caption { font-size: .75rem; font-weight: 600; }
+.study-start .study-title:dir(ltr), .study-greeting-title:dir(ltr),
+.home-promo-title:dir(ltr), .home-recap-title:dir(ltr) { letter-spacing: -.018em; }
+.study-start .study-title:dir(rtl), .study-greeting-title:dir(rtl),
+.home-promo-title:dir(rtl), .home-recap-title:dir(rtl) { letter-spacing: normal; }
+
+.home-promo-title {
+  font-size: 1.125rem;
+  font-weight: 800;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.home-promo-description, .home-recap-description, .home-tesla-description {
+  font-size: .85rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.home-header-stat-label { font-size: .75rem; font-weight: 650; line-height: 1.35; }
+.home-header-stat-value {
+  font-size: .95rem;
+  font-weight: 800;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
 .study-panel, .home-dashboard .study-secondary .home-illustrated-card {
-  --home-card-muted: hsl(var(--muted-foreground));
+  --home-card-muted: var(--home-readable-muted, hsl(var(--foreground)));
   min-width: 0;
   color: hsl(var(--foreground));
   background: hsl(var(--card));
@@ -70,7 +116,7 @@
 .study-shortcuts [data-home-tone="quick-study"] { --home-card-swatch: #0aab8b; --home-card-base: #047665; }
 .study-shortcuts [data-home-tone="more"] { --home-card-swatch: #5473a7; --home-card-base: #354c79; }
 .home-dashboard .study-secondary .home-illustrated-card { min-height: 7rem; grid-template-columns: minmax(0,1fr) 4rem; }
-.home-dashboard .study-secondary .home-illustrated-card > span:first-child > span:first-child { font-size: 1.125rem; }
+
 .home-dashboard .study-secondary .home-illustrated-card:hover,
 button.study-panel:hover { border-color: hsl(var(--primary) / .5); }
 @media (min-width: 640px) {
@@ -92,9 +138,25 @@ button.study-panel:hover { border-color: hsl(var(--primary) / .5); }
   .study-glyph { width: 2.125rem; }
   .study-shortcuts { gap: .5rem; }
 }
+/* Press feedback works immediately on touch, while the app's one activation
+   listener handles the small spring and native click/keyboard semantics. */
+@media (prefers-reduced-motion: no-preference) {
+  .tmz-home :is(.study-primary, .study-ask, .study-panel, .home-illustrated-card, [data-home-press]) {
+    transition: transform .18s cubic-bezier(.22,.75,.25,1),
+      background-color .18s ease, border-color .18s ease, box-shadow .18s ease;
+  }
+  .tmz-home :is(.study-primary, .study-ask, .study-panel, .home-illustrated-card, [data-home-press]):active:not(:disabled) {
+    transform: scale(.985);
+  }
+}
 @media (prefers-reduced-motion: no-preference) and (hover: hover) {
-  button.study-panel { transition: transform .16s ease, border-color .16s ease; }
-  button.study-panel:hover { transform: translateY(-2px); }
+  /* Never lift a card inside the compact horizontal swipe carousel. */
+  .tmz-home .study-panel:hover { box-shadow: 0 10px 22px -16px hsl(var(--foreground) / .36); }
+  .tmz-home .study-panel:hover:not(:active) { transform: translateY(-2px); }
+  .tmz-home .study-secondary .home-illustrated-card:hover { border-color: hsl(var(--primary) / .5); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tmz-home :is(.study-primary, .study-ask, .study-panel, .home-illustrated-card, [data-home-press]) { transition: none; }
 }
 
 @media (min-width: 1024px) {
@@ -173,3 +235,6 @@ button.study-panel:hover { border-color: hsl(var(--primary) / .5); }
 @media (max-width: 639px) {
   .home-partner-slot [data-home-docked] .student-character__partner-menu { flex-basis: 100%; }
 }
+
+.home-dashboard .winter-note { font-size: .8125rem; line-height: 1.65; }
+.home-dashboard .winter-earned { font-size: .875rem; }

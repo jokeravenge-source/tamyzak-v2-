@@ -1,5 +1,6 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
+import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { Check, Flame, Star, Timer, TreePine, Zap } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { CHEER_MS, POINT_AWARD, POINTS_TOTAL, type PointAward } from "@/lib/pointAwards";
@@ -143,9 +144,10 @@ function useRewards(userId: string) {
   return notice;
 }
 
-function Sparks({ rank = false }: { rank?: boolean }) {
+function Sparks({ rank = false, enabled }: { rank?: boolean; enabled: boolean }) {
+  if (!enabled) return null;
   // Keep the burst away from the number beside the bolt and the rank name below the gem.
-  const count = rank ? 22 : 12;
+  const count = rank ? 22 : 8;
   return (
     <span aria-hidden="true" className="reward-sparks">
       {Array.from({ length: count }, (_, i) => (
@@ -164,12 +166,12 @@ function pointLabel(n: number, language: Language) {
   return n % 100 >= 3 && n % 100 <= 10 ? "نقاط" : "نقطة";
 }
 
-function PointsBurst({ points, language }: { points: number; language: Language }) {
+function PointsBurst({ points, language, motionAllowed }: { points: number; language: Language; motionAllowed: boolean }) {
   return (
     <div className="reward-burst" data-home-tone="points" style={{ "--duration": `${POINTS_MS}ms` } as CSSProperties}>
-      <span className="reward-burst__bolt">
+      <span aria-hidden="true" className="reward-burst__bolt">
         <FeatureIcon3D icon={Zap} />
-        <Sparks />
+        <Sparks enabled={motionAllowed} />
       </span>
       <bdi dir="ltr" className="reward-burst__amount">+{points.toLocaleString("en")}</bdi>
       <span className="text-sm font-bold">{pointLabel(points, language)}</span>
@@ -177,14 +179,14 @@ function PointsBurst({ points, language }: { points: number; language: Language 
   );
 }
 
-function RankReveal({ promotion, language }: { promotion: Promotion; language: Language }) {
+function RankReveal({ promotion, language, motionAllowed }: { promotion: Promotion; language: Language; motionAllowed: boolean }) {
   const { from, to, total } = promotion;
   return (
     <div className="reward-rank" style={{ "--tone": to.color, "--duration": `${PROMOTION_MS}ms` } as CSSProperties}>
       <div className="reward-rank__crest" aria-hidden="true">
         <span className="reward-rank__rays" />
         <span className="reward-rank__orbit" />
-        <Sparks rank />
+        <Sparks rank enabled={motionAllowed} />
         <span className="reward-rank__old"><RankStone rank={from.key} size={62} still /></span>
         <span className="reward-rank__gem"><RankStone rank={to.key} size={84} still glow /></span>
       </div>
@@ -199,7 +201,7 @@ function RankReveal({ promotion, language }: { promotion: Promotion; language: L
   );
 }
 
-function MilestoneReveal({ milestone, language }: { milestone: Milestone; language: Language }) {
+function MilestoneReveal({ milestone, language, motionAllowed }: { milestone: Milestone; language: Language; motionAllowed: boolean }) {
   const ar = language === "ar";
   const style = { "--duration": `${MILESTONE_MS[milestone.kind]}ms` } as CSSProperties;
   if (milestone.kind === "star") {
@@ -209,7 +211,7 @@ function MilestoneReveal({ milestone, language }: { milestone: Milestone; langua
         <div className="reward-rank__crest" aria-hidden="true">
           <span className="reward-rank__rays" />
           <span className="reward-rank__orbit" />
-          <Sparks rank />
+          <Sparks rank enabled={motionAllowed} />
           <span className="reward-star__gold"><StreakStar /></span>
         </div>
         <div className="reward-rank__caption">
@@ -231,7 +233,7 @@ function MilestoneReveal({ milestone, language }: { milestone: Milestone; langua
     <div className="reward-moment" data-home-tone={isDay ? "malazam" : "quick-study"} style={style}>
       <span className="reward-moment__icon" aria-hidden="true">
         <FeatureIcon3D icon={winter ? TreePine : isDay ? Flame : Timer} />
-        <Sparks />
+        <Sparks enabled={motionAllowed} />
         <span className="reward-moment__badge">{isDay ? <bdi dir="ltr">+1</bdi> : <Check size={18} strokeWidth={3.5} />}</span>
       </span>
       <div className="reward-moment__copy">
@@ -258,15 +260,16 @@ function MilestoneReveal({ milestone, language }: { milestone: Milestone; langua
 
 export default function RewardCelebration({ userId, language }: { userId: string; language: Language }) {
   const notice = useRewards(userId);
+  const motionAllowed = !usePrefersReducedMotion();
   return createPortal(
     <>
     <StudyFeedback key={userId} userId={userId} language={language} />
-    <div className="reward-scene" role="status" aria-live="polite" aria-atomic="true" dir={language === "ar" ? "rtl" : "ltr"}>
+    <div className="reward-scene" data-motion={motionAllowed ? "on" : "off"} role="status" aria-live="polite" aria-atomic="true" dir={language === "ar" ? "rtl" : "ltr"}>
       {notice && ("kind" in notice
-        ? <MilestoneReveal key={notice.id} milestone={notice} language={language} />
+        ? <MilestoneReveal key={notice.id} milestone={notice} language={language} motionAllowed={motionAllowed} />
         : "points" in notice
-        ? <PointsBurst key={notice.id} points={notice.points} language={language} />
-        : <RankReveal key={notice.id} promotion={notice} language={language} />)}
+        ? <PointsBurst key={notice.id} points={notice.points} language={language} motionAllowed={motionAllowed} />
+        : <RankReveal key={notice.id} promotion={notice} language={language} motionAllowed={motionAllowed} />)}
     </div>
     </>,
     document.body,

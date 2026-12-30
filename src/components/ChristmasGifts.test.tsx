@@ -314,3 +314,12 @@ it("delivers the final box at Baghdad midnight and ends the calendar at New Year
   await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
   expect(screen.queryByText("ألعاب نارية لرأس السنة")).toBeNull();
 });
+
+it("shows the existing star count as a confirmed-value progress meter without opening a gift", async () => {
+  rpc.mockResolvedValue(response([sealed]));
+  await act(async () => { render(<ChristmasGifts {...props} days={55} />, { wrapper: WithGifts }); });
+  const meter = screen.getByRole("progressbar", { name: "Streak stars progress" });
+  expect(meter).toHaveAttribute("aria-valuenow", "11");
+  expect(meter).toHaveAttribute("aria-valuemax", "12");
+  expect(rpc.mock.calls).toEqual([["christmas_streak_gifts_2026", { _open: null }]]);
+});

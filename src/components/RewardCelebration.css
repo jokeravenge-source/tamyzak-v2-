@@ -202,8 +202,18 @@
   }
   .reward-moment:dir(rtl) .reward-moment__steps i { transform-origin: right; }
   .reward-moment:dir(rtl) .reward-sparks { transform: scaleX(-1); }
-  .reward-burst__bolt { animation: reward-flip .56s both; }
-  .reward-burst__amount { animation: reward-tally .46s .12s both; }
+  .reward-burst { animation: reward-point-arrive var(--duration) both; }
+  .reward-burst__bolt { animation: reward-point-emblem .5s cubic-bezier(.22,.75,.25,1) both; }
+  .reward-burst__bolt::before {
+    content: "";
+    position: absolute;
+    inset: -.28rem;
+    border: 1px solid var(--home-card-light);
+    border-radius: .95rem;
+    pointer-events: none;
+    animation: reward-point-orbit .65s .12s both;
+  }
+  .reward-burst__amount { animation: reward-point-count .43s .08s cubic-bezier(.22,.75,.25,1) both; }
   .reward-rank__old { display: block; animation: reward-charge .56s both; }
   .reward-rank__gem { animation: reward-flip .72s .5s both; }
   .reward-rank__caption { animation: reward-tally .46s .57s both; }
@@ -222,7 +232,10 @@
     background: var(--tone);
     animation: reward-spark 1s calc(var(--delay) + var(--lag)) both;
   }
-  .reward-burst .reward-sparks i { background: var(--home-card-swatch); }
+  .reward-burst .reward-sparks i {
+    background: var(--home-card-swatch);
+    animation-duration: .65s;
+  }
   .reward-sparks i:nth-child(3n + 1) {
     width: .8rem;
     background: color-mix(in srgb, var(--tone) 65%, white);
@@ -231,6 +244,26 @@
   .reward-sparks i:nth-child(3n) { background: var(--reward-ink); width: .22rem; aspect-ratio: .4; }
 }
 
+@keyframes reward-point-arrive {
+  0% { transform: translateY(-9px) scale(.96); opacity: 0; }
+  15% { transform: translateY(1px) scale(1.012); opacity: 1; }
+  23%, 84% { transform: none; opacity: 1; }
+  100% { transform: translateY(-8px) scale(.99); opacity: 0; }
+}
+@keyframes reward-point-emblem {
+  0% { transform: scale(.84) rotate(-6deg); opacity: .5; }
+  62% { transform: scale(1.04) rotate(2deg); opacity: 1; }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes reward-point-count {
+  0% { transform: translateY(4px); opacity: .55; }
+  68% { transform: translateY(-1px); opacity: 1; }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes reward-point-orbit {
+  from { transform: scale(.85); opacity: .85; }
+  to { transform: scale(1.4); opacity: 0; }
+}
 @keyframes reward-arrive {
   0% { transform: translateY(-22px) scale(.75); opacity: 0; }
   11% { transform: translateY(3px) scale(1.04); opacity: 1; }
@@ -308,3 +341,14 @@
     100% { opacity: 0; }
   }
 }
+
+/* The media query handles CSS even before hydration; the explicit preference
+   also disables all decorative animation when the device setting changes. */
+.reward-scene[data-motion="off"] *, .reward-scene[data-motion="off"] *::before,
+.reward-scene[data-motion="off"] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+.reward-scene[data-motion="off"] .reward-rank__old,
+.reward-scene[data-motion="off"] .reward-sparks,
+.reward-scene[data-motion="off"] .reward-burst__bolt::before { display: none; }
