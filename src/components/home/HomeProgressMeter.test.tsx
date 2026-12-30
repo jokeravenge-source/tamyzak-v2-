@@ -23,18 +23,18 @@ it("uses the actual confirmed value and updates without replacing the fill eleme
 
 it("preserves the accessible value and disables motion immediately on a preference change", () => {
   let reduction = false;
-  const listeners = new Set<() => void>();
+  const mediaEvents = new EventTarget();
   vi.spyOn(window, "matchMedia").mockImplementation(query => ({
     matches: reduction, media: query,
     onchange: null, addListener: vi.fn(), removeListener: vi.fn(),
-    addEventListener: (_event: string, callback: () => void) => { listeners.add(callback); },
-    removeEventListener: (_event: string, callback: () => void) => { listeners.delete(callback); },
-    dispatchEvent: vi.fn(),
-  } as MediaQueryList));
+    addEventListener: mediaEvents.addEventListener.bind(mediaEvents),
+    removeEventListener: mediaEvents.removeEventListener.bind(mediaEvents),
+    dispatchEvent: mediaEvents.dispatchEvent.bind(mediaEvents),
+  }));
   render(<div dir="rtl"><HomeProgressMeter value={42} label="التقدّم" /></div>);
   const meter = screen.getByRole("progressbar", { name: "التقدّم" });
   expect(meter).toHaveAttribute("data-motion", "on");
-  act(() => { reduction = true; listeners.forEach(listener => listener()); });
+  act(() => { reduction = true; mediaEvents.dispatchEvent(new Event("change")); });
   expect(meter).toHaveAttribute("data-motion", "off");
   expect(meter).toHaveAttribute("aria-valuenow", "42");
 });
