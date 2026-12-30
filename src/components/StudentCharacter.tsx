@@ -1,5 +1,5 @@
 import { createPortal } from "react-dom";
-import { useEffect, useLayoutEffect, useId, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { hasWinterBundle, useWinterGifts } from "@/lib/christmasGifts";
 import { Snowflake, BookOpen, Check, Coffee, Heart, Loader2, Pause, Sparkles, Clock3, Brain, MessageCircle, CalendarCheck, ChartNoAxesColumnIncreasing, Shirt, X, Bell, BellOff, RotateCcw } from "lucide-react";
@@ -22,7 +22,6 @@ import { STUDY_SESSION_STORAGE_KEY, timerDisplayFromPersistedSession, formatStud
 import { useTodos } from "@/lib/todoTopicProgress";
 import { getStudyWeek, getTodoDay } from "@/lib/todoSchedule";
 import { usePartnerUsage, usePartnerMood, type PartnerMood } from "@/lib/partnerMood";
-import { chooseHomeCompanionPlacement, companionAvatarSize, type HomeCompanionPlacement } from "@/lib/homeCompanionPlacement";
 import "./StudentCharacter.css";
 
 const moods: Record<Exclude<PartnerMood,"normal">, Record<AppLanguage,{title:string;message:string}>> = {
@@ -158,11 +157,6 @@ function CharacterStatus({ userId, character, language, onReview, onAction, usag
   const [menu,setMenu]=useState(false);
   const [open, setOpen] = useState(true);
   const pet = useRef<HTMLButtonElement>(null);
-  const bubbleRef = useRef<HTMLDivElement>(null);
-  const reservedDock = useRef<HTMLElement | null>(null);
-  const [safeLayout, setSafeLayout] = useState<HomeCompanionPlacement | null>(null);
-  const [dragSize, setDragSize] = useState<number | null>(null);
-  const [dragEpoch, setDragEpoch] = useState(0);
   const drag = useRef<{id:number;x:number;y:number;left:number;top:number;moved:boolean;last:{x:number;y:number}|null}|null>(null);
   const skipClick=useRef(false);
   const [wrongStreak,setWrongStreak]=useState(0);
@@ -187,7 +181,6 @@ function CharacterStatus({ userId, character, language, onReview, onAction, usag
     const d=drag.current;if(!d||d.id!==event.pointerId)return;
     const dx=event.clientX-d.x,dy=event.clientY-d.y;
     if(!d.moved&&Math.hypot(dx,dy)<7)return;
-    if (!d.moved) { setDragSize(event.currentTarget.offsetWidth || null); setSafeLayout(null); }
     d.moved=true;skipClick.current=true;setMenu(false);setOpen(false);
     const rect=event.currentTarget.getBoundingClientRect();
     const xMax=Math.max(1,window.innerWidth-rect.width-16),yMax=Math.max(1,window.innerHeight-rect.height-100);
@@ -198,8 +191,6 @@ function CharacterStatus({ userId, character, language, onReview, onAction, usag
     const d=drag.current;if(!d||d.id!==event.pointerId)return;
     if(d.moved&&d.last){try{localStorage.setItem(key,JSON.stringify(d.last))}catch{}}
     drag.current=null;
-    setDragSize(null);
-    if(d.moved)setDragEpoch(value=>value+1);
   };
   const go=(action:PartnerAction)=>{setMenu(false);setOpen(false);onAction?.(action)};
 
@@ -316,131 +307,13 @@ function CharacterStatus({ userId, character, language, onReview, onAction, usag
     };
   }, [userId, quiet]);
 
-
-  // Observe the real Home hit rectangles, including sticky navigation and any
-  // content revealed by scrolling. Automatic relocation is never written to
-  // the stored drag preference. A deliberately opened menu stays anchored.
-  useLayoutEffect(() => {
-    let frame: number | undefined;
-    let observedHome: Element | null = null;
-    let observedBubble: Element | null = null;
-    let observer: ResizeObserver | undefined;
-    const releaseDock = () => {
-      reservedDock.current?.removeAttribute("data-companion-dock-active");
-      reservedDock.current = null;
-    };
-    const update = (next: HomeCompanionPlacement | null) => {
-      setSafeLayout(old => old === next || (old && next && old.x === next.x && old.y === next.y
-        && old.size === next.size && old.bubble === next.bubble && old.bubbleBelow === next.bubbleBelow
-        && old.mode === next.mode) ? old : next);
-    };
-    const measure = () => {
-      frame = undefined;
-      if (drag.current?.moved) { releaseDock(); return; }
-      const home = document.querySelector<HTMLElement>(".tmz-home");
-      const dashboard = home?.querySelector(".home-dashboard");
-      if (!home || !dashboard || !home.getClientRects().length || !dashboard.getClientRects().length) {
-        releaseDock(); update(null); return;
-      }
-      if (observedHome !== home || observedBubble !== bubbleRef.current) {
-        observer?.disconnect();
-        if (typeof ResizeObserver !== "undefined") {
-          observer = new ResizeObserver(schedule);
-          observer.observe(home);
-          observer.observe(dashboard);
-          const header = home.querySelector("header");
-          if (header) observer.observe(header);
-          if (bubbleRef.current) observer.observe(bubbleRef.current);
-        }
-        observedHome = home; observedBubble = bubbleRef.current;
-      }
-      // Avoid moving the tappable anchor while the user deliberately interacts
-      // with its menu. Escape remains available; closing it rechecks the layout.
-      if (menu && safeLayout) return;
-      const dock = home.querySelector<HTMLElement>("[data-student-companion-home-dock]");
-      // Keep the reserved column in the obstacle set until a new placement is
-      // accepted. Removing it and adding it every scroll frame causes jitter.
-      if (reservedDock.current && reservedDock.current !== dock) releaseDock();
-      const width = document.documentElement.clientWidth || window.innerWidth;
-      const height = window.innerHeight;
-      if (width < 1 || height < 1) return;
-      const nav = document.querySelector<HTMLElement>('[aria-label="التنقل الرئيسي"], [aria-label="Main navigation"]');
-      const navRect = nav?.getBoundingClientRect();
-      const navTop = navRect && navRect.height > 0 && navRect.top > height / 2 ? navRect.top : Math.max(8, height - 80);
-      const targetSelector = 'button, a[href], [role="button"], input, select, textarea, label, h1, h2, h3, p, img, [role="status"]';
-      const obstacles = [...home.querySelectorAll<HTMLElement>(targetSelector)].flatMap(element => {
-        if (element.closest(".student-character") || element.getAttribute("aria-hidden") === "true" || !element.getClientRects().length) return [];
-        const rect = element.getBoundingClientRect();
-        return rect.width > 0 && rect.height > 0
-          ? [{ left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom }] : [];
-      });
-      // Protect the sticky header's reserved slot itself while evaluating;
-      // the dock is a separately reserved region, not an overlap exception.
-      if (reservedDock.current) {
-        const r = reservedDock.current.getBoundingClientRect();
-        if (r.width && r.height) obstacles.push({left:r.left, top:r.top, right:r.right, bottom:r.bottom});
-      }
-      const bubble = open && !quiet && !menu && bubbleRef.current
-        ? { width: Math.min(196, width - 24), height: Math.max(1, bubbleRef.current.offsetHeight) }
-        : undefined;
-      const layout = chooseHomeCompanionPlacement({ width, height, size: companionAvatarSize(width, height),
-        preferred: position, navTop, obstacles, bubble });
-      if (layout) {
-        releaseDock(); update(layout); return;
-      }
-      // Dense phone screens sometimes have no safe floating rectangle. Use a
-      // real 48px flex slot beside the brand, never a cover over study controls.
-      if (dock) {
-        dock.setAttribute("data-companion-dock-active", "");
-        reservedDock.current = dock;
-        const rect = dock.getBoundingClientRect();
-        if (rect.width >= 44 && rect.height >= 44) {
-          update({x:rect.left, y:rect.top, size:48, bubble:false, bubbleBelow:true, mode:"dock"});
-          return;
-        }
-      }
-      // An unmounted/transitional header is checked again on the next mutation.
-      releaseDock(); update(null);
-    };
-    function schedule() {
-      if (frame === undefined) frame = window.requestAnimationFrame(measure);
-    }
-    measure();
-    const mutations = typeof MutationObserver !== "undefined" ? new MutationObserver(records => {
-      if (records.some(record => !(record.target instanceof Element && record.target.closest(".student-character")))) schedule();
-    }) : undefined;
-    mutations?.observe(document.body, {childList:true, subtree:true});
-    window.addEventListener("scroll", schedule, {passive:true, capture:true});
-    window.addEventListener("resize", schedule, {passive:true});
-    window.visualViewport?.addEventListener("resize", schedule);
-    return () => {
-      if (frame !== undefined) window.cancelAnimationFrame(frame);
-      mutations?.disconnect(); observer?.disconnect();
-      window.removeEventListener("scroll", schedule, true);
-      window.removeEventListener("resize", schedule);
-      window.visualViewport?.removeEventListener("resize", schedule);
-    };
-  }, [position, menu, open, quiet, speech, language, dragEpoch]);
-  useEffect(() => () => {
-    reservedDock.current?.removeAttribute("data-companion-dock-active");
-  }, []);
-
   // A fixed overlay obscures review actions. Keep one portal target during a
   // drag so the button retains pointer capture as it switches to free positioning.
   const docked = !!homeSlot && !position;
-  const automaticLayout = dragSize == null ? safeLayout : null;
-  const suppressedBubble = !!automaticLayout && !automaticLayout.bubble && open && !quiet;
   const partner = (
-    <aside data-home-docked={docked || undefined} data-partner-mood={mood} data-study-status={status} data-answer-reaction={answer?.kind} data-answer-cycle={answer ? answer.id % 2 : undefined} data-session-saved={saved && !automaticSave ? saved.id % 2 : undefined} className="student-character student-character--partner pointer-events-none fixed bottom-[calc(var(--nav-safe)+.5rem)] left-[max(.625rem,env(safe-area-inset-left))] z-[34] flex max-w-[75vw] items-end gap-2" dir="ltr" data-right={automaticLayout ? automaticLayout.x > window.innerWidth / 2 : !!position&&position.x>.5}
-      data-top={automaticLayout ? automaticLayout.bubbleBelow : !!position&&position.y<.48}
-      data-safe-home={automaticLayout ? automaticLayout.mode : undefined} data-bubble-suppressed={suppressedBubble || undefined}
-      style={automaticLayout ? ({"--partner-left":automaticLayout.x+"px", "--pet-size":automaticLayout.size+"px", "--pet-scale":automaticLayout.size/112,
-        "--companion-viewport-width":(document.documentElement.clientWidth || window.innerWidth)+"px",
-        left:"var(--partner-left)",top:automaticLayout.y+"px",bottom:"auto"} as CSSProperties)
-        : position ? ({"--partner-left":"calc(8px + "+position.x+" * (100vw - var(--pet-size) - 16px))",left:"var(--partner-left)",top:"calc(8px + "+position.y+" * (100dvh - var(--pet-size) - 100px))",bottom:"auto",
-          ...(dragSize ? {"--pet-size":dragSize+"px","--pet-scale":dragSize/112} : {})} as CSSProperties) : undefined}>
+    <aside data-home-docked={docked || undefined} data-partner-mood={mood} data-study-status={status} data-answer-reaction={answer?.kind} data-answer-cycle={answer ? answer.id % 2 : undefined} data-session-saved={saved && !automaticSave ? saved.id % 2 : undefined} className="student-character student-character--partner pointer-events-none fixed bottom-[calc(var(--nav-safe)+.5rem)] left-[max(.625rem,env(safe-area-inset-left))] z-[34] flex max-w-[75vw] items-end gap-2" dir="ltr" data-right={!!position&&position.x>.5} data-top={!!position&&position.y<.48}
+      style={position?({"--partner-left":"calc(8px + "+position.x+" * (100vw - var(--pet-size) - 16px))",left:"var(--partner-left)",top:"calc(8px + "+position.y+" * (100dvh - var(--pet-size) - 100px))",bottom:"auto"} as CSSProperties):undefined}>
       <button ref={pet} type="button" onClick={onTap} onPointerDown={handleDown} onPointerMove={handleMove} onPointerUp={handleEnd} onPointerCancel={handleEnd} onLostPointerCapture={handleEnd} data-tapped={tap > 0 || undefined} aria-label={ar?"رفيق الدراسة؛ اضغط للقائمة أو اسحب لتغيير المكان":"Study partner; tap for menu or drag to move"} aria-expanded={menu} aria-controls={menu ? messageId+"-menu" : undefined}
-        aria-description={suppressedBubble ? (ar ? "رسالة جديدة؛ افتح القائمة لقراءتها" : "Message available; open the menu to read it") : undefined}
         className="student-character__button pointer-events-auto relative grid shrink-0 place-items-center rounded-3xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
         <span className="student-character__pet-scale">
         <span aria-hidden="true" className="student-character__reaction" data-cheering={cheer > 0 || undefined}>
@@ -485,7 +358,7 @@ function CharacterStatus({ userId, character, language, onReview, onAction, usag
       )}
       {clock && <span className="student-character__timer" aria-label={ar?"مؤقت الدراسة":"Study timer"}>{clock}</span>}
       {open && !menu && !quiet && <div key={saved ? `saved:${saved.id}` : answer ? `answer:${answer.id}` : offerReview ? "review" : cheer > 0 ? "cheer" : status}
-        ref={bubbleRef} aria-hidden={suppressedBubble || undefined} id={messageId} dir={language === "ar" ? "rtl" : "ltr"} className="student-character__message student-character__speech-bubble">
+        id={messageId} dir={language === "ar" ? "rtl" : "ltr"} className="student-character__message student-character__speech-bubble">
         <button type="button" aria-label={ar?"إخفاء فقاعة الكلام":"Dismiss chat bubble"} className="student-character__bubble-close pointer-events-auto" onClick={()=>setOpen(false)}><X className="size-3.5" aria-hidden="true"/></button>
         <div role="status" aria-live="polite" aria-atomic="true">
           <span className="student-character__speech-status">{saved && !automaticSave ? t.saved : !answer&&!cheer&&moodCopy ? moodCopy.title : t[status]}</span>
@@ -502,10 +375,6 @@ function CharacterStatus({ userId, character, language, onReview, onAction, usag
       </div>}
       {menu && <section id={messageId+"-menu"} dir={ar?"rtl":"ltr"} aria-label={ar?"رفيق الدراسة":"Study partner"} className="student-character__partner-menu pointer-events-auto">
         <header className="flex items-center gap-2"><span className="grid size-9 place-items-center rounded-xl bg-primary/10 text-primary"><Heart className="size-5"/></span><div className="min-w-0 flex-1"><h3 className="text-sm font-black">{ar?"رفيق الدراسة":"Study partner"}</h3><p className="text-[10px] text-muted-foreground">{t[status]}{clock?" · "+clock:""}</p></div><button type="button" aria-label={ar?"إغلاق":"Close"} onClick={()=>setMenu(false)} className="grid size-8 place-items-center rounded-lg hover:bg-muted"><X className="size-4"/></button></header>
-        {suppressedBubble && <div role="status" className="student-character__recovered-message">
-          <p>{speech}</p>
-          <button type="button" className="student-character__partner-action mt-1 w-full" onClick={()=>setOpen(false)}>{ar?"إخفاء الرسالة":"Dismiss message"}</button>
-        </div>}
         {tasks.length>0&&<div className="mt-2 rounded-lg bg-muted/70 p-2 text-[11px]"><p className="font-bold">{ar?"خطة اليوم":"Today’s plan"} · {doneCount}/{tasks.length}</p><progress className="mt-1 h-1.5 w-full accent-primary" value={doneCount} max={tasks.length} aria-label={ar?"تقدم خطة اليوم":"Daily plan progress"}/>{nextTask&&<p className="mt-1 line-clamp-2 text-muted-foreground">{nextTask.text}</p>}</div>}
         {chapterTitle&&<p className="mt-2 rounded-lg bg-muted/70 p-2 text-[11px]">{ar?"آخر مراجعة: ":"Last review: "}{chapterTitle}</p>}
         <div className="mt-2 grid grid-cols-2 gap-1.5">

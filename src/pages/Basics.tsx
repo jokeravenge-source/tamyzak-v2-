@@ -1314,7 +1314,6 @@ const Basics = ({
                 {username}
               </bdi>}
             </h1>
-            <span aria-hidden="true" className="hidden" data-student-companion-home-dock />
           </div>}
           <div className={showAllTools ? "contents" : "col-start-2 row-start-1 flex shrink-0 items-center gap-1.5 md:col-start-3"}>
             <button
