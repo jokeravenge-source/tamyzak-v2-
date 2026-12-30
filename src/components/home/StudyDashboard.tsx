@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { ArrowLeft, ArrowRight, BookOpen, ChevronLeft, ChevronRight,
-  Grid2X2, Layers, MessagesSquare, RefreshCw, ScrollText, Target, Timer, BookMarked } from "lucide-react";
+import { ArrowLeft, ArrowRight,
+  Grid2X2, Layers, MessagesSquare, RefreshCw, ScrollText, Timer, BookMarked } from "lucide-react";
 import MutamayizMascot from "@/components/MutamayizMascot";
 import FeatureIcon3D from "@/components/ui/FeatureIcon3D";
 import "./studyDashboard.css";
@@ -15,7 +15,7 @@ const tools = {
   notes: ["ملاحظاتي", "Notes"],
   mindmap: ["الخريطة الذهنية", "Mind map"],
   youtube: ["مشغّل يوتيوب", "YouTube player"],
-  mistakes: ["أخطائي", "My mistakes"],
+  mistakes: ["راجع أخطاءك", "Review mistakes"],
   ourCourses: ["دورات تميّزك", "Courses"],
   biologyDrawings: ["رسومات الأحياء", "Biology drawings"],
   todo: ["جدولي", "Schedule"],
@@ -31,10 +31,7 @@ type Props = {
   highlights: ReactNode;
   dueCards: number;
   dueMistakes: number;
-  topic?: string;
-  onPractice: () => void;
   onDueCards: () => void;
-  onReview: () => void;
   onQuick: () => void;
   onAsk: () => void;
   onAll: () => void;
@@ -42,20 +39,18 @@ type Props = {
 };
 
 export default function StudyDashboard({ language, name, recentKeys, available, open, highlights,
-  dueCards, dueMistakes, topic, onPractice, onDueCards, onReview, onQuick, onAsk, onAll, gift }: Props) {
+  dueCards, dueMistakes, onDueCards, onQuick, onAsk, onAll, gift }: Props) {
   const ar = language === "ar";
   const label = (key: Tool) => tools[key][ar ? 0 : 1];
   const number = (n: number) => n.toLocaleString(ar ? "ar-IQ" : "en");
   const Arrow = ar ? ArrowLeft : ArrowRight;
-  const Chevron = ar ? ChevronLeft : ChevronRight;
   const firstName = name.trim().split(/\s+/)[0];
   const last = recentKeys.find((key): key is Tool =>
     Object.prototype.hasOwnProperty.call(tools, key) && key !== "todo" && key !== "subjectsHub" && available(key as Tool));
   const canReview = available("mistakes");
   const savedCards = canReview && available("flashcards") && dueCards > 0;
-  const focus = topic && available("mcqBank") ? topic : "";
   const shortcuts = [
-    { key: "subjectsHub", Icon: BookOpen, tone: "subjectsHub" },
+    { key: "mistakes", Icon: RefreshCw, tone: "mistakes" },
     { key: "malazam", Icon: BookMarked, tone: "malazam" },
     { key: "ministerialBank", Icon: ScrollText, tone: "points" },
     { key: "flashcards", Icon: Layers, tone: "challenge" },
@@ -66,14 +61,6 @@ export default function StudyDashboard({ language, name, recentKeys, available, 
     })),
     { key: "quick", Icon: Timer, title: ar ? "عندي ١٥ دقيقة" : "15-min review", tone: "quick-study", action: onQuick },
     { key: "more", Icon: Grid2X2, title: ar ? "كل الأدوات" : "All tools", tone: "more", action: onAll },
-  ];
-  const review = [
-    ...(canReview ? [{ Icon: RefreshCw, tone: "mistakes", title: ar ? "راجع أخطاءك" : "Review mistakes",
-      detail: dueMistakes > 0 ? (ar ? `المستحق اليوم • ${number(dueMistakes)}` : `${dueMistakes} due today`)
-        : (ar ? "افتح سجل الأخطاء" : "Open your mistake history"), action: () => open("mistakes") }] : []),
-    { Icon: Target, tone: "schedule", title: focus ? (ar ? "موضوع يحتاج مراجعة" : "Topic to practise")
-      : (ar ? "مراجعة مقترحة" : "Suggested review"), detail: focus || (ar ? "اختَر أسئلة أو بطاقات للمراجعة" : "Choose questions or cards"),
-      action: focus ? onPractice : onReview },
   ];
   return (
     <div className="study-start" dir={ar ? "rtl" : "ltr"}>
@@ -122,21 +109,7 @@ export default function StudyDashboard({ language, name, recentKeys, available, 
               onClick={action} className="study-panel group flex min-w-0 flex-col items-center justify-start gap-3 px-1 py-3.5 text-center sm:py-4">
               <span className="study-glyph"><FeatureIcon3D icon={Icon} /></span>
               <span className="text-xs font-extrabold leading-relaxed sm:text-sm">{title}</span>
-            </button>
-          ))}
-        </div>
-      </section>
-      <section aria-labelledby="home-review">
-        <h2 className="study-title mb-3" id="home-review">{ar ? "ركّز بمراجعتك" : "Focus your review"}</h2>
-        <div className="grid gap-2.5 sm:grid-flow-col sm:auto-cols-fr sm:gap-4">
-          {review.map(({ title, detail, tone, Icon, action }) => (
-            <button key={tone} data-home-tone={tone} type="button" className="study-panel group flex min-w-0 items-center gap-3 p-4 text-start" onClick={action}>
-              <span className="study-glyph"><FeatureIcon3D icon={Icon} /></span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-extrabold sm:text-base">{title}</span>
-                <span className="mt-1 block break-words text-xs font-semibold leading-relaxed text-muted-foreground sm:text-sm">{detail}</span>
-              </span>
-              <Chevron aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
+              {key === "mistakes" && dueMistakes > 0 && <span className="-mt-2 text-[11px] font-semibold text-muted-foreground">{ar ? `${number(dueMistakes)} مستحقة` : `${number(dueMistakes)} due`}</span>}
             </button>
           ))}
         </div>

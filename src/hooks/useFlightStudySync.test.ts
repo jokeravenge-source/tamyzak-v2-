@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useFlightStudySync } from "./useFlightStudySync";
 const backend = vi.hoisted(() => ({ rpc: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: backend.rpc } }));
-beforeEach(() => backend.rpc.mockReset());
-afterEach(() => vi.restoreAllMocks());
+beforeEach(() => { backend.rpc.mockReset(); });
+afterEach(() => { vi.restoreAllMocks(); });
 
 describe("flight study account sync", () => {
   it("does not request rewards for signed-out users", () => {

@@ -70,7 +70,7 @@ it("routes actual due mistakes directly and starts fresh on a new Study tab entr
   rememberStudySubjectFocus("physics");
   const onSelect = vi.fn();
   render(<SubjectsHub language="en" onBack={vi.fn()} onSelect={onSelect} />);
-  fireEvent.click(await screen.findByRole("button", { name: "Review your due mistakes in this subject" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Review due mistakes" }));
   expect(test.fetchDue).toHaveBeenCalledWith("physics");
   expect(onSelect).toHaveBeenCalledWith("mistakes", { subject: "physics", startReview: true });
   fireEvent.click(screen.getByRole("button", { name: /MCQ Bank/ }));
@@ -81,7 +81,7 @@ it("routes actual due mistakes directly and starts fresh on a new Study tab entr
   await waitFor(() => expect(screen.getByRole("heading", { name: "Choose a subject" })).toBeVisible());
   fireEvent.click(screen.getByRole("button", { name: "Chemistry" }));
   await waitFor(() => expect(test.fetchDue).toHaveBeenCalledWith("chemistry"));
-  expect(screen.queryByRole("button", { name: "Review your due mistakes in this subject" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Review due mistakes" })).not.toBeInTheDocument();
 });
 
 

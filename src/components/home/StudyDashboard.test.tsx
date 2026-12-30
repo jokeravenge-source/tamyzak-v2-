@@ -10,8 +10,8 @@ const tap = (name: RegExp) => fireEvent.click(screen.getByRole("button", { name 
 function setup(overrides: Partial<ComponentProps<typeof StudyDashboard>> = {}) {
   const props: ComponentProps<typeof StudyDashboard> = {
     language: "en", name: "Ali Ahmed", recentKeys: [], available: () => true, open: vi.fn(),
-    highlights: <section aria-label="Tamayzak highlights" />, dueCards: 0, dueMistakes: 0, onPractice: vi.fn(), onDueCards: vi.fn(),
-    onReview: vi.fn(), onQuick: vi.fn(), onAsk: vi.fn(), onAll: vi.fn(), ...overrides,
+    highlights: <section aria-label="Tamayzak highlights" />, dueCards: 0, dueMistakes: 0, onDueCards: vi.fn(),
+    onQuick: vi.fn(), onAsk: vi.fn(), onAll: vi.fn(), ...overrides,
   };
   render(<StudyDashboard {...props} />);
   return props;
@@ -25,7 +25,7 @@ describe("Student home", () => {
     expect(p.open).toHaveBeenCalledWith("subjectsHub");
     const regions = screen.getAllByRole("region");
     expect(regions.map(region => region.getAttribute("aria-label") || region.getAttribute("aria-labelledby")))
-      .toEqual(["study-greeting", "Tamayzak highlights", "home-shortcuts", "home-review"]);
+      .toEqual(["study-greeting", "Tamayzak highlights", "home-shortcuts"]);
     expect(screen.queryByText("Today's plan")).toBeNull();
     expect(screen.queryByText("Which chapter first?")).toBeNull();
     tap(/15-min review/);
@@ -39,31 +39,37 @@ describe("Student home", () => {
     expect(p.open).toHaveBeenCalledWith("ministerialBank");
     expect(screen.queryByText("Flashcards")).toBeNull();
   });
-  it("prioritizes mistakes and keeps topic practice reachable", () => {
-    const p = setup({ dueCards: 2, dueMistakes: 4, topic: "Physics" });
+  it("replaces Subjects with a single mistakes shortcut and removes suggested review", () => {
+    const p = setup({ dueCards: 2, dueMistakes: 4 });
+    const shortcut = screen.getByRole("button", { name: /Review mistakes/ });
+    expect(shortcut).toHaveTextContent("4 due");
+    expect(screen.getByRole("region", { name: "Quick access" })).toContainElement(shortcut);
+    expect(screen.queryByRole("button", { name: "Subjects" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Suggested review")).not.toBeInTheDocument();
+    expect(screen.queryByText("Focus your review")).not.toBeInTheDocument();
     tap(/Review mistakes/);
     expect(p.open).toHaveBeenCalledWith("mistakes");
-    tap(/Physics/);
-    expect(p.onPractice).toHaveBeenCalledOnce();
   });
   it("uses the saved review queue ahead of a weak topic", () => {
-    const p = setup({ dueCards: 2, topic: "Optics" });
+    const p = setup({ dueCards: 2 });
     tap(/Flashcards/);
     expect(p.onDueCards).toHaveBeenCalledOnce();
-    expect(p.onPractice).not.toHaveBeenCalled();
   });
   it("preserves Arabic reading order and study navigation", () => {
     const p = setup({ language: "ar" });
     expect(screen.getByText("وصول سريع").closest("[dir=rtl]")).toBeTruthy();
     expect(screen.queryByText("خطة اليوم")).toBeNull();
+    expect(screen.getByRole("button", { name: "راجع أخطاءك" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "المواد" })).not.toBeInTheDocument();
+    expect(screen.queryByText("مراجعة مقترحة")).not.toBeInTheDocument();
     tap(/ابدأ دراستك/);
     expect(p.open).toHaveBeenCalledWith("subjectsHub");
   });
   it("routes every shortcut to its own destination", () => {
     const p = setup();
-    for (const name of [/Subjects/, /Booklets/, /Past exams/, /Flashcards/, /15-min review/, /All tools/, /Suggested review/]) tap(name);
+    for (const name of [/Review mistakes/, /Booklets/, /Past exams/, /Flashcards/, /15-min review/, /All tools/]) tap(name);
     expect(p.open).toHaveBeenCalledTimes(4);
-    for (const key of ["subjectsHub", "malazam", "ministerialBank", "flashcards"]) expect(p.open).toHaveBeenCalledWith(key);
-    for (const fn of [p.onAll, p.onQuick, p.onReview]) expect(fn).toHaveBeenCalledOnce();
+    for (const key of ["mistakes", "malazam", "ministerialBank", "flashcards"]) expect(p.open).toHaveBeenCalledWith(key);
+    for (const fn of [p.onAll, p.onQuick]) expect(fn).toHaveBeenCalledOnce();
   });
 });

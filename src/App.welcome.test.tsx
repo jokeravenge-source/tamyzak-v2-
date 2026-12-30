@@ -1,6 +1,8 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import App from "./App";
+import { HelmetProvider } from "react-helmet-async";
+const renderApp = () => render(<HelmetProvider><App /></HelmetProvider>);
 import { LanguageGate, LANGUAGE_STORAGE_KEY } from "./components/LanguageGate";
 import { usageIntroAnswered } from "./lib/usageIntro";
 
@@ -40,17 +42,15 @@ it.each([
   { language: "en", option: "English", direction: "ltr", signIn: "Welcome back" },
   { language: "ar", option: "العربية", direction: "rtl", signIn: "أهلاً بعودتك" },
 ])("introduces Tamayzak before sign-in and remembers $language", async ({ language, option, direction, signIn }) => {
-  const view = render(<App />);
-  expect(screen.getByRole("log")).toHaveTextContent("Hi! I’m Mutamayiz");
+  const view = renderApp();
+  expect(screen.getByRole("heading", { name: /هلا بيك بتميّزك!/ })).toBeVisible();
   expect(screen.queryByRole("tablist")).toBeNull();
-  expect(screen.queryByRole("button", { name: option })).toBeNull();
-
-  await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
-  expect(screen.getByRole("log")).toHaveTextContent("read study notes");
-  expect(screen.queryByRole("button", { name: option })).toBeNull();
-  await act(async () => { await vi.advanceTimersByTimeAsync(1400); });
-  expect(screen.getByRole("log")).toHaveTextContent("Which language would you like to use?");
-  fireEvent.click(screen.getByRole("button", { name: option }));
+  if (language === "en") fireEvent.click(screen.getByRole("button", { name: "English" }));
+  expect(screen.getByRole("heading", { name: language === "en" ? /Welcome to Tamayzak!/ : /هلا بيك بتميّزك!/ })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: language === "en" ? "Next" : "التالي" }));
+  expect(screen.getByRole("heading", { name: language === "en" ? /Let’s work it out/ : /خلّ نفهمها سوا/ })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: language === "en" ? "Skip" : "تخطّي" }));
+  await act(async () => { await vi.advanceTimersByTimeAsync(0); });
 
   expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe(language);
   expect(usageIntroAnswered()).toBe(true);
@@ -59,23 +59,24 @@ it.each([
   expect(screen.getByRole("heading", { name: signIn })).toBeVisible();
 
   view.unmount();
-  render(<App />);
+  renderApp();
   await act(async () => { await vi.advanceTimersByTimeAsync(0); });
-  expect(screen.queryByRole("log")).toBeNull();
+  expect(screen.queryByRole("heading", { name: /Welcome to Tamayzak|هلا بيك بتميّزك/ })).toBeNull();
   expect(screen.getByRole("heading", { name: signIn })).toBeVisible();
 });
 
 it("opens the language choices immediately when changing a preference", () => {
   const onSelect = vi.fn();
   render(<LanguageGate onSelect={onSelect} showWelcome={false} />);
-  expect(screen.getByRole("log")).not.toHaveTextContent("Pick a subject");
+  expect(screen.getByRole("heading", { name: "تحب تستخدم تميّزك بأي لغة؟" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "تخطّي" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "English" }));
   expect(onSelect).toHaveBeenCalledWith("en");
 });
 
 it("changes the sign-in language without remounting the form", async () => {
   localStorage.setItem(LANGUAGE_STORAGE_KEY, "ar");
-  render(<App />);
+  renderApp();
   await act(async () => { await vi.advanceTimersByTimeAsync(0); });
   fireEvent.change(screen.getByLabelText("بريد Gmail"), { target: { value: "student@gmail.com" } });
   fireEvent.click(screen.getByRole("button", { name: "English" }));

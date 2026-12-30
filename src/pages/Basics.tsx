@@ -1,5 +1,4 @@
 import { safeLocalStorage, safeSessionStorage } from "@/lib/safeStorage";
-import FeatureIcon3D from "@/components/ui/FeatureIcon3D";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { trackStreakUpdated } from "@/lib/analytics";
 import { ensureDailyLogin, fetchProgress } from "@/lib/unlocks";
@@ -9,7 +8,7 @@ import {
   X, ListChecks, Newspaper, Timer, ScrollText, Network, Search,
   Globe, Trophy, Target, HelpCircle, Headphones, Podcast, Lightbulb, Sparkles,
   UserCog, BookOpen, Heart, Users, Settings, Moon, PenLine, MousePointerClick, NotebookPen, Youtube, FlaskConical, Swords, Video, Palette, Lock,
-  ChevronLeft, ChevronRight, Orbit,
+  Orbit,
 } from "lucide-react";
 import { dueMistakesCount } from "@/lib/mistakes";
 
@@ -36,7 +35,6 @@ import StudyDashboard from "@/components/home/StudyDashboard";
 import { openMutamayizStudyGuide } from "@/lib/mutamayizLaunch";
 import { resetStudySubjectFocus } from "@/lib/studySubjectFocus";
 import HomeHighlights from "@/components/home/HomeHighlights";
-import EidiytakCard from "@/components/home/EidiytakCard";
 import YearRecapWelcome from "@/components/home/YearRecapWelcome";
 import HomeTeslaCard from "@/components/home/HomeTeslaCard";
 import PointsGuideCards from "@/components/home/PointsGuideCards";
@@ -617,7 +615,6 @@ const Basics = ({
   const todoTotal = todos.length;
   const baghdadToday = getStudyWeek().find((day) => day.isToday)?.key;
   const planTasks = todos.filter((todo) => getTodoDay(todo.day) === baghdadToday);
-  const planDone = planTasks.filter((todo) => todo.done).length;
   const heroProgressDone = todoTotal > 0 ? todoDone : missionsDone;
   const heroProgressTotal = todoTotal > 0 ? todoTotal : missionsTotal;
   const heroProgressPct = heroProgressTotal ? Math.min(100, Math.round((heroProgressDone / heroProgressTotal) * 100)) : 0;
@@ -720,7 +717,6 @@ const Basics = ({
     ? (isRTL ? "تعذّر تحديث النقاط والترتيب حالياً." : "Points and rank couldn’t be updated.")
     : (isRTL ? "جاري تحميل التقدّم…" : "Loading progress…");
   const boardPosition = boardRank == null ? "—" : `#${homeNumber(boardRank)}`;
-  const HomeChevron = isRTL ? ChevronLeft : ChevronRight;
   // Onboarding-driven personalization (weak subject / weakest topic)
   const [onboarding, setOnboarding] = useState(() => readOnboarding());
   useEffect(() => {
@@ -1477,59 +1473,23 @@ const Basics = ({
                   userId={userId}
                   authLoading={subscriptionLoading}
                   onOpenReport={() => navigate("report")}
+                  onOpenEidiytak={() => navigate("eidiytak")}
                 />
               </div>
             }
             dueCards={dueCards}
             dueMistakes={dueMistakes}
-            topic={dailyRecommendedProfile && recommendationTopic
-              ? `${subjectLabel(dailyRecommendedProfile.subject, language)} · ${recommendationTopic}` : undefined}
-            onPractice={openRecommendedMcqs}
             onDueCards={openRecommendedFlashcards}
-            onReview={openRecommendedStudy}
             onQuick={() => openDetail("quickStudy")}
             onAsk={openMutamayizStudyGuide}
             onAll={() => setShowAllTools(true)}
             gift={<GiftMcqButton language={language} compact />}
           />
-          <div ref={onCompanionHomeChange} className="home-partner-slot" />
-
-          <section className="mt-6" aria-labelledby="home-achievements">
-            <h2 className="study-title mb-3" id="home-achievements">{isRTL ? "تحدياتك وإنجازاتك" : "Challenges & achievements"}</h2>
-            <div className="study-panel mb-3 grid grid-cols-3 divide-x border-border p-2 rtl:divide-x-reverse sm:p-3">
-              {[
-                { label: isRTL ? "أيام متواصلة" : "Day streak", value: streakDays, action: () => openDetail("streak"), id: "streak-details-trigger" },
-                { label: isRTL ? "نقطة" : "Points", value: dashboardPoints, action: () => openDetail("progress") },
-                { label: isRTL ? "مهام منجزة" : "Tasks done", value: planDone, action: () => openDetail("plan"), id: "plan-details-trigger" },
-              ].map(({ label, value, action, id }) => (
-                <button type="button" key={label} id={id} onClick={action} className="min-h-16 px-1 text-center hover:text-primary">
-                  <span className="block text-xl font-extrabold tabular-nums sm:text-2xl">{value == null ? "—" : homeNumber(value)}</span>
-                  <span className="mt-1 block text-xs font-semibold text-muted-foreground">{label}</span>
-                </button>
-              ))}
-            </div>
-            <div className="mb-3 grid gap-3 sm:grid-flow-col sm:auto-cols-fr">
-              {([
-                { key: "dailyGame", label: isRTL ? "لعبة اليوم" : "Daily game", Icon: Trophy, tone: "points" },
-                { key: "liveBattle", label: isRTL ? "المعركة المباشرة" : "Live battle", Icon: Swords, tone: "challenge" },
-                { key: "galaxy", label: isRTL ? "مجرة تميّزك" : "Study Galaxy", Icon: Orbit, tone: "galaxy" },
-              ] as const).filter(({ key }) => showTool(key) && !hiddenStudyTools.has(key) && !TEMP_LOCKED_TOOLS.has(key)
-                && (key !== "galaxy" || canOpenGalaxy)).map(({ key, label, Icon, tone }) => (
-                <button key={key} type="button" data-home-tone={tone} onClick={() => navigate(key)}
-                  className="study-panel group flex items-center gap-3 p-4 text-start text-sm font-extrabold sm:text-base">
-                  <span className="study-glyph"><FeatureIcon3D icon={Icon} /></span>
-                  {label}<HomeChevron aria-hidden="true" className="ms-auto size-4 shrink-0 text-muted-foreground" />
-                </button>
-              ))}
-            </div>
-            {userId && !subscriptionLoading && (
-              <YearRecapWelcome key={userId} userId={userId} language={language} onOpen={() => navigate("yearRecap")} />
-            )}
-
-            {userId && <EidiytakCard language={language} userId={userId} onOpen={() => navigate("eidiytak")} />}
-
-            <StreakTree language={language} ownerId={userId} onNavigate={navigate} daysOverride={streakDays ?? 0} />
-          </section>
+          {/* Keep a home marker for companion quick-review routing; the avatar itself floats. */}
+          <div ref={onCompanionHomeChange} hidden aria-hidden="true" />
+          {userId && !subscriptionLoading && (
+            <div className="mt-3"><YearRecapWelcome key={userId} userId={userId} language={language} onOpen={() => navigate("yearRecap")} /></div>
+          )}
 
           <div className="mt-5"><HomeTeslaCard language={language} /></div>
         </div>

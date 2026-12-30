@@ -76,13 +76,13 @@ describe("Diwan Chapter 4 question mapping",()=>{
   const {getByRole,getByText,container,rerender}=render(<BookQuestionReview page={134} question={q} language="en" visible answerShown onAnswerToggle={answerToggle} onToggle={toggle} onSelect={select} onJump={jump} onLocate={locate}/>);
   expect(container.querySelector("[data-qa-answer]")?.textContent).toContain("conduction current");
   fireEvent.click(getByRole("button",{name:"Hide book highlights"}));expect(toggle).toHaveBeenCalled();
-  fireEvent.click(getByRole("button",{name:"Hide",exact:true}));expect(answerToggle).toHaveBeenCalled();
+  fireEvent.click(getByRole("button",{name:/^Hide$/}));expect(answerToggle).toHaveBeenCalled();
   fireEvent.click(getByRole("button",{name:"Locate highlights in the book"}));expect(locate).toHaveBeenCalled();
   fireEvent.click(getByRole("button",{name:/^Q1 ·/}));expect(select).toHaveBeenCalledWith("Q1");
   fireEvent.click(getByRole("button",{name:"p. 135"}));expect(jump).toHaveBeenCalledWith(135,"Q5");
   fireEvent.change(getByRole("combobox",{name:"All questions index"}),{target:{value:"P5"}});expect(jump).toHaveBeenCalledWith(139,"P5");
   rerender(<BookQuestionReview page={134} question={q} language="ar" visible answerShown={false} onAnswerToggle={answerToggle} onToggle={toggle} onSelect={select} onJump={jump} onLocate={locate}/>);
   expect(container.querySelector("[data-qa-answer]")).toBeNull();
-  expect(getByRole("button",{name:"إظهار",exact:true})).toBeTruthy();
+  expect(getByRole("button",{name:/^إظهار$/})).toBeTruthy();
  });
 });

@@ -105,7 +105,7 @@ it.each([false, true])("saves and skips the dialog next visit (existing profile:
   visit.unmount();
 
   open();
-  expect(await screen.findByRole("button", { name: "Your study status" })).toBeVisible();
+  expect(await screen.findByRole("button", { name: "Study partner; tap for menu or drag to move" })).toBeVisible();
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
@@ -130,7 +130,7 @@ it.each([
   backend.row = row;
   const setTimer = (userId: string, state: object) => {
     act(() => {
-      localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify({ userId, subject: "physics", started: true, ...state }));
+      localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify({ userId, subject: "physics", started: true, startedAt: Date.now() - 1000, ...state }));
       notifyStudyTimerChanged();
     });
   };
@@ -138,7 +138,7 @@ it.each([
   open();
   expect(await screen.findByRole("status")).toHaveTextContent("Ready to study");
   expect(screen.queryByRole("dialog")).toBeNull();
-  const avatar = screen.getByRole("button", { name: "Your study status" });
+  const avatar = screen.getByRole("button", { name: "Study partner; tap for menu or drag to move" });
   const widget = avatar.closest("aside");
   const sprite = avatar.querySelector(".student-character__sprite");
   const book = () => avatar.querySelector<HTMLElement>(".character-avatar__book");
@@ -157,6 +157,7 @@ it.each([
   expect(screen.getByRole("status")).toHaveTextContent("On a break");
   expect(book()).toBeNull();
   fireEvent.click(avatar);
+  expect(avatar).toHaveAttribute("aria-expanded", "true");
   expect(screen.queryByRole("status")).toBeNull();
 });
 
@@ -197,12 +198,12 @@ it("gets bored after a minute without input and wakes on activity", async () => 
 
 it("shows the practice props until the last practice view closes, then returns to the running timer", async () => {
   backend.row = { gender: "female", character: { variant: 16 } };
-  localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify({ userId: "student", subject: "physics", started: true, running: true }));
+  localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify({ userId: "student", subject: "physics", started: true, startedAt: Date.now() - 1000, running: true }));
   open();
   expect(await screen.findByRole("status")).toHaveTextContent("Studying now");
   const practice = render(<Practice active />);
   const otherPractice = render(<Practice active />);
-  const avatar = screen.getByRole("button", { name: "Your study status" });
+  const avatar = screen.getByRole("button", { name: "Study partner; tap for menu or drag to move" });
   expect(screen.getByRole("status")).toHaveTextContent("Solving questions");
   const writing = avatar.querySelector(".student-character__writing");
   expect(writing).toHaveStyle({ left: "60%", top: "70%" });
@@ -220,7 +221,7 @@ it("shows the practice props until the last practice view closes, then returns t
 
 it("reacts to a new room cheer without replaying older notifications or interrupting study", async () => {
   backend.row = { gender: "female", character: { variant: 16, accessory: "crown" } };
-  localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify({ userId: "student", subject: "physics", started: true, running: true }));
+  localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify({ userId: "student", subject: "physics", started: true, startedAt: Date.now() - 1000, running: true }));
   const oldCheer = { sender_id: "friend", sender_name: "Friend", created_at: "2026-11-27T00:00:00.000Z" };
   const newCheer = { ...oldCheer, created_at: "2026-11-27T00:01:00.000Z", reward_points: 5 };
   const anotherCheer = { ...newCheer, sender_id: "another", sender_name: "Another friend", created_at: "2026-11-27T00:00:59.999Z" };
@@ -230,7 +231,7 @@ it("reacts to a new room cheer without replaying older notifications or interrup
 
   const { client } = open(true);
   const activityKey = ["study-room-activity", "room", "student"];
-  const avatar = await screen.findByRole("button", { name: "Your study status" });
+  const avatar = await screen.findByRole("button", { name: "Study partner; tap for menu or drag to move" });
   const badge = () => avatar.querySelector(".student-character__cheer");
   const book = avatar.querySelector(".character-avatar__book");
   expect(book).toBeInTheDocument();
@@ -288,17 +289,17 @@ it("holds an incoming cheer until the recipient returns to the tab", () => {
 it("animates taps without replacing the saved avatar and keeps the status toggle", async () => {
   backend.row = { gender: "female", character: { variant: 16, accessory: "crown" } };
   open();
-  const button = await screen.findByRole("button", { name: "Your study status" });
+  const button = await screen.findByRole("button", { name: "Study partner; tap for menu or drag to move" });
   const sprite = button.querySelector(".student-character__sprite");
   const crown = button.querySelector('[data-avatar-accessory="crown"]');
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   fireEvent.click(button);
-  expect(button).toHaveAttribute("aria-expanded", "false");
+  expect(button).toHaveAttribute("aria-expanded", "true");
   expect(button).toHaveAttribute("data-tapped", "true");
   const first = button.querySelector(".student-character__tap-fx");
   expect(first).toBeInTheDocument();
   fireEvent.click(button);
-  expect(button).toHaveAttribute("aria-expanded", "true");
+  expect(button).toHaveAttribute("aria-expanded", "false");
   expect(button.querySelector(".student-character__tap-fx")).not.toBe(first);
   expect(button.querySelector(".student-character__sprite")).toBe(sprite);
   expect(button.querySelector('[data-avatar-accessory="crown"]')).toBe(crown);
@@ -310,9 +311,9 @@ it("animates taps without replacing the saved avatar and keeps the status toggle
 it("shows break and pause effects only for their matching study states", async () => {
   backend.row = { gender: "male", character: { variant: 1 } };
   open();
-  const button = await screen.findByRole("button", { name: "Your study status" });
+  const button = await screen.findByRole("button", { name: "Study partner; tap for menu or drag to move" });
   const setTimer = (state: object) => act(() => {
-    localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify({ userId: "student", subject: "physics", started: true, ...state }));
+    localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify({ userId: "student", subject: "physics", started: true, startedAt: Date.now() - 1000, ...state }));
     notifyStudyTimerChanged();
   });
   setTimer({ running: false });
@@ -334,15 +335,15 @@ it("speaks contextually above the pet and reopens a dismissed bubble when study 
   const bubble = await screen.findByRole("status");
   expect(bubble.closest(".student-character__speech-bubble")).toBeVisible();
   expect(bubble).toHaveTextContent("What shall we start with?");
-  const button = screen.getByRole("button", { name: "Your study status" });
-  fireEvent.click(button);
+  const button = screen.getByRole("button", { name: "Study partner; tap for menu or drag to move" });
+  fireEvent.click(screen.getByRole("button", { name: "Dismiss chat bubble" }));
   expect(screen.queryByRole("status")).toBeNull();
   act(() => {
-    localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify({ userId: "student", subject: "physics", started: true, running: true }));
+    localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify({ userId: "student", subject: "physics", started: true, startedAt: Date.now() - 1000, running: true }));
     notifyStudyTimerChanged();
   });
-  expect(screen.getByRole("status")).toHaveTextContent(/^Studying now$/);
-  expect(button).toHaveAttribute("aria-expanded", "true");
+  expect(screen.getByRole("status")).toHaveTextContent("Studying now");
+  expect(button).toHaveAttribute("aria-expanded", "false");
   act(() => {
     localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify({ userId: "student", subject: "physics", started: true, running: false }));
     notifyStudyTimerChanged();
@@ -353,7 +354,7 @@ it("speaks contextually above the pet and reopens a dismissed bubble when study 
 it("reacts to correct and incorrect answers and resumes the existing study status", async () => {
   backend.row = { gender: "male", character: { variant: 1 } };
   open();
-  const button = await screen.findByRole("button", { name: "Your study status" });
+  const button = await screen.findByRole("button", { name: "Study partner; tap for menu or drag to move" });
   const avatar = button.querySelector(".student-character__sprite");
   const pet = button.closest("aside");
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -375,15 +376,15 @@ it("reacts to correct and incorrect answers and resumes the existing study statu
 it("hides and restores the floating character immediately without changing the saved avatar", async () => {
   backend.row = { gender: "female", character: { variant: 16, accessory: "crown" } };
   const visit = open();
-  expect(await screen.findByRole("button", { name: "Your study status" })).toBeVisible();
+  expect(await screen.findByRole("button", { name: "Study partner; tap for menu or drag to move" })).toBeVisible();
   act(() => setStudentCharacterShown("student", false));
-  expect(screen.queryByRole("button", { name: "Your study status" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Study partner; tap for menu or drag to move" })).toBeNull();
   expect(isStudentCharacterShown("another-student")).toBe(true);
   visit.unmount();
   open();
-  expect(screen.queryByRole("button", { name: "Your study status" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Study partner; tap for menu or drag to move" })).toBeNull();
   act(() => setStudentCharacterShown("student", true));
-  expect(await screen.findByRole("button", { name: "Your study status" })).toBeVisible();
+  expect(await screen.findByRole("button", { name: "Study partner; tap for menu or drag to move" })).toBeVisible();
   expect(backend.update).not.toHaveBeenCalled();
   expect(backend.row?.character?.variant).toBe(16);
 });
@@ -437,4 +438,18 @@ it("does not offer the code-gated gown in the initial public catalog", async () 
   expect(picker.queryByRole("button", { name: "Character 18" })).toBeNull();
   expect(picker.queryByRole("button", { name: "Champagne gown character" })).toBeNull();
   expect(picker.getByRole("button", { name: "Character 19" })).toBeVisible();
+});
+
+it("uses the floating, draggable avatar by default and keeps the study action available", async () => {
+  backend.row = { gender: "female", character: { variant: 16 } };
+  const onReview = vi.fn();
+  open(false, onReview);
+  const pet = await screen.findByRole("button", { name: "Study partner; tap for menu or drag to move" });
+  const partner = pet.closest("aside");
+  expect(partner).toHaveClass("fixed", "pointer-events-none");
+  expect(partner).not.toHaveAttribute("data-home-docked");
+  expect(pet).toHaveClass("pointer-events-auto");
+  expect(pet).toHaveAttribute("aria-expanded", "false");
+  fireEvent.click(pet);
+  expect(pet).toHaveAttribute("aria-expanded", "true");
 });

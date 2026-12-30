@@ -51,7 +51,7 @@ describe("monitoring regressions", () => {
 
   it.each(["ar", "en"])("allows a first free %s chat within the 0.2-credit reservation", language => {
     const payload = { model: "google/gemini-3.8-flash", messages: [
-      { role: "system", content: mutamayizSystem(language, true) + "\n\nNo current attachment text is supplied. Do not infer access to a removed or previous attachment from conversation history." },
+      { role: "system", content: mutamayizSystem(language, true, false) + "\n\nNo current attachment text is supplied. Do not infer access to a removed or previous attachment from conversation history." },
       { role: "user", content: language === "ar" ? "ساعدني أراجع فصل المتسعات، شنو الأداة المناسبة؟" : "Help me revise capacitors. Which study tool should I use?" },
     ], max_tokens: 1024 };
     const reservation = (new TextEncoder().encode(JSON.stringify(payload)).length + 128) * 10 + 1024 * 60;

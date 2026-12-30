@@ -10,9 +10,9 @@ describe("edge error messages", () => {
     const context = { status: 429, text: vi.fn(async () => { throw new Error("consumed"); }) };
     expect(await edgeErrorMessage({ context })).toBe("Too many requests right now. Please try again shortly.");
   });
-  it("preserves the real Premium rejection", async () => {
+  it("keeps private entitlement wording out of the student-facing error", async () => {
     const context = { status: 403, text: async () => JSON.stringify({ error: "Premium membership required" }) };
-    expect(await edgeErrorMessage({ context })).toBe("Premium membership required");
+    expect(await edgeErrorMessage({ context })).toBe("Request failed");
   });
   it("keeps timeout and credit errors separate", async () => {
     const context = { status: 504, text: async () => { throw new Error("consumed"); } };

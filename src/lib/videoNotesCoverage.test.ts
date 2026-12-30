@@ -57,9 +57,9 @@ const request = (body: Record<string, unknown>) => new Request("https://example.
 });
 
 describe("Full video notes coverage", () => {
-  it("uses the frontier video-capable model without an optional output cap", async () => {
+  it("uses the cost-efficient video-capable Flash model without an optional output cap", async () => {
     await handler(request({ transcript: "Full lecture", language: "ar" }));
-    expect(modelRequest.model).toBe("google/gemini-4-argon");
+    expect(modelRequest.model).toBe("google/gemini-3.8-flash");
     expect(modelRequest).not.toHaveProperty("max_tokens");
     expect(modelRequest).not.toHaveProperty("max_completion_tokens");
   });
