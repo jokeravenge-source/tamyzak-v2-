@@ -1280,8 +1280,8 @@ const Basics = ({
   return (
     <div className="tmz-home min-h-screen w-full text-[var(--tmz-ink)]" dir={isRTL ? "rtl" : "ltr"}>
       {/* Top utility bar */}
-      <div className={`sticky top-0 z-40 border-b border-[var(--tmz-line)] ${showAllTools ? "bg-[var(--tmz-canvas)]" : "bg-card/90 backdrop-blur"}`}>
-        <div className={`mx-auto flex max-w-6xl items-center sm:px-6 lg:px-8 ${showAllTools ? "h-14 justify-between px-4" : "h-16 gap-1 px-2 sm:gap-3"}`}>
+      <header className={`sticky top-0 z-40 border-b border-[var(--tmz-line)] ${showAllTools ? "bg-[var(--tmz-canvas)]" : "bg-card/95 backdrop-blur shadow-sm"}`} aria-label={isRTL ? "شريط تميّزك" : "Tamayzak header"}>
+        <div className={`mx-auto max-w-6xl sm:px-6 lg:px-8 ${showAllTools ? "flex h-14 items-center justify-between px-4" : "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-3 py-2.5 md:grid-cols-[minmax(0,1fr)_auto_auto] md:gap-x-4"}`}>
           {showAllTools ? <div className="flex items-center gap-2">
             <img src="/app-icon-192.png" alt="" className="h-8 w-8 rounded-xl" />
             <p className="text-sm font-semibold leading-tight text-[var(--tmz-ink)]">{language === "ar" ? "تميّزك" : "Tamayzak"}</p>
@@ -1295,58 +1295,73 @@ const Basics = ({
               <span>{language === "ar" ? "خطة اليوم" : "Today's plan"}</span>
               {pendingTodos > 0 && <span className="tabular-nums text-[var(--tmz-muted)]">{pendingTodos}</span>}
             </button>
-          </div> : <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-3">
-            <img src="/app-icon-192.png" alt="" className="size-8 shrink-0 rounded-full border border-border/70 bg-card sm:size-10" />
-            <h1 className="min-w-0 flex-1 truncate text-base font-black text-foreground max-[379px]:sr-only sm:text-xl">
-              <span className="sm:hidden">{isRTL ? "تميّزك" : "Tamayzak"}</span>
-              <bdi className={`hidden sm:inline ${dashboardPoints == null ? "" : "home-rank-name"}`}
+          </div> : <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-2.5">
+            <img src="/app-icon-192.png" alt="" className="size-10 shrink-0 rounded-xl border border-border/70 bg-card sm:size-11" />
+            <h1 className="min-w-0 leading-tight">
+              <span className="block whitespace-nowrap text-[1.05rem] font-black text-foreground sm:text-xl">{isRTL ? "تميّزك" : "Tamayzak"}</span>
+              {username && <bdi className={`block truncate text-xs font-semibold ${dashboardPoints == null ? "text-muted-foreground" : "home-rank-name"}`}
+                title={username}
                 style={{ "--home-rank-tone": HOME_RANK_NAME_COLOR[currentRank] } as CSSProperties}>
-                {username || (isRTL ? "تميّزك" : "Tamayzak")}
-              </bdi>
+                {username}
+              </bdi>}
             </h1>
+          </div>}
+          <div className={showAllTools ? "contents" : "col-start-2 row-start-1 flex shrink-0 items-center gap-1.5 md:col-start-3"}>
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new Event("app:open-search"))}
+              aria-label={language === "ar" ? "بحث" : "Search"}
+              className={`inline-flex h-9 items-center gap-2 border border-[var(--tmz-line)] text-xs text-[var(--tmz-muted)] transition-colors hover:text-[var(--tmz-ink)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 ${showAllTools ? "min-w-[9rem] rounded-xl bg-[var(--tmz-surface)] px-3 md:min-w-[14rem] md:px-3" : "size-11 shrink-0 justify-center rounded-xl bg-muted/40 lg:h-11 lg:w-auto lg:px-3"}`}
+            >
+              <Search className="size-4 shrink-0 text-[var(--tmz-muted)]" />
+              <span className={`flex-1 text-start truncate ${showAllTools ? "" : "hidden lg:inline"}`}>
+                {language === "ar" ? "ابحث عن أداة..." : "Search tools..."}
+              </span>
+              <kbd className={`text-[10px] text-muted-foreground/70 border border-border rounded px-1 ${showAllTools ? "hidden md:inline-block" : "hidden lg:inline-block"}`}>⌘K</kbd>
+            </button>
+            <button
+              type="button"
+              onClick={() => onNav("account")}
+              aria-label={language === "ar" ? "الإعدادات" : "Settings"}
+              title={language === "ar" ? "الإعدادات" : "Settings"}
+              className={`inline-flex items-center justify-center border border-[var(--tmz-line)] text-[var(--tmz-muted)] transition-colors hover:text-[var(--tmz-ink)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 ${showAllTools ? "ms-2 size-9 rounded-xl bg-[var(--tmz-surface)]" : "size-11 shrink-0 rounded-xl bg-muted/40"}`}
+            >
+              <Settings className="size-4" />
+            </button>
+          </div>
+          {!showAllTools && <div className="col-span-2 row-start-2 grid min-w-0 grid-cols-2 gap-2 md:col-span-1 md:col-start-2 md:row-start-1" role="group" aria-label={isRTL ? "نقاطك وترتيبك" : "Points and rank"}>
             <button
               type="button"
               id="progress-details-trigger"
               onClick={() => openDetail("progress")}
-              className="ms-auto inline-flex min-h-11 min-w-11 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-primary/10 px-3 text-xs font-extrabold tabular-nums text-primary hover:bg-primary/15"
+              className="flex min-h-11 min-w-0 items-center gap-2 rounded-xl border border-primary/20 bg-primary/10 px-2.5 py-1.5 text-start text-primary transition-colors hover:bg-primary/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 md:min-w-[7rem]"
               aria-label={dashboardPoints == null ? (isRTL ? "عرض تقدّمك" : "View study progress") : isRTL ? `عرض تقدّمك، ${pointsText} نقطة` : `View study progress, ${pointsText} points`}
             >
-              <bdi>{pointsText}</bdi>{isRTL ? "نقطة" : "pts"}
+              <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/15"><Sparkles className="size-[1.1rem]" aria-hidden="true" /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[10px] font-semibold leading-tight">{isRTL ? "نقاطك" : "Your points"}</span>
+                <bdi className="block break-all text-sm font-extrabold leading-tight tabular-nums">{pointsText}</bdi>
+              </span>
             </button>
             <button
               type="button"
               onClick={() => navigate("leaderboard")}
               aria-label={isRTL ? `ترتيب الطلاب، مركزك ${boardPosition}` : `Leaderboard position ${boardPosition}`}
               title={dashboardPoints == null ? statsMessage : rankLabel}
-              className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-muted/50 px-2 text-xs font-extrabold tabular-nums text-foreground hover:bg-accent sm:px-3"
+              className="flex min-h-11 min-w-0 items-center gap-2 rounded-xl border border-border/80 bg-muted/40 px-2.5 py-1.5 text-start text-foreground transition-colors hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 md:min-w-[7rem]"
             >
-              {dashboardPoints == null ? <Trophy aria-hidden="true" className="size-4" /> :
-                <RankStone rank={currentRank} size={19} fillProgress={stoneFill} glow={currentRank === "diamond" || currentRank === "royal"} />}
-              <bdi dir="ltr">{boardPosition}</bdi>
-              <span className="hidden md:inline">{isRTL ? "ترتيبي" : "Rank"}</span>
+              <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-card" aria-hidden="true">
+                {dashboardPoints == null ? <Trophy className="size-4 text-muted-foreground" /> :
+                  <RankStone rank={currentRank} size={22} fillProgress={stoneFill} glow={currentRank === "diamond" || currentRank === "royal"} />}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[10px] font-semibold leading-tight text-muted-foreground">{isRTL ? "ترتيبك" : "Your rank"}</span>
+                <bdi dir="ltr" className="block break-all text-sm font-extrabold leading-tight tabular-nums">{boardPosition}</bdi>
+              </span>
             </button>
           </div>}
-          <button
-            onClick={() => window.dispatchEvent(new Event("app:open-search"))}
-            aria-label={language === "ar" ? "بحث" : "Search"}
-            className={`inline-flex h-9 items-center gap-2 border border-[var(--tmz-line)] text-xs text-[var(--tmz-muted)] transition-colors hover:text-[var(--tmz-ink)] md:min-w-[14rem] md:px-3 ${showAllTools ? "min-w-[9rem] rounded-xl bg-[var(--tmz-surface)] px-3" : "!size-11 shrink-0 justify-center rounded-full bg-muted/50 md:!w-auto"}`}
-          >
-            <Search className="h-3.5 w-3.5 text-[var(--tmz-muted)]" />
-            <span className={`flex-1 text-start truncate ${showAllTools ? "" : "hidden md:inline"}`}>
-              {language === "ar" ? "ابحث عن أداة..." : "Search tools..."}
-            </span>
-            <kbd className="hidden md:inline-block text-[10px] text-muted-foreground/70 border border-border rounded px-1">⌘K</kbd>
-          </button>
-          <button
-            onClick={() => onNav("account")}
-            aria-label={language === "ar" ? "الإعدادات" : "Settings"}
-            title={language === "ar" ? "الإعدادات" : "Settings"}
-            className={`inline-flex h-9 items-center justify-center border border-[var(--tmz-line)] text-[var(--tmz-muted)] transition-colors hover:text-[var(--tmz-ink)] ${showAllTools ? "ms-2 w-9 rounded-xl bg-[var(--tmz-surface)]" : "!size-11 shrink-0 rounded-full bg-muted/50"}`}
-          >
-            <Settings className="w-4 h-4" />
-          </button>
         </div>
-      </div>
+      </header>
 
       {/* Content */}
       <main className={`pb-48 sm:px-6 sm:pt-6 lg:px-8 lg:pt-7 ${showAllTools ? "px-4 py-6" : "px-3 pt-4"}`}>
