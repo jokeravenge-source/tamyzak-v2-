@@ -74,7 +74,7 @@ describe("MCQ bank flashcard divisions", () => {
     expect(screen.queryByRole("button", { name: "Review the idea" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "B B" }));
     fireEvent.click(await screen.findByRole("button", { name: "Review the idea" }));
-    expect(await screen.findByText(/The ratio of capacitance with a dielectric/)).toBeVisible();
+    await waitFor(() => expect(screen.getByText(/The ratio of capacitance with a dielectric/)).toBeVisible());
     expect(screen.getByText("Question 1 of 1")).toBeVisible();
   });
 
