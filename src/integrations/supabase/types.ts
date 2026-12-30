@@ -6085,6 +6085,37 @@ export type Database = {
         }
         Relationships: []
       }
+      telegram_weekly_plans: {
+        Row: {
+          draft: NonNullable<Json>
+          revision: number
+          saved: NonNullable<Json>
+          saved_at: string | null
+          telegram_id: number
+          updated_at: string
+          week_start: string
+        }
+        ComputedFields: never
+        Insert: {
+          draft?: NonNullable<Json>
+          revision?: number
+          saved?: NonNullable<Json>
+          saved_at?: string | null
+          telegram_id: number
+          updated_at?: string
+          week_start: string
+        }
+        Update: {
+          draft?: NonNullable<Json>
+          revision?: number
+          saved?: NonNullable<Json>
+          saved_at?: string | null
+          telegram_id?: number
+          updated_at?: string
+          week_start?: string
+        }
+        Relationships: []
+      }
       topic_practice_attempts: {
         Row: {
           category_key: string
@@ -7730,6 +7761,18 @@ export type Database = {
           _telegram_id: number
           _update_id: number
           _value?: string
+        }
+        Returns: Json
+      }
+      telegram_weekly_planner: {
+        Args: {
+          _action: string
+          _day?: number
+          _revision?: number
+          _task_id?: number
+          _telegram_id: number
+          _text?: string
+          _week?: string
         }
         Returns: Json
       }
