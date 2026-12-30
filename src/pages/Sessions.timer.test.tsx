@@ -51,6 +51,13 @@ vi.mock("@/features/trip/TripApp", () => ({
   TripApp: ({ onExit }: { onExit: () => void }) => <button type="button" onClick={onExit}>Exit flight</button>,
 }));
 
+vi.mock("./StudyGalaxy", () => ({
+  default: ({ userId, language, onBack, onStudy }: { userId: string; language: "ar" | "en"; onBack: () => void; onStudy: () => void }) =>
+    <main><h1>{language === "ar" ? "مجرة تميّزك" : "Study Galaxy"}</h1><output data-testid="galaxy-account">{userId}</output>
+      <button onClick={onBack}>{language === "ar" ? "رجوع" : "Back"}</button>
+      <button onClick={onStudy}>{language === "ar" ? "ابدأ جلسة دراسة" : "Start a study session"}</button></main>,
+}));
+
 import Sessions from "./Sessions";
 
 const timerLease = { userId: "self", timerId: "00000000-0000-4000-8000-000000000001", clockOffsetMs: 0 };
@@ -301,6 +308,44 @@ describe("account-wide study activity", () => {
 });
 
 describe("the Sessions entry", () => {
+  it("opens the signed-in student's Galaxy from either Sessions menu without creating a timer", async () => {
+    localStorage.removeItem(STUDY_SESSION_STORAGE_KEY);
+    vi.useRealTimers();
+    const onBack = vi.fn();
+    render(<Sessions language="en" onBack={onBack} currentUserId="self" />);
+    await act(async () => {});
+    const card = () => screen.getByRole("button", { name: "Study Galaxy" });
+    fireEvent.click(card());
+    await screen.findByRole("heading", { name: "Study Galaxy" });
+    expect(screen.getByTestId("galaxy-account")).toHaveTextContent("self");
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(screen.getByRole("heading", { name: "How do you want to study today?" })).toBeInTheDocument();
+    expect(onBack).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Sessions" }));
+    fireEvent.click(card());
+    await screen.findByRole("heading", { name: "Study Galaxy" });
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(screen.getByRole("button", { name: "Room" })).toBeInTheDocument();
+    fireEvent.click(card());
+    await screen.findByRole("heading", { name: "Study Galaxy" });
+    fireEvent.click(screen.getByRole("button", { name: "Start a study session" }));
+    expect(screen.getByRole("button", { name: "Room" })).toBeEnabled();
+    expect(backend.start).not.toHaveBeenCalled();
+    expect(backend.save).not.toHaveBeenCalled();
+    expect(localStorage.getItem(STUDY_SESSION_STORAGE_KEY)).toBeNull();
+  });
+
+  it("offers the Galaxy entry in Arabic with the existing timer entry intact", async () => {
+    localStorage.removeItem(STUDY_SESSION_STORAGE_KEY);
+    const view = render(<Sessions language="ar" onBack={vi.fn()} currentUserId="self" />);
+    await act(async () => {});
+    expect(screen.getByRole("button", { name: "مجرة تميّزك" })).toHaveAttribute("dir", "rtl");
+    fireEvent.click(screen.getByRole("button", { name: "سشنات" }));
+    expect(screen.getByRole("button", { name: "مجرة تميّزك" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "الغرفة" })).toBeEnabled();
+    view.unmount();
+  });
+
   it("shows the daily leaderboard from the student Sessions menu without starting a timer", async () => {
     localStorage.removeItem(STUDY_SESSION_STORAGE_KEY);
     render(<Sessions language="en" onBack={vi.fn()} />);

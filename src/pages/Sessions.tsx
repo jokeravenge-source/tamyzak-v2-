@@ -1,8 +1,9 @@
 import SessionDailyRanks from "@/components/SessionDailyRanks";
 import { signalStudy } from "@/lib/studyFeedback";
-import { useEffect, useRef, useState, useMemo, useCallback } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, useMemo, useCallback } from "react";
 import { ArrowLeft, Play, Pause, Square, Trophy, Timer, Target, Music, SkipForward, Volume2, VolumeX, BookOpen, Languages, Globe, Sigma, Atom, FlaskConical, Leaf, Moon, Coffee, Trash2, ListChecks, ChevronDown, CheckCircle2, Circle, ArrowUpDown, ArrowDownUp, ArrowDown, ArrowUp, Sparkles, ChevronRight, Menu, UsersRound, PlaneTakeoff, Swords, Flame, ChartNoAxesColumnIncreasing, type LucideIcon } from "lucide-react";
 import FeatureIcon3D from "@/components/ui/FeatureIcon3D";
+import SessionGalaxyCard from "@/components/SessionGalaxyCard";
 import AuroraTimer from "@/components/AuroraTimer";
 import { supabase } from "@/integrations/supabase/client";
 import { ensureFreshSession } from "@/lib/ensureSession";
@@ -60,6 +61,8 @@ import {
   workSecondsRemaining,
   type PomodoroPhase,
 } from "@/lib/pomodoro";
+
+const StudyGalaxy = lazy(() => import("./StudyGalaxy"));
 
 type TodoItem = { id: string; text: string; done: boolean; day?: string };
 const TODO_STORAGE_KEY = "app_todos_v1";
@@ -519,11 +522,12 @@ const T = {
 const Sessions = ({ language, onBack, currentUserId, showSpotify = false }: { language: AppLanguage; onBack: () => void; currentUserId?: string | null; showSpotify?: boolean }) => {
   const L = T[language];
   const dir = language === "ar" ? "rtl" : "ltr";
-  const [entryMode, setEntryMode] = useState<"session_choices" | "challenge_choices" | "rooms" | "flight" | "challenge" | "all_or_nothing" | "my_report" | null>(() => {
+  const [entryMode, setEntryMode] = useState<"session_choices" | "challenge_choices" | "rooms" | "flight" | "challenge" | "all_or_nothing" | "my_report" | "galaxy" | null>(() => {
     if (hasSessionRoomLink() || (typeof window !== "undefined" && window.location.pathname.replace(/\/+$/, "") === "/room" && new URLSearchParams(window.location.search).has("code"))) return "rooms";
     try { if (sessionStorage.getItem("tmz:sessions-entry") === "challenge") { sessionStorage.removeItem("tmz:sessions-entry"); return "challenge"; } } catch { /* ignore */ }
     return null;
   });
+  const [galaxyReturnTo, setGalaxyReturnTo] = useState<"session_choices" | null>(null);
   const [subject, setSubject] = useState<string | null>(null);
   const [mission, setMission] = useState("");
   const [seconds, setSeconds] = useState(0);
@@ -746,7 +750,7 @@ const Sessions = ({ language, onBack, currentUserId, showSpotify = false }: { la
     if (!checkInDue) return;
     pauseStudyClock();
     signalStudy({ kind: "checkIn" }, userId);
-    setEntryMode(mode => mode ?? "rooms");
+    setEntryMode(mode => mode === "galaxy" ? "rooms" : mode ?? "rooms");
   }, [checkInDue, pauseStudyClock, userId]);
 
   // Rest countdown is deadline-based, so throttled/background tabs do not add delay.
@@ -1296,11 +1300,25 @@ const Sessions = ({ language, onBack, currentUserId, showSpotify = false }: { la
               </button>
             ))}
           </section>
+          {entryMode !== "challenge_choices" && userId && <SessionGalaxyCard language={language} onOpen={() => {
+            setGalaxyReturnTo(entryMode === "session_choices" ? "session_choices" : null);
+            setEntryMode("galaxy");
+          }} />}
           {entryMode === "session_choices" && <SessionDailyRanks language={language} />}
           {entryMode !== "challenge_choices" && flightRepository && <div className="mt-5"><FlightInvitations repository={flightRepository} lang={language} blockedReason={invitationBlock} onAccepted={() => { setEntryMode("flight"); void refreshActivity(); }} /></div>}
         </div>
       </main>
     );
+  }
+
+  if (entryMode === "galaxy") {
+    return <Suspense fallback={<main dir={dir} className="grid min-h-60 place-content-center gap-4 p-4 text-center">
+      <p role="status" className="text-sm text-muted-foreground">{language === "ar" ? "دا نفتح كوكبك…" : "Opening your world…"}</p>
+      <Button variant="outline" onClick={() => setEntryMode(galaxyReturnTo)}>{language === "ar" ? "رجوع" : "Back"}</Button>
+    </main>}>
+      <StudyGalaxy language={language} userId={userId} accountLoading={false}
+        onStudy={() => setEntryMode("session_choices")} onBack={() => setEntryMode(galaxyReturnTo)} />
+    </Suspense>;
   }
 
   if (entryMode === "my_report") {

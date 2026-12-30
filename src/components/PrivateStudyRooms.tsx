@@ -14,8 +14,6 @@ import { CharacterAvatar, type CharacterTraits, type Gender } from "./CharacterA
 import StudentProfileDialog from "./StudentProfileDialog";
 import { JoinedLounge, LoungeDesk, LoungeStatus, type LoungeState } from "./StudyLounge";
 import StudyRoomActivity, { EncourageStudyRoomMember } from "./StudyRoomActivity";
-import RoomStatusReport from "./RoomStatusReport";
-import { reportSnapshotFresh, roomMemberStatus, type RoomReportSnapshot } from "@/lib/roomStatusReport";
 import { Button } from "@/components/ui/button";
 import { PINNED_STUDY_ROOMS } from "@/lib/pinnedStudyRooms";
 import { SITE_URL } from "@/lib/siteUrl";
@@ -116,7 +114,6 @@ export default function PrivateStudyRooms({
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [presence, setPresence] = useState<Record<string, Presence>>({});
-  const [reportSnapshot, setReportSnapshot] = useState<RoomReportSnapshot | null>(null);
   const [rosterRoomId, setRosterRoomId] = useState<string | null>(null);
   const roomTimers = useStudyTimerPresence();
   const [now, setNow] = useState(Date.now());
@@ -248,9 +245,6 @@ export default function PrivateStudyRooms({
       if (getActiveStudyRoomId() !== roomId) return;
       if (!sessFailed) {
         setPresence((previous) => mergePresenceRows(sess, previous));
-        setReportSnapshot({ key: roomId, updatedAt: Date.now(), failed: false });
-      } else {
-        setReportSnapshot(previous => ({ key: roomId, updatedAt: previous?.key === roomId ? previous.updatedAt : null, failed: true }));
       }
       const byId = new Map((profs ?? []).map((p: any) => [p.user_id, p]));
       setMembers(
@@ -268,7 +262,6 @@ export default function PrivateStudyRooms({
       if (getActiveStudyRoomId() !== roomId) return;
       setMembers(base);
       setPresence({});
-      setReportSnapshot({ key: roomId, updatedAt: Date.now(), failed: false });
     }
     setRosterRoomId(roomId);
     setMessages(
@@ -278,11 +271,7 @@ export default function PrivateStudyRooms({
       })),
     );
     } catch {
-      // Transient network error ("Failed to fetch") — keep the current view, but
-      // don't present an unsuccessful refresh as proof of current room activity.
-      if (getActiveStudyRoomId() === roomId) {
-        setReportSnapshot(previous => ({ key: roomId, updatedAt: previous?.key === roomId ? previous.updatedAt : null, failed: true }));
-      }
+      // Transient network error — keep the current view and heartbeat anchors.
     }
   }, []);
 
@@ -301,7 +290,7 @@ export default function PrivateStudyRooms({
     if (!activeRoomId) {
       setActiveStudyRoomId(undefined);
       setRoom(null); setMembers([]); setMessages([]);
-      setRosterRoomId(null); setReportSnapshot(null); setPresence({});
+      setRosterRoomId(null); setPresence({});
       return;
     }
     let live = true;
@@ -389,11 +378,8 @@ export default function PrivateStudyRooms({
         if (!active || getActiveStudyRoomId() !== roomId) return;
         if (failed) throw new Error("Room presence refresh failed");
         setPresence((previous) => mergePresenceRows(rows, previous));
-        setReportSnapshot({ key: roomId, updatedAt: Date.now(), failed: false });
       } catch {
-        if (active && getActiveStudyRoomId() === roomId) {
-          setReportSnapshot(previous => ({ key: roomId, updatedAt: previous?.key === roomId ? previous.updatedAt : null, failed: true }));
-        }
+        // Retain prior presence; the normal heartbeat window still applies.
       } finally {
         refreshing = false;
       }
@@ -572,7 +558,7 @@ export default function PrivateStudyRooms({
     if (error) { toast.error(error.message); return; }
     setActiveStudyRoomId(undefined);
     setRoom(null); setMembers([]); setMessages([]);
-    setRosterRoomId(null); setReportSnapshot(null); setPresence({});
+    setRosterRoomId(null); setPresence({});
     loadPublicRooms();
     onActivityChanged?.();
   };
@@ -712,29 +698,6 @@ export default function PrivateStudyRooms({
     );
   }
 
-  // Report all known members, not only the first 30 rendered as lounge avatars.
-  // If the room has changed, withhold the previous room's roster while loading.
-  const roomReportSnapshot = reportSnapshot?.key === room.id ? reportSnapshot : null;
-  const reportNow = Math.max(now, Date.now());
-  const reportFresh = rosterRoomId === room.id && reportSnapshotFresh(roomReportSnapshot, room.id, reportNow);
-  const reportRows = (rosterRoomId === room.id ? members : []).map(member => {
-    const isMe = member.user_id === userId;
-    return {
-      userId: member.user_id, name: member.display_name, isMe,
-      ...roomMemberStatus({
-        presence: presence[member.user_id],
-        timer: roomTimers[member.user_id],
-        local: isMe && timerStarted ? {
-          started: true, running: !!timerRunning,
-          displayRunning: !!(timerDisplayRunning ?? timerRunning),
-          seconds: timerSeconds ?? 0, subject: room.subject ?? "general",
-        } : undefined,
-        now: reportNow,
-        snapshotFresh: reportFresh,
-      }),
-    };
-  });
-
   return (
     <section className="mx-auto mb-8 w-full min-w-0 max-w-3xl rounded-2xl border border-primary/30 bg-secondary/90 p-3 sm:p-5" dir={ar ? "rtl" : "ltr"}>
       {pinnedRooms}
@@ -767,9 +730,6 @@ export default function PrivateStudyRooms({
       {userId && <StudyRoomActivity key={room.id} room={room.id} user={userId} members={memberIds} language={language} activity={roomActivity} />}
 
       {children && <div className="mb-5">{children}</div>}
-
-      <RoomStatusReport key={room.id} language={language} rows={reportRows} snapshot={roomReportSnapshot}
-        fresh={reportFresh} onProfile={setOpenProfile} />
 
       <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-2">
         <Users className="w-3.5 h-3.5" /> {L.members}: {members.length}
