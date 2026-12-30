@@ -270,3 +270,17 @@ describe("simplified home navigation", () => {
     expect(plan.getByRole("button", { name: "Open my schedule" })).toBeVisible();
   });
 });
+
+describe("compact home layout", () => {
+  it.each(["ar", "en"] as const)("removes the two extra home sections and keeps the mistakes entry in %s", async language => {
+    const ar = language === "ar";
+    const onNav = vi.fn();
+    await act(async () => { render(<Basics language={language} onChangeLanguage={vi.fn()} onSelect={vi.fn()} onNav={onNav} />); });
+    expect(screen.queryByRole("heading", { name: ar ? "تحدياتك وإنجازاتك" : "Challenges & achievements" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: ar ? "ركّز بمراجعتك" : "Focus your review" })).not.toBeInTheDocument();
+    const quick = screen.getByRole("region", { name: ar ? "وصول سريع" : "Quick access" });
+    expect(within(quick).queryByRole("button", { name: ar ? "المواد" : "Subjects" })).not.toBeInTheDocument();
+    fireEvent.click(within(quick).getByRole("button", { name: ar ? /راجع أخطاءك/ : /Review mistakes/ }));
+    expect(onNav).toHaveBeenCalledWith("mistakes");
+  });
+});

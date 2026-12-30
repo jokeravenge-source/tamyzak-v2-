@@ -1226,7 +1226,6 @@ const StudentApp = () => {
                 case "customize": chooseMenu("account"); break;
               }
             }}
-            homeSlot={companionHome}
             onReview={companionHome && (!menuChoice || menuChoice === "basics") ? mode => {
               window.dispatchEvent(new CustomEvent(OPEN_COMPANION_REVIEW, { detail: { mode, recipient: userId } }));
             } : undefined} />
