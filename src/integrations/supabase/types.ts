@@ -1744,6 +1744,37 @@ export type Database = {
           },
         ]
       }
+      eidiytak_room_bonus_evidence: {
+        Row: {
+          confirmed_periods: unknown
+          last_presence_at: string | null
+          last_presence_running: boolean
+          last_timer_started_at: string | null
+          membership_periods: unknown
+          selected_from: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          confirmed_periods?: unknown
+          last_presence_at?: string | null
+          last_presence_running?: boolean
+          last_timer_started_at?: string | null
+          membership_periods?: unknown
+          selected_from?: string | null
+          user_id: string
+        }
+        Update: {
+          confirmed_periods?: unknown
+          last_presence_at?: string | null
+          last_presence_running?: boolean
+          last_timer_started_at?: string | null
+          membership_periods?: unknown
+          selected_from?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       english_lecture_question_cache: {
         Row: {
           created_at: string
@@ -6922,6 +6953,19 @@ export type Database = {
           variant: number
         }[]
       }
+      eidiytak_room_bonus_segment: {
+        Args: {
+          _membership: unknown
+          _observed_at: string
+          _previous_at: string
+          _previous_running: boolean
+          _previous_timer: string
+          _running: boolean
+          _seed_lease: boolean
+          _started_at: string
+        }
+        Returns: unknown
+      }
       encourage_study_room_member: {
         Args: { _recipient: string; _room: string }
         Returns: undefined
@@ -7247,6 +7291,10 @@ export type Database = {
       }
       premium_access_status: { Args: Record<PropertyKey, never>; Returns: Json }
       public_student_profile: { Args: { _user_id: string }; Returns: Json }
+      reconcile_eidiytak_room_bonus_membership: {
+        Args: { _user_id: string }
+        Returns: undefined
+      }
       record_mistake: {
         Args: {
           _chapter?: string
