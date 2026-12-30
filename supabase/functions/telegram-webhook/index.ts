@@ -15,6 +15,7 @@ import { handleBotStudy } from "./bot-study.ts";
 import { ARCHIVE_TOPIC, BANK_MENU, handleBank, SUMMARY_LIMIT } from "./bank-menu.ts";
 import { handleForcedJoin } from "./force-join.ts";
 import { handleSupport } from "./support-menu.ts";
+import { handleWeeklyPlanner } from "./weekly-planner.ts";
 import { withBotTheme, BOT_ANIMATION_TIMEOUT_MS } from "./bot-theme.ts";
 import { BOT_THEME_ASSETS } from "./bot-theme-assets.ts";
 import { handleCourseMenu } from "./course-menu.ts";
@@ -122,6 +123,10 @@ Deno.serve(async (req) => {
       },
     })) return new Response(JSON.stringify({ ok: true }));
     if (await handleForcedJoin(update, tg)) return new Response(JSON.stringify({ ok: true }));
+    if (await handleWeeklyPlanner(update, {
+      tg, menu: BANK_MENU,
+      step: async args => await supabase.rpc("telegram_weekly_planner", args),
+    })) return new Response(JSON.stringify({ ok: true }));
     if (await handleMcqPractice(update, {
       tg, secret: TELEGRAM_API_KEY,
       load: async ({subject,language,chapter}) => {
