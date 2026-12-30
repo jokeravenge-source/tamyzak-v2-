@@ -1,3 +1,4 @@
+import { signalStudy } from "@/lib/studyFeedback";
 import { useEffect, useRef, useState } from "react";
 import { Coins, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -104,6 +105,7 @@ export default function PremiumPointsRedemption({ language, userId }: { language
       rememberRequest(null);
       if (typeof result.balance === "number") setBalance(result.balance);
       if (result.ok) {
+        signalStudy({ kind: "spent", points: PREMIUM_POINTS_COST }, userId);
         toast.success(t.success);
         window.dispatchEvent(new Event(PREMIUM_ACCESS_CHANGED_EVENT));
         return;

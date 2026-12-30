@@ -60,17 +60,6 @@
 .study-ask { border: 1px solid #ffffff69; background: #04194a38; color: white; }
 .study-ask:hover { background: #061b5766; }
 .tmz-home .study-hero button:focus-visible { outline: 2px solid white; outline-offset: 3px; }
-.study-suggestion {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: .75rem;
-  padding: .875rem;
-  text-align: start;
-  background: hsl(var(--primary) / .065);
-  border-radius: 1rem;
-}
-.study-suggestion:hover { background: hsl(var(--primary) / .12); }
 .study-shortcuts { display: grid; gap: .625rem; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .study-glyph { width: 2.375rem; flex: none; }
 .study-glyph .home-card-art { border-radius: .75rem; }
@@ -108,15 +97,21 @@ button.study-panel:hover { border-color: hsl(var(--primary) / .5); }
   button.study-panel:hover { transform: translateY(-2px); }
 }
 
-.study-next {
-  min-height: 44px;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.study-next bdi { text-align: start; }
 @media (min-width: 1024px) {
-  .study-start > div:first-child > section { min-height: 13rem; }
-  .study-start > div:has(.study-next[aria-expanded="true"]) .study-hero { align-self: start; }
+  .study-hero { min-height: 13rem; }
+  .study-orbit { inset-inline-end: 6%; width: 12rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .study-hero, .study-secondary, .study-shortcuts > button {
+    animation: study-in .34s cubic-bezier(.2,.75,.22,1) backwards;
+  }
+  .study-secondary { animation-delay: 60ms; }
+  .study-shortcuts > button { animation-delay: 100ms; }
+  .study-shortcuts > button:nth-child(n+4) { animation-delay: 145ms; }
+  @keyframes study-in {
+    from { opacity: 0; translate: 0 8px; }
+    to { opacity: 1; translate: 0 0; }
+  }
 }
 
 /* Keep prompts in the reading flow until the student moves the partner. */

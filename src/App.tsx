@@ -86,6 +86,7 @@ import PremiumActivationCelebration from "@/components/PremiumActivationCelebrat
 import { isStudentToolVisible } from "@/lib/premium";
 import StudyRoomActivityProvider from "@/components/StudyRoomActivityProvider";
 import FloatingStudyTimer from "@/components/FloatingStudyTimer";
+import { installInteractionMotion } from "@/lib/interactionMotion";
 import RewardCelebration from "@/components/RewardCelebration";
 import { PAPER_REVIEW_PATH } from "../supabase/functions/_shared/paperReview";
 import { isPausedVoiceTool, voiceOnlyTools } from "../supabase/functions/_shared/studyVoice";
@@ -270,6 +271,7 @@ const McqBankDeepLink = () => {
 };
 
 const App = () => {
+  useEffect(installInteractionMotion, []);
   captureBattleChannelLink();
   captureSessionRoomLink();
   normalizeNadiaTeacherLink();

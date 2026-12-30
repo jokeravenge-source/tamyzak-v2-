@@ -282,3 +282,29 @@
   100% { transform: none; }
 }
 @keyframes reward-check { from { stroke-dashoffset: 26; } to { stroke-dashoffset: 0; } }
+
+/* Trace the lightning bolt before the points settle. */
+@media (prefers-reduced-motion: no-preference) {
+  .reward-burst__bolt svg path {
+    stroke-dasharray: 96;
+    animation: reward-trace .42s .08s both;
+  }
+  .reward-burst__amount::after {
+    content: "";
+    display: block;
+    height: 2px;
+    margin-top: -2px;
+    background: currentColor;
+    border-radius: 2px;
+    animation: reward-underline .72s .25s both;
+  }
+  @keyframes reward-trace {
+    from { stroke-dashoffset: 96; fill-opacity: 0; }
+    to { stroke-dashoffset: 0; fill-opacity: 1; }
+  }
+  @keyframes reward-underline {
+    0% { transform: scaleX(0); opacity: 0; }
+    50% { transform: scaleX(1); opacity: .76; }
+    100% { opacity: 0; }
+  }
+}

@@ -8,6 +8,8 @@ import { isGiftSeason } from "@/lib/christmasGifts";
 import { DAYS_PER_STAR, earnedStars, listenForStreak, MAX_STARS } from "@/lib/streakRewards";
 import { COMPANION_SESSION_SAVED, type CompanionSessionSave } from "@/lib/studyCompanion";
 import { formatStudyTimer } from "@/lib/studyTimerDisplay";
+import StudyFeedback from "./StudyFeedback";
+import { signalStudy } from "@/lib/studyFeedback";
 import StreakStar from "./StreakStar";
 import RankStone from "./RankStone";
 import FeatureIcon3D from "./ui/FeatureIcon3D";
@@ -30,6 +32,9 @@ function useRewards(userId: string) {
     let batchTimer: number | undefined;
     let batch: PointAward[] = [];
     let lastTotal: number | undefined;
+    // Compare ledger totals only to other dashboard snapshots. Lifetime points
+    // in an award receipt and the spendable balance use different accounting.
+    let lastDashboardTotal: number | undefined;
     let promotedTo = 0;
     let sequence = 0;
     let cheerEndsAt = 0;
@@ -103,12 +108,18 @@ function useRewards(userId: string) {
     }
     function onSave(event: Event) {
       const save = (event as CustomEvent<CompanionSessionSave>).detail;
-      if (save?.userId !== userId || save.reason || !Number.isSafeInteger(save.durationSeconds) || save.durationSeconds <= 0) return;
+      if (save?.userId !== userId || !Number.isSafeInteger(save.durationSeconds) || save.durationSeconds <= 0) return;
+      if (save.reason) return signalStudy({ kind: "saved" }, userId);
       enqueue({ kind: "timer", seconds: save.durationSeconds });
     }
     function onTotal(event: Event) {
       const snapshot = (event as CustomEvent<{ userId: string; total: number }>).detail;
-      if (snapshot?.userId === userId && !batch.length) observe(snapshot.total);
+      if (snapshot?.userId !== userId || !Number.isSafeInteger(snapshot.total)) return;
+      if (lastDashboardTotal !== undefined && snapshot.total < lastDashboardTotal) {
+        signalStudy({ kind: "deduction", points: lastDashboardTotal - snapshot.total }, userId);
+      }
+      lastDashboardTotal = snapshot.total;
+      if (!batch.length) observe(snapshot.total);
     }
     const stopStreak = listenForStreak(userId, ({ days, previous }) => {
       if (days === previous + 1) enqueue({ kind: "day", days });
@@ -248,13 +259,16 @@ function MilestoneReveal({ milestone, language }: { milestone: Milestone; langua
 export default function RewardCelebration({ userId, language }: { userId: string; language: Language }) {
   const notice = useRewards(userId);
   return createPortal(
+    <>
+    <StudyFeedback key={userId} userId={userId} language={language} />
     <div className="reward-scene" role="status" aria-live="polite" aria-atomic="true" dir={language === "ar" ? "rtl" : "ltr"}>
       {notice && ("kind" in notice
         ? <MilestoneReveal key={notice.id} milestone={notice} language={language} />
         : "points" in notice
         ? <PointsBurst key={notice.id} points={notice.points} language={language} />
         : <RankReveal key={notice.id} promotion={notice} language={language} />)}
-    </div>,
+    </div>
+    </>,
     document.body,
   );
 }

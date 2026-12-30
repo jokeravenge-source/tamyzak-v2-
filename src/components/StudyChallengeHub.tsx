@@ -1,3 +1,4 @@
+import { signalStudy, challengeFeedback } from "@/lib/studyFeedback";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, CalendarDays, Check, ChevronDown, Clock3, Coins, Crown, DoorOpen, Flame, Loader2, LogOut, Play, Plus, ShieldCheck, Sparkles, Swords, Trophy, UserPlus, UsersRound, X } from "lucide-react";
 import { toast } from "sonner";
@@ -36,6 +37,8 @@ import {
   remainingLabel,
   type StudyChallenge,
 } from "@/lib/studyChallenges";
+
+const watchedRooms = new Set<string>();
 
 const COPY = {
   en: {
@@ -308,6 +311,9 @@ export default function StudyChallengeHub({ language, view = "standard", onBack,
     challenges: [] as StudyChallenge[], requestedAt: 0, requestId: 0,
   });
   const standingsRequest = useRef(0);
+  useEffect(() => {
+    if (userId && requestedAt) challengeFeedback(userId, challenges, watchedRooms);
+  }, [challenges, requestedAt, userId]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
@@ -392,6 +398,11 @@ export default function StudyChallengeHub({ language, view = "standard", onBack,
     const { error } = await supabase.rpc("respond_study_challenge", { _challenge_id: challengeId, _accept: accept });
     setBusyId(null);
     if (error) { toast.error(error.message); return; }
+    const room = challenges.find(c => c.id === challengeId);
+    if (accept && room) {
+      if (room.challengeType === "all_or_nothing") signalStudy({ kind: "held", points: room.wagerPoints ?? 0 }, userId);
+      else signalStudy({ kind: "joined" }, userId);
+    }
     toast.success(accept ? (challenges.find((c) => c.id === challengeId)?.myStatus === "open" ? t.joined : t.accepted) : t.declined);
     await load();
   };
@@ -411,6 +422,7 @@ export default function StudyChallengeHub({ language, view = "standard", onBack,
     if (error) { setCreating(false); toast.error(error.message); return; }
     if (challengeId) await notifyStudyChallengeInvitees(challengeId);
     setCreating(false);
+    if (isAonCreation && challengeId) signalStudy({ kind: "held", points: wagerPoints }, userId);
     toast.success(t.created);
     setCreateOpen(false); setTitle(""); setSelected([]); setDuration(7); setChallengeType("standard"); setWagerPoints(100);
     setAonDays("7"); setAonHours("0");
@@ -455,7 +467,7 @@ export default function StudyChallengeHub({ language, view = "standard", onBack,
     const { error } = await supabase.rpc("start_all_or_nothing_challenge", { _challenge_id: challenge.id });
     setBusyId(null);
     if (error) { toast.error(error.message); return; }
-    toast.success(t.roomStarted);
+    signalStudy({ kind: "challenge" }, userId);
     await load();
   };
 
@@ -464,6 +476,7 @@ export default function StudyChallengeHub({ language, view = "standard", onBack,
     const { error } = await supabase.rpc("leave_all_or_nothing_challenge", { _challenge_id: challenge.id });
     setBusyId(null);
     if (error) { toast.error(error.message); return; }
+    signalStudy({ kind: "refund", points: challenge.wagerPoints ?? 0 }, userId);
     toast.success(t.leftRoom);
     await load();
   };
@@ -475,7 +488,13 @@ export default function StudyChallengeHub({ language, view = "standard", onBack,
     const { error } = await supabase.rpc("cancel_study_challenge", { _challenge_id: target.id });
     setBusyId(null);
     if (error) toast.error(error.message);
-    else { toast.success(t.cancelledToast); await load(); }
+    else {
+      if (target.challengeType === "all_or_nothing" && target.myStatus === "accepted") {
+        signalStudy({ kind: "refund", points: target.wagerPoints ?? 0 }, userId);
+      }
+      toast.success(t.cancelledToast);
+      await load();
+    }
   };
 
   return (

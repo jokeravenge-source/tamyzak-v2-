@@ -618,7 +618,6 @@ const Basics = ({
   const baghdadToday = getStudyWeek().find((day) => day.isToday)?.key;
   const planTasks = todos.filter((todo) => getTodoDay(todo.day) === baghdadToday);
   const planDone = planTasks.filter((todo) => todo.done).length;
-  const nextPlanTask = planTasks.find((todo) => !todo.done);
   const heroProgressDone = todoTotal > 0 ? todoDone : missionsDone;
   const heroProgressTotal = todoTotal > 0 ? todoTotal : missionsTotal;
   const heroProgressPct = heroProgressTotal ? Math.min(100, Math.round((heroProgressDone / heroProgressTotal) * 100)) : 0;
@@ -1468,9 +1467,19 @@ const Basics = ({
             recentKeys={recentKeys}
             available={(key) => showTool(key) && !hiddenStudyTools.has(key) && !TEMP_LOCKED_TOOLS.has(key)}
             open={(key) => key === "subjectsHub" ? openSubjectPicker() : navigate(key)}
-            total={planTasks.length}
-            done={planDone}
-            nextTask={nextPlanTask?.text}
+            highlights={
+              <div className="study-secondary min-w-0">
+                <HomeHighlights
+                  language={language}
+                  pointsGuideTitle={pointsGuideTitle}
+                  onOpenPointsGuide={() => openDetail("points")}
+                  onOpenCourses={() => navigate("ourCourses")}
+                  userId={userId}
+                  authLoading={subscriptionLoading}
+                  onOpenReport={() => navigate("report")}
+                />
+              </div>
+            }
             dueCards={dueCards}
             dueMistakes={dueMistakes}
             topic={dailyRecommendedProfile && recommendationTopic
@@ -1484,7 +1493,6 @@ const Basics = ({
             gift={<GiftMcqButton language={language} compact />}
           />
           <div ref={onCompanionHomeChange} className="home-partner-slot" />
-          <ChapterProgressCircles language={language} onPracticeTopic={onPracticeTopic} prioritizeReview />
 
           <section className="mt-6" aria-labelledby="home-achievements">
             <h2 className="study-title mb-3" id="home-achievements">{isRTL ? "تحدياتك وإنجازاتك" : "Challenges & achievements"}</h2>
@@ -1523,17 +1531,6 @@ const Basics = ({
             <StreakTree language={language} ownerId={userId} onNavigate={navigate} daysOverride={streakDays ?? 0} />
           </section>
 
-          <div className="study-secondary mt-6">
-            <HomeHighlights
-              language={language}
-              pointsGuideTitle={pointsGuideTitle}
-              onOpenPointsGuide={() => openDetail("points")}
-              onOpenCourses={() => navigate("ourCourses")}
-              userId={userId}
-              authLoading={subscriptionLoading}
-              onOpenReport={() => navigate("report")}
-            />
-          </div>
           <div className="mt-5"><HomeTeslaCard language={language} /></div>
         </div>
         </motion.div>

@@ -1,3 +1,4 @@
+import { taskFeedback } from "@/lib/studyFeedback";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { pullTodos, pushTodos, type SyncedTodo } from "@/lib/todosSync";
@@ -106,6 +107,7 @@ export function useStudentTodos() {
     storePending(known);
     revision.current++;
     publish(next);
+    taskFeedback(previous, next);
     void sync();
     return true;
   }, [publish, storePending, sync]);

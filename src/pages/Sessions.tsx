@@ -1,3 +1,4 @@
+import { signalStudy } from "@/lib/studyFeedback";
 import { useEffect, useRef, useState, useMemo, useCallback } from "react";
 import { ArrowLeft, Play, Pause, Square, Trophy, Timer, Target, Music, SkipForward, Volume2, VolumeX, BookOpen, Languages, Globe, Sigma, Atom, FlaskConical, Leaf, Moon, Coffee, Trash2, ListChecks, ChevronDown, CheckCircle2, Circle, ArrowUpDown, ArrowDownUp, ArrowDown, ArrowUp, Sparkles, ChevronRight, Menu, UsersRound, PlaneTakeoff, Swords, Flame, ChartNoAxesColumnIncreasing, type LucideIcon } from "lucide-react";
 import FeatureIcon3D from "@/components/ui/FeatureIcon3D";
@@ -735,16 +736,17 @@ const Sessions = ({ language, onBack, currentUserId, showSpotify = false }: { la
     phaseRef.current = "rest";
     setPhase("rest");
     pauseStudyClock();
-    toast.success(L.workDone);
+    signalStudy({ kind: "break" }, userId);
     playStudyTimerAlarm("work");
-  }, [seconds, pomodoro, started, phase, checkInDue, pomodoroWorkMin, pomodoroRestMin, L.workDone, pauseStudyClock]);
+  }, [seconds, pomodoro, started, phase, checkInDue, pomodoroWorkMin, pomodoroRestMin, userId, pauseStudyClock]);
 
   // Pause after five more hours of focus until the student checks in.
   useEffect(() => {
     if (!checkInDue) return;
     pauseStudyClock();
+    signalStudy({ kind: "checkIn" }, userId);
     setEntryMode(mode => mode ?? "rooms");
-  }, [checkInDue, pauseStudyClock]);
+  }, [checkInDue, pauseStudyClock, userId]);
 
   // Rest countdown is deadline-based, so throttled/background tabs do not add delay.
   useEffect(() => {
@@ -760,8 +762,7 @@ const Sessions = ({ language, onBack, currentUserId, showSpotify = false }: { la
         setPhase("work");
         phaseStartRef.current = secondsRef.current;
         lastPhaseSwitchRef.current = -1;
-        beginStudyClock();
-        toast.success(L.restDone);
+        if (beginStudyClock()) signalStudy({ kind: "back" }, userId);
         playStudyTimerAlarm("rest");
       } else {
         setRestRemaining(left);
@@ -770,7 +771,7 @@ const Sessions = ({ language, onBack, currentUserId, showSpotify = false }: { la
     tick();
     const id = window.setInterval(tick, 500);
     return () => window.clearInterval(id);
-  }, [phase, pomodoro, started, pomodoroRestMin, L.restDone, beginStudyClock]);
+  }, [phase, pomodoro, started, pomodoroRestMin, userId, beginStudyClock]);
 
   // Restore once the session's owner is known.
   useEffect(() => {
@@ -1006,7 +1007,7 @@ const Sessions = ({ language, onBack, currentUserId, showSpotify = false }: { la
     setLastCheckInSeconds(0);
     startedRef.current = true;
     setStarted(true);
-    beginStudyClock();
+    const clockStarted = beginStudyClock();
     setPhase("work");
     phaseRef.current = "work";
     phaseStartRef.current = 0;
@@ -1014,19 +1015,29 @@ const Sessions = ({ language, onBack, currentUserId, showSpotify = false }: { la
     setRestRemaining(0);
     lastPhaseSwitchRef.current = -1;
     persistTimer(subject);
+    if (clockStarted) signalStudy({ kind: "start" }, userId);
   };
 
   const resumeSession = () => {
     if (!startedRef.current || phaseRef.current === "rest" || secondsRef.current >= getFocusLimit()) return false;
     void unlockStudyTimerAudio();
-    return runningRef.current || beginStudyClock();
+    if (runningRef.current) return true;
+    if (!beginStudyClock()) return false;
+    signalStudy({ kind: "resume" }, userId);
+    return true;
+  };
+
+  const pauseSession = () => {
+    if (!runningRef.current) return;
+    pauseStudyClock();
+    signalStudy({ kind: "pause" }, userId);
   };
 
   useEffect(() => {
     if (!userId) return;
     return registerFloatingTimerControl(userId, command => {
       if (!startedRef.current || savingRef.current || phaseRef.current === "rest") return false;
-      if (command === "pause") { pauseStudyClock(); return true; }
+      if (command === "pause") { pauseSession(); return true; }
       sampleStudyClock();
       return resumeSession();
     });
@@ -1041,8 +1052,7 @@ const Sessions = ({ language, onBack, currentUserId, showSpotify = false }: { la
     lastPhaseSwitchRef.current = -1;
     phaseRef.current = "work";
     setPhase("work");
-    beginStudyClock();
-    toast.success(L.restDone);
+    if (beginStudyClock()) signalStudy({ kind: "back" }, userId);
   };
 
   const togglePomodoro = () => {
@@ -1161,7 +1171,7 @@ const Sessions = ({ language, onBack, currentUserId, showSpotify = false }: { la
       resetTimer();
       void refreshActivity();
       setDiscardOpen(false);
-      if (showToast) toast.success(L.discarded);
+      if (showToast) signalStudy({ kind: "discard" }, userId);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : L.timerUnavailable);
     } finally { savingRef.current = false; }
@@ -1407,7 +1417,7 @@ const Sessions = ({ language, onBack, currentUserId, showSpotify = false }: { la
                 {phase === "rest" && pomodoro ? (
                   <Button size="lg" variant="secondary" onClick={skipPomodoroRest} className="h-auto min-h-12 w-full min-w-0 gap-2 whitespace-normal py-3 sm:w-auto"><SkipForward className="w-4 h-4" /> {L.skipBreak}</Button>
                 ) : running ? (
-                  <Button size="lg" variant="secondary" onClick={() => pauseStudyClock()} className="h-auto min-h-12 w-full min-w-0 gap-2 whitespace-normal py-3 sm:w-auto"><Pause className="w-4 h-4" /> {L.pause}</Button>
+                  <Button size="lg" variant="secondary" onClick={pauseSession} className="h-auto min-h-12 w-full min-w-0 gap-2 whitespace-normal py-3 sm:w-auto"><Pause className="w-4 h-4" /> {L.pause}</Button>
                 ) : (
                   <Button size="lg" onClick={resumeSession} className="h-auto min-h-12 w-full min-w-0 gap-2 whitespace-normal py-3 sm:w-auto"><Play className="w-4 h-4" /> {L.resume}</Button>
                 )}
@@ -1527,7 +1537,7 @@ const Sessions = ({ language, onBack, currentUserId, showSpotify = false }: { la
                   // Pause the timer and return to the room picker.
                   // The session (time, mission, completion) is preserved and will
                   // continue under whichever room the user enters next.
-                  pauseStudyClock();
+                  pauseSession();
                   setSubject(null);
                 }}
                 className="text-xs text-primary underline underline-offset-4 hover:text-primary/80"

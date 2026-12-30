@@ -1,3 +1,4 @@
+import { signalStudy } from "@/lib/studyFeedback";
 import { timerDisplayFromPersistedSession } from "./studyTimerDisplay";
 import { persistStudyTimerSnapshot, readStudyTimerLease, readStudyTimerSnapshot } from "./studyTimerLease";
 import { appendFocusRun, restoreFocusPeriods } from "./studyFocusPeriods";
@@ -38,6 +39,7 @@ export function controlFloatingTimer(user: string, command: Command, now = Date.
       s.running = true;
     }
     persistStudyTimerSnapshot(JSON.stringify(s));
+    signalStudy({ kind: command }, user);
     window.dispatchEvent(new Event("study-session-timer-changed"));
     return true;
   } catch { return false; }
