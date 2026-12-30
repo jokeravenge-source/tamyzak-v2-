@@ -4,7 +4,7 @@ CREATE ROLE authenticated;
 CREATE ROLE service_role;
 CREATE SCHEMA auth;
 CREATE TABLE auth.users(id uuid PRIMARY KEY);
-CREATE TABLE public.study_rooms(id uuid PRIMARY KEY, code text, is_active boolean);
+CREATE TABLE public.study_rooms(id uuid PRIMARY KEY, code text, is_active boolean, is_public boolean);
 CREATE TABLE public.study_room_members(
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), room_id uuid NOT NULL REFERENCES public.study_rooms(id) ON DELETE CASCADE,
   user_id uuid NOT NULL, last_seen_at timestamptz NOT NULL, UNIQUE(room_id,user_id)
@@ -28,12 +28,12 @@ CREATE FUNCTION public.fixture_set_time(at_time timestamptz) RETURNS void LANGUA
 CREATE FUNCTION public.fixture_assert(ok boolean, label text) RETURNS void LANGUAGE plpgsql
 AS $$ BEGIN IF ok IS DISTINCT FROM true THEN RAISE EXCEPTION 'fixture failed: %',label; END IF; END $$;
 
-INSERT INTO auth.users SELECT ('00000000-0000-0000-0000-00000000000'||n)::uuid FROM generate_series(1,4) n;
+INSERT INTO auth.users SELECT ('00000000-0000-0000-0000-00000000000'||n)::uuid FROM generate_series(1,6) n;
 INSERT INTO public.study_rooms VALUES
- ('bf158cc7-4750-4d7e-9557-2254ec4daa20','37ECJK',true),
- ('00000000-0000-0000-0000-000000000010','OTHER',true);
+ ('bf158cc7-4750-4d7e-9557-2254ec4daa20','37ECJK',true,true),
+ ('00000000-0000-0000-0000-000000000010','OTHER',true,true);
 INSERT INTO public.eidiytak_contest VALUES (true,'2026-12-14 21:00+00','2026-12-31 21:00+00',NULL,NULL);
-INSERT INTO public.eidiytak_members SELECT id,'2026-12-20 00:00+00' FROM auth.users;
+INSERT INTO public.eidiytak_members SELECT id,'2026-12-20 00:00+00' FROM auth.users WHERE id NOT IN ('00000000-0000-0000-0000-000000000005','00000000-0000-0000-0000-000000000006');
 -- Existing target-room member A, but stale timer: seed no time.
 INSERT INTO public.study_room_members(room_id,user_id,last_seen_at) VALUES ('bf158cc7-4750-4d7e-9557-2254ec4daa20','00000000-0000-0000-0000-000000000001','2026-12-30 14:00+00');
 INSERT INTO public.study_timer_leases VALUES ('00000000-0000-0000-0000-000000000001','2026-12-30 14:00+00');
