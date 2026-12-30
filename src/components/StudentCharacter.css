@@ -774,3 +774,54 @@
 }
 @keyframes partner-restless{0%,100%{transform:none}20%{transform:translateX(-3px) rotate(-6deg)}40%{transform:translateX(3px) rotate(5deg)}65%{transform:translateY(2px) rotate(-3deg)}}
 @keyframes partner-sulk{0%,100%{transform:translateY(4px) rotate(-8deg) scale(1.02,.96)}50%{transform:translateY(2px) rotate(-3deg) scale(1,1)}}
+
+/* Collision-aware Home only: the actual clickable avatar stays floating
+   whenever a clear rectangle exists. The dense-screen fallback uses a
+   reserved slot in the sticky header instead of covering any Home action. */
+[data-student-companion-home-dock] { display:none; }
+[data-student-companion-home-dock][data-companion-dock-active] {
+  display:block;
+  flex:0 0 48px;
+  width:48px;
+  height:48px;
+  margin-inline-start:auto;
+}
+.tmz-home header div:has(> [data-student-companion-home-dock][data-companion-dock-active]) > h1 > span {
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.student-character[data-safe-home="dock"] { z-index:41; }
+.student-character[data-safe-home] .student-character__speech-bubble {
+  left:clamp(calc(8px - var(--partner-left)), 0px, calc(100vw - var(--partner-left) - min(196px,calc(100vw - 24px)) - 8px));
+  width:min(196px,calc(100vw - 24px));
+}
+/* Invisible, not display:none: retain accurate layout dimensions for the next
+   scroll/resize, while visibility removes the hidden controls from tab order. */
+.student-character[data-bubble-suppressed] .student-character__speech-bubble {
+  visibility:hidden;
+  pointer-events:none;
+}
+.student-character[data-bubble-suppressed] .student-character__speech-bubble * {
+  pointer-events:none;
+}
+.student-character[data-bubble-suppressed] .student-character__button::after {
+  content:"";
+  position:absolute;
+  top:3px;
+  right:3px;
+  width:9px;
+  height:9px;
+  border:2px solid hsl(var(--card));
+  background:hsl(var(--primary));
+  border-radius:50%;
+  box-shadow:0 1px 4px rgb(15 23 42 / .24);
+}
+.student-character__recovered-message {
+  margin-top:8px;
+  padding:9px;
+  border-radius:12px;
+  background:hsl(var(--primary) / .07);
+  font-size:12px;
+  font-weight:650;
+  line-height:1.45;
+}
