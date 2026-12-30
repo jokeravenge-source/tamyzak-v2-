@@ -461,7 +461,7 @@ it.each([
   backend.row={gender:"male",character:{variant:1}};
   const savedPosition=JSON.stringify({x:.85,y:.4});
   localStorage.setItem("tmz-partner-position:student",savedPosition);
-  const makeRect=(left:number,top:number,right:number,bottom:number)=>new DOMRect(left,top,right-left,bottom-top);
+  const makeRect=(left:number,top:number,right:number,bottom:number):DOMRect=>({x:left,y:top,left,top,right,bottom,width:right-left,height:bottom-top,toJSON:()=>({left,top,right,bottom})} as DOMRect);
   const originalRect=HTMLElement.prototype.getBoundingClientRect;
   const originalClientRects=HTMLElement.prototype.getClientRects;
   vi.stubGlobal("innerWidth",width);
@@ -505,7 +505,8 @@ it.each([
     const partner=pet.closest("aside")!;
     await waitFor(()=>expect(partner).toHaveAttribute("data-safe-home","dock"));
     expect(partner).toHaveAttribute("data-bubble-suppressed","true");
-    const placement=new DOMRect(parseFloat(partner.style.getPropertyValue("--partner-left")),parseFloat(partner.style.top),48,48);
+    const left=parseFloat(partner.style.getPropertyValue("--partner-left")),top=parseFloat(partner.style.top);
+    const placement=makeRect(left,top,left+48,top+48);
     for(let i=0;i<3;i++){
       const button=screen.getByRole("button",{name:["Continue","Review Mistakes","All Tools"][i]});
       const hit=button.getBoundingClientRect();
