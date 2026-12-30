@@ -1,6 +1,6 @@
 -- Full rollback is permitted BEFORE event start ONLY (no affected student
 -- scores). Do not run after event begins: removing earned credits would be unfair.
--- After event begins an emergency stop may drop the three capture triggers, but
+-- After event begins an emergency stop may drop the four capture triggers, but
 -- retain the evidence and scoring function and reconcile missing intervals
 -- before finalization. Do not run an emergency stop without owner approval.
 DO $guard$
@@ -11,6 +11,7 @@ BEGIN
 END;
 $guard$;
 DROP TRIGGER IF EXISTS eidiytak_room_bonus_membership ON public.study_room_members;
+DROP TRIGGER IF EXISTS eidiytak_room_bonus_enrolment ON public.eidiytak_members;
 DROP TRIGGER IF EXISTS eidiytak_room_bonus_room_state ON public.study_rooms;
 DROP TRIGGER IF EXISTS eidiytak_room_bonus_presence ON public.active_sessions;
 CREATE OR REPLACE FUNCTION public.refresh_eidiytak_results(_at timestamp with time zone)
