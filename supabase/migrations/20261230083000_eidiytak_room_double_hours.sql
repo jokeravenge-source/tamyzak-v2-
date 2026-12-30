@@ -61,6 +61,7 @@ DECLARE
   _room constant uuid := 'bf158cc7-4750-4d7e-9557-2254ec4daa20';
   _at timestamptz;
   _selected boolean;
+  _entrant boolean;
   _row public.eidiytak_room_bonus_evidence%ROWTYPE;
   _presence public.active_sessions%ROWTYPE;
 BEGIN
@@ -74,7 +75,12 @@ BEGIN
   PERFORM pg_advisory_xact_lock(hashtextextended('eidiytak-room-bonus-20261230:' || _user_id::text, 0));
   _at := clock_timestamp();
   IF _at >= _end THEN RETURN; END IF;
-  _selected := public.study_account_room(_user_id) = _room AND EXISTS (
+  _entrant := EXISTS (SELECT FROM public.eidiytak_members WHERE user_id = _user_id AND joined_at < _end)
+    AND EXISTS (SELECT FROM public.eidiytak_contest WHERE singleton
+      AND starts_at = '2026-12-14 21:00+00'::timestamptz
+      AND ends_at = '2026-12-31 21:00+00'::timestamptz
+      AND finalized_at IS NULL);
+  _selected := _entrant AND public.study_account_room(_user_id) = _room AND EXISTS (
     SELECT FROM public.study_rooms WHERE id = _room AND code = '37ECJK' AND is_active
   );
   SELECT * INTO _row FROM public.eidiytak_room_bonus_evidence WHERE user_id = _user_id FOR UPDATE;
@@ -100,6 +106,18 @@ BEGIN
   IF _selected IS TRUE AND _row.selected_from IS NULL THEN
     UPDATE public.eidiytak_room_bonus_evidence SET selected_from = greatest(_start, _at)
       WHERE user_id = _user_id;
+    -- Re-entry or enrolment may follow a period without observed heartbeats.
+    -- A newer fresh server heartbeat is a baseline, never retrospective credit.
+    SELECT a.* INTO _presence FROM public.active_sessions a
+      JOIN public.study_timer_leases l ON l.user_id = a.user_id AND l.started_at = a.started_at
+      WHERE a.user_id = _user_id AND a.last_seen_at BETWEEN _at - interval '15 minutes' AND _at
+      AND (_row.last_presence_at IS NULL OR a.last_seen_at > _row.last_presence_at);
+    IF FOUND THEN
+      UPDATE public.eidiytak_room_bonus_evidence SET
+        last_timer_started_at = _presence.started_at, last_presence_at = _presence.last_seen_at,
+        last_presence_running = _presence.is_running IS TRUE
+      WHERE user_id = _user_id;
+    END IF;
   ELSIF _selected IS NOT TRUE AND _row.selected_from IS NOT NULL THEN
     UPDATE public.eidiytak_room_bonus_evidence SET selected_from = NULL,
       membership_periods = membership_periods + CASE WHEN _at > _row.selected_from
@@ -131,6 +149,23 @@ END;
 $function$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION public.capture_eidiytak_room_bonus_membership() FROM PUBLIC, anon, authenticated, service_role;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION public.capture_eidiytak_room_bonus_enrolment()
+RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    PERFORM public.reconcile_eidiytak_room_bonus_membership(OLD.user_id);
+  ELSE
+    PERFORM public.reconcile_eidiytak_room_bonus_membership(NEW.user_id);
+  END IF;
+  RETURN NULL;
+END;
+$function$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.capture_eidiytak_room_bonus_enrolment() FROM PUBLIC, anon, authenticated, service_role;
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION public.capture_eidiytak_room_bonus_room_state()
 RETURNS trigger
@@ -178,13 +213,16 @@ BEGIN
   _at := clock_timestamp();
   IF _at < _start - interval '15 minutes' OR _at > _end + interval '15 minutes' THEN RETURN NULL; END IF;
   IF TG_OP = 'DELETE' THEN _user_id := OLD.user_id; ELSE _user_id := NEW.user_id; END IF;
-  IF NOT EXISTS (SELECT FROM public.eidiytak_room_bonus_evidence WHERE user_id = _user_id) THEN RETURN NULL; END IF;
+  IF NOT EXISTS (SELECT FROM public.eidiytak_room_bonus_evidence WHERE user_id = _user_id)
+    OR NOT EXISTS (SELECT FROM public.eidiytak_members WHERE user_id = _user_id AND joined_at < _end)
+  THEN RETURN NULL; END IF;
 
   PERFORM pg_advisory_xact_lock(hashtextextended('eidiytak-room-bonus-20261230:' || _user_id::text, 0));
   _at := clock_timestamp();
   IF _at > _end + interval '15 minutes' THEN RETURN NULL; END IF;
   SELECT * INTO _row FROM public.eidiytak_room_bonus_evidence WHERE user_id = _user_id FOR UPDATE;
-  IF NOT FOUND THEN RETURN NULL; END IF;
+  IF NOT FOUND OR NOT EXISTS (SELECT FROM public.eidiytak_members WHERE user_id = _user_id AND joined_at < _end)
+  THEN RETURN NULL; END IF;
 
   IF TG_OP = 'DELETE' THEN
     -- Normal finish/discard/expiry removes this trusted presence row. A stop
@@ -234,6 +272,11 @@ CREATE TRIGGER eidiytak_room_bonus_membership
   AFTER INSERT OR UPDATE OF user_id, room_id, last_seen_at OR DELETE ON public.study_room_members
   FOR EACH ROW EXECUTE FUNCTION public.capture_eidiytak_room_bonus_membership();
 --> statement-breakpoint
+DROP TRIGGER IF EXISTS eidiytak_room_bonus_enrolment ON public.eidiytak_members;
+CREATE TRIGGER eidiytak_room_bonus_enrolment
+  AFTER INSERT OR DELETE ON public.eidiytak_members
+  FOR EACH ROW EXECUTE FUNCTION public.capture_eidiytak_room_bonus_enrolment();
+--> statement-breakpoint
 DROP TRIGGER IF EXISTS eidiytak_room_bonus_room_state ON public.study_rooms;
 CREATE TRIGGER eidiytak_room_bonus_room_state
   AFTER UPDATE OF is_active ON public.study_rooms
@@ -249,8 +292,8 @@ CREATE TRIGGER eidiytak_room_bonus_presence
 DO $seed$
 DECLARE _uid uuid;
 BEGIN
-  FOR _uid IN SELECT user_id FROM public.study_room_members
-    WHERE room_id = 'bf158cc7-4750-4d7e-9557-2254ec4daa20'::uuid ORDER BY user_id
+  FOR _uid IN SELECT r.user_id FROM public.study_room_members r JOIN public.eidiytak_members m USING (user_id)
+    WHERE r.room_id = 'bf158cc7-4750-4d7e-9557-2254ec4daa20'::uuid ORDER BY r.user_id
   LOOP
     PERFORM public.reconcile_eidiytak_room_bonus_membership(_uid);
   END LOOP;
