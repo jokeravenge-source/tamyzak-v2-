@@ -19,7 +19,11 @@ describe("year recap welcome", () => {
 
     render(welcome);
     expect(screen.queryByRole("dialog")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /رحلتك مع تميّزك/ }));
+    const replay = screen.getByRole("button", { name: "رحلتك مع تميّزك 2026" });
+    expect(replay).toHaveAttribute("data-home-tone", "recap-home");
+    expect(replay).toHaveAttribute("dir", "rtl");
+    expect(replay).toHaveTextContent("شوف رحلتك");
+    fireEvent.click(replay);
     expect(onOpen).toHaveBeenCalledOnce();
   });
 
@@ -33,5 +37,8 @@ describe("year recap welcome", () => {
     fireEvent.click(screen.getByRole("button", { name: "See my year" }));
     expect(onOpen).toHaveBeenCalledOnce();
     expect(screen.queryByRole("dialog")).toBeNull();
+    const card = screen.getByRole("button", { name: "Your Tamayzak year 2026" });
+    expect(card).toHaveAttribute("data-home-tone", "recap-home");
+    expect(card).toHaveAttribute("dir", "ltr");
   });
 });

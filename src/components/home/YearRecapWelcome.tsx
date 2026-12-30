@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
 import type { AppLanguage } from "@/components/LanguageGate";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import FeatureIcon3D from "@/components/ui/FeatureIcon3D";
+import YearRecapCard from "./YearRecapCard";
 import { safeLocalStorage } from "@/lib/safeStorage";
 import "./YearRecapWelcome.css";
 
@@ -25,15 +26,7 @@ export default function YearRecapWelcome({ userId, language, onOpen }: {
 
   return (
     <>
-      <button
-        ref={replayRef}
-        type="button"
-        onClick={onOpen}
-        className="mb-2 inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-bold text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
-      >
-        <Sparkles aria-hidden="true" className="size-4" />
-        {title} <bdi>2026</bdi>
-      </button>
+      <YearRecapCard ref={replayRef} language={language} onOpen={onOpen} />
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
           dir={ar ? "rtl" : "ltr"}
