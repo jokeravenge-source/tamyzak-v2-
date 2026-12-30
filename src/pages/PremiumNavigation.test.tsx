@@ -75,12 +75,12 @@ describe("locked tool navigation", () => {
 });
 
 describe("simplified home navigation", () => {
-  it("shows four primary actions and routes each one", async () => {
+  it("routes the welcome action and compact home shortcuts", async () => {
     const onSelect = vi.fn();
     const onNav = vi.fn();
     await act(async () => { render(<Basics language="en" onChangeLanguage={vi.fn()} onSelect={onSelect} onNav={onNav} />); });
 
-    const continueButton = screen.getByRole("button", { name: /Continue studying/ });
+    const continueButton = screen.getByRole("button", { name: "Start studying" });
 
     localStorage.setItem("app_subject_focus_v1", "chemistry");
     fireEvent.click(continueButton);
@@ -91,8 +91,7 @@ describe("simplified home navigation", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "My Daily Report" }));
     expect(onNav).toHaveBeenCalledWith("report");
-    fireEvent.click(screen.getByRole("button", { name: /Choose a subject/ }));
-    expect(onNav).toHaveBeenCalledWith("subjectsHub");
+    expect(screen.queryByRole("button", { name: "Subjects" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Review mistakes/ }));
     expect(onNav).toHaveBeenCalledWith("mistakes");
     fireEvent.click(screen.getByRole("button", { name: /All tools/ }));
@@ -101,11 +100,10 @@ describe("simplified home navigation", () => {
 
   it("supports the same simplified actions in Arabic RTL", async () => {
     await act(async () => { render(<Basics language="ar" onChangeLanguage={vi.fn()} onSelect={vi.fn()} onNav={vi.fn()} />); });
-    expect(screen.getByRole("button", { name: /كمّل دراستك/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /اختَر مادة/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "ابدأ دراستك" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "المواد" })).not.toBeInTheDocument();
     const guide = screen.getByRole("button", { name: "اسأل متميّز" });
-    expect(guide).toHaveAccessibleDescription("محتار منين تبدي؟");
-    expect(screen.getByRole("button", { name: "كمّل دراستك" }).closest(".home-illustrated-card")).toContainElement(guide);
+    expect(screen.getByRole("button", { name: "ابدأ دراستك" }).closest("section")).toContainElement(guide);
     fireEvent.click(guide);
     expect(takeMutamayizLaunch()).toEqual({ kind: "study-guide" });
     expect(screen.getByRole("button", { name: "تقريري اليومي" })).toBeInTheDocument();
@@ -115,22 +113,20 @@ describe("simplified home navigation", () => {
   });
 
   it.each([
-    ["en", "Open leaderboard, Gold rank", "Leaderboard position #12", /^View study progress/, "My progress and rank"],
-    ["ar", "افتح ترتيب الطلاب، رتبتك ذهبي", "مركزك بالترتيب #١٢", /^عرض تقدّمك/, "تقدمي ورتبتي"],
-  ] as const)("opens the leaderboard from either rank control in %s", async (language, stone, position, points, progressHeading) => {
+    ["en", "Leaderboard position #12", /^View study progress/, "My progress and rank"],
+    ["ar", "ترتيب الطلاب، مركزك #١٢", /^عرض تقدّمك/, "تقدمي ورتبتي"],
+  ] as const)("opens the leaderboard and progress from the compact header in %s", async (language, position, points, progressHeading) => {
     const onNav = vi.fn();
     await act(async () => { render(<Basics language={language} onChangeLanguage={vi.fn()} onSelect={vi.fn()} onNav={onNav} />); });
 
-    fireEvent.click(screen.getByRole("button", { name: stone }));
-    expect(onNav).toHaveBeenNthCalledWith(1, "leaderboard");
     fireEvent.click(screen.getByRole("button", { name: position }));
-    expect(onNav).toHaveBeenNthCalledWith(2, "leaderboard");
+    expect(onNav).toHaveBeenNthCalledWith(1, "leaderboard");
 
     fireEvent.click(screen.getByRole("button", { name: points }));
     expect(screen.getByRole("heading", { name: progressHeading })).toBeInTheDocument();
   });
 
-  it("places today's actual planner tasks and the highlight cards above study actions", async () => {
+  it("keeps highlights below the welcome card and excludes planner tasks from home", async () => {
     const week = getStudyWeek();
     const today = week.find((day) => day.isToday)!;
     const other = week.find((day) => !day.isToday)!;
@@ -144,21 +140,18 @@ describe("simplified home navigation", () => {
     const onSelect = vi.fn();
     await act(async () => { render(<Basics language="en" onChangeLanguage={vi.fn()} onSelect={onSelect} onNav={vi.fn()} />); });
 
-    expect(screen.getByRole("heading", { name: "An extra long signed-in student name" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /An extra long signed-in student name/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "View study progress, 1,840 points" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Leaderboard position #12" })).toBeInTheDocument();
-    const plan = screen.getByRole("region", { name: "Today's plan" });
-    expect(within(plan).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "50");
-    expect(within(plan).getByText("Solve physics question")).toBeInTheDocument();
-    expect(within(plan).queryByText("Other-day task")).not.toBeInTheDocument();
-    expect(within(plan).queryByText("Unscheduled task")).not.toBeInTheDocument();
-    fireEvent.click(within(plan).getByRole("button", { name: "Open my schedule" }));
-    expect(onSelect).toHaveBeenCalledWith("todo");
+    expect(screen.queryByRole("region", { name: "Today's plan" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Solve physics question")).not.toBeInTheDocument();
+    expect(screen.queryByText("Other-day task")).not.toBeInTheDocument();
+    expect(screen.queryByText("Unscheduled task")).not.toBeInTheDocument();
 
     const highlights = screen.getByRole("group", { name: "Tamayzak highlights" });
     expect(within(highlights).queryByRole("button", { name: "Premium subscription" })).not.toBeInTheDocument();
     const points = within(highlights).getByRole("button", { name: "What can you do with points?" });
-    expect(highlights.firstElementChild).toHaveAttribute("data-home-tone", "points");
+    expect(highlights.firstElementChild).toHaveAttribute("data-home-tone", "schedule");
     expect(within(highlights).queryByRole("link", { name: /Ahmad Haider/ })).not.toBeInTheDocument();
     expect(within(highlights).queryByRole("button", { name: "Noura Al-Daini’s competition" })).not.toBeInTheDocument();
     expect(within(highlights).queryByRole("button", { name: "Excellence League" })).not.toBeInTheDocument();
@@ -171,8 +164,7 @@ describe("simplified home navigation", () => {
     expect(store).toHaveAttribute("target", "_blank");
     expect(store).toHaveAttribute("data-home-tone", "tesla");
     expect(highlights).not.toContainElement(store);
-    expect(plan.compareDocumentPosition(store) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(store.compareDocumentPosition(highlights) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(highlights.compareDocumentPosition(store) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(points).toHaveAttribute("data-home-tone", "points");
     expect(within(highlights).getAllByRole("button")).toHaveLength(3);
     expect(within(highlights).queryByRole("button", { name: "Join the challenge" })).not.toBeInTheDocument();
@@ -182,8 +174,8 @@ describe("simplified home navigation", () => {
     expect(within(cardPicker).getAllByRole("button")).toHaveLength(3);
     expect(within(cardPicker).getByRole("button", { name: "Show card 1 of 3" })).toHaveAttribute("aria-current", "true");
     expect(within(cardPicker).getByRole("button", { name: "Show card 3 of 3" })).toBeInTheDocument();
-    expect(plan.compareDocumentPosition(highlights) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(highlights.compareDocumentPosition(screen.getByRole("button", { name: "Continue studying" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Start studying" }).compareDocumentPosition(highlights) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(highlights.compareDocumentPosition(screen.getByRole("region", { name: "Quick access" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "What will you finish today?" })).not.toBeInTheDocument();
   });
 
@@ -192,18 +184,18 @@ describe("simplified home navigation", () => {
     await act(async () => { render(<Basics language="ar" onChangeLanguage={vi.fn()} onSelect={vi.fn()} onNav={onNav} />); });
     const highlights = screen.getByRole("group", { name: "مختارات تميّزك" });
     expect(within(highlights).queryByRole("button", { name: "اشتراك بريميوم" })).not.toBeInTheDocument();
-    expect(highlights.firstElementChild).toHaveAttribute("data-home-tone", "points");
+    expect(highlights.firstElementChild).toHaveAttribute("data-home-tone", "schedule");
     expect(within(highlights).queryByRole("link", { name: /أحمد حيدر/ })).not.toBeInTheDocument();
     expect(within(highlights).queryByRole("button", { name: "مسابقة نورا الدايني" })).not.toBeInTheDocument();
     expect(within(highlights).queryByRole("button", { name: "دوري المتميزين" })).not.toBeInTheDocument();
-    expect(within(highlights).getByRole("button", { name: "عندي ١٥ دقيقة" })).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "وصول سريع" })).getByRole("button", { name: "عندي ١٥ دقيقة" })).toBeInTheDocument();
     expect(within(highlights).getByRole("button", { name: "تقريري اليومي" })).toBeInTheDocument();
     const store = screen.getByRole("link", { name: "تيسلا ستور بكج الطلاب" });
     expect(store).toHaveTextContent("٣٠٬٠٠٠ د.ع");
-    expect(store).toHaveTextContent("سماعة واحدة");
+    expect(store).toHaveTextContent("سماعة تايب سي أو ٣٫٥ ملم");
     expect(store).toHaveAttribute("href", "https://www.instagram.com/p/Dg2Q4TElgHs/");
     expect(screen.queryByRole("link", { name: "تابع تميّزك على إنستغرام" })).not.toBeInTheDocument();
-    expect(store.compareDocumentPosition(highlights) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(highlights.compareDocumentPosition(store) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(highlights).getAllByRole("button")).toHaveLength(3);
     const cardPicker = screen.getByRole("group", { name: "اختيار بطاقة" });
     expect(within(cardPicker).getAllByRole("button")).toHaveLength(3);
@@ -211,9 +203,9 @@ describe("simplified home navigation", () => {
   });
 
   it.each([
-    ["ar", "مختارات تميّزك", "عندي ١٥ دقيقة", "المادة", "العودة للرئيسية"],
-    ["en", "Tamayzak highlights", "I have 15 minutes", "Subject", "Back to home"],
-  ] as const)("opens quick study from the highlight and restores focus in %s", async (language, group, title, subject, back) => {
+    ["ar", "وصول سريع", "عندي ١٥ دقيقة", "عندي ١٥ دقيقة", "المادة", "العودة للرئيسية"],
+    ["en", "Quick access", "15-min review", "I have 15 minutes", "Subject", "Back to home"],
+  ] as const)("opens quick study from its shortcut and restores focus in %s", async (language, group, shortcut, title, subject, back) => {
     vi.spyOn(window, "scrollTo").mockImplementation(() => {});
     const queryClient = new QueryClient();
     await act(async () => { render(
@@ -221,9 +213,9 @@ describe("simplified home navigation", () => {
         <Basics language={language} onChangeLanguage={vi.fn()} onSelect={vi.fn()} onNav={vi.fn()} />
       </QueryClientProvider>,
     ); });
-    const highlight = () => within(screen.getByRole("group", { name: group })).getByRole("button", { name: title });
-    expect(screen.getAllByRole("button", { name: title })).toEqual([highlight()]);
-    expect(highlight().previousElementSibling).toHaveAttribute("id", "points-details-trigger");
+    const highlight = () => within(screen.getByRole("region", { name: group })).getByRole("button", { name: shortcut });
+    expect(screen.getAllByRole("button", { name: shortcut })).toEqual([highlight()]);
+    expect(highlight()).toHaveAttribute("id", "quickStudy-details-trigger");
 
     fireEvent.click(highlight());
     const detail = within(screen.getByRole("main"));
@@ -262,12 +254,13 @@ describe("simplified home navigation", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: title })).toHaveFocus());
   });
 
-  it("keeps the schedule shortcut visible with no tasks today", async () => {
-    await act(async () => { render(<Basics language="en" onChangeLanguage={vi.fn()} onSelect={vi.fn()} onNav={vi.fn()} />); });
-    const plan = within(screen.getByRole("region", { name: "Today's plan" }));
-    expect(plan.getByText("No tasks scheduled for today.")).toBeInTheDocument();
-    expect(plan.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "0");
-    expect(plan.getByRole("button", { name: "Open my schedule" })).toBeVisible();
+  it("keeps the schedule tool accessible after removing the home plan card", async () => {
+    const onSelect = vi.fn();
+    await act(async () => { render(<Basics language="en" onChangeLanguage={vi.fn()} onSelect={onSelect} onNav={vi.fn()} />); });
+    expect(screen.queryByRole("region", { name: "Today's plan" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "All tools" }));
+    fireEvent.click(screen.getByRole("button", { name: /To-Do List/ }));
+    expect(onSelect).toHaveBeenCalledWith("todo");
   });
 });
 

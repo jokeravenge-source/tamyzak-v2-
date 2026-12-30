@@ -67,7 +67,7 @@ describe("sketch paper interaction", () => {
     expect(screen.getByRole("button", { name: "Zoom out" })).toBeDisabled();
 
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Scroll" })));
-    expect(screen.getByTestId("biology-sketch-paper")).toHaveStyle({ touchAction: "pan-x pan-y pinch-zoom" });
+    expect((screen.getByTestId("biology-sketch-paper") as HTMLCanvasElement).style.touchAction).toBe("pan-x pan-y pinch-zoom");
   });
 
   it("confirms Submit only after saving, then permits editing the sketch", async () => {

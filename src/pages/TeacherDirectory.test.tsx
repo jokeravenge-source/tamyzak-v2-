@@ -110,7 +110,7 @@ describe("Our Teachers Nadia entry", () => {
     expect(screen.getByRole("heading", { name: "فصول المنهج الإنجليزي" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "الفصل 1: الخلية والانقسام" }));
     expect(screen.getByRole("heading", { name: "مواضيع الفصل" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "مقدمة في الخلية والنظرية الخلوية" }));
+    fireEvent.click(screen.getByRole("button", { name: "مقدمة عن الخلية" }));
     expect(screen.getByTestId("selected-curriculum")).toHaveTextContent("en");
     fireEvent.click(screen.getByRole("button", { name: "العودة للمواضيع" }));
     fireEvent.click(screen.getByRole("button", { name: "العودة للفصول" }));

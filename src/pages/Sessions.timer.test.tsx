@@ -320,14 +320,15 @@ describe("the Sessions entry", () => {
     expect(backend.start).not.toHaveBeenCalled();
   });
 
-  it("shows the two Arabic sections, and Room and Flight go back to Sessions", async () => {
+  it("shows the three Arabic entry cards, and Room and Flight go back to Sessions", async () => {
     localStorage.removeItem(STUDY_SESSION_STORAGE_KEY);
     const onBack = vi.fn();
     render(<Sessions language="ar" onBack={onBack} />);
     await act(async () => {});
     const entry = screen.getByRole("region", { name: "شلون تريد تدرس اليوم؟" });
     expect(entry.closest("main")).toHaveAttribute("dir", "rtl");
-    expect(within(entry).getAllByRole("button")).toHaveLength(2);
+    expect(within(entry).getAllByRole("button")).toHaveLength(3);
+    expect(within(entry).getByRole("button", { name: "تقريري" })).toBeInTheDocument();
     fireEvent.click(within(entry).getByRole("button", { name: "سشنات" }));
     const sessions = () => screen.getByRole("region", { name: "سشنات" });
     expect(within(sessions()).getAllByRole("button")).toHaveLength(2);

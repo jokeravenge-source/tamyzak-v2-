@@ -29,11 +29,13 @@ describe("AI access without daily quotas", () => {
   it("still fails closed on a Premium lookup failure", async () => {
     expect(await authorizeFeature("member", "mcq", async () => ({ data: true, error: new Error("offline") }))).toMatchObject({ ok: false, status: 500 });
   });
-  it("keeps legacy SQL membership restrictions aligned with the edge policy", () => {
+  it("preserves the historic SQL restriction list while the current edge policy removes surah verification from Premium", () => {
     const sql = readFileSync("supabase/migrations/20260916130000_remove_daily_ai_limits.sql", "utf8");
     const featureBlock = sql.match(/IF _feature IN \(([\s\S]*?)\) THEN RETURN false/)?.[1] ?? "";
     const features = [...featureBlock.matchAll(/'([^']+)'/g)].map((match) => match[1]);
-    expect(features.sort()).toEqual([...PREMIUM_AI_FEATURES].sort());
+    // Historical migration is intentionally immutable; current surah verification is free.
+    expect(features.sort()).toEqual([...PREMIUM_AI_FEATURES, "surah-verify"].sort());
+    expect(PREMIUM_AI_FEATURES.has("surah-verify")).toBe(false);
     expect(sql).toContain("IF _uid IS NULL THEN RAISE EXCEPTION 'not authenticated'");
     expect(sql).toContain("IF _feature = 'gift_daily_mcq' THEN");
   });

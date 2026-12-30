@@ -85,7 +85,7 @@ function FieldLoop({x,y,r,rate,color,name}:{x:number;y:number;r:number;rate:numb
  const d=Array.from({length:73},(_,i)=>{const [px,py]=at(i/72);return (i?"L":"M")+coord(px)+" "+coord(py);}).join(" ")+" Z";
  return <g opacity={Math.abs(rate)}><Curve d={d} color={color} width={2}/><PathHead at={at} t={.19} reverse={rate<0} color={color} name={name}/><PathHead at={at} t={.69} reverse={rate<0} color={color} name={name}/></g>;
 }
-function Curve({ d, color=blue, width=3, dash }: {d:string;color?:string;width?:number;dash?:string}) {return <path d={d} className={color} fill="none" strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={dash}/>;}
+function Curve({ d, color=blue, width=3, dash, opacity }: {d:string;color?:string;width?:number;dash?:string;opacity?:number|string}) {return <path d={d} className={color} fill="none" strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={dash} opacity={opacity}/>;}
 function wavePath(x:number,y:number,w:number,fn:(t:number)=>number) {
   // Keep the original sampling resolution but avoid expensive string formatting on every frame.
   let path="";for(let i=0;i<=240;i++){const t=i/240;path+=(i?"L":"M")+coord(x+w*t)+" "+coord(y-fn(t))+" ";}return path;

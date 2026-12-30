@@ -22,8 +22,10 @@ describe("flight phases and city ledger", () => {
     const store = new Map<string,string>();
     const repo = createLocalRepository({ getItem: k => store.get(k)??null, setItem:(k,v)=>{store.set(k,v);} });
     const { journey } = await repo.create("student","JP",Date.now());
-    const first = journeyState(journey, journey.startedAt+(restStart+1)*1000);
-    const later = journeyState(journey, journey.startedAt+(restStart+500)*1000);
+    // Isolate the lounge stop geometry after the preceding check-ins have been satisfied.
+    const afterCheckIns = { ...journey, checkInAt: journey.arrivalAt };
+    const first = journeyState(afterCheckIns, journey.startedAt+(restStart+1)*1000);
+    const later = journeyState(afterCheckIns, journey.startedAt+(restStart+500)*1000);
     expect(first.stage?.kind).toBe("rest");
     expect(first.routeProgress).toBe(later.routeProgress);
     expect(later.remainingSec).toBeLessThan(first.remainingSec);

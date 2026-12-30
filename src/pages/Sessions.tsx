@@ -1,3 +1,4 @@
+import SessionDailyRanks from "@/components/SessionDailyRanks";
 import { signalStudy } from "@/lib/studyFeedback";
 import { useEffect, useRef, useState, useMemo, useCallback } from "react";
 import { ArrowLeft, Play, Pause, Square, Trophy, Timer, Target, Music, SkipForward, Volume2, VolumeX, BookOpen, Languages, Globe, Sigma, Atom, FlaskConical, Leaf, Moon, Coffee, Trash2, ListChecks, ChevronDown, CheckCircle2, Circle, ArrowUpDown, ArrowDownUp, ArrowDown, ArrowUp, Sparkles, ChevronRight, Menu, UsersRound, PlaneTakeoff, Swords, Flame, ChartNoAxesColumnIncreasing, type LucideIcon } from "lucide-react";
@@ -1295,6 +1296,7 @@ const Sessions = ({ language, onBack, currentUserId, showSpotify = false }: { la
               </button>
             ))}
           </section>
+          {entryMode === "session_choices" && <SessionDailyRanks language={language} />}
           {entryMode !== "challenge_choices" && flightRepository && <div className="mt-5"><FlightInvitations repository={flightRepository} lang={language} blockedReason={invitationBlock} onAccepted={() => { setEntryMode("flight"); void refreshActivity(); }} /></div>}
         </div>
       </main>

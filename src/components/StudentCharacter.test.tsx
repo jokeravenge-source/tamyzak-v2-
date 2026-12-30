@@ -130,7 +130,7 @@ it.each([
   backend.row = row;
   const setTimer = (userId: string, state: object) => {
     act(() => {
-      localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify({ userId, subject: "physics", started: true, ...state }));
+      localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify({ userId, subject: "physics", started: true, startedAt: Date.now() - 1000, ...state }));
       notifyStudyTimerChanged();
     });
   };
@@ -157,6 +157,7 @@ it.each([
   expect(screen.getByRole("status")).toHaveTextContent("On a break");
   expect(book()).toBeNull();
   fireEvent.click(avatar);
+  expect(avatar).toHaveAttribute("aria-expanded", "true");
   expect(screen.queryByRole("status")).toBeNull();
 });
 
@@ -197,7 +198,7 @@ it("gets bored after a minute without input and wakes on activity", async () => 
 
 it("shows the practice props until the last practice view closes, then returns to the running timer", async () => {
   backend.row = { gender: "female", character: { variant: 16 } };
-  localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify({ userId: "student", subject: "physics", started: true, running: true }));
+  localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify({ userId: "student", subject: "physics", started: true, startedAt: Date.now() - 1000, running: true }));
   open();
   expect(await screen.findByRole("status")).toHaveTextContent("Studying now");
   const practice = render(<Practice active />);
@@ -220,7 +221,7 @@ it("shows the practice props until the last practice view closes, then returns t
 
 it("reacts to a new room cheer without replaying older notifications or interrupting study", async () => {
   backend.row = { gender: "female", character: { variant: 16, accessory: "crown" } };
-  localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify({ userId: "student", subject: "physics", started: true, running: true }));
+  localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify({ userId: "student", subject: "physics", started: true, startedAt: Date.now() - 1000, running: true }));
   const oldCheer = { sender_id: "friend", sender_name: "Friend", created_at: "2026-11-27T00:00:00.000Z" };
   const newCheer = { ...oldCheer, created_at: "2026-11-27T00:01:00.000Z", reward_points: 5 };
   const anotherCheer = { ...newCheer, sender_id: "another", sender_name: "Another friend", created_at: "2026-11-27T00:00:59.999Z" };
@@ -293,12 +294,12 @@ it("animates taps without replacing the saved avatar and keeps the status toggle
   const crown = button.querySelector('[data-avatar-accessory="crown"]');
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   fireEvent.click(button);
-  expect(button).toHaveAttribute("aria-expanded", "false");
+  expect(button).toHaveAttribute("aria-expanded", "true");
   expect(button).toHaveAttribute("data-tapped", "true");
   const first = button.querySelector(".student-character__tap-fx");
   expect(first).toBeInTheDocument();
   fireEvent.click(button);
-  expect(button).toHaveAttribute("aria-expanded", "true");
+  expect(button).toHaveAttribute("aria-expanded", "false");
   expect(button.querySelector(".student-character__tap-fx")).not.toBe(first);
   expect(button.querySelector(".student-character__sprite")).toBe(sprite);
   expect(button.querySelector('[data-avatar-accessory="crown"]')).toBe(crown);
@@ -312,7 +313,7 @@ it("shows break and pause effects only for their matching study states", async (
   open();
   const button = await screen.findByRole("button", { name: "Study partner; tap for menu or drag to move" });
   const setTimer = (state: object) => act(() => {
-    localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify({ userId: "student", subject: "physics", started: true, ...state }));
+    localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify({ userId: "student", subject: "physics", started: true, startedAt: Date.now() - 1000, ...state }));
     notifyStudyTimerChanged();
   });
   setTimer({ running: false });
@@ -335,14 +336,14 @@ it("speaks contextually above the pet and reopens a dismissed bubble when study 
   expect(bubble.closest(".student-character__speech-bubble")).toBeVisible();
   expect(bubble).toHaveTextContent("What shall we start with?");
   const button = screen.getByRole("button", { name: "Study partner; tap for menu or drag to move" });
-  fireEvent.click(button);
+  fireEvent.click(screen.getByRole("button", { name: "Dismiss chat bubble" }));
   expect(screen.queryByRole("status")).toBeNull();
   act(() => {
-    localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify({ userId: "student", subject: "physics", started: true, running: true }));
+    localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify({ userId: "student", subject: "physics", started: true, startedAt: Date.now() - 1000, running: true }));
     notifyStudyTimerChanged();
   });
-  expect(screen.getByRole("status")).toHaveTextContent(/^Studying now$/);
-  expect(button).toHaveAttribute("aria-expanded", "true");
+  expect(screen.getByRole("status")).toHaveTextContent("Studying now");
+  expect(button).toHaveAttribute("aria-expanded", "false");
   act(() => {
     localStorage.setItem(STUDY_SESSION_STORAGE_KEY, JSON.stringify({ userId: "student", subject: "physics", started: true, running: false }));
     notifyStudyTimerChanged();
