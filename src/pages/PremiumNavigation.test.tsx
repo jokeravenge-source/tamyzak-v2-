@@ -7,7 +7,7 @@ import { getStudyWeek } from "@/lib/todoSchedule";
 import { takeMutamayizLaunch } from "@/lib/mutamayizLaunch";
 
 const state = vi.hoisted(() => ({
-  isPremium: false, loading: false, openInstagram: vi.fn(),
+  isPremium: false, loading: false, userId: null as string | null, openInstagram: vi.fn(),
   todos: [] as { id: string; text: string; day?: string; done: boolean }[],
 }));
 vi.mock("@/integrations/supabase/client", () => ({
@@ -23,12 +23,13 @@ vi.mock("@/lib/todoTopicProgress", () => ({ useTodos: () => state.todos }));
 vi.mock("@/lib/srs", () => ({ totalDueCount: async () => 0, dueBreakdown: async () => [] }));
 vi.mock("@/components/VisitCounter", () => ({ default: () => null }));
 vi.mock("@/components/GiftMcqButton", () => ({ default: () => null }));
-vi.mock("@/components/StreakTree", () => ({ default: () => null }));
+vi.mock("@/components/StreakTree", () => ({ default: ({ ownerId, compact }: { ownerId?: string; compact?: boolean }) => <div data-testid="streak-tree" data-owner={ownerId} data-compact={String(compact)} /> }));
+vi.mock("@/lib/eidiytak", () => ({ useEidiytak: () => ({ data: null }) }));
 vi.mock("@/components/RankStone", () => ({ default: () => null }));
 vi.mock("@/components/NewFeatureAnnouncement", () => ({ default: () => null }));
 vi.mock("@/components/ChapterProgressCircles", () => ({ default: () => null }));
 vi.mock("@/components/TelegramLinkCard", () => ({ TelegramLinkCard: () => <section aria-label="Connect Telegram" /> }));
-beforeEach(() => { localStorage.clear(); state.isPremium = false; state.loading = false; state.todos = []; state.openInstagram.mockClear(); });
+beforeEach(() => { localStorage.clear(); state.isPremium = false; state.loading = false; state.userId = null; state.todos = []; state.openInstagram.mockClear(); });
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -96,6 +97,22 @@ describe("simplified home navigation", () => {
     expect(onNav).toHaveBeenCalledWith("mistakes");
     fireEvent.click(screen.getByRole("button", { name: /All tools/ }));
     expect(screen.getByRole("heading", { name: "All study tools" })).toBeInTheDocument();
+  });
+
+  it.each(["en", "ar"] as const)("restores only the signed-in student's streak tree and recap card in %s", async (language) => {
+    state.userId = "home-student";
+    localStorage.setItem("tamayzak:year-recap:2026:seen:home-student", "1");
+    const onNav = vi.fn();
+    await act(async () => { render(<Basics language={language} onChangeLanguage={vi.fn()} onSelect={vi.fn()} onNav={onNav} />); });
+    const ar = language === "ar";
+    const recap = screen.getByRole("button", { name: ar ? "رحلتك مع تميّزك 2026" : "Your Tamayzak year 2026" });
+    expect(recap).toHaveAttribute("data-home-tone", "recap-home");
+    const tree = within(screen.getByRole("region", { name: ar ? "شجرة المثابرة" : "Study streak tree" })).getByTestId("streak-tree");
+    expect(tree).toHaveAttribute("data-owner", "home-student");
+    expect(tree).toHaveAttribute("data-compact", "true");
+    fireEvent.click(recap);
+    expect(onNav).toHaveBeenCalledWith("yearRecap");
+    expect(screen.queryByRole("region", { name: ar ? "تحدياتك وإنجازاتك" : "Your challenges and achievements" })).not.toBeInTheDocument();
   });
 
   it("supports the same simplified actions in Arabic RTL", async () => {

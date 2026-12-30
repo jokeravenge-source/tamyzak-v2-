@@ -241,6 +241,16 @@
   --home-gradient-end: #6A2166;
 }
 
+/* Home-only recap card: Tamayzak's deep blue with a cool cyan edge. Keep the festive modal intact. */
+[data-home-tone="recap-home"] {
+  --home-card-light: #B6EDFF;
+  --home-card-swatch: #2356A9;
+  --home-card-base: #173D80;
+  --home-card-shadow: #173D8066;
+  --home-gradient-start: #184B92;
+  --home-gradient-end: #18336D;
+}
+
 /* A white campaign surface lets the red Tesla box be the focal point. */
 .home-surface-card.home-tesla-preview,
 [dir="rtl"] .home-surface-card.home-tesla-preview {

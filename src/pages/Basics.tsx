@@ -1488,7 +1488,12 @@ const Basics = ({
           {/* Keep a home marker for companion quick-review routing; the avatar itself floats. */}
           <div ref={onCompanionHomeChange} hidden aria-hidden="true" />
           {userId && !subscriptionLoading && (
-            <div className="mt-3"><YearRecapWelcome key={userId} userId={userId} language={language} onOpen={() => navigate("yearRecap")} /></div>
+            <div className="mt-4 grid min-w-0 gap-4 sm:gap-5">
+              <YearRecapWelcome key={userId} userId={userId} language={language} onOpen={() => navigate("yearRecap")} />
+              <section className="home-streak-tree min-w-0" aria-label={isRTL ? "شجرة المثابرة" : "Study streak tree"}>
+                <StreakTree key={userId} language={language} ownerId={userId} onNavigate={navigate} compact />
+              </section>
+            </div>
           )}
 
           <div className="mt-5"><HomeTeslaCard language={language} /></div>
