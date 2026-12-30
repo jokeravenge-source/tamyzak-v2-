@@ -1311,7 +1311,7 @@ const Basics = ({
               type="button"
               onClick={() => window.dispatchEvent(new Event("app:open-search"))}
               aria-label={language === "ar" ? "بحث" : "Search"}
-              className={`inline-flex h-9 items-center gap-2 border border-[var(--tmz-line)] text-xs text-[var(--tmz-muted)] transition-colors hover:text-[var(--tmz-ink)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 ${showAllTools ? "min-w-[9rem] rounded-xl bg-[var(--tmz-surface)] px-3 md:min-w-[14rem] md:px-3" : "size-11 shrink-0 justify-center rounded-xl bg-muted/40 lg:h-11 lg:w-auto lg:px-3"}`}
+              className={`inline-flex items-center gap-2 border border-[var(--tmz-line)] text-xs text-[var(--tmz-muted)] transition-colors hover:text-[var(--tmz-ink)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 ${showAllTools ? "h-9 min-w-[9rem] rounded-xl bg-[var(--tmz-surface)] px-3 md:min-w-[14rem] md:px-3" : "size-11 shrink-0 justify-center rounded-xl bg-muted/40 lg:h-11 lg:w-auto lg:px-3"}`}
             >
               <Search className="size-4 shrink-0 text-[var(--tmz-muted)]" />
               <span className={`flex-1 text-start truncate ${showAllTools ? "" : "hidden lg:inline"}`}>
