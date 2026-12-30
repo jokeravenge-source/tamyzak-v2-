@@ -143,6 +143,33 @@ describe("simplified home navigation", () => {
     expect(screen.getByRole("heading", { name: progressHeading })).toBeInTheDocument();
   });
 
+  it.each(["en", "ar"] as const)("keeps the full brand and every header control available in %s", async (language) => {
+    const ar = language === "ar";
+    const onNav = vi.fn();
+    const onSearch = vi.fn();
+    localStorage.setItem("app_display_name_v1", ar ? "اسم طالب طويل جداً" : "An extra long signed-in student name");
+    window.addEventListener("app:open-search", onSearch);
+    try {
+      await act(async () => { render(<Basics language={language} onChangeLanguage={vi.fn()} onSelect={vi.fn()} onNav={onNav} />); });
+      const header = within(screen.getByRole("banner", { name: ar ? "شريط تميّزك" : "Tamayzak header" }));
+      const brand = header.getByText(ar ? "تميّزك" : "Tamayzak", { exact: true });
+      expect(brand).toBeVisible();
+      expect(brand.className).not.toContain("truncate");
+      expect(brand.className).not.toContain("sr-only");
+      expect(header.getByText(ar ? "اسم طالب طويل جداً" : "An extra long signed-in student name")).toBeVisible();
+      const stats = within(header.getByRole("group", { name: ar ? "نقاطك وترتيبك" : "Points and rank" }));
+      expect(stats.getAllByRole("button")).toHaveLength(2);
+      expect(stats.getByText(ar ? "نقاطك" : "Your points")).toBeVisible();
+      expect(stats.getByText(ar ? "ترتيبك" : "Your rank")).toBeVisible();
+      fireEvent.click(header.getByRole("button", { name: ar ? "بحث" : "Search" }));
+      expect(onSearch).toHaveBeenCalledOnce();
+      fireEvent.click(header.getByRole("button", { name: ar ? "الإعدادات" : "Settings" }));
+      expect(onNav).toHaveBeenCalledWith("account");
+    } finally {
+      window.removeEventListener("app:open-search", onSearch);
+    }
+  });
+
   it("keeps highlights below the welcome card and excludes planner tasks from home", async () => {
     const week = getStudyWeek();
     const today = week.find((day) => day.isToday)!;
