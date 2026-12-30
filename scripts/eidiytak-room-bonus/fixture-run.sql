@@ -54,6 +54,29 @@ UPDATE public.active_sessions SET last_seen_at=public.test_room_bonus_clock() WH
 SELECT fixture_assert((SELECT confirmed_periods='{["2026-12-30 16:02+00","2026-12-30 16:07+00")}'::tstzmultirange
  FROM public.eidiytak_room_bonus_evidence WHERE user_id='00000000-0000-0000-0000-000000000002'),'canonical selection, pause, stale 16-minute gap');
 
+-- E/F: a pre-existing room selection is not recorded for a non-entrant.
+-- When a student enrols during the event the enrolment trigger starts
+-- prospective evidence without requiring them to leave/rejoin the room.
+SELECT fixture_set_time('2026-12-30 16:30+00');
+INSERT INTO public.study_room_members(room_id,user_id,last_seen_at) VALUES
+ ('bf158cc7-4750-4d7e-9557-2254ec4daa20','00000000-0000-0000-0000-000000000005',public.test_room_bonus_clock()),
+ ('bf158cc7-4750-4d7e-9557-2254ec4daa20','00000000-0000-0000-0000-000000000006',public.test_room_bonus_clock());
+INSERT INTO public.study_timer_leases VALUES ('00000000-0000-0000-0000-000000000005','2026-12-30 16:30+00'),
+ ('00000000-0000-0000-0000-000000000006','2026-12-30 16:30+00');
+INSERT INTO public.active_sessions VALUES ('00000000-0000-0000-0000-000000000005','2026-12-30 16:30+00','2026-12-30 16:30+00',true),
+ ('00000000-0000-0000-0000-000000000006','2026-12-30 16:30+00','2026-12-30 16:30+00',true);
+SELECT fixture_assert(NOT EXISTS(SELECT FROM public.eidiytak_room_bonus_evidence WHERE user_id IN ('00000000-0000-0000-0000-000000000005','00000000-0000-0000-0000-000000000006')),'nonparticipants not recorded');
+SELECT fixture_set_time('2026-12-30 16:35+00');
+INSERT INTO public.eidiytak_members VALUES ('00000000-0000-0000-0000-000000000005',public.test_room_bonus_clock());
+SELECT fixture_set_time('2026-12-30 16:40+00');
+UPDATE public.active_sessions SET last_seen_at=public.test_room_bonus_clock() WHERE user_id IN ('00000000-0000-0000-0000-000000000005','00000000-0000-0000-0000-000000000006');
+SELECT fixture_assert((SELECT confirmed_periods='{["2026-12-30 16:35+00","2026-12-30 16:40+00")}'::tstzmultirange FROM public.eidiytak_room_bonus_evidence WHERE user_id='00000000-0000-0000-0000-000000000005'),'mid-event enrolment captures after join only');
+SELECT fixture_assert(NOT EXISTS(SELECT FROM public.eidiytak_room_bonus_evidence WHERE user_id='00000000-0000-0000-0000-000000000006'),'unrelated target-room student still not recorded');
+INSERT INTO public.study_sessions(id,user_id,created_at) VALUES ('00000000-0000-0000-0000-000000000015','00000000-0000-0000-0000-000000000005','2026-12-30 16:40+00');
+INSERT INTO public.study_timer_focus VALUES ('00000000-0000-0000-0000-000000000015','{["2026-12-30 16:30+00","2026-12-30 16:40+00")}'::tstzmultirange);
+SELECT public.refresh_eidiytak_results(public.test_room_bonus_clock());
+SELECT fixture_assert((SELECT seconds=600 FROM public.eidiytak_results WHERE user_id='00000000-0000-0000-0000-000000000005'),'late entrant scored base and bonus from join only');
+
 -- C: late stop is corroborating, but never extends past 21:00 UTC.
 SELECT fixture_set_time('2026-12-30 20:50+00');
 INSERT INTO public.study_room_members(room_id,user_id,last_seen_at) VALUES ('bf158cc7-4750-4d7e-9557-2254ec4daa20','00000000-0000-0000-0000-000000000003',public.test_room_bonus_clock());
