@@ -1,6 +1,6 @@
 // Curated from the official December 2026 lecture titles/descriptions (not generated transcripts).
 // Question IDs are existing Tamayzak bank UUIDs; flashcard question keys reference the existing decks.
-export type Lecture = { n: number; videoId: string; duration: string; ar: string; en: string; summaryAr: string; summaryEn: string; cardQuestions: Record<"ar" | "en", string[]>; mcqIds: Record<"ar" | "en", string[]> };
+export type Lecture = { chapter?: 3 | 4; n: number; videoId: string; duration: string; ar: string; en: string; summaryAr: string; summaryEn: string; cardQuestions: Record<"ar" | "en", string[]>; mcqIds: Record<"ar" | "en", string[]> };
 export const haydarChapter4Lectures: Lecture[] = [
   {
     "n": 1,
