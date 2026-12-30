@@ -1,9 +1,28 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, BookOpen, CalendarCheck, ChevronLeft, ChevronRight, CircleCheck,
   Grid2X2, Layers, MessagesSquare, RefreshCw, ScrollText, Sparkles, Target, Timer, BookMarked } from "lucide-react";
 import MutamayizMascot from "@/components/MutamayizMascot";
 import FeatureIcon3D from "@/components/ui/FeatureIcon3D";
 import "./studyDashboard.css";
+
+function NextTask({ task, ar }: { task: string; ar: boolean }) {
+  const [expanded, setExpanded] = useState(false);
+  const long = task.length > 50 || task.includes("\n");
+  const content = <bdi className="whitespace-pre-line text-sm font-bold leading-relaxed" dir="auto">{task}</bdi>;
+  const title = ar ? "المهمة التالية" : "Next task";
+  if (!long) return <div className="study-next">
+    <span className="block text-xs font-bold text-muted-foreground">{title}</span>{content}
+  </div>;
+  return (
+    <button type="button" className="study-next text-start" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+      <span className="mb-1 flex items-center justify-between gap-2 text-xs font-bold text-muted-foreground">
+        {title}
+        <span className="text-primary">{expanded ? (ar ? "اختصر" : "Show less") : (ar ? "عرض الكل" : "Show more")}</span>
+      </span>
+      <bdi dir="auto" className={`whitespace-pre-line text-sm font-bold leading-relaxed ${expanded ? "block" : "line-clamp-2"}`}>{task}</bdi>
+    </button>
+  );
+}
 
 const tools = {
   subjectsHub: ["المواد", "Subjects"],
@@ -87,7 +106,7 @@ export default function StudyDashboard({ language, name, recentKeys, available, 
   ];
   return (
     <div className="study-start" dir={ar ? "rtl" : "ltr"}>
-      <div className="grid gap-3 lg:grid-cols-[1.45fr_1fr] lg:gap-4">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-[1.45fr_1fr] lg:gap-4">
         <section className="study-hero" aria-labelledby="study-greeting" data-home-tone="continue">
           <div aria-hidden="true" className="study-orbit">
             <svg viewBox="0 0 200 200" className="absolute inset-0 size-full overflow-visible" fill="none">
@@ -138,10 +157,9 @@ export default function StudyDashboard({ language, name, recentKeys, available, 
               className="h-2 overflow-hidden rounded-full bg-muted">
               <div className="h-full rounded-full bg-primary motion-safe:transition-[width]" style={{ width: progress + "%" }} />
             </div>
-            <p className="line-clamp-2 break-words text-sm font-bold leading-relaxed">
-              {done === total ? <><CircleCheck aria-hidden="true" className="me-2 inline size-4 text-primary" />{ar ? "عاشت إيدك، كمّلت مهام اليوم!" : "All done for today!"}</>
-                : <><span className="me-2 text-muted-foreground">{ar ? "التالي" : "Next"}</span><bdi>{nextTask}</bdi></>}
-            </p>
+            {done === total ? <p className="text-sm font-bold leading-relaxed">
+              <CircleCheck aria-hidden="true" className="me-2 inline size-4 text-primary" />{ar ? "عاشت إيدك، كمّلت مهام اليوم!" : "All done for today!"}
+            </p> : nextTask && <NextTask key={nextTask} task={nextTask} ar={ar} />}
           </> : <button className="study-suggestion" type="button" onClick={suggestion.action}>
             <span className="min-w-0">
               <span className="mb-1 flex items-center gap-1.5 text-xs font-bold text-muted-foreground">

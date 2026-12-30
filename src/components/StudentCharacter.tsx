@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { hasWinterBundle, useWinterGifts } from "@/lib/christmasGifts";
@@ -142,7 +143,8 @@ function savedSessionMessage(seconds: number, language: AppLanguage, reason?: Co
   return language === "ar" ? `درست ${time} بهالجلسة. خوش شغل!` : `You studied for ${time}. Great work!`;
 }
 
-function CharacterStatus({ userId, character, language, onReview, onAction, usage }: {
+function CharacterStatus({ userId, character, language, onReview, onAction, usage, homeSlot }: {
+  homeSlot?: HTMLDivElement | null;
   userId: string; character: ProfileCharacter; language: AppLanguage; onReview?: (mode: CompanionReviewMode) => void; onAction?: (action: PartnerAction) => void; usage: ReturnType<typeof usePartnerUsage>;
 }) {
   const snowPin = hasWinterBundle(useWinterGifts(userId));
@@ -305,8 +307,11 @@ function CharacterStatus({ userId, character, language, onReview, onAction, usag
     };
   }, [userId, quiet]);
 
-  return (
-    <aside data-partner-mood={mood} data-study-status={status} data-answer-reaction={answer?.kind} data-answer-cycle={answer ? answer.id % 2 : undefined} data-session-saved={saved && !automaticSave ? saved.id % 2 : undefined} className="student-character student-character--partner pointer-events-none fixed bottom-[calc(var(--nav-safe)+.5rem)] left-[max(.625rem,env(safe-area-inset-left))] z-[34] flex max-w-[75vw] items-end gap-2" dir="ltr" data-right={!!position&&position.x>.5} data-top={!!position&&position.y<.48}
+  // A fixed overlay obscures review actions. Keep one portal target during a
+  // drag so the button retains pointer capture as it switches to free positioning.
+  const docked = !!homeSlot && !position;
+  const partner = (
+    <aside data-home-docked={docked || undefined} data-partner-mood={mood} data-study-status={status} data-answer-reaction={answer?.kind} data-answer-cycle={answer ? answer.id % 2 : undefined} data-session-saved={saved && !automaticSave ? saved.id % 2 : undefined} className="student-character student-character--partner pointer-events-none fixed bottom-[calc(var(--nav-safe)+.5rem)] left-[max(.625rem,env(safe-area-inset-left))] z-[34] flex max-w-[75vw] items-end gap-2" dir="ltr" data-right={!!position&&position.x>.5} data-top={!!position&&position.y<.48}
       style={position?({"--partner-left":"calc(8px + "+position.x+" * (100vw - var(--pet-size) - 16px))",left:"var(--partner-left)",top:"calc(8px + "+position.y+" * (100dvh - var(--pet-size) - 100px))",bottom:"auto"} as CSSProperties):undefined}>
       <button ref={pet} type="button" onClick={onTap} onPointerDown={handleDown} onPointerMove={handleMove} onPointerUp={handleEnd} onPointerCancel={handleEnd} onLostPointerCapture={handleEnd} data-tapped={tap > 0 || undefined} aria-label={ar?"رفيق الدراسة؛ اضغط للقائمة أو اسحب لتغيير المكان":"Study partner; tap for menu or drag to move"} aria-expanded={menu} aria-controls={menu ? messageId+"-menu" : undefined}
         className="student-character__button pointer-events-auto relative grid shrink-0 place-items-center rounded-3xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
@@ -346,6 +351,11 @@ function CharacterStatus({ userId, character, language, onReview, onAction, usag
         {cheer > 0 && <span key={cheer} aria-hidden="true" className="student-character__cheer"><Heart fill="currentColor" className="size-2.5" /></span>}
         </span>
       </button>
+      {docked && !menu && (!open || quiet) && (
+        <button type="button" className="pointer-events-auto min-h-11 px-2 text-sm font-bold text-primary" onClick={onTap}>
+          {ar ? "رفيق الدراسة" : "Study partner"}
+        </button>
+      )}
       {clock && <span className="student-character__timer" aria-label={ar?"مؤقت الدراسة":"Study timer"}>{clock}</span>}
       {open && !menu && !quiet && <div key={saved ? `saved:${saved.id}` : answer ? `answer:${answer.id}` : offerReview ? "review" : cheer > 0 ? "cheer" : status}
         id={messageId} dir={language === "ar" ? "rtl" : "ltr"} className="student-character__message student-character__speech-bubble">
@@ -375,9 +385,11 @@ function CharacterStatus({ userId, character, language, onReview, onAction, usag
       </section>}
     </aside>
   );
+  return homeSlot ? createPortal(partner, homeSlot) : partner;
 }
 
-export default function StudentCharacter({ userId, language, visible, onNeedHelp, onReview, onAction }: {
+export default function StudentCharacter({ userId, language, visible, onNeedHelp, onReview, onAction, homeSlot }: {
+  homeSlot?: HTMLDivElement | null;
   userId: string; language: AppLanguage; visible: boolean; onNeedHelp?: () => void; onReview?: (mode: CompanionReviewMode) => void; onAction?: (action: PartnerAction) => void;
 }) {
   const t = copy[language];
@@ -398,7 +410,7 @@ export default function StudentCharacter({ userId, language, visible, onNeedHelp
 
   if (!visible) return null;
   if (profile.data) return <>
-    {shown && <CharacterStatus userId={userId} character={profile.data} language={language} onReview={onReview} onAction={onAction} usage={usage} />}
+    {shown && <CharacterStatus userId={userId} character={profile.data} language={language} onReview={onReview} onAction={onAction} usage={usage} homeSlot={homeSlot} />}
     {onNeedHelp && <UsageIntroGate language={language} onNeedHelp={onNeedHelp} />}
   </>;
   if (!shown || !profile.isSuccess) return null;

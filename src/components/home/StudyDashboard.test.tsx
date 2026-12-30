@@ -72,4 +72,24 @@ describe("Student home", () => {
     for (const key of ["subjectsHub", "malazam", "ministerialBank", "flashcards"]) expect(p.open).toHaveBeenCalledWith(key);
     for (const fn of [p.onAll, p.onQuick, p.onReview]) expect(fn).toHaveBeenCalledOnce();
   });
+  it("expands the entire next task and collapses it again", () => {
+    const nextTask = "Arabic – الاستفهام Review and Practice with lecture notes and practice exercises";
+    setup({ total: 2, done: 1, nextTask });
+    const toggle = screen.getByRole("button", { name: /Show more/ });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    tap(/Show more/);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(toggle.textContent).toContain(nextTask);
+    tap(/Show less/);
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  });
+  it("skips expansion for a short task and hides the next task after completion", () => {
+    const task = "Review optics";
+    setup({ total: 2, done: 1, nextTask: task });
+    expect(screen.getByText(task)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Show more/ })).toBeNull();
+    cleanup();
+    setup({ total: 2, done: 2, nextTask: task });
+    expect(screen.queryByText(task)).toBeNull();
+  });
 });

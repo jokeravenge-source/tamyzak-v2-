@@ -524,7 +524,7 @@ const App = () => {
 };
 
 const StudentApp = () => {
-  const [companionHome, setCompanionHome] = useState(false);
+  const [companionHome, setCompanionHome] = useState<HTMLDivElement | null>(null);
   const nadiaMinisterialRouteMatch = getNadiaMinisterialRouteMatch();
   const isNadiaMinisterialRoute = nadiaMinisterialRouteMatch !== null;
   const nadiaMinisterialInitialChapter = nadiaMinisterialRouteMatch?.[1]
@@ -1224,6 +1224,7 @@ const StudentApp = () => {
                 case "customize": chooseMenu("account"); break;
               }
             }}
+            homeSlot={companionHome}
             onReview={companionHome && (!menuChoice || menuChoice === "basics") ? mode => {
               window.dispatchEvent(new CustomEvent(OPEN_COMPANION_REVIEW, { detail: { mode, recipient: userId } }));
             } : undefined} />

@@ -475,7 +475,7 @@ const Basics = ({
   onNav: (c: MainMenuChoice) => void;
   canOpenTool?: (tool: string) => boolean;
   onPracticeTopic?: (target: TopicPracticeTarget) => void;
-  onCompanionHomeChange?: (available: boolean) => void;
+  onCompanionHomeChange?: (slot: HTMLDivElement | null) => void;
   initialShowAllTools?: boolean;
 }) => {
   const phrases = MOTIVATIONAL_PHRASES[language];
@@ -524,10 +524,8 @@ const Basics = ({
       if (detail?.recipient === userId) openDetail("quickStudy", detail.mode);
     };
     window.addEventListener(OPEN_COMPANION_REVIEW, openReview);
-    onCompanionHomeChange(true);
     return () => {
       window.removeEventListener(OPEN_COMPANION_REVIEW, openReview);
-      onCompanionHomeChange(false);
     };
   }, [onCompanionHome, onCompanionHomeChange, openDetail, userId]);
   useEffect(() => {
@@ -655,6 +653,7 @@ const Basics = ({
       window.dispatchEvent(new CustomEvent(POINTS_TOTAL, { detail: { userId, total: dashboardPoints } }));
     }
   }, [dashboardPoints, userId]);
+  const [statsUnavailable, setStatsUnavailable] = useState(false);
   const [boardRank, setBoardRank] = useState<number | null>(null);
   const [boardTotal, setBoardTotal] = useState<number>(0);
   useEffect(() => {
@@ -665,8 +664,11 @@ const Basics = ({
       if (document.hidden || Date.now() - lastFetch < 30000) return;
       if (typeof supabase.rpc !== "function") return;
       lastFetch = Date.now();
-      const { data, error } = await supabase.rpc("get_home_dashboard_stats");
-      if (!active || error || !data) return;
+      const { data, error } = await Promise.resolve(supabase.rpc("get_home_dashboard_stats"))
+        .catch(() => ({ data: null, error: true }));
+      if (!active) return;
+      setStatsUnavailable(!!error || !data);
+      if (error || !data) return;
       const stats = data as { total_points?: number; board_rank?: number | null; board_total?: number };
       setDashboardPoints(stats.total_points ?? null);
       setBoardRank(stats.board_rank ?? null);
@@ -714,6 +716,10 @@ const Basics = ({
   const quickStudyTitle = isRTL ? "عندي ١٥ دقيقة" : "I have 15 minutes";
   const pointsGuideTitle = isRTL ? "شتسوي بالنقاط ؟" : "What can you do with points?";
   const homeNumber = (value: number) => value.toLocaleString(isRTL ? "ar-IQ" : "en");
+  const pointsText = dashboardPoints == null ? "—" : homeNumber(dashboardPoints);
+  const statsMessage = statsUnavailable
+    ? (isRTL ? "تعذّر تحديث النقاط والترتيب حالياً." : "Points and rank couldn’t be updated.")
+    : (isRTL ? "جاري تحميل التقدّم…" : "Loading progress…");
   const boardPosition = boardRank == null ? "—" : `#${homeNumber(boardRank)}`;
   const HomeChevron = isRTL ? ChevronLeft : ChevronRight;
   // Onboarding-driven personalization (weak subject / weakest topic)
@@ -954,6 +960,7 @@ const Basics = ({
             <>
             <section aria-label={isRTL ? "تفاصيل الرتبة" : "Rank details"} className="rounded-3xl border border-primary/25 bg-primary/5 p-4 sm:p-6">
                           <div className="pt-4">
+            {dashboardPoints == null ? <p role="status" className="text-sm font-bold text-muted-foreground">{statsMessage}</p> : (
             <div className="flex flex-wrap items-center gap-5 sm:gap-7">
               <RankStone
                 rank={currentRank}
@@ -1009,7 +1016,7 @@ const Basics = ({
                 </div>
               </div>
               <GiftMcqButton language={language} />
-            </div>
+            </div>)}
             <div className="mt-5">
               <StreakTree language={language} ownerId={userId} onNavigate={navigate} compact />
             </div>
@@ -1293,58 +1300,53 @@ const Basics = ({
               <span>{language === "ar" ? "خطة اليوم" : "Today's plan"}</span>
               {pendingTodos > 0 && <span className="tabular-nums text-[var(--tmz-muted)]">{pendingTodos}</span>}
             </button>
-          </div> : <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-3">
+          </div> : <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-3">
             <img src="/app-icon-192.png" alt="" className="size-8 shrink-0 rounded-full border border-border/70 bg-card sm:size-10" />
-            <div className="flex min-w-0 items-center gap-0.5 sm:gap-1.5">
-              <h1 className="home-rank-name min-w-0 truncate text-base font-black leading-tight sm:text-xl" dir="auto"
-                title={username || undefined} style={{ "--home-rank-tone": HOME_RANK_NAME_COLOR[currentRank] } as CSSProperties}>
-                {username || (isRTL ? "طالب تميّزك" : "Tamayzak student")}
-              </h1>
-              <button
-                type="button"
-                onClick={() => navigate("leaderboard")}
-                className="grid size-6 shrink-0 place-items-center rounded-full hover:bg-accent"
-                title={rankLabel}
-                aria-label={isRTL ? `افتح ترتيب الطلاب، رتبتك ${rankLabel}` : `Open leaderboard, ${rankLabel} rank`}
-              >
-                <RankStone rank={currentRank} size={19} fillProgress={stoneFill} glow={currentRank === "diamond" || currentRank === "royal"} />
-              </button>
-            </div>
+            <h1 className="min-w-0 flex-1 truncate text-base font-black text-foreground max-[379px]:sr-only sm:text-xl">
+              <span className="sm:hidden">{isRTL ? "تميّزك" : "Tamayzak"}</span>
+              <bdi className={`hidden sm:inline ${dashboardPoints == null ? "" : "home-rank-name"}`}
+                style={{ "--home-rank-tone": HOME_RANK_NAME_COLOR[currentRank] } as CSSProperties}>
+                {username || (isRTL ? "تميّزك" : "Tamayzak")}
+              </bdi>
+            </h1>
             <button
               type="button"
               id="progress-details-trigger"
               onClick={() => openDetail("progress")}
-              className="inline-flex h-8 !min-h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-cyan-300/55 bg-cyan-100/85 px-1.5 text-xs font-extrabold tabular-nums text-sky-950 hover:bg-cyan-100 dark:border-cyan-600/40 dark:bg-cyan-950 dark:text-cyan-100 dark:hover:bg-cyan-900 sm:px-3"
-              aria-label={isRTL ? `عرض تقدّمك، ${homeNumber(totalPoints)} نقطة` : `View study progress, ${homeNumber(totalPoints)} points`}
+              className="ms-auto inline-flex min-h-11 min-w-11 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-primary/10 px-3 text-xs font-extrabold tabular-nums text-primary hover:bg-primary/15"
+              aria-label={dashboardPoints == null ? (isRTL ? "عرض تقدّمك" : "View study progress") : isRTL ? `عرض تقدّمك، ${pointsText} نقطة` : `View study progress, ${pointsText} points`}
             >
-              <bdi>{homeNumber(totalPoints)}</bdi>{isRTL ? "نقطة" : "pts"}
+              <bdi>{pointsText}</bdi>{isRTL ? "نقطة" : "pts"}
             </button>
             <button
               type="button"
               onClick={() => navigate("leaderboard")}
-              aria-label={isRTL ? `مركزك بالترتيب ${boardPosition}` : `Leaderboard position ${boardPosition}`}
-              className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-border bg-muted/75 px-1.5 text-xs font-extrabold tabular-nums text-foreground transition-colors hover:bg-accent sm:px-3"
+              aria-label={isRTL ? `ترتيب الطلاب، مركزك ${boardPosition}` : `Leaderboard position ${boardPosition}`}
+              title={dashboardPoints == null ? statsMessage : rankLabel}
+              className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-muted/50 px-2 text-xs font-extrabold tabular-nums text-foreground hover:bg-accent sm:px-3"
             >
+              {dashboardPoints == null ? <Trophy aria-hidden="true" className="size-4" /> :
+                <RankStone rank={currentRank} size={19} fillProgress={stoneFill} glow={currentRank === "diamond" || currentRank === "royal"} />}
               <bdi dir="ltr">{boardPosition}</bdi>
-              <span className="hidden min-[380px]:inline">{isRTL ? "ترتيبي" : "Rank"}</span>
+              <span className="hidden md:inline">{isRTL ? "ترتيبي" : "Rank"}</span>
             </button>
           </div>}
           <button
             onClick={() => window.dispatchEvent(new Event("app:open-search"))}
             aria-label={language === "ar" ? "بحث" : "Search"}
-            className={`inline-flex h-9 items-center gap-2 border border-[var(--tmz-line)] text-xs text-[var(--tmz-muted)] transition-colors hover:text-[var(--tmz-ink)] sm:min-w-[16rem] sm:px-3 ${showAllTools ? "min-w-[9rem] rounded-xl bg-[var(--tmz-surface)] px-3" : "w-8 shrink-0 justify-center rounded-full bg-muted/50 sm:w-auto"}`}
+            className={`inline-flex h-9 items-center gap-2 border border-[var(--tmz-line)] text-xs text-[var(--tmz-muted)] transition-colors hover:text-[var(--tmz-ink)] md:min-w-[14rem] md:px-3 ${showAllTools ? "min-w-[9rem] rounded-xl bg-[var(--tmz-surface)] px-3" : "!size-11 shrink-0 justify-center rounded-full bg-muted/50 md:!w-auto"}`}
           >
             <Search className="h-3.5 w-3.5 text-[var(--tmz-muted)]" />
-            <span className={`flex-1 text-start truncate ${showAllTools ? "" : "hidden sm:inline"}`}>
+            <span className={`flex-1 text-start truncate ${showAllTools ? "" : "hidden md:inline"}`}>
               {language === "ar" ? "ابحث عن أداة..." : "Search tools..."}
             </span>
-            <kbd className="hidden sm:inline-block text-[10px] text-muted-foreground/70 border border-border rounded px-1">⌘K</kbd>
+            <kbd className="hidden md:inline-block text-[10px] text-muted-foreground/70 border border-border rounded px-1">⌘K</kbd>
           </button>
           <button
             onClick={() => onNav("account")}
             aria-label={language === "ar" ? "الإعدادات" : "Settings"}
             title={language === "ar" ? "الإعدادات" : "Settings"}
-            className={`inline-flex h-9 items-center justify-center border border-[var(--tmz-line)] text-[var(--tmz-muted)] transition-colors hover:text-[var(--tmz-ink)] ${showAllTools ? "ms-2 w-9 rounded-xl bg-[var(--tmz-surface)]" : "w-8 shrink-0 rounded-full bg-muted/50 sm:w-9"}`}
+            className={`inline-flex h-9 items-center justify-center border border-[var(--tmz-line)] text-[var(--tmz-muted)] transition-colors hover:text-[var(--tmz-ink)] ${showAllTools ? "ms-2 w-9 rounded-xl bg-[var(--tmz-surface)]" : "!size-11 shrink-0 rounded-full bg-muted/50"}`}
           >
             <Settings className="w-4 h-4" />
           </button>
@@ -1352,7 +1354,7 @@ const Basics = ({
       </div>
 
       {/* Content */}
-      <main className={`pb-48 sm:px-6 sm:py-8 lg:px-8 lg:py-10 ${showAllTools ? "px-4 py-6" : "px-3 pt-4"}`}>
+      <main className={`pb-48 sm:px-6 sm:pt-6 lg:px-8 lg:pt-7 ${showAllTools ? "px-4 py-6" : "px-3 pt-4"}`}>
         <AnimatePresence mode="wait">
         {showAllTools ? (
           <div
@@ -1457,6 +1459,9 @@ const Basics = ({
           style={{ fontFamily: "'Cairo', 'Plus Jakarta Sans', sans-serif" }}
         >
         <div className="home-dashboard mx-auto max-w-6xl">
+          {statsUnavailable && <p role="status" className="mb-3 flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-xs font-semibold text-muted-foreground">
+            <AlertTriangle aria-hidden="true" className="size-4 shrink-0" />{statsMessage}
+          </p>}
           <StudyDashboard
             language={language}
             name={username}
@@ -1478,6 +1483,7 @@ const Basics = ({
             onAll={() => setShowAllTools(true)}
             gift={<GiftMcqButton language={language} compact />}
           />
+          <div ref={onCompanionHomeChange} className="home-partner-slot" />
           <ChapterProgressCircles language={language} onPracticeTopic={onPracticeTopic} prioritizeReview />
 
           <section className="mt-6" aria-labelledby="home-achievements">
@@ -1485,7 +1491,7 @@ const Basics = ({
             <div className="study-panel mb-3 grid grid-cols-3 divide-x border-border p-2 rtl:divide-x-reverse sm:p-3">
               {[
                 { label: isRTL ? "أيام متواصلة" : "Day streak", value: streakDays, action: () => openDetail("streak"), id: "streak-details-trigger" },
-                { label: isRTL ? "نقطة" : "Points", value: totalPoints, action: () => openDetail("progress") },
+                { label: isRTL ? "نقطة" : "Points", value: dashboardPoints, action: () => openDetail("progress") },
                 { label: isRTL ? "مهام منجزة" : "Tasks done", value: planDone, action: () => openDetail("plan"), id: "plan-details-trigger" },
               ].map(({ label, value, action, id }) => (
                 <button type="button" key={label} id={id} onClick={action} className="min-h-16 px-1 text-center hover:text-primary">
