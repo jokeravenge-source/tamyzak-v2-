@@ -453,3 +453,80 @@ it("uses the floating, draggable avatar by default and keeps the study action av
   fireEvent.click(pet);
   expect(pet).toHaveAttribute("aria-expanded", "true");
 });
+
+it.each([
+  {language:"ar" as const,width:360,petLabel:"رفيق الدراسة؛ اضغط للقائمة أو اسحب لتغيير المكان",quietLabel:"التنبيهات",resetLabel:"إعادة المكان"},
+  {language:"en" as const,width:390,petLabel:"Study partner; tap for menu or drag to move",quietLabel:"Prompts",resetLabel:"Reset position"},
+])("keeps a visible reserved dock off the $width px $language Home controls, including after returning with a saved drag",async ({language,width,petLabel,quietLabel,resetLabel})=>{
+  backend.row={gender:"male",character:{variant:1}};
+  const savedPosition=JSON.stringify({x:.85,y:.4});
+  localStorage.setItem("tmz-partner-position:student",savedPosition);
+  const makeRect=(left:number,top:number,right:number,bottom:number)=>new DOMRect(left,top,right-left,bottom-top);
+  const originalRect=HTMLElement.prototype.getBoundingClientRect;
+  const originalClientRects=HTMLElement.prototype.getClientRects;
+  vi.stubGlobal("innerWidth",width);
+  vi.stubGlobal("innerHeight",800);
+  const geom=vi.spyOn(HTMLElement.prototype,"getBoundingClientRect").mockImplementation(function(this:HTMLElement) {
+    switch(this.dataset.testGeometry) {
+      case "home": case "dashboard":return makeRect(0,0,width,800);
+      case "header":return makeRect(0,0,width,116);
+      case "brand":return document.querySelector("[data-companion-dock-active]")?makeRect(0,0,width-56,116):makeRect(0,0,width,116);
+      case "dock":return this.hasAttribute("data-companion-dock-active")?makeRect(width-50,10,width-2,58):makeRect(0,0,0,0);
+      case "continue":return makeRect(0,116,width,260);
+      case "mistakes":return makeRect(0,260,width,445);
+      case "tools":return makeRect(0,445,width,720);
+      case "nav":return makeRect(0,720,width,800);
+    }
+    return originalRect.call(this);
+  });
+  const clientRects=vi.spyOn(HTMLElement.prototype,"getClientRects").mockImplementation(function(this:HTMLElement){
+    if(!this.dataset.testGeometry)return originalClientRects.call(this);
+    const r=this.getBoundingClientRect();
+    const list=r.width&&r.height?[r]:[];
+    return Object.assign(list,{item:(i:number)=>list[i]??null}) as unknown as DOMRectList;
+  });
+  const actions=[vi.fn(),vi.fn(),vi.fn()];
+  const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
+  const fixture=()=> <QueryClientProvider client={client}>
+    <div className="tmz-home" data-test-geometry="home">
+      <header data-test-geometry="header"><h1 data-test-geometry="brand">Tamayzak</h1><span data-student-companion-home-dock data-test-geometry="dock" aria-hidden="true"/></header>
+      <div className="home-dashboard" data-test-geometry="dashboard">
+        <button onClick={actions[0]} data-test-geometry="continue">Continue</button>
+        <button onClick={actions[1]} data-test-geometry="mistakes">Review Mistakes</button>
+        <button onClick={actions[2]} data-test-geometry="tools">All Tools</button>
+      </div>
+    </div>
+    <nav aria-label={language==="ar"?"التنقل الرئيسي":"Main navigation"} data-test-geometry="nav">Home</nav>
+    <StudentCharacter userId="student" language={language} visible onAction={vi.fn()} />
+  </QueryClientProvider>;
+  try {
+    const visit=render(fixture());
+    const pet=await screen.findByRole("button",{name:petLabel});
+    const partner=pet.closest("aside")!;
+    await waitFor(()=>expect(partner).toHaveAttribute("data-safe-home","dock"));
+    expect(partner).toHaveAttribute("data-bubble-suppressed","true");
+    const placement=new DOMRect(parseFloat(partner.style.getPropertyValue("--partner-left")),parseFloat(partner.style.top),48,48);
+    for(let i=0;i<3;i++){
+      const button=screen.getByRole("button",{name:["Continue","Review Mistakes","All Tools"][i]});
+      const hit=button.getBoundingClientRect();
+      expect(placement.right<=hit.left||placement.left>=hit.right||placement.bottom<=hit.top||placement.top>=hit.bottom).toBe(true);
+      fireEvent.click(button);expect(actions[i]).toHaveBeenCalledTimes(1);
+    }
+    expect(localStorage.getItem("tmz-partner-position:student")).toBe(savedPosition);
+    fireEvent.click(pet);
+    expect(screen.getByRole("button",{name:quietLabel})).toBeVisible();
+    expect(screen.getByRole("button",{name:resetLabel})).toBeVisible();
+    expect(screen.getByRole("status")).toBeVisible();
+    fireEvent.keyDown(window,{key:"Escape"});
+    expect(pet).toHaveAttribute("aria-expanded","false");
+    expect(localStorage.getItem("tmz-partner-position:student")).toBe(savedPosition);
+    visit.unmount();
+    // Returning state exercises the same preference again, not a rewritten dock coordinate.
+    render(fixture());
+    const returned=await screen.findByRole("button",{name:petLabel});
+    await waitFor(()=>expect(returned.closest("aside")).toHaveAttribute("data-safe-home","dock"));
+    expect(localStorage.getItem("tmz-partner-position:student")).toBe(savedPosition);
+  } finally {
+    cleanup();geom.mockRestore();clientRects.mockRestore();vi.unstubAllGlobals();
+  }
+});
