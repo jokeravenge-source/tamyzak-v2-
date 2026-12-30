@@ -435,6 +435,7 @@ function CharacterStatus({ userId, character, language, onReview, onAction, usag
       data-top={automaticLayout ? automaticLayout.bubbleBelow : !!position&&position.y<.48}
       data-safe-home={automaticLayout ? automaticLayout.mode : undefined} data-bubble-suppressed={suppressedBubble || undefined}
       style={automaticLayout ? ({"--partner-left":automaticLayout.x+"px", "--pet-size":automaticLayout.size+"px", "--pet-scale":automaticLayout.size/112,
+        "--companion-viewport-width":(document.documentElement.clientWidth || window.innerWidth)+"px",
         left:"var(--partner-left)",top:automaticLayout.y+"px",bottom:"auto"} as CSSProperties)
         : position ? ({"--partner-left":"calc(8px + "+position.x+" * (100vw - var(--pet-size) - 16px))",left:"var(--partner-left)",top:"calc(8px + "+position.y+" * (100dvh - var(--pet-size) - 100px))",bottom:"auto",
           ...(dragSize ? {"--pet-size":dragSize+"px","--pet-scale":dragSize/112} : {})} as CSSProperties) : undefined}>
