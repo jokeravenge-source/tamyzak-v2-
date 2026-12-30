@@ -71,7 +71,7 @@ it("checks one small progress row on a direct link and skips intermediate ranks"
   expect(screen.getByRole("status")).toBeEmptyDOMElement();
 });
 
-it("does not celebrate existing points, empty receipts, other users, losses or generic refreshes", async () => {
+it("keeps existing totals, invalid receipts and losses out of positive celebrations", async () => {
   render(<RewardCelebration userId="student" language="en" />);
   snapshot(4000);
   snapshot(3995);
@@ -200,4 +200,18 @@ it("delivers an early login only to its owner, and handles a confirmed multi-day
   expect(screen.getByRole("status")).toHaveTextContent("Streak stars 2 / 12");
   await tick(3100);
   expect(screen.getByRole("status")).toBeEmptyDOMElement();
+});
+
+it("shows a deduction only for a decrease between this student's confirmed dashboard totals", async () => {
+  render(<RewardCelebration language="en" userId="student" />);
+  snapshot(225);
+  snapshot(10, "other");
+  snapshot(225);
+  expect(screen.queryByText("Points deducted")).toBeNull();
+  snapshot(200);
+  expect(screen.getByText("−25")).toBeTruthy();
+  snapshot(200);
+  await tick(2200);
+  expect(screen.queryByText("Points deducted")).toBeNull();
+  expect(db.read).not.toHaveBeenCalled();
 });
