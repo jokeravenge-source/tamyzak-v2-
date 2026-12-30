@@ -16,7 +16,7 @@ afterEach(() => {
 
 it("persists mute separately and silences callbacks captured before the toggle", () => {
   const close = vi.fn().mockResolvedValue(undefined);
-  const Audio = vi.fn(() => ({ state: "running", close }));
+  const Audio = vi.fn(function () { return { state: "running", close }; });
   vi.stubGlobal("AudioContext", Audio);
   const race = renderHook(() => useGameSfx("race"));
   const { play } = race.result.current;
@@ -41,7 +41,7 @@ it("persists mute separately and silences callbacks captured before the toggle",
 
 it("discards pending audio on hide and ignores grades after leaving", async () => {
   const ctx = { state: "suspended", close: vi.fn().mockResolvedValue(undefined), resume: vi.fn().mockResolvedValue(undefined) };
-  vi.stubGlobal("AudioContext", vi.fn(() => ctx));
+  vi.stubGlobal("AudioContext", vi.fn(function () { return ctx; }));
   const battle = renderHook(() => useGameSfx("boss"));
   const { prime, play } = battle.result.current;
   prime();
@@ -61,7 +61,7 @@ it("discards pending audio on hide and ignores grades after leaving", async () =
 
 it("honors the previous boss preference and tolerates blocked web audio", () => {
   safeLocalStorage.setItem("tmz:boss:sound", "off");
-  vi.stubGlobal("AudioContext", vi.fn(() => { throw new Error("Audio unavailable"); }));
+  vi.stubGlobal("AudioContext", vi.fn(function () { throw new Error("Audio unavailable"); }));
   const battle = renderHook(() => useGameSfx("boss"));
   expect(battle.result.current.enabled).toBe(false);
   act(() => battle.result.current.toggle());

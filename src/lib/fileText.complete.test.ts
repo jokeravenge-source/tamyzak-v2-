@@ -18,6 +18,8 @@ const file = {
 } as File;
 beforeEach(() => {
   pdf.numPages = 3;
+  vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:pdf-test");
+  vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
   pdf.getPage.mockImplementation(async (page: number) => ({
     getTextContent: async () => ({
       items: page === 2 ? [] : [{ str: `Scientific source page ${page}` }],

@@ -1,11 +1,11 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi, type Mock } from "vitest";
 import { useLiveBattle } from "./useLiveBattle";
 import type { LiveBattleQuestion } from "@/lib/liveBattleBank";
 
 const api = vi.hoisted(() => ({ channel: vi.fn(), remove: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { channel: api.channel, removeChannel: api.remove } }));
-type Fake = { room: string; id: string; tracked: boolean; name: string; handlers: { type: string; event: string; fn: (payload?: unknown) => void }[]; track: ReturnType<typeof vi.fn>; send: ReturnType<typeof vi.fn>; on: ReturnType<typeof vi.fn>; subscribe: ReturnType<typeof vi.fn>; presenceState: () => Record<string, { name: string }[]> };
+type Fake = { room: string; id: string; tracked: boolean; name: string; handlers: { type: string; event: string; fn: (payload?: unknown) => void }[]; track: ReturnType<typeof vi.fn>; send: Mock<(packet: { event: string; payload: unknown }) => Promise<string>>; on: ReturnType<typeof vi.fn>; subscribe: ReturnType<typeof vi.fn>; presenceState: () => Record<string, { name: string }[]> };
 let channels: Fake[];
 const sync = (room: string) => channels.filter((c) => c.room === room && c.tracked).forEach((c) => c.handlers.filter((h) => h.type === "presence").forEach((h) => h.fn()));
 beforeEach(() => {

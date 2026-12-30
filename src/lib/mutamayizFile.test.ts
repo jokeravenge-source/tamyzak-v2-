@@ -1,13 +1,17 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { openWhiteboardPdf, readAssistantFile } from "./mutamayizFile";
 const pdf = vi.hoisted(() => ({ pages: [] as string[], getPage: vi.fn(), destroy: vi.fn(), cleanup: vi.fn(), open: vi.fn() }));
 vi.mock("pdfjs-dist/legacy/build/pdf.mjs", () => ({ GlobalWorkerOptions: {}, getDocument: pdf.open }));
 vi.mock("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url", () => ({ default: "worker.js" }));
 beforeEach(() => {
   vi.clearAllMocks(); pdf.pages = [];
+  // The synthetic PDF fixture is not a Node Blob; provide the browser object-URL API explicitly.
+  vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:pdf-test");
+  vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
   pdf.getPage.mockImplementation(async (i: number) => ({ getTextContent: async () => ({ items: [{ str: pdf.pages[i - 1] }] }), cleanup: pdf.cleanup }));
   pdf.open.mockImplementation(() => ({ destroy: pdf.destroy, promise: Promise.resolve({ numPages: pdf.pages.length, getPage: pdf.getPage }) }));
 });
+afterEach(() => vi.restoreAllMocks());
 const file = (name = "lesson.pdf", size = 10) => ({ name, size, type: "application/pdf", arrayBuffer: async () => new ArrayBuffer(0) }) as File;
 describe("assistant attachment extraction", () => {
   it("does not treat PDF page markers as text for scanned or empty documents", async () => {
