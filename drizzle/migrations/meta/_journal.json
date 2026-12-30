@@ -1310,6 +1310,13 @@
       "when": 1798619400000,
       "tag": "0186_eidiytak_room_double_hours",
       "breakpoints": true
+    },
+    {
+      "idx": 187,
+      "version": "7",
+      "when": 1798657200000,
+      "tag": "0187_telegram_weekly_planner",
+      "breakpoints": true
     }
   ]
 }
