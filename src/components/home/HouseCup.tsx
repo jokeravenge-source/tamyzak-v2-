@@ -1,11 +1,11 @@
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Flame, Leaf, Orbit, RefreshCw, Trophy, Waves, Sparkles } from "lucide-react";
+import { Flame, Leaf, Orbit, RefreshCw, Trophy, Waves } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "../ui/dialog";
 import FeatureIcon3D from "../ui/FeatureIcon3D";
-import CharacterAvatar from "../CharacterAvatar";
-import HouseScarf from "../HouseScarf";
-import { useProfileCharacter } from "@/hooks/useProfileCharacter";
+import HouseCeremony from "./HouseCeremony";
+
+
 import { cupRequest, outfitKey, useCupOutfit, type Member, type Score } from "@/lib/houseCup";
 import { houses, type House } from "@/lib/houseColors";
 import "./HouseCup.css";
@@ -29,9 +29,9 @@ export default function HouseCup({ userId, language }: Props) {
         <span className="cup-ribbons" aria-hidden="true">{ids.map(id => <i key={id} style={{ backgroundColor: houses[id].fabric, color: houses[id].trim }} />)}</span>
       </button>
     </DialogTrigger>
-    <DialogContent dir={ar ? "rtl" : "ltr"} className="gap-2 rounded-3xl p-4 sm:p-5">
-      <DialogTitle className="pe-10 text-start text-xl font-black">{ar ? "كأس بيوت تميّزك" : "Tamayzak House Cup"}</DialogTitle>
-      <DialogDescription className="text-start leading-relaxed">
+    <DialogContent dir={ar ? "rtl" : "ltr"} className="house-dialog gap-0 rounded-3xl p-0">
+      <DialogTitle className="sr-only">{ar ? "كأس بيوت تميّزك" : "Tamayzak House Cup"}</DialogTitle>
+      <DialogDescription className="sr-only">
         {ar ? "القرعة تختارلك بيت من الأقل عدداً مرّة وحدة. كل نقطة تكسبها بعد الانضمام تنحسب لبيتك، عدا منح الإدارة. رصيدك يبقى إلك."
           : "One draw assigns you to a house with the fewest members. New points count from joining, excluding admin grants. You keep your points."}
       </DialogDescription>
@@ -42,7 +42,7 @@ export default function HouseCup({ userId, language }: Props) {
 
 function CupBoard({ userId, language }: Props) {
   const ar = language === "ar";
-  const profile = useProfileCharacter(userId);
+
   const qc = useQueryClient();
   const key = ["house-cup", userId] as const;
   const standings = useQuery({ queryKey: key, queryFn: () => cupRequest("board"), retry: false,
@@ -54,7 +54,7 @@ function CupBoard({ userId, language }: Props) {
   const drawing = busy === "join";
   const member = drawing ? null : standings.data?.member;
   const board = standings.data?.board;
-  const selected = member && houses[member.house];
+
   const format = (value: number) => value.toLocaleString(ar ? "ar-IQ" : "en");
   async function act(action: "join" | "wear" | "remove") {
     if (lock.current) return;
@@ -62,7 +62,7 @@ function CupBoard({ userId, language }: Props) {
     setBusy(action); setFailed(false); setReveal(false);
     try {
       const animate = action === "join" && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-      const [result] = await Promise.all([cupRequest(action), animate ? new Promise(resolve => setTimeout(resolve, 2350)) : null]);
+      const [result] = await Promise.all([cupRequest(action), animate ? new Promise(resolve => setTimeout(resolve, 2950)) : null]);
       await Promise.all([qc.cancelQueries({queryKey: key}), qc.cancelQueries({queryKey: outfitKey(userId)})]);
       qc.setQueryData(outfitKey(userId), result.member);
       qc.setQueryData(key, (previous: {member: Member | null; board?: Score[]} | undefined) => ({ ...previous, member: result.member }));
@@ -74,32 +74,14 @@ function CupBoard({ userId, language }: Props) {
     finally { lock.current = false; setBusy(null); }
   }
   const message = ar ? "تعذّر الاتصال بالمسابقة. جرّب مرة ثانية." : "Couldn’t reach the competition. Try again.";
-  if (!board) return standings.isError ? <div role="alert">{message}
+  if (!board) return standings.isError ? <div className="p-6 pe-12" role="alert">{message}
     <button className="min-h-11 px-3 font-bold text-primary" onClick={() => void standings.refetch()}>{ar ? "إعادة المحاولة" : "Retry"}</button>
-  </div> : <p role="status">{ar ? "نحمّل ترتيب البيوت…" : "Loading houses…"}</p>;
+  </div> : <p className="p-6 pe-12" role="status">{ar ? "نحمّل ترتيب البيوت…" : "Loading houses…"}</p>;
   const mine = board.find(row => row.house === member?.house);
   return <div className="grid min-w-0 gap-2">
-    <div className="cup-stage" data-drawing={drawing} data-reveal={reveal} aria-hidden="true">
-      <div className="cup-orbit">{ids.map(id => {
-        const Crest = crests[id];
-        return <i key={id} style={{ backgroundColor: houses[id].fabric, borderColor: houses[id].trim }}><Crest size={21}/></i>;
-      })}</div>
-      <div className="cup-center">
-        {profile.data ? <CharacterAvatar gender={profile.data.gender} traits={profile.data.traits} size={138}
-          scarf={member?.wearing ? member.house : undefined} /> :
-          member ? <div className="w-24"><HouseScarf house={member.house}/></div> : <Sparkles size={52}/>}
-      </div>
-    </div>
-    <div role="status" className="text-center">
-      <p className="text-lg font-black">{drawing ? (ar ? "القرعة تدور…" : "Drawing your house…") : selected
-        ? (ar ? "بيتك هو " + selected.ar : "House " + selected.en) : (ar ? "أي وشاح راح يكون إلك؟" : "Which scarf will be yours?")}</p>
-      {mine && <p className="text-sm text-muted-foreground">{ar ? "مساهمتك" : "Your contribution"} · {format(mine.mine)} {ar ? "نقطة" : "pts"}</p>}
-    </div>
-    <button className="min-h-12 rounded-2xl bg-primary px-4 py-2 font-bold text-primary-foreground disabled:opacity-60"
-      disabled={!!busy} onClick={() => void act(!member ? "join" : member.wearing ? "remove" : "wear")}>
-      {busy ? (ar ? "لحظة…" : "Please wait…") : !member ? (ar ? "ابدأ القرعة" : "Draw my house")
-        : member.wearing ? (ar ? "انزع الوشاح" : "Take off scarf") : (ar ? "البس الوشاح" : "Wear scarf")}
-    </button>
+    <HouseCeremony userId={userId} ar={ar} member={member} busy={busy} reveal={reveal} onAction={act} />
+    <div className="grid gap-2 px-4 pb-4">
+    {mine && <p className="text-center text-sm font-bold">{ar ? "مساهمتك" : "Your contribution"} · {format(mine.mine)} {ar ? "نقطة" : "pts"}</p>}
     {failed && <p role="alert" className="text-sm text-destructive">{message}</p>}
     <div className="flex items-center justify-between">
       <h3 className="font-black">{ar ? "ترتيب البيوت" : "Standings"}</h3>
@@ -121,5 +103,6 @@ function CupBoard({ userId, language }: Props) {
         <b className="break-all text-sm tabular-nums">{format(row.points)} {ar ? "نقطة" : "pts"}</b>
       </li>;
     })}</ol>
+    </div>
   </div>;
 }
