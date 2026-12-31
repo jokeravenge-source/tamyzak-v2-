@@ -13,7 +13,9 @@ const state = vi.hoisted(() => ({
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     auth: { getUser: vi.fn(async () => ({ data: { user: null } })) },
-    rpc: vi.fn(async () => ({ data: { total_points: 1840, board_rank: 12, board_total: 100 }, error: null })),
+    rpc: vi.fn(async (name?: string) => name === "house_cup"
+      ? ({ data: { member: null }, error: null })
+      : ({ data: { total_points: 1840, board_rank: 12, board_total: 100 }, error: null })),
   },
 }));
 vi.mock("@/hooks/useSubscription", () => ({ useSubscription: () => state }));
@@ -103,7 +105,14 @@ describe("simplified home navigation", () => {
     state.userId = "home-student";
     localStorage.setItem("tamayzak:year-recap:2026:seen:home-student", "1");
     const onNav = vi.fn();
-    await act(async () => { render(<Basics language={language} onChangeLanguage={vi.fn()} onSelect={vi.fn()} onNav={onNav} />); });
+    // Signed-in Home now mounts a read-only House Cup query; keep the test
+    // entirely isolated with its existing mocked Supabase client.
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+    await act(async () => { render(
+      <QueryClientProvider client={queryClient}>
+        <Basics language={language} onChangeLanguage={vi.fn()} onSelect={vi.fn()} onNav={onNav} />
+      </QueryClientProvider>,
+    ); });
     const ar = language === "ar";
     const recap = screen.getByRole("button", { name: ar ? "رحلتك مع تميّزك 2026" : "Your Tamayzak year 2026" });
     expect(recap).toHaveAttribute("data-home-tone", "recap-home");
