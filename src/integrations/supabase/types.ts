@@ -6036,6 +6036,62 @@ export type Database = {
           },
         ]
       }
+      telegram_third_files: {
+        Row: {
+          created_at: string
+          file_size: number | null
+          id: string
+          published: boolean
+          source_url: string | null
+          subject: string
+          telegram_file_id: string
+          telegram_file_unique_id: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          file_size?: number | null
+          id?: string
+          published?: boolean
+          source_url?: string | null
+          subject: string
+          telegram_file_id: string
+          telegram_file_unique_id: string
+          title: string
+        }
+        Update: {
+          created_at?: string
+          file_size?: number | null
+          id?: string
+          published?: boolean
+          source_url?: string | null
+          subject?: string
+          telegram_file_id?: string
+          telegram_file_unique_id?: string
+          title?: string
+        }
+        Relationships: []
+      }
+      telegram_third_import_state: {
+        Row: {
+          expires_at: string
+          singleton: boolean
+          subject: string
+        }
+        ComputedFields: never
+        Insert: {
+          expires_at: string
+          singleton?: boolean
+          subject: string
+        }
+        Update: {
+          expires_at?: string
+          singleton?: boolean
+          subject?: string
+        }
+        Relationships: []
+      }
       telegram_verifications: {
         Row: {
           connected_at: string | null
@@ -7763,6 +7819,20 @@ export type Database = {
           _value?: string
         }
         Returns: Json
+      }
+      telegram_third_publish: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      telegram_third_stage: {
+        Args: {
+          _file_id: string
+          _size: number
+          _source_url: string
+          _title: string
+          _unique_id: string
+        }
+        Returns: string
       }
       telegram_weekly_planner: {
         Args: {
