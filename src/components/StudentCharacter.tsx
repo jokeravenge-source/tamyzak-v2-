@@ -1,3 +1,4 @@
+import { useCupOutfit } from "@/lib/houseCup";
 import { createPortal } from "react-dom";
 import { useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -147,6 +148,7 @@ function CharacterStatus({ userId, character, language, onReview, onAction, usag
   homeSlot?: HTMLDivElement | null;
   userId: string; character: ProfileCharacter; language: AppLanguage; onReview?: (mode: CompanionReviewMode) => void; onAction?: (action: PartnerAction) => void; usage: ReturnType<typeof usePartnerUsage>;
 }) {
+  const { data: cup } = useCupOutfit(userId);
   const snowPin = hasWinterBundle(useWinterGifts(userId));
   const key = "tmz-partner-position:" + userId;
   const quietKey = "tmz-partner-quiet:" + userId;
@@ -318,7 +320,7 @@ function CharacterStatus({ userId, character, language, onReview, onAction, usag
         <span className="student-character__pet-scale">
         <span aria-hidden="true" className="student-character__reaction" data-cheering={cheer > 0 || undefined}>
           <span className="student-character__sprite">
-            <CharacterAvatar gender={character.gender} traits={character.traits} size={avatarSize} reading={status === "studying"} />
+            <CharacterAvatar scarf={cup?.wearing ? cup.house : undefined} gender={character.gender} traits={character.traits} size={avatarSize} reading={status === "studying"} />
             {snowPin && <span className="absolute bottom-[15%] right-[12%] z-[5] grid aspect-square w-[24%] place-items-center rounded-full border border-amber-200 bg-gradient-to-br from-cyan-500 via-blue-600 to-indigo-800 text-white shadow-md" data-avatar-accessory="snowflake" aria-hidden="true">
               <Snowflake className="h-auto w-4/5" strokeWidth={2.6} />
             </span>}

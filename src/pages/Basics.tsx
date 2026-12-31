@@ -1,3 +1,4 @@
+import HouseCup from "@/components/home/HouseCup";
 import { safeLocalStorage, safeSessionStorage } from "@/lib/safeStorage";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { trackStreakUpdated } from "@/lib/analytics";
@@ -1490,18 +1491,21 @@ const Basics = ({
             available={(key) => showTool(key) && !hiddenStudyTools.has(key) && !TEMP_LOCKED_TOOLS.has(key)}
             open={(key) => key === "subjectsHub" ? openSubjectPicker() : navigate(key)}
             highlights={
-              <div className="study-secondary min-w-0">
-                <HomeHighlights
-                  language={language}
-                  pointsGuideTitle={pointsGuideTitle}
-                  onOpenPointsGuide={() => openDetail("points")}
-                  onOpenCourses={() => navigate("ourCourses")}
-                  userId={userId}
-                  authLoading={subscriptionLoading}
-                  onOpenReport={() => navigate("report")}
-                  onOpenEidiytak={() => navigate("eidiytak")}
-                />
-              </div>
+              <>
+                {userId && <HouseCup key={userId} userId={userId} language={language} />}
+                <div className="study-secondary min-w-0">
+                  <HomeHighlights
+                    language={language}
+                    pointsGuideTitle={pointsGuideTitle}
+                    onOpenPointsGuide={() => openDetail("points")}
+                    onOpenCourses={() => navigate("ourCourses")}
+                    userId={userId}
+                    authLoading={subscriptionLoading}
+                    onOpenReport={() => navigate("report")}
+                    onOpenEidiytak={() => navigate("eidiytak")}
+                  />
+                </div>
+              </>
             }
             dueCards={dueCards}
             dueMistakes={dueMistakes}

@@ -1324,6 +1324,13 @@
       "when": 1798721572000,
       "tag": "0188_study_flights_new_year_pause",
       "breakpoints": true
+    },
+    {
+      "idx": 189,
+      "version": "7",
+      "when": 1798736400000,
+      "tag": "0189_house_cup",
+      "breakpoints": true
     }
   ]
 }

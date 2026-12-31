@@ -1,0 +1,40 @@
+.cup-entry { grid-template-columns:auto minmax(0,1fr) auto; }
+.cup-ribbons { display:flex; gap:3px; height:48px; transform:rotate(9deg); }
+.cup-ribbons i { display:block; width:12px; border-radius:3px; clip-path:polygon(0 0,100% 0,100% 100%,50% 88%,0 100%); background-image:linear-gradient(transparent 58%,currentColor 58% 64%,transparent 64% 70%,currentColor 70% 76%,transparent 76%); }
+.cup-ribbons i:nth-child(even) { margin-top:5px; }
+.cup-stage {
+  display:grid; place-items:center; position:relative; overflow:hidden; isolation:isolate;
+  height:190px; border-radius:1.4rem; color:hsl(var(--primary));
+  background:radial-gradient(ellipse at 50% 68%,hsl(var(--primary)/.22),transparent 58%),
+    linear-gradient(122deg,hsl(var(--primary)/.12),hsl(var(--card)),hsl(var(--primary)/.08));
+  border:1px solid hsl(var(--border));
+}
+.cup-orbit { width:min(74%, 276px); height:144px; border:1px solid hsl(var(--primary)/.35); border-radius:50%; position:absolute; transform:rotate(-12deg); }
+.cup-orbit::before { content:""; position:absolute; inset:6px; border-radius:50%; border:2px dotted hsl(var(--primary)/.26); }
+.cup-orbit i { display:grid; place-items:center; width:38px; height:38px; border-radius:50%; position:absolute; border:2px solid; color:white; box-shadow:0 6px 12px #071b4226,inset 0 3px 4px #fff4; }
+.cup-orbit i:nth-child(1) { top:7%; left:3%; }
+.cup-orbit i:nth-child(2) { top:7%; right:3%; }
+.cup-orbit i:nth-child(3) { bottom:7%; right:3%; }
+.cup-orbit i:nth-child(4) { bottom:7%; left:3%; }
+.cup-center { display:grid; place-items:center; position:relative; }
+.cup-center::before { content:""; position:absolute; width:96px; height:12px; border-radius:50%; bottom:-5px; background:radial-gradient(ellipse,hsl(var(--primary)/.32),transparent 70%); }
+@media(max-width:380px) {
+  .cup-entry { gap:.6rem; padding:.75rem; }
+  .cup-ribbons i { width:7px; }
+  .cup-orbit { width:91%; }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .cup-stage[data-drawing=true] .cup-orbit { animation:cup-draw 2.35s cubic-bezier(.46,.01,.2,1) both; }
+  .cup-stage[data-drawing=true] .cup-center { animation:cup-lift 2.35s ease-in-out both; }
+  .cup-stage[data-reveal=true] .cup-center { animation:cup-land .64s ease-out; }
+  .cup-stage[data-reveal=true]::after { content:""; position:absolute; width:110px; height:110px; border-radius:50%; border:4px dotted currentColor; animation:cup-stars .85s ease-out both; }
+  @keyframes cup-draw {
+    0% {transform:rotate(-12deg)}
+    45% {transform:rotate(310deg) scale(.72)}
+    78% {transform:rotate(671deg) scale(.97)}
+    100% {transform:rotate(708deg) scale(.24);opacity:0}
+  }
+  @keyframes cup-lift { 45%,72% {transform:translateY(-11px);filter:drop-shadow(0 6px 12px hsl(var(--primary)/.5))} }
+  @keyframes cup-land { 0%{transform:scale(.76)} 54%{transform:scale(1.11)} 100%{transform:scale(1)} }
+  @keyframes cup-stars { from{transform:scale(.55);opacity:1} to{transform:scale(2.5) rotate(34deg);opacity:0} }
+}

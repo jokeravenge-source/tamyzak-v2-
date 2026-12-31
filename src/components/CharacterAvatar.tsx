@@ -1,3 +1,5 @@
+import HouseScarf from "./HouseScarf";
+import type { House } from "@/lib/houseColors";
 import React from "react";
 import boy1 from "@/assets/character-boy-1.png";
 import boy2 from "@/assets/character-boy-2.png";
@@ -127,6 +129,7 @@ function CharacterAvatarComponent({
   className = "",
   traits,
   reading = false,
+  scarf,
 }: {
   seed?: string;
   gender: Gender | null | undefined;
@@ -134,6 +137,7 @@ function CharacterAvatarComponent({
   className?: string;
   traits?: Partial<CharacterTraits> | null;
   reading?: boolean;
+  scarf?: House;
 }) {
   const g: Gender = gender ?? "male";
   const variants = g === "female" ? FEMALE_VARIANTS : MALE_VARIANTS;
@@ -245,6 +249,12 @@ function CharacterAvatarComponent({
           />
           );
         })}
+      {scarf && (() => {
+        const collar = isSpaceCrown ? { left: "50%", top: "42%", width: 19 }
+          : getAccessoryPlacement(g, { variant: variant as CharacterVariant }, "gold-chain");
+        return <HouseScarf house={scarf} style={{ position: "absolute", zIndex: 4,
+          left: collar.left, top: collar.top, width: collar.width * 1.36 + "%", transform: "translate(-50%, -10%)" }} />;
+      })()}
       {!isSpaceCrown && getWornAccessories(appearance).map(accessory => {
         const { width, ...placement } = getAccessoryPlacement(g, appearance, accessory);
         const style = { position: "absolute", pointerEvents: "none", ...placement } as const;

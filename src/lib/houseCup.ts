@@ -1,0 +1,21 @@
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+
+import type { House } from "./houseColors";
+export type Member = { house: House; wearing: boolean };
+export type Score = { house: House; points: number; members: number; mine: number; captain: string | null; isCaptain: boolean };
+type Result = { member: Member | null; board?: Score[] };
+export type CupAction = "outfit" | "board" | "join" | "wear" | "remove";
+export async function cupRequest(action: CupAction) {
+  const rpc = supabase.rpc as unknown as (name: "house_cup", args: { _action: CupAction }) =>
+    Promise<{ data: Result | null; error: unknown }>;
+  const { data, error } = await rpc.call(supabase, "house_cup", { _action: action });
+  if (error || !data || (action === "board" && data.board?.length !== 4)
+    || (action !== "board" && action !== "outfit" && !data.member)) throw new Error("cup_unavailable");
+  return data;
+}
+export const outfitKey = (id: string) => ["cup-outfit", id] as const;
+export function useCupOutfit(id: string) {
+  return useQuery({ queryKey: outfitKey(id), enabled: !!id, staleTime: 300000, retry: false,
+    queryFn: async () => (await cupRequest("outfit")).member });
+}
