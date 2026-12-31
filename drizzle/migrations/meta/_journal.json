@@ -1331,6 +1331,13 @@
       "when": 1798736400000,
       "tag": "0189_house_cup",
       "breakpoints": true
+    },
+    {
+      "idx": 190,
+      "version": "7",
+      "when": 1798736401000,
+      "tag": "0190_telegram_third_intermediate",
+      "breakpoints": true
     }
   ]
 }

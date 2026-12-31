@@ -36,7 +36,7 @@ const homeButton=button("↩️ جدولي هذا الأسبوع","wp:home");
 const actionKey=(kind:Command["kind"],p:Plan,day?:number,task?:number)=>
   ["wp",kind,p.week_start,p.revision,...(day!==undefined?[day]:[]),...(task!==undefined?[task]:[])].join(":");
 
-export const isWeeklyPlannerCallback=(data:unknown):data is string => typeof data==="string" && data.startsWith("wp:");
+export const isWeeklyPlannerCallback=(data:unknown):data is `wp:${string}` => typeof data==="string" && data.startsWith("wp:");
 function parseCommand(raw:unknown):Command|null {
   if(!isWeeklyPlannerCallback(raw)||raw.length>64)return null;
   if(raw==="wp:home")return {kind:"home"};

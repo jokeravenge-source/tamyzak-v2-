@@ -15,6 +15,7 @@ import { handleBotStudy } from "./bot-study.ts";
 import { ARCHIVE_TOPIC, BANK_MENU, handleBank, SUMMARY_LIMIT } from "./bank-menu.ts";
 import { handleForcedJoin } from "./force-join.ts";
 import { handleSupport } from "./support-menu.ts";
+import { handleThird, THIRD_SUBJECTS, type ThirdSubject } from "./third-intermediate.ts";
 import { handleWeeklyPlanner } from "./weekly-planner.ts";
 import { withBotTheme, BOT_ANIMATION_TIMEOUT_MS } from "./bot-theme.ts";
 import { BOT_THEME_ASSETS } from "./bot-theme-assets.ts";
@@ -97,11 +98,7 @@ Deno.serve(async (req) => {
         return data ?? {recorded:false};
       }
     })) return new Response(JSON.stringify({ok:true}));
-    // Support remains available even if a student cannot satisfy the membership
-    // gate; it never returns restricted content or changes an account.
-    if (await handleSupport(update, {
-      tg, menu: BANK_MENU,
-      owner: async () => {
+    const owner = async () => {
         // Existing owner-only quiz binding, cross-checked against the known
         // support contact and a currently verified administrator account.
         const { data: tester, error: testerError } = await supabase
@@ -120,9 +117,62 @@ Deno.serve(async (req) => {
           .from("user_roles").select("user_id").in("user_id", links.map(link => link.user_id))
           .eq("role", "admin").limit(1);
         return !adminError && admins?.length ? id : null;
-      },
+      }
+    // Support remains available even if a student cannot satisfy the membership
+    // gate; it never returns restricted content or changes an account.
+    if (await handleSupport(update, {
+      tg, menu: BANK_MENU,
+      owner,
     })) return new Response(JSON.stringify({ ok: true }));
+    const thirdDeps: Parameters<typeof handleThird>[1] = {
+      tg, owner,
+      open: async subject => {
+        const {error}=await supabase.from("telegram_third_import_state").upsert({
+          singleton:true,subject,expires_at:new Date(Date.now()+2*60*60*1000).toISOString()
+        });
+        if(error) throw Error("third_import_open_failed");
+      },
+      close: async () => {
+        const {error}=await supabase.from("telegram_third_import_state").delete().eq("singleton",true);
+        if(error) throw Error("third_import_close_failed");
+      },
+      add: async file => {
+        const {data,error}=await supabase.rpc("telegram_third_stage",{
+         _file_id:file.file_id,_unique_id:file.unique_id,_title:file.title,_size:file.size,_source_url:file.source_url
+        });
+        if(error) throw Error("third_import_stage_failed");
+        return String(data);
+      },
+      publish: async () => {
+        const {data,error}=await supabase.rpc("telegram_third_publish");
+        if(error) throw Error("third_publish_failed");
+        return Number(data);
+      },
+      counts: async () => {
+        return await Promise.all(Object.keys(THIRD_SUBJECTS).map(async subject=>{
+          const count=async (published:boolean)=>{
+            const {count,error}=await supabase.from("telegram_third_files").select("id",{count:"exact",head:true})
+              .eq("subject",subject).eq("published",published);
+            if(error) throw Error("third_count_failed");return count??0;
+          };
+          return {subject,pending:await count(false),published:await count(true)};
+        }));
+      },
+      page: async (subject,offset,limit)=>{
+        const {data,error}=await supabase.from("telegram_third_files").select("id,title")
+          .eq("subject",subject).eq("published",true).order("title").order("id").range(offset,offset+limit-1);
+        if(error) throw Error("third_list_failed");return data??[];
+      },
+      get: async id=>{
+        const {data,error}=await supabase.from("telegram_third_files").select("id,subject,title,telegram_file_id,source_url")
+          .eq("id",id).eq("published",true).maybeSingle();
+        if(error) throw Error("third_get_failed");
+        return data?{...data,subject:data.subject as ThirdSubject}:null;
+      },
+    };
+    if (await handleThird(update, thirdDeps, true)) return new Response(JSON.stringify({ok:true}));
     if (await handleForcedJoin(update, tg)) return new Response(JSON.stringify({ ok: true }));
+    if (await handleThird(update, thirdDeps)) return new Response(JSON.stringify({ok:true}));
     if (await handleWeeklyPlanner(update, {
       tg, menu: BANK_MENU,
       step: async args => await supabase.rpc("telegram_weekly_planner", args),
