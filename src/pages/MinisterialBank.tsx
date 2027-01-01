@@ -48,8 +48,7 @@ import { ministerialIslamicUnit2 } from "@/data/ministerialIslamicUnit2";
 import { Textarea } from "@/components/ui/textarea";
 import { topicForQuestion } from "@/lib/topicMastery";
 import { nadiaMinisterialChapters } from "@/lib/nadiaMinisterialQuestions";
-import { saveMinisterialSolved } from "@/lib/ministerialDailyProgress";
-import MinisterialPaperSolvedButton from "@/components/MinisterialPaperSolvedButton";
+import MinisterialSelfAssessment from "@/components/MinisterialSelfAssessment";
 
 const subjectIcons: Record<BankSubject, LucideIcon> = {
   physics: Atom,
@@ -466,13 +465,6 @@ function bankQuestions(subject: BankSubject | null, chapterN: number | null, lan
     requestAnimationFrame(() => questionHeading.current?.focus());
   };
   const toggleAnswer = (visible: boolean) => {
-    // A written attempt counts only when the student checks the model answer.
-    // Merely opening a solution or navigating to the next question does not count.
-    if (visible && studentAnswer.trim() && !onCreateAccount && subject && chapterN !== null && solvedQuestion) {
-      void saveMinisterialSolved(subject, chapterN, solvedQuestion).then(saved => {
-        if (!saved) toast({ title: isArabic ? "تعذّر تسجيل الحل في تقرير اليوم" : "Could not record this answer in today’s report" });
-      });
-    }
     setReviewing(visible);
     requestAnimationFrame(() => (visible ? answerHeading : questionHeading).current?.focus());
   };
@@ -856,6 +848,9 @@ function bankQuestions(subject: BankSubject | null, chapterN: number | null, lan
                     </section>
                   )}
                 </div>
+                {!onCreateAccount && subject && chapterN !== null && solvedQuestion && <MinisterialSelfAssessment
+                  key={solvedQuestion} language={language} subject={subject} chapter={chapterN} question={current.q}
+                  identityQuestion={solvedQuestion} modelAnswer={current.a} studentAnswer={studentAnswer} />}
                 <div className="grid grid-cols-2 gap-2">
                   <button type="button" onClick={() => toggleAnswer(false)}
                     className="min-h-12 rounded-xl border border-border bg-card px-2 py-2 text-sm font-bold text-foreground hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary">
@@ -892,8 +887,6 @@ function bankQuestions(subject: BankSubject | null, chapterN: number | null, lan
                   className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2 font-bold text-primary-foreground hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring">
                   <Eye aria-hidden="true" className="size-4" />{t.showModelAnswer}
                 </button>
-                {!onCreateAccount && subject && chapterN !== null && solvedQuestion && <MinisterialPaperSolvedButton
-                  key={solvedQuestion} language={language} subject={subject} chapter={chapterN} question={solvedQuestion} />}
                 <div className="grid grid-cols-2 gap-2">
                   <button type="button" onClick={() => goToQuestion(qIndex - 1)} disabled={qIndex === 0}
                     className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-card px-2 text-sm font-bold text-foreground enabled:hover:border-primary/40 disabled:opacity-45 focus-visible:ring-2 focus-visible:ring-primary">

@@ -89,30 +89,32 @@ it("shows chapter availability and lets students jump to a question with its own
   expect(answer).toHaveValue("First question draft");
 });
 
-it("records a written attempt when the student checks it, not merely revealing an answer", () => {
+
+it("asks for self-assessment after revealing the model, and good records the answer", async () => {
   render(<MinisterialBank language="en" initialSubject="chemistry" initialChapter={1} onBack={vi.fn()} />);
-  fireEvent.click(screen.getByRole("button", { name: "Show model answer" }));
-  expect(saveSolved).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "Back to question" }));
+  expect(screen.queryByRole("button", { name: "Good" })).not.toBeInTheDocument();
   fireEvent.change(screen.getByRole("textbox", { name: "Type your answer here..." }), { target: { value: "A genuine attempt" } });
-  expect(saveSolved).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Show model answer" }));
-  expect(saveSolved).toHaveBeenCalledWith("chemistry", 1, ministerialChemCh1[0].q);
+  expect(saveSolved).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Good" }));
+  expect(await screen.findByText("Counted in your report as good.")).toBeVisible();
+  expect(saveSolved).toHaveBeenCalledWith(expect.objectContaining({subject:"chemistry", chapter:1, question:ministerialChemCh1[0].q, modelAnswer:ministerialChemCh1[0].a, studentAnswer:"A genuine attempt", good:true}));
   expect(invoke).not.toHaveBeenCalled();
 });
 
-it("records a self-reported paper solution without invoking AI", async () => {
+it("accepts a self-rated paper solution as a needs-review attempt", async () => {
   render(<MinisterialBank language="en" initialSubject="chemistry" initialChapter={1} onBack={vi.fn()} />);
-  fireEvent.click(screen.getByRole("button", { name: "I solved it on paper" }));
-  expect(await screen.findByRole("button", { name: "Question recorded" })).toBeVisible();
-  expect(saveSolved).toHaveBeenCalledWith("chemistry", 1, ministerialChemCh1[0].q);
+  fireEvent.click(screen.getByRole("button", { name: "Show model answer" }));
+  expect(saveSolved).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Need review" }));
+  expect(await screen.findByText("Counted and added to My mistakes.")).toBeVisible();
+  expect(saveSolved).toHaveBeenCalledWith(expect.objectContaining({good:false, question:ministerialChemCh1[0].q}));
   expect(invoke).not.toHaveBeenCalled();
 });
 
 it("does not record guest attempts", () => {
   render(<MinisterialBank language="en" initialSubject="chemistry" initialChapter={1} onBack={vi.fn()} onCreateAccount={vi.fn()} />);
-  expect(screen.queryByRole("button", { name: "I solved it on paper" })).not.toBeInTheDocument();
-  fireEvent.change(screen.getByRole("textbox", { name: "Type your answer here..." }), { target: { value: "Guest attempt" } });
   fireEvent.click(screen.getByRole("button", { name: "Show model answer" }));
+  expect(screen.queryByRole("button", { name: "Good" })).not.toBeInTheDocument();
   expect(saveSolved).not.toHaveBeenCalled();
 });

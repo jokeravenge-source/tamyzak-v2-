@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import MinisterialPaperSolvedButton from "@/components/MinisterialPaperSolvedButton";
+import MinisterialSelfAssessment from "@/components/MinisterialSelfAssessment";
 import {
   Check,
   ChevronLeft,
@@ -298,9 +298,11 @@ export default function NadiaMinisterialQuestions() {
                     )}
                   </div>
 
-                  <div className="border-t border-slate-100 px-4 py-2 print:hidden">
-                    <MinisterialPaperSolvedButton language={language === "en" ? "en" : "ar"} subject="biology" chapter={item.chapter.number} question={item.arabic.q} />
-                  </div>
+                  {answerVisible && <div className="border-t border-slate-100 px-4 py-2 print:hidden">
+                    <MinisterialSelfAssessment language={language === "en" ? "en" : "ar"} subject="biology" chapter={item.chapter.number}
+                      question={language === "en" ? item.english.q : item.arabic.q} identityQuestion={item.arabic.q}
+                      modelAnswer={language === "en" ? item.english.a : item.arabic.a} />
+                  </div>}
                   {!showAllAnswers && (
                     <button onClick={() => toggleAnswer(item.key)} className="flex min-h-11 w-full items-center justify-center gap-2 border-t border-slate-100 bg-slate-50 px-4 text-sm font-bold text-[#183A72] transition hover:bg-[#89B7E8]/10 print:hidden">
                       {answerVisible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}

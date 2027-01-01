@@ -2,17 +2,17 @@ import { useEffect, useState } from "react";
 import { ScrollText } from "lucide-react";
 import type { AppLanguage } from "@/components/LanguageGate";
 import { useSubscription } from "@/hooks/useSubscription";
-import { loadDailyMinisterialSolvedCount } from "@/lib/ministerialDailyProgress";
+import { loadDailyMinisterialSolvedCount, type DailyMinisterialCounts } from "@/lib/ministerialDailyProgress";
 import { baghdadReportBounds, baghdadReportDate } from "../../supabase/functions/_shared/baghdadReportDay";
 
 const copy = {
-  ar: { title: "الأسئلة الوزارية اللي حلّيتها اليوم", hint: "كل سؤال ينحسب مرة واحدة باليوم. العدد من بنك الوزاريات، مو درجة التصحيح.", loading: "جارٍ التحميل…", unavailable: "ما گدرنا نحمّل العدد هسه." },
-  en: { title: "Ministerial questions solved today", hint: "Each bank question counts once per day. This is an attempt count, not a grade.", loading: "Loading…", unavailable: "Could not load the count right now." },
+  ar: { title: "الأسئلة الوزارية اللي حلّيتها اليوم", hint: "كل سؤال تقيّمه ينحسب مرة وحدة باليوم.", good: "مستواك جيد", review: "تحتاج مراجعة", loading: "جارٍ التحميل…", unavailable: "ما گدرنا نحمّل العدد هسه." },
+  en: { title: "Ministerial questions solved today", hint: "Each self-rated question counts once per day.", good: "Good", review: "Need review", loading: "Loading…", unavailable: "Could not load the count right now." },
 } as const;
 
 export default function DailyMinisterialProgress({ language, refreshKey }: { language: AppLanguage; refreshKey: boolean }) {
   const { userId } = useSubscription();
-  const [result, setResult] = useState<{userId: string; day: string; count: number | null} | null>(null);
+  const [result, setResult] = useState<{userId: string; day: string; count: DailyMinisterialCounts | null} | null>(null);
   const t = copy[language];
 
   useEffect(() => {
@@ -59,9 +59,10 @@ export default function DailyMinisterialProgress({ language, refreshKey }: { lan
       <div className="min-w-0 flex-1">
         <h2 id="daily-ministerial-title" className="text-sm font-black sm:text-base">{t.title}</h2>
         <p className="mt-1 text-xs text-muted-foreground">{t.hint}</p>
+        {current?.count && <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold"><span className="text-emerald-600 dark:text-emerald-300">{number.format(current.count.good)} · {t.good}</span><span className="text-amber-700 dark:text-amber-300">{number.format(current.count.needs_review)} · {t.review}</span></div>}
         {!current || current.count === null ? <p role="status" className="mt-1 text-xs text-muted-foreground">{current ? t.unavailable : t.loading}</p> : null}
       </div>
-      {current?.count != null && <bdi aria-live="polite" className="shrink-0 text-3xl font-black tabular-nums text-foreground sm:text-4xl">{number.format(current.count)}</bdi>}
+      {current?.count != null && <bdi aria-live="polite" className="shrink-0 text-3xl font-black tabular-nums text-foreground sm:text-4xl">{number.format(current.count.total)}</bdi>}
     </section>
   );
 }
