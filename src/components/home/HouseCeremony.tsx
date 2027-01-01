@@ -79,11 +79,11 @@ export default function HouseCeremony(props: Props) {
  const {ar, userId, preview} = props
  const profile = useProfileCharacter(userId)
  const [sample, setSample] = useState<House>(1)
- const member = props.preview ? null : props.member
+ const member = props.preview === true ? null : props.member
  const pick = preview ? sample : member?.house
- const busy = props.preview ? null : props.busy
+ const busy = props.preview === true ? null : props.busy
  const drawing = busy === "join"
- const reveal = !props.preview && props.reveal
+ const reveal = props.preview !== true && props.reveal
  const wear = preview || member?.wearing
  const t=(a:string,b:string)=>ar?a:b, h=pick?houses[pick]:null
  return <div className="house-scene" dir={ar?'rtl':'ltr'} data-drawing={drawing} data-reveal={reveal} style={css({'--glow':light[pick||0]||'#52cfff','--ink':h?.trim||'#ffdf97'})}>
@@ -106,7 +106,7 @@ export default function HouseCeremony(props: Props) {
      ? <button type="button" key={id} {...attrs} aria-pressed={pick===id} onClick={() => setSample(id)}>{content}</button>
      : <div key={id} {...attrs}>{content}</div>
  })}</div>
- {props.preview ? <footer>{userId
+ {props.preview === true ? <footer>{userId
    ? t("التسجيل بعده ما مفتوح. تجربة الوشاح ما تثبّت بيتك.","Registration isn’t open yet. Trying on a scarf doesn’t assign a house.")
    : t("معاينة فقط. سجّل دخولك حتى تعرف حالة التسجيل.","Preview only. Sign in to check registration.")}</footer> : <>
  <div className="controls">
