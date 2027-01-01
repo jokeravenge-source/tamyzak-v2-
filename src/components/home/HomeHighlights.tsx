@@ -1,6 +1,5 @@
 import FeatureIcon3D from "@/components/ui/FeatureIcon3D";
 import HomeDailyReport from "./HomeDailyReport";
-import EidiytakCard from "./EidiytakCard";
 import { useLayoutEffect, useRef, useState, type ReactElement } from "react";
 import { ChevronLeft, ChevronRight, GraduationCap, Zap } from "lucide-react";
 import type { AppLanguage } from "@/components/LanguageGate";
@@ -34,7 +33,7 @@ function PromoContent({ art, title, description }: { art: ReactElement; title: s
   );
 }
 
-export default function HomeHighlights({ language, pointsGuideTitle, onOpenPointsGuide, onOpenCourses, userId, authLoading, onOpenReport, onOpenEidiytak }: {
+export default function HomeHighlights({ language, pointsGuideTitle, onOpenPointsGuide, onOpenCourses, userId, authLoading, onOpenReport }: {
   language: AppLanguage;
   pointsGuideTitle: string;
   onOpenPointsGuide: () => void;
@@ -42,7 +41,6 @@ export default function HomeHighlights({ language, pointsGuideTitle, onOpenPoint
   userId?: string | null;
   authLoading?: boolean;
   onOpenReport: () => void;
-  onOpenEidiytak: () => void;
 }) {
   const isRTL = language === "ar";
   const trackRef = useRef<HTMLDivElement>(null);
@@ -140,7 +138,6 @@ export default function HomeHighlights({ language, pointsGuideTitle, onOpenPoint
           />
         </button>
         <HomeDailyReport language={language} userId={userId} authLoading={authLoading} onOpen={onOpenReport} highlightClassName={promoClass} />
-        {userId && <EidiytakCard language={language} userId={userId} onOpen={onOpenEidiytak} highlightClassName={promoClass} />}
 
       </div>
       <div className="-mb-2 -mt-1 flex justify-center md:hidden" role="group" aria-label={isRTL ? "اختيار بطاقة" : "Choose a highlight card"}>

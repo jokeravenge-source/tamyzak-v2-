@@ -1484,6 +1484,9 @@ const Basics = ({
           {statsUnavailable && <p role="status" className="mb-3 flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-xs font-semibold text-muted-foreground">
             <AlertTriangle aria-hidden="true" className="size-4 shrink-0" />{statsMessage}
           </p>}
+          <div className="mb-4" dir={isRTL ? "rtl" : "ltr"}>
+            <HouseCup key={userId ?? "visitor"} userId={userId ?? ""} language={language} />
+          </div>
           <StudyDashboard
             language={language}
             name={username}
@@ -1491,21 +1494,17 @@ const Basics = ({
             available={(key) => showTool(key) && !hiddenStudyTools.has(key) && !TEMP_LOCKED_TOOLS.has(key)}
             open={(key) => key === "subjectsHub" ? openSubjectPicker() : navigate(key)}
             highlights={
-              <>
-                {userId && <HouseCup key={userId} userId={userId} language={language} />}
-                <div className="study-secondary min-w-0">
-                  <HomeHighlights
-                    language={language}
-                    pointsGuideTitle={pointsGuideTitle}
-                    onOpenPointsGuide={() => openDetail("points")}
-                    onOpenCourses={() => navigate("ourCourses")}
-                    userId={userId}
-                    authLoading={subscriptionLoading}
-                    onOpenReport={() => navigate("report")}
-                    onOpenEidiytak={() => navigate("eidiytak")}
-                  />
-                </div>
-              </>
+              <div className="study-secondary min-w-0">
+                <HomeHighlights
+                  language={language}
+                  pointsGuideTitle={pointsGuideTitle}
+                  onOpenPointsGuide={() => openDetail("points")}
+                  onOpenCourses={() => navigate("ourCourses")}
+                  userId={userId}
+                  authLoading={subscriptionLoading}
+                  onOpenReport={() => navigate("report")}
+                />
+              </div>
             }
             dueCards={dueCards}
             dueMistakes={dueMistakes}

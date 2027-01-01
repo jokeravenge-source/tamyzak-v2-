@@ -4,9 +4,7 @@ import { Flame, Leaf, Orbit, RefreshCw, Trophy, Waves } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "../ui/dialog";
 import FeatureIcon3D from "../ui/FeatureIcon3D";
 import HouseCeremony from "./HouseCeremony";
-
-
-import { cupRequest, outfitKey, useCupOutfit, type Member, type Score } from "@/lib/houseCup";
+import { CupNotReady, cupRequest, outfitKey, useCupOutfit, type Member, type Score } from "@/lib/houseCup";
 import { houses, type House } from "@/lib/houseColors";
 import "./HouseCup.css";
 
@@ -16,15 +14,19 @@ type Props = { userId: string; language: "ar" | "en" };
 
 export default function HouseCup({ userId, language }: Props) {
   const outfit = useCupOutfit(userId);
-  if (!outfit.isSuccess) return null;
+  const preview = !userId || outfit.error instanceof CupNotReady;
   const ar = language === "ar";
   return <Dialog>
     <DialogTrigger asChild>
-      <button type="button" data-home-tone="challenge" className="cup-entry home-illustrated-card group grid w-full items-center gap-4 rounded-3xl border p-4 text-start">
-        <span className="w-14"><FeatureIcon3D icon={Trophy} /></span>
+      <button type="button" data-home-tone="challenge" className="cup-entry home-illustrated-card group grid w-full items-center gap-3 rounded-3xl border px-3 py-3 text-start sm:gap-4 sm:px-5 sm:py-4">
+        <span className="w-12 sm:w-16" data-home-tone="points"><FeatureIcon3D icon={Trophy} /></span>
         <span className="min-w-0">
-          <span className="block text-lg font-black">{ar ? "كأس بيوت تميّزك" : "Tamayzak House Cup"}</span>
-          <span className="mt-1 block text-sm">{ar ? "اكتشف بيتك واجمع النقاط وياه" : "Find your house and earn points together"}</span>
+          <span className="block text-base font-black leading-snug sm:text-xl">{ar ? "كأس بيوت تميّزك" : "Tamayzak House Cup"}</span>
+          <span className="mt-1 block text-sm font-semibold">
+            {preview ? (ar ? "جرّب أوشحة البيوت الأربعة" : "Try on the four house scarves")
+              : outfit.data ? (ar ? "شوف ترتيب بيتك ومساهمتك" : "View your house rank and points")
+              : (ar ? "اكتشف البيوت الأربعة" : "Discover the four houses")}
+          </span>
         </span>
         <span className="cup-ribbons" aria-hidden="true">{ids.map(id => <i key={id} style={{ backgroundColor: houses[id].fabric, color: houses[id].trim }} />)}</span>
       </button>
@@ -32,10 +34,10 @@ export default function HouseCup({ userId, language }: Props) {
     <DialogContent dir={ar ? "rtl" : "ltr"} className="house-dialog gap-0 rounded-3xl p-0">
       <DialogTitle className="sr-only">{ar ? "كأس بيوت تميّزك" : "Tamayzak House Cup"}</DialogTitle>
       <DialogDescription className="sr-only">
-        {ar ? "القرعة تختارلك بيت من الأقل عدداً مرّة وحدة. كل نقطة تكسبها بعد الانضمام تنحسب لبيتك، عدا منح الإدارة. رصيدك يبقى إلك."
+        {preview ? (ar ? "معاينة الأوشحة فقط" : "Scarf preview only") : ar ? "القرعة تختارلك بيت من الأقل عدداً مرّة وحدة. كل نقطة تكسبها بعد الانضمام تنحسب لبيتك، عدا منح الإدارة. رصيدك يبقى إلك."
           : "One draw assigns you to a house with the fewest members. New points count from joining, excluding admin grants. You keep your points."}
       </DialogDescription>
-      <CupBoard userId={userId} language={language} />
+      {userId ? <CupBoard userId={userId} language={language} /> : <HouseCeremony userId="" ar={ar} preview />}
     </DialogContent>
   </Dialog>;
 }
@@ -46,7 +48,7 @@ function CupBoard({ userId, language }: Props) {
   const qc = useQueryClient();
   const key = ["house-cup", userId] as const;
   const standings = useQuery({ queryKey: key, queryFn: () => cupRequest("board"), retry: false,
-    refetchInterval: 60000, refetchOnWindowFocus: true });
+    refetchInterval: query => query.state.error instanceof CupNotReady ? false : 60000, refetchOnWindowFocus: true });
   const [busy, setBusy] = useState<"join" | "wear" | "remove" | null>(null);
   const [failed, setFailed] = useState(false);
   const [reveal, setReveal] = useState(false);
@@ -74,6 +76,9 @@ function CupBoard({ userId, language }: Props) {
     finally { lock.current = false; setBusy(null); }
   }
   const message = ar ? "تعذّر الاتصال بالمسابقة. جرّب مرة ثانية." : "Couldn’t reach the competition. Try again.";
+  if (!board && standings.error instanceof CupNotReady) {
+    return <HouseCeremony userId={userId} ar={ar} preview />;
+  }
   if (!board) return standings.isError ? <div className="p-6 pe-12" role="alert">{message}
     <button className="min-h-11 px-3 font-bold text-primary" onClick={() => void standings.refetch()}>{ar ? "إعادة المحاولة" : "Retry"}</button>
   </div> : <p className="p-6 pe-12" role="status">{ar ? "نحمّل ترتيب البيوت…" : "Loading houses…"}</p>;

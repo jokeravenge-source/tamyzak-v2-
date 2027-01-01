@@ -6,10 +6,16 @@ export type Member = { house: House; wearing: boolean };
 export type Score = { house: House; points: number; members: number; mine: number; captain: string | null; isCaptain: boolean };
 type Result = { member: Member | null; board?: Score[] };
 export type CupAction = "outfit" | "board" | "join" | "wear" | "remove";
+export class CupNotReady extends Error {}
+
 export async function cupRequest(action: CupAction) {
   const rpc = supabase.rpc as unknown as (name: "house_cup", args: { _action: CupAction }) =>
     Promise<{ data: Result | null; error: unknown }>;
   const { data, error } = await rpc.call(supabase, "house_cup", { _action: action });
+  // PostgREST reports a missing RPC before the competition migration goes live.
+  if (error && typeof error === "object" && "code" in error && error.code === "PGRST202") {
+    throw new CupNotReady("house_cup_not_installed");
+  }
   if (error || !data || (action === "board" && data.board?.length !== 4)
     || (action !== "board" && action !== "outfit" && !data.member)) throw new Error("cup_unavailable");
   return data;

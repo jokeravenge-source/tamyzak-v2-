@@ -1,4 +1,4 @@
-import {useId, type CSSProperties} from "react"
+import {useId, useState, type CSSProperties} from "react"
 import {Trophy,Flame,Leaf,Orbit,Waves,Sparkles,Check} from "lucide-react"
 import {houses,type House} from "@/lib/houseColors"
 import {useProfileCharacter} from "@/hooks/useProfileCharacter"
@@ -71,17 +71,25 @@ return <svg className="palace" viewBox="0 0 432 460" preserveAspectRatio="none" 
 </svg>}
 
 type Action = "join" | "wear" | "remove"
-type Props = { ar:boolean; userId:string; member?:Member|null; busy:Action|null; reveal:boolean; onAction:(action:Action)=>void }
-export default function HouseCeremony({ar,userId,member,busy,reveal,onAction}:Props){
- const profile=useProfileCharacter(userId)
- const pick=member?.house
- const drawing=busy==="join"
- const wear=member?.wearing
+type Props = { ar: boolean; userId: string } & (
+  | { preview: true }
+  | { preview?: false; member?: Member | null; busy: Action | null; reveal: boolean; onAction: (action: Action) => void }
+)
+export default function HouseCeremony(props: Props) {
+ const {ar, userId, preview} = props
+ const profile = useProfileCharacter(userId)
+ const [sample, setSample] = useState<House>(1)
+ const member = props.preview ? null : props.member
+ const pick = preview ? sample : member?.house
+ const busy = props.preview ? null : props.busy
+ const drawing = busy === "join"
+ const reveal = !props.preview && props.reveal
+ const wear = preview || member?.wearing
  const t=(a:string,b:string)=>ar?a:b, h=pick?houses[pick]:null
  return <div className="house-scene" dir={ar?'rtl':'ltr'} data-drawing={drawing} data-reveal={reveal} style={css({'--glow':light[pick||0]||'#52cfff','--ink':h?.trim||'#ffdf97'})}>
  <header><span><Trophy size={17}/>{t("كأس بيوت تميّزك","Tamayzak House Cup")}</span></header>
- <section role="status" key={pick||String(drawing)}><h1>{drawing?t('أيّ بيت يناديك؟','Who calls you?'):h?t('بيت '+h.ar,'House '+h.en):t('اكتشف بيتك','Discover your house')}</h1>
- <p>{drawing?t('الدروع تدور حولك…','The crests are circling…'):h?t('كل نقطة تكسبها ترفع ترتيب بيتك','Earn points to help your house rise'):t('أربعة بيوت، ووشاح واحد إلك','Four houses. One scarf for you.')}</p></section>
+ <section role="status" key={pick||String(drawing)}><h1>{preview && h ? t('وشاح '+h.ar, h.en+' scarf') : drawing?t('أيّ بيت يناديك؟','Who calls you?'):h?t('بيت '+h.ar,'House '+h.en):t('اكتشف بيتك','Discover your house')}</h1>
+ <p>{preview ? t('اضغط على أي درع وجرّب وشاحه','Tap a crest to try on its scarf') : drawing?t('الدروع تدور حولك…','The crests are circling…'):h?t('كل نقطة تكسبها ترفع ترتيب بيتك','Earn points to help your house rise'):t('أربعة بيوت، ووشاح واحد إلك','Four houses. One scarf for you.')}</p></section>
  <div className="stage" aria-hidden="true">
  <Palace/>
  <div className="aura"/><div className="flash"/>
@@ -91,15 +99,24 @@ export default function HouseCeremony({ar,userId,member,busy,reveal,onAction}:Pr
  {pick&&<div key={pick} className="chosen"><Crest id={pick}/></div>}
  <div key={pick||String(drawing)} className="sparks">{seq(42).map(i=><i key={i} style={css({'--x':(rnd(i)-.5)*100+'%','--y':(rnd(i+70)-.5)*80+'%','--d':rnd(i)*(pick ? 0.27 : 1.6)+'s','--color':i%2?'var(--ink)':'#fff'})}/>)}</div>
  </div>
- <div className="list">{ids.map(id=>{const item=houses[id];return <div className="badge" key={id} data-selected={pick===id} style={css({'--color':light[id]})}><Crest id={id}/><b>{pick===id&&<Check size={14}/>}{item[ar?'ar':'en']}</b></div>})}</div>
-
+ <div className="list">{ids.map(id => {
+   const content = <><Crest id={id}/><b>{pick===id && <Check size={14}/>}{houses[id][ar?'ar':'en']}</b></>
+   const attrs = {className:"badge", "data-selected":pick===id, style:css({"--color":light[id]})}
+   return preview
+     ? <button type="button" key={id} {...attrs} aria-pressed={pick===id} onClick={() => setSample(id)}>{content}</button>
+     : <div key={id} {...attrs}>{content}</div>
+ })}</div>
+ {props.preview ? <footer>{userId
+   ? t("التسجيل بعده ما مفتوح. تجربة الوشاح ما تثبّت بيتك.","Registration isn’t open yet. Trying on a scarf doesn’t assign a house.")
+   : t("معاينة فقط. سجّل دخولك حتى تعرف حالة التسجيل.","Preview only. Sign in to check registration.")}</footer> : <>
  <div className="controls">
    <button type="button" className="cup-action" disabled={!!busy}
-     onClick={()=>onAction(!member?"join":wear?"remove":"wear")}>
+     onClick={()=>props.onAction(!member?"join":wear?"remove":"wear")}>
     {!member && <Sparkles/>}
     {drawing?t("جاري الاختيار…","Drawing…"):busy?t("لحظة…","Saving…"):!member?t("ابدأ القرعة","Draw my house"):wear?t("انزع الوشاح","Take off scarf"):t("البس الوشاح","Wear scarf")}
    </button>
  </div>
  <footer>{t("قرعة وحدة بين أقل البيوت عدداً. نقاطك من وقت الانضمام تنحسب لبيتك، عدا منح الإدارة.","One draw among the smallest houses. New points count from joining, excluding admin grants.")}</footer>
+ </>}
  </div>
 }
