@@ -1,5 +1,5 @@
 // Only called after the authenticated webhook verifies the bot identity.
-export const DIRECTORY_NOTICE = "🔔 نحفظ معرّف تيليجرام واليوزرنيم المتاح من محادثتك الخاصة لتشغيل البوت. الإشعارات العامة اختيارية: /notify_on للتفعيل و /notify_off للإيقاف.";
+export const DIRECTORY_NOTICE = "🔔 نحفظ معرّف تيليجرام واليوزرنيم المتاح من محادثتك الخاصة لتشغيل البوت. نحسب الوصول من الروابط المشتركة ضمن إحصاءات النمو، بدون تخزين نص المحادثة أو الكروب. الإشعارات العامة اختيارية: /notify_on للتفعيل و /notify_off للإيقاف.";
 type BotActor = { telegramId: number; username: string|null; isStart:boolean; noticeChoice:boolean|null; noticeStatus:boolean; regularStart:boolean };
 type Actor = {id?:unknown;is_bot?:unknown;username?:unknown};
 type Message = {chat?:{id?:unknown;type?:unknown};from?:Actor;text?:unknown};

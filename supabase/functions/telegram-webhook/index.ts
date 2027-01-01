@@ -23,6 +23,8 @@ import { handleCourseMenu } from "./course-menu.ts";
 import { handleMcqPractice, type BankRow } from "./mcq-practice.ts";
 import { courseBotDb } from "./course-bot-db.ts";
 import { handleBotDirectory } from "./bot-directory.ts";
+import { handleInlineQuery, handleInlineStart, parseInlineStart } from "./inline-search.ts";
+import { inlineCatalog } from "./inline-catalog.ts";
 import { forwardedChannelId } from "../_shared/battle-channel-message.ts";
 import { groupIdCommand } from "../_shared/battle-group-target.ts";
 
@@ -84,13 +86,22 @@ Deno.serve(async (req) => {
 
     const update = await req.json().catch(() => null);
     const tg = withBotTheme(rawTg, update, BOT_THEME_ASSETS);
+    const inline = inlineCatalog(supabase);
+    // Inline discovery returns only approved public metadata. It never records
+    // group participants or delivers a PDF; opening a result uses the private gate.
+    if (await handleInlineQuery(update, {tg:rawTg,secret:TELEGRAM_API_KEY,list:inline.list}))
+      return new Response(JSON.stringify({ok:true}));
+    const inlineStart = await parseInlineStart(update, TELEGRAM_API_KEY);
     // Record verified private contacts before checking membership, so /start
     // users are recorded without weakening the content gate. Preference commands
     // work even if a user has left the required channels.
     if (await handleBotDirectory(update, {
       tg,
       record: async actor => {
-        const {data,error}=await supabase.rpc("telegram_bot_record_user",{
+        const referred = inlineStart?.referral && inlineStart.ref && actor.isStart && inlineStart.telegramId===actor.telegramId;
+        const {data,error}=referred && inlineStart?.ref ? await supabase.rpc("telegram_bot_record_inline_start",{
+          _telegram_id:actor.telegramId,_username:actor.username,_kind:inlineStart.ref.kind,_item_id:inlineStart.ref.id
+        }) : await supabase.rpc("telegram_bot_record_user",{
           _telegram_id:actor.telegramId,_username:actor.username,
           _is_start:actor.isStart,_notice_choice:actor.noticeChoice
         });
@@ -172,6 +183,7 @@ Deno.serve(async (req) => {
     };
     if (await handleThird(update, thirdDeps, true)) return new Response(JSON.stringify({ok:true}));
     if (await handleForcedJoin(update, tg)) return new Response(JSON.stringify({ ok: true }));
+    if (await handleInlineStart(inlineStart, {tg,get:inline.get})) return new Response(JSON.stringify({ok:true}));
     if (await handleThird(update, thirdDeps)) return new Response(JSON.stringify({ok:true}));
     if (await handleWeeklyPlanner(update, {
       tg, menu: BANK_MENU,

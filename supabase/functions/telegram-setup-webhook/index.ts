@@ -34,7 +34,7 @@ Deno.serve(async (req) => {
   const set = await callTelegramGateway("setWebhook", {
     url: webhookUrl,
     secret_token: secret,
-    allowed_updates: ["message", "edited_message", "callback_query"],
+    allowed_updates: ["message", "edited_message", "callback_query", "inline_query"],
     drop_pending_updates: false,
   });
   const info = await callTelegramGateway("getWebhookInfo", {});
