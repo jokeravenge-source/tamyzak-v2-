@@ -38,7 +38,6 @@ import { resetStudySubjectFocus } from "@/lib/studySubjectFocus";
 import HomeHighlights from "@/components/home/HomeHighlights";
 import HomeProgressMeter from "@/components/home/HomeProgressMeter";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
-import YearRecapWelcome from "@/components/home/YearRecapWelcome";
 import HomeTeslaCard from "@/components/home/HomeTeslaCard";
 import PointsGuideCards from "@/components/home/PointsGuideCards";
 import QuickStudy from "@/components/home/QuickStudy";
@@ -1516,16 +1515,16 @@ const Basics = ({
           />
           {/* Keep a home marker for companion quick-review routing; the avatar itself floats. */}
           <div ref={onCompanionHomeChange} hidden aria-hidden="true" />
-          {userId && !subscriptionLoading && (
-            <div className="mt-4 grid min-w-0 gap-4 sm:gap-5">
-              <YearRecapWelcome key={userId} userId={userId} language={language} onOpen={() => navigate("yearRecap")} />
+          {/* Temporarily pause the Year recap entry and welcome on Home only.
+              Keep the recap route, components, and stored student statistics intact. */}
+          <div className="mt-4 grid min-w-0 gap-4 sm:gap-5">
+            <HomeTeslaCard language={language} />
+            {userId && !subscriptionLoading && (
               <section className="home-streak-tree min-w-0" aria-label={isRTL ? "شجرة المثابرة" : "Study streak tree"}>
                 <StreakTree key={userId} language={language} ownerId={userId} onNavigate={navigate} compact />
               </section>
-            </div>
-          )}
-
-          <div className="mt-5"><HomeTeslaCard language={language} /></div>
+            )}
+          </div>
         </div>
         </motion.div>
         )}

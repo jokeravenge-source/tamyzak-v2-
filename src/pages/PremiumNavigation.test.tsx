@@ -1,10 +1,20 @@
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render as rtlRender, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Basics from "@/pages/Basics";
 import SubjectsHub from "@/pages/SubjectsHub";
 import { getStudyWeek } from "@/lib/todoSchedule";
 import { takeMutamayizLaunch } from "@/lib/mutamayizLaunch";
+
+// Home now mounts the read-only House Cup query for guests as well as signed-in students.
+// Give every render the same isolated provider that the production app uses.
+function render(ui: ReactNode) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  return rtlRender(ui, { wrapper: ({ children }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  ) });
+}
 
 const state = vi.hoisted(() => ({
   isPremium: false, loading: false, userId: null as string | null, openInstagram: vi.fn(),
@@ -101,9 +111,8 @@ describe("simplified home navigation", () => {
     expect(screen.getByRole("heading", { name: "All study tools" })).toBeInTheDocument();
   });
 
-  it.each(["en", "ar"] as const)("restores only the signed-in student's streak tree and recap card in %s", async (language) => {
+  it.each(["en", "ar"] as const)("shows exactly one Tesla card before the tree and pauses the Year recap in %s", async (language) => {
     state.userId = "home-student";
-    localStorage.setItem("tamayzak:year-recap:2026:seen:home-student", "1");
     const onNav = vi.fn();
     // Signed-in Home now mounts a read-only House Cup query; keep the test
     // entirely isolated with its existing mocked Supabase client.
@@ -114,13 +123,19 @@ describe("simplified home navigation", () => {
       </QueryClientProvider>,
     ); });
     const ar = language === "ar";
-    const recap = screen.getByRole("button", { name: ar ? "رحلتك مع تميّزك 2026" : "Your Tamayzak year 2026" });
-    expect(recap).toHaveAttribute("data-home-tone", "recap-home");
+    expect(screen.queryByRole("button", { name: ar ? "رحلتك مع تميّزك 2026" : "Your Tamayzak year 2026" })).not.toBeInTheDocument();
+    expect(document.querySelector('[data-home-tone="recap-home"]')).toBeNull();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    const store = screen.getByRole("link", { name: ar ? "تيسلا ستور" : "Tesla Store" });
+    expect(screen.getAllByRole("link", { name: ar ? "تيسلا ستور" : "Tesla Store" })).toHaveLength(1);
+    expect(store).toHaveAttribute("href", "https://tesla-trove-order-track.lovable.app/");
+    expect(store).toHaveAttribute("dir", ar ? "rtl" : "ltr");
+    expect(store).toHaveAttribute("rel", "noopener noreferrer");
     const tree = within(screen.getByRole("region", { name: ar ? "شجرة المثابرة" : "Study streak tree" })).getByTestId("streak-tree");
+    expect(store.compareDocumentPosition(tree) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(tree).toHaveAttribute("data-owner", "home-student");
     expect(tree).toHaveAttribute("data-compact", "true");
-    fireEvent.click(recap);
-    expect(onNav).toHaveBeenCalledWith("yearRecap");
+    expect(onNav).not.toHaveBeenCalledWith("yearRecap");
     expect(screen.queryByRole("region", { name: ar ? "تحدياتك وإنجازاتك" : "Your challenges and achievements" })).not.toBeInTheDocument();
   });
 
@@ -213,11 +228,11 @@ describe("simplified home navigation", () => {
     expect(within(highlights).queryByRole("button", { name: "Noura Al-Daini’s competition" })).not.toBeInTheDocument();
     expect(within(highlights).queryByRole("button", { name: "Excellence League" })).not.toBeInTheDocument();
     expect(highlights.lastElementChild).toBe(within(highlights).getByRole("button", { name: "My Daily Report" }));
-    const store = screen.getByRole("link", { name: "Tesla Store Student Bundle" });
-    expect(store).toHaveTextContent("30,000 IQD");
-    expect(store).toHaveTextContent("rotating stand, Joker stylus");
+    const store = screen.getByRole("link", { name: "Tesla Store" });
+    expect(store).toHaveTextContent("Explore the store");
+    expect(store).not.toHaveTextContent("30,000 IQD");
     expect(screen.queryByRole("link", { name: "Follow Tamayzak on Instagram" })).not.toBeInTheDocument();
-    expect(store).toHaveAttribute("href", "https://www.instagram.com/p/Dg2Q4TElgHs/");
+    expect(store).toHaveAttribute("href", "https://tesla-trove-order-track.lovable.app/");
     expect(store).toHaveAttribute("target", "_blank");
     expect(store).toHaveAttribute("data-home-tone", "tesla");
     expect(highlights).not.toContainElement(store);
@@ -247,10 +262,10 @@ describe("simplified home navigation", () => {
     expect(within(highlights).queryByRole("button", { name: "دوري المتميزين" })).not.toBeInTheDocument();
     expect(within(screen.getByRole("region", { name: "وصول سريع" })).getByRole("button", { name: "عندي ١٥ دقيقة" })).toBeInTheDocument();
     expect(within(highlights).getByRole("button", { name: "تقريري اليومي" })).toBeInTheDocument();
-    const store = screen.getByRole("link", { name: "تيسلا ستور بكج الطلاب" });
-    expect(store).toHaveTextContent("٣٠٬٠٠٠ د.ع");
-    expect(store).toHaveTextContent("سماعة تايب سي أو ٣٫٥ ملم");
-    expect(store).toHaveAttribute("href", "https://www.instagram.com/p/Dg2Q4TElgHs/");
+    const store = screen.getByRole("link", { name: "تيسلا ستور" });
+    expect(store).toHaveTextContent("تصفّح المتجر");
+    expect(store).not.toHaveTextContent("٣٠٬٠٠٠ د.ع");
+    expect(store).toHaveAttribute("href", "https://tesla-trove-order-track.lovable.app/");
     expect(screen.queryByRole("link", { name: "تابع تميّزك على إنستغرام" })).not.toBeInTheDocument();
     expect(highlights.compareDocumentPosition(store) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(highlights).getAllByRole("button")).toHaveLength(3);
