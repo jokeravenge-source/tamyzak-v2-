@@ -1,7 +1,17 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render as rtlRender, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Basics from "@/pages/Basics";
 import SubjectsHub from "@/pages/SubjectsHub";
+
+// Basics may return to Home, which now mounts a read-only House Cup query.
+function render(ui: ReactNode) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  return rtlRender(ui, { wrapper: ({ children }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  ) });
+}
 
 vi.mock("@/components/ChapterProgressCircles", () => ({ default: () => null }));
 
