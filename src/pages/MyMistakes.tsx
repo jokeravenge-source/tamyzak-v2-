@@ -18,6 +18,7 @@ const SOURCE_LABELS: Record<string, { ar: string; en: string }> = {
   daily_game: { ar: "لعبة اليوم", en: "Daily game" },
   challenge: { ar: "التحدي", en: "Challenge" },
   flashcard: { ar: "البطاقات", en: "Flashcards" },
+  ministerial_questions: { ar: "بنك الوزاريات", en: "Ministerial bank" },
   other: { ar: "أخرى", en: "Other" },
 };
 

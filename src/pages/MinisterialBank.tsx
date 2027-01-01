@@ -48,6 +48,7 @@ import { ministerialIslamicUnit2 } from "@/data/ministerialIslamicUnit2";
 import { Textarea } from "@/components/ui/textarea";
 import { topicForQuestion } from "@/lib/topicMastery";
 import { nadiaMinisterialChapters } from "@/lib/nadiaMinisterialQuestions";
+import MinisterialSelfAssessment from "@/components/MinisterialSelfAssessment";
 
 const subjectIcons: Record<BankSubject, LucideIcon> = {
   physics: Atom,
@@ -454,6 +455,10 @@ function bankQuestions(subject: BankSubject | null, chapterN: number | null, lan
   const current = questions[qIndex];
   const questionIndex = current ? allQuestions.indexOf(current) : -1;
   const studentAnswer = answers[questionIndex] ?? "";
+  // Nadia’s two curricula deliberately share question identity, unlike separately authored bank questions.
+  const solvedQuestion = current && isNadiaBank && chapterN !== null
+    ? nadiaMinisterialChapters.find(chapter => chapter.number === chapterN)?.arabic[questionIndex]?.q ?? current.q
+    : current?.q;
   const goToQuestion = (index: number) => {
     setQIndex(index);
     setReviewing(false);
@@ -843,6 +848,9 @@ function bankQuestions(subject: BankSubject | null, chapterN: number | null, lan
                     </section>
                   )}
                 </div>
+                {!onCreateAccount && subject && chapterN !== null && solvedQuestion && <MinisterialSelfAssessment
+                  key={solvedQuestion} language={language} subject={subject} chapter={chapterN} question={current.q}
+                  identityQuestion={solvedQuestion} modelAnswer={current.a} studentAnswer={studentAnswer} />}
                 <div className="grid grid-cols-2 gap-2">
                   <button type="button" onClick={() => toggleAnswer(false)}
                     className="min-h-12 rounded-xl border border-border bg-card px-2 py-2 text-sm font-bold text-foreground hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary">
