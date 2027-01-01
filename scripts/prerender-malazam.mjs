@@ -10,7 +10,7 @@ const distDir = path.join(projectRoot, "dist");
 const catalog = JSON.parse(await readFile(path.join(projectRoot, "src/data/malazamSeo.json"), "utf8"));
 const routes = JSON.parse(await readFile(path.join(projectRoot, "src/data/malazamRoutes.json"), "utf8"));
 const template = await readFile(path.join(distDir, "malazam/index.html"), "utf8");
-const siteUrl = "https://tamyzak.lovable.app";
+const siteUrl = "https://tamyazak.site";
 
 // Admin-published booklets must be discoverable too, not just the legacy list.
 // Use the public API and public metadata only; PDF objects stay private.
@@ -188,8 +188,8 @@ for (const { source, href } of aliases) {
   if (!target || href === source) throw new Error("Invalid booklet alias");
   await mkdir(dest, { recursive: true });
   // Serve the same public metadata even to clients without JavaScript.
-  const html = buildHtml(target).replace('<script src="/tamayzak-domain-redirect.js"', () =>
-    `<script data-booklet-target="${escapeHtml(href)}" src="/tamayzak-domain-redirect.js"`);
+  const html = buildHtml(target).replace('<script src="/tamayzak-domain-redirect.js?v=2"', () =>
+    `<script data-booklet-target="${escapeHtml(href)}" src="/tamayzak-domain-redirect.js?v=2"`);
   if (!html.includes('data-booklet-target=')) throw new Error("Missing domain script in booklet template");
   await writeFile(path.join(dest, "index.html"), html);
 }
@@ -205,7 +205,7 @@ for (const page of pages) {
 const sitemapPath = path.join(distDir, "sitemap.xml");
 let sitemap = await readFile(sitemapPath, "utf8");
 // Rebuild the whole library subset, including when a category becomes empty.
-sitemap = sitemap.replace(/<url>\s*<loc>https:\/\/tamyzak\.lovable\.app\/malazam\/[^<]*<\/loc>[\s\S]*?<\/url>\s*/g, "");
+sitemap = sitemap.replace(/<url>\s*<loc>https:\/\/tamyazak\.site\/malazam\/[^<]*<\/loc>[\s\S]*?<\/url>\s*/g, "");
 const missingUrls = pages
   .filter(page => !page.noindex)
   .filter((page) => !sitemap.includes(`<loc>${siteUrl}${page.path}</loc>`))

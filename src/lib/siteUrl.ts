@@ -1,1 +1,1 @@
-export const SITE_URL = "https://tamyzak.lovable.app";
+export const SITE_URL = "https://tamyazak.site";

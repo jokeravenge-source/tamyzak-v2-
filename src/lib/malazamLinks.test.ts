@@ -10,7 +10,7 @@ describe("malazam links", () => {
     expect(decodeURIComponent(malzamaPath(item))).toBe(
       `/malazam/file/${id}/ملزمة-الفيزياء-الفصل-الأول/`,
     );
-    expect(malzamaUrl(item)).toBe(`https://tamyzak.lovable.app${malzamaPath(item)}`);
+    expect(malzamaUrl(item)).toBe(`https://tamyazak.site${malzamaPath(item)}`);
   });
 
   it("extracts only valid item identifiers", () => {

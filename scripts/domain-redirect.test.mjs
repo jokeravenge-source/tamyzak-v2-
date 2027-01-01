@@ -27,33 +27,33 @@ function visit(href, { session = new Map(), installed = false, standalone = fals
   return redirects;
 }
 
-test("redirects both custom hosts and preserves a bookmarked page, query and fragment", () => {
-  for (const host of ["tamyazak.site", "www.tamyazak.site"]) {
+test("redirects the former host and www and preserves a bookmarked page, query and fragment", () => {
+  for (const host of ["tamyzak.lovable.app", "www.tamyazak.site"]) {
     assert.deepEqual(visit(`https://${host}/room?code=37ECJK#today`),
-      ["https://tamyzak.lovable.app/room?code=37ECJK#today"]);
+      ["https://tamyazak.site/room?code=37ECJK#today"]);
   }
-  assert.deepEqual(visit("https://tamyazak.site//outside.example/tools"),
-    ["https://tamyzak.lovable.app//outside.example/tools"]);
-  assert.deepEqual(visit("https://tamyzak.lovable.app/"), []);
+  assert.deepEqual(visit("https://tamyzak.lovable.app//outside.example/tools"),
+    ["https://tamyazak.site//outside.example/tools"]);
+  assert.deepEqual(visit("https://tamyazak.site/"), []);
 });
 
 test("loads the redirect on every public HTML entry page", async () => {
   for (const path of ["index.html", "malazam/index.html", "public/physics-lab-3d/index.html"]) {
     const html = await readFile(new URL(`../${path}`, import.meta.url), "utf8");
-    assert.ok(html.includes('src="/tamayzak-domain-redirect.js"'), path);
+    assert.ok(html.includes('src="/tamayzak-domain-redirect.js?v=2"'), path);
   }
 });
 
 test("stops if the host redirects back and skips navigation when storage cannot guard it", () => {
   const session = new Map();
-  assert.deepEqual(visit("https://tamyazak.site/tools/", { session }), ["https://tamyzak.lovable.app/tools/"]);
-  assert.deepEqual(visit("https://tamyazak.site/tools", { session }), []);
-  assert.deepEqual(visit("https://tamyazak.site/mcq", { session }), ["https://tamyzak.lovable.app/mcq"]);
-  assert.deepEqual(visit("https://tamyazak.site/", { blockedStorage: true }), []);
+  assert.deepEqual(visit("https://tamyzak.lovable.app/tools/", { session }), ["https://tamyazak.site/tools/"]);
+  assert.deepEqual(visit("https://tamyzak.lovable.app/tools", { session }), []);
+  assert.deepEqual(visit("https://tamyzak.lovable.app/mcq", { session }), ["https://tamyazak.site/mcq"]);
+  assert.deepEqual(visit("https://tamyzak.lovable.app/", { blockedStorage: true }), []);
 });
 
 test("keeps installed apps, an active study timer and login callbacks on their own origin", () => {
-  const home = "https://tamyazak.site/";
+  const home = "https://tamyzak.lovable.app/";
   for (const options of [
     { installed: true }, { standalone: true },
     { userAgent: "Mozilla/5.0 (Linux; Android 16; Pixel 9; wv) AppleWebKit/537.36" },
@@ -63,5 +63,25 @@ test("keeps installed apps, an active study timer and login callbacks on their o
   for (const path of ["reset-password", "android-login.html", "~oauth/initiate",
     "?code=fixture", "auth/callback?code=fixture", "#access_token=fixture&refresh_token=fixture"]) {
     assert.deepEqual(visit(home + path), []);
+  }
+});
+
+test("all sitemap paths stay on the primary and keep their path when migrating", async () => {
+  const read = path => readFile(new URL("../" + path, import.meta.url), "utf8");
+  const primary = "https://tamyazak.site";
+  assert.ok((await read("public/robots.txt")).includes("Sitemap: " + primary + "/sitemap.xml"));
+  for (const file of ["index.html", "malazam/index.html", "src/lib/siteUrl.ts", "scripts/prerender-malazam.mjs"]) {
+    const text = await read(file);
+    assert.ok(text.includes(primary) && !text.includes("tamyzak.lovable.app"), file);
+  }
+  const urls = [...(await read("public/sitemap.xml")).matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
+  assert.ok(urls.length && new Set(urls).size === urls.length);
+  urls.push(primary + "/malazam/teacher/physics-%D8%AF/?utm_source=google#page=4");
+  for (const url of urls) {
+    assert.equal(new URL(url).origin, primary);
+    assert.deepEqual(visit(url), []);
+    for (const alias of ["https://www.tamyazak.site", "https://tamyzak.lovable.app"]) {
+      assert.deepEqual(visit(url.replace(primary, alias)), [url]);
+    }
   }
 });

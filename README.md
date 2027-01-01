@@ -5,7 +5,7 @@ when the user click on the card it will flip to show the answer )  also include 
 
 This project was built with [Lovable](https://lovable.dev).
 
-**Live app**: https://tamyzak.lovable.app
+**Live app**: https://tamyazak.site
 
 ## Build with Lovable
 

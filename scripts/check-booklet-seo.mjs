@@ -8,7 +8,7 @@ const read = file => readFileSync(new URL("../" + file, import.meta.url), "utf8"
 const routes = JSON.parse(read("src/data/malazamRoutes.json"));
 const catalog = JSON.parse(read("src/data/malazamSeo.json"));
 const script = read("public/tamayzak-domain-redirect.js");
-const host = "https://tamyzak.lovable.app";
+const host = "https://tamyazak.site";
 function run(path, { target, timer, app, origin = host } = {}) {
   const location = new URL(path, origin);
   let redirect, canonical;
@@ -58,7 +58,7 @@ test("redirect normalizes an alias without losing query or hash", () => {
 test("canonical only for home and protected routes remain on their own origin", () => {
   assert.equal(run("/?utm_source=test").canonical, host+"/");
   assert.equal(run("/tools").canonical, undefined);
-  const origin = "https://tamyazak.site";
+  const origin = "https://tamyzak.lovable.app";
   for (const path of ["/?code=token", "/auth/callback", "/~oauth/initiate", "/#access_token=x", "/android-login.html"]) {
     assert.equal(run(path,{origin}).redirect,undefined);
   }

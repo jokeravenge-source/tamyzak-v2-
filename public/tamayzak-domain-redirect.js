@@ -5,7 +5,7 @@
   if (pathname === "/" && !document.querySelector('link[rel="canonical"]')) {
     const link = document.createElement("link");
     link.rel = "canonical";
-    link.href = "https://tamyzak.lovable.app/";
+    link.href = "https://tamyazak.site/";
     link.setAttribute("data-rh", "true");
     document.head.appendChild(link);
   }
@@ -17,7 +17,7 @@
       pathname = target;
     } catch { /* The library resolves the same route after loading. */ }
   }
-  if (hostname !== "tamyazak.site" && hostname !== "www.tamyazak.site") return;
+  if (hostname !== "tamyzak.lovable.app" && hostname !== "www.tamyazak.site") return;
   if (window.top !== window.self) return;
 
   // Installed apps and the Android OAuth broker rely on the current origin.
@@ -38,13 +38,13 @@
     if (timer?.started === true && typeof timer.timerId === "string") return;
   } catch { /* Ignore an unavailable or invalid local timer snapshot. */ }
 
-  const destination = new URL("https://tamyzak.lovable.app");
+  const destination = new URL("https://tamyazak.site");
   destination.pathname = pathname;
   destination.search = search;
   destination.hash = hash;
 
   // A host-level redirect back to the same page must stop after one attempt.
-  const attemptKey = `tamayzak:lovable-redirect:${pathname.replace(/\/+$/, "")}${search}${hash}`;
+  const attemptKey = `tamayzak:primary-redirect:${pathname.replace(/\/+$/, "")}${search}${hash}`;
   try {
     if (window.sessionStorage.getItem(attemptKey)) return;
     window.sessionStorage.setItem(attemptKey, "1");
