@@ -1345,6 +1345,13 @@
       "when": 1798825200000,
       "tag": "0191_telegram_inline_search",
       "breakpoints": true
+    },
+    {
+      "idx": 192,
+      "version": "7",
+      "when": 1798826334429,
+      "tag": "0192_apply_telegram_inline_search",
+      "breakpoints": true
     }
   ]
 }

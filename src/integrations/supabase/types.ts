@@ -5745,6 +5745,36 @@ export type Database = {
         }
         Relationships: []
       }
+      telegram_inline_acquisitions: {
+        Row: {
+          item_id: string
+          item_kind: string
+          opened_at: string
+          telegram_id: number
+        }
+        ComputedFields: never
+        Insert: {
+          item_id: string
+          item_kind: string
+          opened_at?: string
+          telegram_id: number
+        }
+        Update: {
+          item_id?: string
+          item_kind?: string
+          opened_at?: string
+          telegram_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "telegram_inline_acquisitions_telegram_id_fkey"
+            columns: ["telegram_id"]
+            isOneToOne: true
+            referencedRelation: "telegram_bot_users"
+            referencedColumns: ["telegram_id"]
+          },
+        ]
+      }
       telegram_notifications_sent: {
         Row: {
           id: string
@@ -7770,6 +7800,19 @@ export type Database = {
       take_study_room_ownership: { Args: { _room: string }; Returns: undefined }
       telegram_bot_directory_page: {
         Args: { _offset?: number; _subscribed_only?: boolean }
+        Returns: Json
+      }
+      telegram_bot_inline_stats: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      telegram_bot_record_inline_start: {
+        Args: {
+          _item_id: string
+          _kind: string
+          _telegram_id: number
+          _username: string
+        }
         Returns: Json
       }
       telegram_bot_record_user: {
