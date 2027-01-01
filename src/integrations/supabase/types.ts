@@ -2593,6 +2593,37 @@ export type Database = {
         }
         Relationships: []
       }
+      ministerial_daily_solved: {
+        Row: {
+          chapter: string
+          created_at: string
+          good: boolean
+          question_key: string
+          study_day: string
+          subject: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          chapter: string
+          created_at?: string
+          good: boolean
+          question_key: string
+          study_day: string
+          subject: string
+          user_id: string
+        }
+        Update: {
+          chapter?: string
+          created_at?: string
+          good?: boolean
+          question_key?: string
+          study_day?: string
+          subject?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       mission_progress: {
         Row: {
           completed: boolean
@@ -7028,6 +7059,10 @@ export type Database = {
         }
         Returns: string
       }
+      daily_ministerial_solved_count: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       discard_study_timer: { Args: { _timer_id: string }; Returns: undefined }
       dismiss_study_room_encouragements: {
         Args: { _room: string; _through: string }
@@ -7381,6 +7416,19 @@ export type Database = {
       reconcile_eidiytak_room_bonus_membership: {
         Args: { _user_id: string }
         Returns: undefined
+      }
+      record_ministerial_solved: {
+        Args: {
+          _chapter: string
+          _good: boolean
+          _language: string
+          _model_answer: string
+          _question: string
+          _question_key: string
+          _student_answer?: string
+          _subject: string
+        }
+        Returns: boolean
       }
       record_mistake: {
         Args: {
