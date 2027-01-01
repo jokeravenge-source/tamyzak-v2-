@@ -4,6 +4,8 @@ import MinisterialBank from "./MinisterialBank";
 import { ministerialChemCh1 } from "@/data/ministerialChemCh1";
 
 const invoke = vi.hoisted(() => vi.fn());
+const saveSolved = vi.hoisted(() => vi.fn().mockResolvedValue(true));
+vi.mock("@/lib/ministerialDailyProgress", () => ({ saveMinisterialSolved: saveSolved }));
 vi.mock("@/hooks/useFeatureUsed", () => ({ useFeatureUsed: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
@@ -11,7 +13,7 @@ vi.mock("@/integrations/supabase/client", () => ({
     functions: { invoke },
   },
 }));
-beforeEach(() => invoke.mockClear());
+beforeEach(() => { invoke.mockClear(); saveSolved.mockClear(); });
 
 it.each(["french", "math"])("keeps %s locked when opened from its subject shortcut", (subject) => {
   sessionStorage.setItem("ministerial_subject_focus_v1", subject);
@@ -85,4 +87,32 @@ it("shows chapter availability and lets students jump to a question with its own
 
   fireEvent.change(jump, { target: { value: "0" } });
   expect(answer).toHaveValue("First question draft");
+});
+
+it("records a written attempt when the student checks it, not merely revealing an answer", () => {
+  render(<MinisterialBank language="en" initialSubject="chemistry" initialChapter={1} onBack={vi.fn()} />);
+  fireEvent.click(screen.getByRole("button", { name: "Show model answer" }));
+  expect(saveSolved).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Back to question" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "Type your answer here..." }), { target: { value: "A genuine attempt" } });
+  expect(saveSolved).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Show model answer" }));
+  expect(saveSolved).toHaveBeenCalledWith("chemistry", 1, ministerialChemCh1[0].q);
+  expect(invoke).not.toHaveBeenCalled();
+});
+
+it("records a self-reported paper solution without invoking AI", async () => {
+  render(<MinisterialBank language="en" initialSubject="chemistry" initialChapter={1} onBack={vi.fn()} />);
+  fireEvent.click(screen.getByRole("button", { name: "I solved it on paper" }));
+  expect(await screen.findByRole("button", { name: "Question recorded" })).toBeVisible();
+  expect(saveSolved).toHaveBeenCalledWith("chemistry", 1, ministerialChemCh1[0].q);
+  expect(invoke).not.toHaveBeenCalled();
+});
+
+it("does not record guest attempts", () => {
+  render(<MinisterialBank language="en" initialSubject="chemistry" initialChapter={1} onBack={vi.fn()} onCreateAccount={vi.fn()} />);
+  expect(screen.queryByRole("button", { name: "I solved it on paper" })).not.toBeInTheDocument();
+  fireEvent.change(screen.getByRole("textbox", { name: "Type your answer here..." }), { target: { value: "Guest attempt" } });
+  fireEvent.click(screen.getByRole("button", { name: "Show model answer" }));
+  expect(saveSolved).not.toHaveBeenCalled();
 });
