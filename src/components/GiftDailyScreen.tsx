@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import confetti from "canvas-confetti";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
 import { awardPoints } from "@/lib/points";
 import { recordMistake } from "@/lib/mistakes";
 import type { AppLanguage } from "@/components/LanguageGate";
 import { Button } from "@/components/ui/button";
-import { Check, X, Sparkles, Loader2, ArrowLeft, ArrowRight, Gift, CalendarClock } from "lucide-react";
+import { Check, X, Sparkles, Loader2, ArrowLeft, ArrowRight, CalendarClock } from "lucide-react";
+import DailyGiftArtwork from "@/components/ui/DailyGiftArtwork";
+import "@/components/home/homeCards.css";
 
 type GiftQuestion = {
   q: string;
@@ -51,6 +53,7 @@ function celebrate() {
 /** Full-screen daily gift question drawn from the ministerial bank (chapters 1-2). */
 export default function GiftDailyScreen({ language, onClose }: { language: AppLanguage; onClose: () => void }) {
   const isAr = language === "ar";
+  const reduceMotion = useReducedMotion();
   const [loading, setLoading] = useState(true);
   const [question, setQuestion] = useState<GiftQuestion | null>(null);
   const [picked, setPicked] = useState<number | null>(null);
@@ -207,110 +210,104 @@ export default function GiftDailyScreen({ language, onClose }: { language: AppLa
 
   const Back = isAr ? ArrowRight : ArrowLeft;
 
+  const optionLabel = (index: number) => (isAr ? ["أ", "ب", "ج", "د", "هـ"] : ["A", "B", "C", "D", "E"])[index] ?? String(index + 1);
+  const subject = question && (isAr ? SUBJECT_AR[question.subject] ?? question.subject : question.subject);
+
   return createPortal(
     <div dir={isAr ? "rtl" : "ltr"} className="fixed inset-0 z-[1000] overflow-y-auto bg-background overscroll-contain">
-      <div className="mx-auto w-full max-w-2xl px-4 pb-[max(6rem,env(safe-area-inset-bottom))] pt-[max(1.25rem,env(safe-area-inset-top))]">
-        <button
-          type="button"
-          onClick={onClose}
-          className="inline-flex items-center gap-2 h-9 px-3 rounded-lg border border-border bg-card text-sm font-medium hover:bg-secondary transition-colors"
-        >
-          <Back className="w-4 h-4" />
-          {isAr ? "رجوع" : "Back"}
+      <main className="mx-auto w-full max-w-2xl px-4 pb-[max(6rem,env(safe-area-inset-bottom))] pt-[max(1.25rem,env(safe-area-inset-top))] sm:px-6">
+        <button type="button" onClick={onClose}
+          className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-3 text-sm font-semibold hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          <Back className="size-4" aria-hidden="true" />{isAr ? "رجوع" : "Back"}
         </button>
 
-        <div className="mt-5 flex items-center gap-2 text-primary">
-          <Sparkles className="w-5 h-5" />
-          <h1 className="text-xl font-bold">{isAr ? "سؤال الهدية اليومي" : "Daily gift question"}</h1>
-        </div>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {isAr ? "من بنك الأسئلة الوزارية — محاولة واحدة كل يوم" : "From the ministerial bank — one attempt per day"}
-          {question && ` · ${isAr ? SUBJECT_AR[question.subject] ?? question.subject : question.subject} · ${isAr ? `الفصل ${question.chapter}` : `Chapter ${question.chapter}`}`}
-        </p>
+        <header data-home-tone="points" className="home-surface-card relative isolate mt-5 grid grid-cols-[minmax(0,1fr)_5.5rem] items-center gap-3 overflow-hidden rounded-[1.75rem] border p-4 sm:grid-cols-[minmax(0,1fr)_7rem] sm:gap-5 sm:p-6">
+          <div aria-hidden="true" className="pointer-events-none absolute -end-14 -top-14 -z-10 size-64 rounded-full border border-white/15 bg-white/[0.04] shadow-[0_0_0_24px_rgba(255,255,255,.04)]" />
+          <div className="min-w-0">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-black/10 px-2.5 py-1 text-xs font-bold"><Sparkles aria-hidden="true" className="size-3.5"/>{isAr ? "هدية تميّزك" : "TAMAYZAK DAILY GIFT"}</span>
+            <h1 className="mt-2 text-xl font-black leading-snug tracking-tight sm:text-2xl">{isAr ? "سؤال الهدية اليومي" : "Daily gift question"}</h1>
+            <p className="mt-1 text-xs font-medium leading-relaxed text-white sm:text-sm">{isAr ? "سؤال من بنك الأسئلة، محاولة واحدة كل يوم" : "A question from the study bank, one attempt per day"}</p>
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              <span className="rounded-full border border-white/25 bg-black/10 px-2.5 py-1 text-[11px] font-bold tabular-nums">{isAr ? "+٥ نقاط للإجابة الصحيحة" : "+5 points for a correct answer"}</span>
+              {picked !== null && <span className="rounded-full border border-white/25 bg-black/10 px-2.5 py-1 text-[11px] font-bold">{isAr ? "تمت الإجابة" : "Answered"}</span>}
+            </div>
+          </div>
+          <DailyGiftArtwork className="w-full" />
+        </header>
 
         {loading ? (
-          <div className="flex items-center justify-center py-24 text-muted-foreground">
-            <Loader2 className="w-6 h-6 animate-spin" />
+          <div role="status" className="mt-5 flex min-h-40 items-center justify-center gap-2 rounded-3xl border border-border bg-card p-6 text-sm text-muted-foreground">
+            <Loader2 aria-hidden="true" className="size-5 motion-safe:animate-spin" />{isAr ? "جاري تحميل السؤال…" : "Loading your question…"}
           </div>
         ) : alreadyPlayed ? (
-          <div className="mt-10 rounded-3xl border border-border bg-card p-8 text-center">
-            <CalendarClock className="w-10 h-10 mx-auto text-primary mb-3" />
-            <p className="font-semibold">{isAr ? "استخدمت هديتك اليوم" : "You used today's gift"}</p>
+          <div className="mt-5 rounded-3xl border border-border bg-card p-6 text-center">
+            <div className="mx-auto grid size-14 place-items-center rounded-2xl bg-primary/10 text-primary"><CalendarClock aria-hidden="true" className="size-7" /></div>
+            <p className="mt-3 font-bold">{isAr ? "استخدمت هديتك اليوم" : "You used today's gift"}</p>
             <p className="mt-1 text-sm text-muted-foreground">{isAr ? "عد غداً لسؤال جديد." : "Come back tomorrow for a new one."}</p>
           </div>
         ) : !question ? (
-          <p className="mt-10 text-sm text-muted-foreground">{isAr ? "لا يوجد سؤال متاح الآن." : "No question available right now."}</p>
+          <div role="status" className="mt-5 rounded-3xl border border-border bg-card p-6 text-center text-sm text-muted-foreground">{isAr ? "لا يوجد سؤال متاح الآن." : "No question available right now."}</div>
         ) : (
-          <div className="mt-6 space-y-4">
-            <p className="text-lg font-semibold leading-relaxed">{question.q}</p>
-            <div className="grid gap-3">
+          <section aria-label={isAr ? "السؤال اليومي" : "Today's question"} className="mt-5 space-y-4">
+            <div className="rounded-[1.5rem] border border-border bg-card p-4 shadow-sm sm:p-6">
+              <div className="mb-3 flex flex-wrap items-center gap-2">
+                <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-bold capitalize text-primary">{subject}</span>
+                <span className="rounded-full border border-border px-3 py-1 text-xs font-semibold text-muted-foreground">{isAr ? `الفصل ${question.chapter}` : `Chapter ${question.chapter}`}</span>
+                <span className="ms-auto text-xs font-semibold text-muted-foreground" dir="ltr">01 / 01</span>
+              </div>
+              <h2 className="break-words text-lg font-extrabold leading-relaxed text-foreground sm:text-xl">{question.q}</h2>
+            </div>
+            <p className="text-xs font-bold text-muted-foreground">{isAr ? "اختار إجابة واحدة" : "Choose one answer"}</p>
+            <div className="grid gap-2.5" aria-label={isAr ? "الاختيارات" : "Answer choices"}>
               {question.choices.map((c, i) => {
                 const isCorrect = i === question.answer;
                 const answered = picked !== null;
-                const state = !answered
-                  ? "border-border hover:border-primary/50"
-                  : isCorrect
-                    ? "border-primary bg-primary/10"
-                    : i === picked
-                      ? "border-destructive bg-destructive/10"
-                      : "border-border opacity-60";
+                const correct = answered && isCorrect;
+                const wrong = answered && !isCorrect && i === picked;
+                const state = correct
+                  ? "border-emerald-600/55 bg-emerald-500/10"
+                  : wrong
+                    ? "border-destructive/60 bg-destructive/10"
+                    : answered ? "border-border bg-card/70" : "border-border bg-card shadow-sm hover:border-primary/50 hover:bg-accent/30";
                 return (
-                  <button
-                    key={i}
-                    type="button"
-                    disabled={answered}
-                    onClick={() => void answer(i)}
-                    className={`w-full ${isAr ? "text-right" : "text-left"} rounded-2xl border p-4 text-sm transition-colors ${state}`}
-                  >
-                    <span className="flex items-center gap-2">
-                      {answered && isCorrect && <Check className="w-4 h-4 text-primary shrink-0" />}
-                      {answered && !isCorrect && i === picked && <X className="w-4 h-4 text-destructive shrink-0" />}
-                      <span className="flex-1">{c}</span>
+                  <button key={i} type="button" disabled={answered} onClick={() => void answer(i)}
+                    data-answer-state={correct ? "correct" : wrong ? "wrong" : answered ? "other" : "ready"}
+                    className={`group flex min-h-[4rem] w-full items-center gap-3 rounded-2xl border p-3 text-start text-sm font-medium leading-relaxed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-default motion-safe:transition-colors motion-safe:active:scale-[0.99] sm:p-4 sm:text-base ${state}`}>
+                    <span aria-hidden="true" className={`grid size-10 shrink-0 place-items-center rounded-xl text-sm font-black ${correct ? "bg-emerald-600 text-white" : wrong ? "bg-destructive text-destructive-foreground" : "bg-primary/10 text-primary"}`}>
+                      {correct ? <Check className="size-5" /> : wrong ? <X className="size-5" /> : optionLabel(i)}
+                    </span>
+                    <span className="min-w-0 flex-1 break-words text-foreground">{c}
+                      {correct && <span className="mt-1 block text-xs font-bold text-emerald-700 dark:text-emerald-300">{isAr ? "الإجابة الصحيحة" : "Correct answer"}</span>}
+                      {wrong && <span className="mt-1 block text-xs font-bold text-destructive">{isAr ? "إجابتك" : "Your answer"}</span>}
                     </span>
                   </button>
                 );
               })}
             </div>
-          </div>
+          </section>
         )}
-      </div>
+      </main>
 
       <AnimatePresence>
         {result && (
-          <motion.div
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[1010] flex items-start justify-center bg-background/80 backdrop-blur-sm px-6 pt-[max(6vh,env(safe-area-inset-top))]"
-          >
-            <motion.div
-              initial={{ scale: 0.7, y: 30, opacity: 0 }}
+          <motion.div initial={{ opacity: reduceMotion ? 1 : 0 }} animate={{ opacity: 1 }} exit={{ opacity: reduceMotion ? 1 : 0 }}
+            className="fixed inset-0 z-[1010] flex items-start justify-center overflow-y-auto bg-background/80 backdrop-blur-sm px-6 py-[max(6vh,env(safe-area-inset-top))]">
+            <motion.div role="dialog" aria-modal="true" aria-labelledby="daily-gift-result-title"
+              initial={reduceMotion ? false : { scale: 0.88, y: 20, opacity: 0 }}
               animate={{ scale: 1, y: 0, opacity: 1 }}
-              transition={{ type: "spring", stiffness: 260, damping: 18 }}
-              className={`w-full max-w-sm rounded-3xl border p-7 text-center shadow-[var(--shadow-card)] ${
-                result === "correct" ? "border-primary bg-primary/10" : "border-destructive bg-destructive/10"
-              }`}
-            >
-              <motion.div
-                animate={result === "correct" ? { rotate: [0, -10, 10, 0], scale: [1, 1.15, 1] } : { x: [0, -8, 8, -6, 0] }}
-                transition={{ duration: 0.6 }}
-                className={`w-16 h-16 mx-auto rounded-2xl flex items-center justify-center ${
-                  result === "correct" ? "bg-primary/20 text-primary" : "bg-destructive/20 text-destructive"
-                }`}
-              >
-                {result === "correct" ? <Gift className="w-8 h-8" /> : <X className="w-8 h-8" />}
-              </motion.div>
-              <h2 className="mt-4 text-xl font-bold">
-                {result === "correct"
-                  ? isAr ? "أحسنت! 🎉" : "Congrats! 🎉"
-                  : isAr ? "أوبس!" : "Oops!"}
-              </h2>
-              <p className="mt-2 text-sm text-muted-foreground">
-                {result === "correct"
-                  ? isAr ? "إجابة صحيحة — حصلت على 5 نقاط" : "Correct — you earned 5 points"
-                  : isAr ? "إجابة خاطئة، حاول غداً" : "Wrong answer, try again tomorrow"}
-              </p>
-              <Button className="mt-5 w-full" onClick={onClose}>
-                {isAr ? "تم" : "Done"}
-              </Button>
+              transition={reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 260, damping: 22 }}
+              className="w-full max-w-sm overflow-hidden rounded-[1.75rem] border border-border bg-card p-4 text-center shadow-[var(--shadow-card)] sm:p-5">
+              <div data-home-tone={result === "correct" ? "points" : "mistakes"} className="home-surface-card rounded-[1.35rem] border p-5">
+                {result === "correct" ? <DailyGiftArtwork className="mx-auto size-24" /> :
+                  <span className="mx-auto grid size-16 place-items-center rounded-2xl border border-white/20 bg-black/10 text-white"><X aria-hidden="true" className="size-9"/></span>}
+                <h2 id="daily-gift-result-title" className="mt-3 text-xl font-black">
+                  {result === "correct" ? isAr ? "أحسنت! 🎉" : "Congrats! 🎉" : isAr ? "أوبس!" : "Oops!"}
+                </h2>
+                <p className="mt-2 text-sm font-semibold leading-relaxed text-white">
+                  {result === "correct" ? isAr ? "إجابة صحيحة — حصلت على 5 نقاط" : "Correct — you earned 5 points" : isAr ? "إجابة خاطئة، حاول غداً" : "Wrong answer, try again tomorrow"}
+                </p>
+              </div>
+              <Button className="mt-4 min-h-11 w-full rounded-xl font-bold" onClick={onClose}>{isAr ? "تم" : "Done"}</Button>
             </motion.div>
           </motion.div>
         )}
