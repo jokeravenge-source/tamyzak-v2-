@@ -1,28 +1,10 @@
-import { ChevronLeft, ChevronRight, Flame, Shield, Zap } from "lucide-react";
-import FeatureIcon3D from "@/components/ui/FeatureIcon3D";
+import { Flame, Shield } from "lucide-react";
 import type { AppLanguage } from "@/components/LanguageGate";
 import { POINT_RULES, STREAK_BONUSES, type UnlockAction } from "@/lib/unlocks";
 import { POINT_VALUES } from "@/lib/points";
 import "./homeCards.css";
 
 export const earnPointsTitle = (language: AppLanguage) => language === "ar" ? "شلون تحصل نقاط؟" : "How do you earn points?";
-
-export function HomeEarnPointsCard({ language, onOpen }: { language: AppLanguage; onOpen: () => void }) {
-  const ar = language === "ar";
-  const Arrow = ar ? ChevronLeft : ChevronRight;
-  return (
-    <button type="button" id="earnPoints-details-trigger" data-home-press="true" data-home-tone="points"
-      dir={ar ? "rtl" : "ltr"} aria-label={earnPointsTitle(language)} onClick={onOpen}
-      className="home-illustrated-card group flex min-h-24 w-full items-center gap-3 rounded-[1.4rem] border p-3.5 text-start focus-visible:!outline-offset-[-3px] sm:gap-4 sm:p-4">
-      <span className="grid w-14 shrink-0 place-items-center sm:w-16"><FeatureIcon3D icon={Zap} /></span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-lg font-black leading-snug sm:text-xl">{earnPointsTitle(language)}</span>
-        <span className="home-card-muted mt-1 block text-sm leading-relaxed">{ar ? "اكتشف طرق جمع النقاط وساعد بيتك يصعد بالترتيب" : "Earn points and help your house climb the rankings"}</span>
-      </span>
-      <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full border border-white/25 bg-black/10"><Arrow className="size-5" /></span>
-    </button>
-  );
-}
 
 const actions: UnlockAction[] = ["daily_login", "flashcard_session", "mcq_quiz", "ministerial_set", "accuracy_bonus", "video_to_notes"];
 
