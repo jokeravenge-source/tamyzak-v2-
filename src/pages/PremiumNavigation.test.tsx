@@ -88,11 +88,12 @@ describe("locked tool navigation", () => {
 });
 
 describe("simplified home navigation", () => {
-  it.each(["ar", "en"] as const)("opens the earning guide from the first Home card in %s and returns", async (language) => {
+  it.each(["ar", "en"] as const)("opens the earning guide from the first highlight card in %s and returns", async (language) => {
     const ar = language === "ar", title = ar ? "شلون تحصل نقاط؟" : "How do you earn points?";
     await act(async () => { render(<Basics language={language} onChangeLanguage={vi.fn()} onSelect={vi.fn()} onNav={vi.fn()} />); });
     const card = screen.getByRole("button", { name: title });
-    expect(card.closest(".home-dashboard")?.querySelector("button")).toBe(card);
+    expect(screen.getByRole("group", { name: ar ? "مختارات تميّزك" : "Tamayzak highlights" }).firstElementChild).toBe(card);
+    expect(screen.getAllByRole("button", { name: title })).toHaveLength(1);
     expect(card).toHaveAttribute("dir", ar ? "rtl" : "ltr");
     fireEvent.click(card);
     expect(screen.getByRole("heading", { name: title })).toBeVisible();
@@ -240,7 +241,8 @@ describe("simplified home navigation", () => {
     const highlights = screen.getByRole("group", { name: "Tamayzak highlights" });
     expect(within(highlights).queryByRole("button", { name: "Premium subscription" })).not.toBeInTheDocument();
     const points = within(highlights).getByRole("button", { name: "What can you do with points?" });
-    expect(highlights.firstElementChild).toHaveAttribute("data-home-tone", "schedule");
+    expect(highlights.firstElementChild).toHaveAttribute("id", "earnPoints-details-trigger");
+    expect(highlights.children[1]).toHaveAttribute("data-home-tone", "schedule");
     expect(within(highlights).queryByRole("link", { name: /Ahmad Haider/ })).not.toBeInTheDocument();
     expect(within(highlights).queryByRole("button", { name: "Noura Al-Daini’s competition" })).not.toBeInTheDocument();
     expect(within(highlights).queryByRole("button", { name: "Excellence League" })).not.toBeInTheDocument();
@@ -255,14 +257,14 @@ describe("simplified home navigation", () => {
     expect(highlights).not.toContainElement(store);
     expect(highlights.compareDocumentPosition(store) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(points).toHaveAttribute("data-home-tone", "points");
-    expect(within(highlights).getAllByRole("button")).toHaveLength(3);
+    expect(within(highlights).getAllByRole("button")).toHaveLength(4);
     expect(within(highlights).queryByRole("button", { name: "Join the challenge" })).not.toBeInTheDocument();
     expect(within(highlights).queryByRole("link", { name: "Buy from Houdini" })).not.toBeInTheDocument();
     expect(within(highlights).queryByRole("region", { name: "Connect Telegram" })).not.toBeInTheDocument();
     const cardPicker = screen.getByRole("group", { name: "Choose a highlight card" });
-    expect(within(cardPicker).getAllByRole("button")).toHaveLength(3);
-    expect(within(cardPicker).getByRole("button", { name: "Show card 1 of 3" })).toHaveAttribute("aria-current", "true");
-    expect(within(cardPicker).getByRole("button", { name: "Show card 3 of 3" })).toBeInTheDocument();
+    expect(within(cardPicker).getAllByRole("button")).toHaveLength(4);
+    expect(within(cardPicker).getByRole("button", { name: "Show card 1 of 4" })).toHaveAttribute("aria-current", "true");
+    expect(within(cardPicker).getByRole("button", { name: "Show card 4 of 4" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Start studying" }).compareDocumentPosition(highlights) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(highlights.compareDocumentPosition(screen.getByRole("region", { name: "Quick access" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "What will you finish today?" })).not.toBeInTheDocument();
@@ -273,7 +275,8 @@ describe("simplified home navigation", () => {
     await act(async () => { render(<Basics language="ar" onChangeLanguage={vi.fn()} onSelect={vi.fn()} onNav={onNav} />); });
     const highlights = screen.getByRole("group", { name: "مختارات تميّزك" });
     expect(within(highlights).queryByRole("button", { name: "اشتراك بريميوم" })).not.toBeInTheDocument();
-    expect(highlights.firstElementChild).toHaveAttribute("data-home-tone", "schedule");
+    expect(highlights.firstElementChild).toHaveAttribute("id", "earnPoints-details-trigger");
+    expect(highlights.children[1]).toHaveAttribute("data-home-tone", "schedule");
     expect(within(highlights).queryByRole("link", { name: /أحمد حيدر/ })).not.toBeInTheDocument();
     expect(within(highlights).queryByRole("button", { name: "مسابقة نورا الدايني" })).not.toBeInTheDocument();
     expect(within(highlights).queryByRole("button", { name: "دوري المتميزين" })).not.toBeInTheDocument();
@@ -285,10 +288,10 @@ describe("simplified home navigation", () => {
     expect(store).toHaveAttribute("href", "https://tesla-trove-order-track.lovable.app/");
     expect(screen.queryByRole("link", { name: "تابع تميّزك على إنستغرام" })).not.toBeInTheDocument();
     expect(highlights.compareDocumentPosition(store) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(within(highlights).getAllByRole("button")).toHaveLength(3);
+    expect(within(highlights).getAllByRole("button")).toHaveLength(4);
     const cardPicker = screen.getByRole("group", { name: "اختيار بطاقة" });
-    expect(within(cardPicker).getAllByRole("button")).toHaveLength(3);
-    expect(within(cardPicker).getByRole("button", { name: "عرض البطاقة 1 من 3" })).toHaveAttribute("aria-current", "true");
+    expect(within(cardPicker).getAllByRole("button")).toHaveLength(4);
+    expect(within(cardPicker).getByRole("button", { name: "عرض البطاقة 1 من 4" })).toHaveAttribute("aria-current", "true");
   });
 
   it.each([
