@@ -539,7 +539,7 @@ const Basics = ({
         const origin = detailOrigin.current;
         const trigger = document.getElementById(origin.trigger);
         window.scrollTo({ top: origin.scroll, behavior: "auto" });
-        if (origin.trigger === "points-details-trigger" || origin.trigger === "earnPoints-details-trigger" || origin.trigger === "quickStudy-details-trigger") {
+        if (origin.trigger === "earnPoints-details-trigger" || origin.trigger === "quickStudy-details-trigger") {
           trigger?.scrollIntoView?.({ block: "nearest", inline: "start" });
         }
         trigger?.focus({ preventScroll: true });
@@ -957,7 +957,13 @@ const Basics = ({
             <QuickStudy key={`${userId ?? "anonymous"}:${language}`} language={language} userId={userId} profile={dailyRecommendedProfile} companionMode={companionMode}
               plannedTexts={planTasks.filter(task => !task.done).map(task => task.text)} onBack={() => setDetailScreen(null)} />
           ) : detailScreen === "earnPoints" ? (
-            <HomeEarnPointsGuide language={language} />
+            <>
+              <HomeEarnPointsGuide language={language} />
+              <button type="button" onClick={() => setDetailScreen("points")} className="mt-5 inline-flex min-h-11 items-center gap-2 text-sm font-bold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg">
+                {pointsGuideTitle}
+                <ArrowRight aria-hidden="true" className={`size-4 ${isRTL ? "rotate-180" : ""}`} />
+              </button>
+            </>
           ) : detailScreen === "progress" ? (
             <>
             <section aria-label={isRTL ? "تفاصيل الرتبة" : "Rank details"} className="rounded-3xl border border-primary/25 bg-primary/5 p-4 sm:p-6">
@@ -1500,9 +1506,7 @@ const Basics = ({
               <div className="study-secondary min-w-0">
                 <HomeHighlights
                   language={language}
-                  pointsGuideTitle={pointsGuideTitle}
                   onOpenEarnPoints={() => openDetail("earnPoints")}
-                  onOpenPointsGuide={() => openDetail("points")}
                   onOpenCourses={() => navigate("ourCourses")}
                   userId={userId}
                   authLoading={subscriptionLoading}
