@@ -58,7 +58,7 @@ return <svg className="palace" viewBox="0 0 432 460" preserveAspectRatio="none" 
 type Action = "join" | "wear" | "remove"
 type Props = { ar: boolean; userId: string } & (
   | { preview: true }
-  | { preview?: false; member?: Member | null; busy: Action | null; reveal: boolean; onAction: (action: Action) => void }
+  | { preview?: false; member?: Member | null; busy: Action | null; reveal: boolean; registrationClosed?: boolean; onAction: (action: Action) => void }
 )
 export default function HouseCeremony(props: Props) {
  const {ar, userId, preview} = props
@@ -69,6 +69,7 @@ export default function HouseCeremony(props: Props) {
  const pick = preview ? sample : member?.house
  const busy = props.preview === true ? null : props.busy
  const drawing = busy === "join"
+ const registrationClosed = props.preview !== true && !!props.registrationClosed && !member
  const reveal = props.preview !== true && props.reveal
  const wear = preview || member?.wearing
  const t=(a:string,b:string)=>ar?a:b, h=pick?houses[pick]:null
@@ -100,13 +101,13 @@ export default function HouseCeremony(props: Props) {
    ? t("التسجيل بعده ما مفتوح. تجربة الوشاح ما تثبّت بيتك.","Registration isn’t open yet. Trying on a scarf doesn’t assign a house.")
    : t("معاينة فقط. سجّل دخولك حتى تعرف حالة التسجيل.","Preview only. Sign in to check registration.")}</footer> : <>
  <div className="controls">
-   <button type="button" className="cup-action" disabled={!!busy}
+   <button type="button" className="cup-action" disabled={!!busy || registrationClosed}
      onClick={()=>props.onAction(!member?"join":wear?"remove":"wear")}>
     {!member && <Sparkles/>}
-    {drawing?t("جاري الاختيار…","Drawing…"):busy?t("لحظة…","Saving…"):!member?t("ابدأ القرعة","Draw my house"):wear?t("انزع الوشاح","Take off scarf"):t("البس الوشاح","Wear scarf")}
+    {registrationClosed?t("اكتمل التسجيل","Registration full"):drawing?t("جاري الاختيار…","Drawing…"):busy?t("لحظة…","Saving…"):!member?t("ابدأ القرعة","Draw my house"):wear?t("انزع الوشاح","Take off scarf"):t("البس الوشاح","Wear scarf")}
    </button>
  </div>
- <footer>{t("قرعة وحدة بين أقل البيوت عدداً. نقاطك من وقت الانضمام تنحسب لبيتك، عدا منح الإدارة.","One draw among the smallest houses. New points count from joining, excluding admin grants.")}</footer>
+ <footer>{registrationClosed?t("اكتملت المقاعد. التسجيل مغلق حالياً، تابعنا لحد ما ينفتح من جديد.","All places are filled. Registration is closed until it reopens."):t("قرعة وحدة بين أقل البيوت عدداً. نقاطك من وقت الانضمام تنحسب لبيتك، عدا منح الإدارة.","One draw among the smallest houses. New points count from joining, excluding admin grants.")}</footer>
  </>}
  </div>
 }
