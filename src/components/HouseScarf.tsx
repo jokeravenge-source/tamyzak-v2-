@@ -1,3 +1,4 @@
+import HouseCrest from "./HouseCrest";
 import { houses, type House } from "@/lib/houseColors";
 
 export default function HouseScarf({ house, style }: { house: House; style?: React.CSSProperties }) {
@@ -16,7 +17,7 @@ export default function HouseScarf({ house, style }: { house: House; style?: Rea
       <path d="M21 12l-3 16m12-13-3 16m53-16 4 16m5-19 4 15" stroke={trim} strokeWidth="5"/>
       <path d="M9 19Q54 41 101 19" stroke="#000" opacity=".24" strokeWidth="6" fill="none"/>
       <path d="M39 18q16 4 31 0" stroke="#fff" strokeWidth="3" opacity=".42" fill="none"/>
-      <path d="M68 15l9 10-9 10-9-10Z" fill={trim} stroke="#372337" strokeWidth="2"/>
+      <svg x="43" y="13" width="24" height="27"><HouseCrest house={house}/></svg>
     </g>
   </svg>;
 }

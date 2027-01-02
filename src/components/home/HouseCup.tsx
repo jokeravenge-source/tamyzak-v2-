@@ -1,15 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Flame, Leaf, LockKeyhole, Orbit, RefreshCw, Trophy, Waves } from "lucide-react";
+import { LockKeyhole, RefreshCw, Trophy } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "../ui/dialog";
 import FeatureIcon3D from "../ui/FeatureIcon3D";
 import HouseCeremony from "./HouseCeremony";
 import { CupNotReady, cupRequest, outfitKey, useCupOutfit, type Member, type Score } from "@/lib/houseCup";
-import { houses, type House } from "@/lib/houseColors";
+import HouseCrest from "../HouseCrest";
+import { houses, houseIds } from "@/lib/houseColors";
 import "./HouseCup.css";
 
-const crests = { 1: Flame, 2: Waves, 3: Leaf, 4: Orbit };
-const ids = [1, 2, 3, 4] as const;
 type Props = { userId: string; language: "ar" | "en" };
 
 // One-time Home card launch, independent of the viewer's time zone.
@@ -56,7 +55,9 @@ export default function HouseCup({ userId, language }: Props) {
               : (ar ? "اكتشف البيوت الأربعة" : "Discover the four houses")}
           </span>
         </span>
-        <span className="cup-ribbons" aria-hidden="true">{ids.map(id => <i key={id} style={{ backgroundColor: houses[id].fabric, color: houses[id].trim }} />)}</span>
+        <span className="cup-shields" aria-hidden="true">
+          {houseIds.map(house => <HouseCrest key={house} house={house} />)}
+        </span>
       </button>
     </DialogTrigger>
     <DialogContent dir={ar ? "rtl" : "ltr"} className="house-dialog gap-0 rounded-3xl p-0">
@@ -124,12 +125,12 @@ function CupBoard({ userId, language }: Props) {
     </div>
     {standings.isError && <p role="alert">{message}</p>}
     <ol className="grid gap-1.5">{board.map(row => {
-      const Crest = crests[row.house], house = houses[row.house];
+      const house = houses[row.house];
       const rank = board.findIndex(other => other.points === row.points) + 1;
       return <li key={row.house} className={`flex items-center gap-2 rounded-2xl border bg-card px-3 py-2 ${mine === row ? "border-primary" : "border-border"}`}>
         <b className="text-sm">{format(rank)}</b>
-        <span className="rounded-xl p-2 text-white" style={{ background: house.fabric }}><Crest size={19}/></span>
-        <div className="min-w-0 flex-1">
+        <HouseCrest className="w-9 shrink-0" house={row.house}/>
+        <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
           <b>{house[language]}</b> <span className="text-xs text-muted-foreground">· {format(row.members)} {ar ? "طالب" : "members"}</span>
           {row.captain && <p className="truncate text-xs text-muted-foreground">{ar ? "القائد" : "Captain"} · <bdi>{row.isCaptain ? (ar ? "أنت" : "You") : row.captain}</bdi></p>}
         </div>

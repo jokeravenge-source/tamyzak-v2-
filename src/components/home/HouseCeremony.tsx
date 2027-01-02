@@ -1,30 +1,14 @@
-import {useId, useState, type CSSProperties} from "react"
-import {Trophy,Flame,Leaf,Orbit,Waves,Sparkles,Check} from "lucide-react"
-import {houses,type House} from "@/lib/houseColors"
+import {useState, type CSSProperties} from "react"
+import {Trophy,Sparkles,Check} from "lucide-react"
+import Crest from "../HouseCrest"
+import {houses, houseIds as ids, type House} from "@/lib/houseColors"
 import {useProfileCharacter} from "@/hooks/useProfileCharacter"
 import type {Member} from "@/lib/houseCup"
 import Avatar from "../CharacterAvatar"
 import HouseScarf from "../HouseScarf"
-const ids=[1,2,3,4] as const, icons={1:Flame,2:Waves,3:Leaf,4:Orbit}
 const seq=(n:number)=>Array.from({length:n},(_,i)=>i)
 const rnd=(i:number)=>Math.abs(Math.sin(i*256.73+7)*913.77)%1
-const light=['','#ff5062','#369cff','#18d59a','#c37aff']
 const css=(s:Record<string,string|number>)=>s as CSSProperties
-function Crest({id}:{id:House}){
- const u=useId().replaceAll(':',''), Icon=icons[id],h=houses[id]
- const shield='M40 3 Q54 12 76 12 L73 46 Q71 69 40 86 Q9 69 7 46 L4 12 Q26 12 40 3Z'
- return <svg className="crest" viewBox="0 0 80 90" aria-hidden="true">
- <defs><linearGradient id={u} x2=".24" y2="1"><stop stopColor={light[id]}/><stop offset=".54" stopColor={h.fabric}/><stop offset="1" stopColor="#130d28"/></linearGradient></defs>
- <path d={shield} fill="#512e19" stroke="#44220d" strokeWidth="3"/>
- <path d={shield} fill="url(#tmzcup-gold)" />
- <path d={shield} transform="translate(4 4.6) scale(.9)" fill={'url(#'+u+')'} stroke="#361f19" strokeWidth="1.6"/>
- <path d={shield} transform="translate(7.7 8.6) scale(.808)" stroke={h.trim} fill="none" strokeWidth="1.25"/>
- <path d="M11 18Q30 16 40 10L69 18Q45 18 14 51Z" fill="#ffffff20"/>
- <path d="M40 12v64L24 63Z" fill="#ffffff13"/>
- <g stroke="url(#tmzcup-gold)" fill="url(#tmzcup-gold)"><path d="M40 2l5 6-5 7-5-7zM40 66l2 4-2 4-2-4z"/><circle cx="10" cy="17" r="2"/><circle cx="70" cy="17" r="2"/></g>
- <Icon x="22" y="23" size="36" stroke="#ffefc1" strokeWidth="2.1" style={{filter:'drop-shadow(0px 2px 1px #150c27)'}}/>
- </svg>
-}
 function Palace(){
 return <svg className="palace" viewBox="0 0 432 460" preserveAspectRatio="none" aria-hidden="true">
 <defs>
@@ -86,7 +70,7 @@ export default function HouseCeremony(props: Props) {
  const reveal = props.preview !== true && props.reveal
  const wear = preview || member?.wearing
  const t=(a:string,b:string)=>ar?a:b, h=pick?houses[pick]:null
- return <div className="house-scene" dir={ar?'rtl':'ltr'} data-drawing={drawing} data-reveal={reveal} style={css({'--glow':light[pick||0]||'#52cfff','--ink':h?.trim||'#ffdf97'})}>
+ return <div className="house-scene" dir={ar?'rtl':'ltr'} data-drawing={drawing} data-reveal={reveal} style={css({'--glow':h?.glow||'#52cfff','--ink':h?.ink||'#ffdf97'})}>
  <header><span><Trophy size={17}/>{t("كأس بيوت تميّزك","Tamayzak House Cup")}</span></header>
  <section role="status" key={pick||String(drawing)}><h1>{preview && h ? t('وشاح '+h.ar, h.en+' scarf') : drawing?t('أيّ بيت يناديك؟','Who calls you?'):h?t('بيت '+h.ar,'House '+h.en):t('اكتشف بيتك','Discover your house')}</h1>
  <p>{preview ? t('اضغط على أي درع وجرّب وشاحه','Tap a crest to try on its scarf') : drawing?t('الدروع تدور حولك…','The crests are circling…'):h?t('كل نقطة تكسبها ترفع ترتيب بيتك','Earn points to help your house rise'):t('أربعة بيوت، ووشاح واحد إلك','Four houses. One scarf for you.')}</p></section>
@@ -95,13 +79,13 @@ export default function HouseCeremony(props: Props) {
  <div className="aura"/><div className="flash"/>
  <div className="person">{profile.data ? <Avatar size={238} traits={profile.data.traits} gender={profile.data.gender} scarf={wear?pick:undefined}/> :
    wear && pick ? <div className="w-1/2"><HouseScarf house={pick}/></div> : <Sparkles size={60}/>}</div>
- {drawing&&ids.map((id,i)=><div className="orbit" key={id} style={css({'--angle':(i*90+45)+'deg','--color':light[id]})}><div><Crest id={id}/></div></div>)}
- {pick&&<div key={pick} className="chosen"><Crest id={pick}/></div>}
- <div key={pick||String(drawing)} className="sparks">{seq(42).map(i=><i key={i} style={css({'--x':(rnd(i)-.5)*100+'%','--y':(rnd(i+70)-.5)*80+'%','--d':rnd(i)*(pick ? 0.27 : 1.6)+'s','--color':i%2?'var(--ink)':'#fff'})}/>)}</div>
+ {drawing&&ids.map((id,i)=><div className="orbit" key={id} style={css({'--angle':(i*90+45)+'deg','--color':houses[id].glow})}><div><Crest className="crest" house={id}/></div></div>)}
+ {pick&&<div key={`crest-${pick}`} className="chosen"><Crest className="crest" house={pick}/></div>}
+ <div key={`sparks-${pick ?? drawing}`} className="sparks">{seq(42).map(i=><i key={i} style={css({'--x':(rnd(i)-.5)*100+'%','--y':(rnd(i+70)-.5)*80+'%','--d':rnd(i)*(pick ? 0.27 : 1.6)+'s','--color':i%2?'var(--ink)':'#fff'})}/>)}</div>
  </div>
  <div className="list">{ids.map(id => {
-   const content = <><Crest id={id}/><b>{pick===id && <Check size={14}/>}{houses[id][ar?'ar':'en']}</b></>
-   const attrs = {className:"badge", "data-selected":pick===id, style:css({"--color":light[id]})}
+   const content = <><Crest className="crest" house={id}/>{pick===id && <Check className="cup-check" aria-hidden="true"/>}<b>{houses[id][ar?'ar':'en']}</b></>
+   const attrs = {className:"badge", "data-selected":pick===id, style:css({"--color":houses[id].glow})}
    return preview
      ? <button type="button" key={id} {...attrs} aria-pressed={pick===id} onClick={() => setSample(id)}>{content}</button>
      : <div key={id} {...attrs}>{content}</div>

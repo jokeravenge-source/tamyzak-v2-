@@ -1,7 +1,9 @@
+// IDs are persisted by the House Cup. Keep the same ID for each team.
 export const houses = {
-  1: { ar: "الشعلة", en: "Ember", fabric: "#ad2444", trim: "#ffca60" },
-  2: { ar: "المدّ", en: "Tide", fabric: "#1546a4", trim: "#8eeaff" },
-  3: { ar: "السدرة", en: "Cedar", fabric: "#02614e", trim: "#cafc96" },
-  4: { ar: "الشهاب", en: "Comet", fabric: "#64359f", trim: "#ffd0e8" },
+  1: { ar: "غريفندور", en: "Gryffindor", fabric: "#94112a", trim: "#ffcd57", glow: "#fa4652", ink: "#ffe19a" },
+  2: { ar: "رافنكلو", en: "Ravenclaw", fabric: "#113e86", trim: "#df9657", glow: "#4190ff", ink: "#ffcd9b" },
+  3: { ar: "سليذرين", en: "Slytherin", fabric: "#005239", trim: "#d0dce6", glow: "#18c889", ink: "#e1f2fc" },
+  4: { ar: "هافلباف", en: "Hufflepuff", fabric: "#efb31c", trim: "#211e24", glow: "#ffda50", ink: "#ffdf76" },
 } as const;
 export type House = keyof typeof houses;
+export const houseIds = [1, 2, 3, 4] as const satisfies readonly House[];
