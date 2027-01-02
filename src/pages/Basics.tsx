@@ -40,6 +40,7 @@ import HomeProgressMeter from "@/components/home/HomeProgressMeter";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import HomeTeslaCard from "@/components/home/HomeTeslaCard";
 import PointsGuideCards from "@/components/home/PointsGuideCards";
+import { HomeEarnPointsCard, HomeEarnPointsGuide, earnPointsTitle } from "@/components/home/HomeEarnPoints";
 import QuickStudy from "@/components/home/QuickStudy";
 import { OPEN_COMPANION_REVIEW, type CompanionReviewMode } from "@/lib/studyCompanion";
 import { getRecentTools, recordToolUse } from "@/lib/recentTools";
@@ -416,7 +417,7 @@ const FEATURED_COPY = {
     todo: { title: "To-Do List", subtitle: "Plan tasks and celebrate when you finish." },
     missions: { title: "Al-Fahrast", subtitle: "Chapter topics tracked per subject." },
     mcq: { title: "MCQ Generator", subtitle: "Get multiple-choice questions from any file." },
-    mcqBank: { title: "MCQ Bank", subtitle: "Solve real MCQs by subject. Points only on your first-ever try." },
+    mcqBank: { title: "MCQ Bank", subtitle: "Solve real MCQs by subject. Points for your first correct answer per question." },
     mistakes: { title: "My Mistakes", subtitle: "Everything you got wrong, back for review every 3 days." },
     youtube: { title: "YouTube Player", subtitle: "Watch any YouTube video inside the app." },
     videoNotes: { title: "Video to Notes", subtitle: "Turn a YouTube lecture into AI study notes." },
@@ -441,7 +442,7 @@ const FEATURED_COPY = {
     todo: { title: "قائمة المهام", subtitle: "نظّم مهامك واحتفل بإنجازها." },
     missions: { title: "الفهرست", subtitle: "مواضيع الفصول لكل مادة." },
     mcq: { title: "مولّد الأسئلة", subtitle: "احصل على اختيارات من متعدد من أي ملف." },
-    mcqBank: { title: "بنك أسئلة MCQ", subtitle: "حل أسئلة حسب المادة. النقاط لأول محاولة فقط." },
+    mcqBank: { title: "بنك أسئلة MCQ", subtitle: "حل أسئلة حسب المادة. النقاط لأول إجابة صحيحة لكل سؤال." },
     mistakes: { title: "أخطائي", subtitle: "كل ما أخطأت فيه يعود للمراجعة كل 3 أيام." },
     youtube: { title: "مشغّل يوتيوب", subtitle: "شاهد أي فيديو يوتيوب داخل التطبيق." },
     videoNotes: { title: "من الفيديو إلى ملاحظات", subtitle: "حوّل محاضرة يوتيوب إلى ملاحظات بالذكاء." },
@@ -504,7 +505,7 @@ const Basics = ({
     return true;
   });
   const [recommendedProfile, setRecommendedProfile] = useState<WeeklyLearningProfile | null>(() => readWeeklyLearningProfile());
-  type HomeDetailScreen = "plan" | "progress" | "streak" | "points" | "quickStudy";
+  type HomeDetailScreen = "plan" | "progress" | "streak" | "points" | "earnPoints" | "quickStudy";
   const [detailScreen, setDetailScreen] = useState<HomeDetailScreen | null>(() => {
     if (safeSessionStorage.getItem(RETURN_TO_PROGRESS_KEY) !== "1") return null;
     safeSessionStorage.removeItem(RETURN_TO_PROGRESS_KEY);
@@ -935,6 +936,7 @@ const Basics = ({
       progress: isRTL ? "تقدمي ورتبتي" : "My progress and rank",
       streak: isRTL ? "استمراريتي بالدراسة" : "My study streak",
       points: pointsGuideTitle,
+      earnPoints: earnPointsTitle(language),
       quickStudy: quickStudyTitle,
     };
     return (
@@ -946,7 +948,7 @@ const Basics = ({
             {isRTL ? "العودة للرئيسية" : "Back to home"}
           </button>
           <header className="mb-6">
-            {detailScreen !== "points" && detailScreen !== "quickStudy" && <p className="mb-2 text-sm text-primary">{isRTL ? "رحلتك مع تميزك" : "Your Tamayzak journey"}</p>}
+            {detailScreen !== "points" && detailScreen !== "earnPoints" && detailScreen !== "quickStudy" && <p className="mb-2 text-sm text-primary">{isRTL ? "رحلتك مع تميزك" : "Your Tamayzak journey"}</p>}
             <h1 id="study-detail-title" tabIndex={-1} className="text-2xl font-bold leading-relaxed outline-none sm:text-3xl">
               {detailTitles[detailScreen]}
             </h1>
@@ -954,6 +956,8 @@ const Basics = ({
           {detailScreen === "quickStudy" ? (
             <QuickStudy key={`${userId ?? "anonymous"}:${language}`} language={language} userId={userId} profile={dailyRecommendedProfile} companionMode={companionMode}
               plannedTexts={planTasks.filter(task => !task.done).map(task => task.text)} onBack={() => setDetailScreen(null)} />
+          ) : detailScreen === "earnPoints" ? (
+            <HomeEarnPointsGuide language={language} />
           ) : detailScreen === "progress" ? (
             <>
             <section aria-label={isRTL ? "تفاصيل الرتبة" : "Rank details"} className="rounded-3xl border border-primary/25 bg-primary/5 p-4 sm:p-6">
@@ -1483,6 +1487,9 @@ const Basics = ({
           {statsUnavailable && <p role="status" className="mb-3 flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-xs font-semibold text-muted-foreground">
             <AlertTriangle aria-hidden="true" className="size-4 shrink-0" />{statsMessage}
           </p>}
+          <div className="mb-4">
+            <HomeEarnPointsCard language={language} onOpen={() => openDetail("earnPoints")} />
+          </div>
           <div className="mb-4" dir={isRTL ? "rtl" : "ltr"}>
             <HouseCup key={userId ?? "visitor"} userId={userId ?? ""} language={language} />
           </div>

@@ -88,6 +88,23 @@ describe("locked tool navigation", () => {
 });
 
 describe("simplified home navigation", () => {
+  it.each(["ar", "en"] as const)("opens the earning guide from the first Home card in %s and returns", async (language) => {
+    const ar = language === "ar", title = ar ? "شلون تحصل نقاط؟" : "How do you earn points?";
+    await act(async () => { render(<Basics language={language} onChangeLanguage={vi.fn()} onSelect={vi.fn()} onNav={vi.fn()} />); });
+    const card = screen.getByRole("button", { name: title });
+    expect(card.closest(".home-dashboard")?.querySelector("button")).toBe(card);
+    expect(card).toHaveAttribute("dir", ar ? "rtl" : "ltr");
+    fireEvent.click(card);
+    expect(screen.getByRole("heading", { name: title })).toBeVisible();
+    const rules = screen.getByRole("region", { name: ar ? "طرق جمع النقاط" : "Ways to earn points" });
+    expect(rules).toHaveTextContent(ar ? "أول إجابة صحيحة لكل سؤال" : "first correct answer to each question");
+    expect(rules).toHaveTextContent(ar ? "جلسة بطاقات" : "Flashcard session");
+    expect(screen.getByRole("region", { name: ar ? "نقاط مسابقة البيوت" : "House Cup points" })).toHaveTextContent(ar ? "بعد القرعة" : "after the draw");
+    fireEvent.click(screen.getByRole("button", { name: ar ? "العودة للرئيسية" : "Back to home" }));
+    expect(screen.getByRole("button", { name: title })).toBeVisible();
+    expect(screen.getByRole("button", { name: ar ? "شتسوي بالنقاط ؟" : "What can you do with points?" })).toBeVisible();
+  });
+
   it("routes the welcome action and compact home shortcuts", async () => {
     const onSelect = vi.fn();
     const onNav = vi.fn();
