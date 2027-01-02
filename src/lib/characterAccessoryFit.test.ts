@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CharacterTraits, CharacterVariant } from "@/components/CharacterAvatar";
-import { getAccessoryPlacement, getCabinReaderFit, getCharacterPenGrip, getCharacterSighPosition } from "./characterAccessoryFit";
+import { getAccessoryPlacement, getCabinReaderFit, getHouseStageFit, getCharacterPenGrip, getCharacterSighPosition } from "./characterAccessoryFit";
 import { characterHats, type CharacterHat } from "./characterHats";
 import { getPixelCharacterOptions } from "./pixelCharacters";
 
@@ -42,5 +42,30 @@ describe("airplane character fitting", () => {
     expect(getCabinReaderFit("male", { variant: 29 })).toEqual(getCabinReaderFit("male"));
     expect(getCharacterSighPosition("female", 29).top).toBe("54%");
     expect(getCharacterPenGrip("male", 29).top).toBe("66.5%");
+  });
+});
+
+describe("House Cup stage", () => {
+  it("fits the visible portrait to the platform instead of aligning its transparent margin", () => {
+    const full = getHouseStageFit("male", { variant: 1 });
+    const short = getHouseStageFit("female", { variant: 12 });
+    expect(full.feet).toBe(100);
+    expect(short.feet).toBe(86.3);
+    expect(short.width).toBeGreaterThan(full.width);
+    expect(short.width * (short.feet - 13) / 100).toBeCloseTo(55);
+    expect(getHouseStageFit("male", { variant: 29 })).toEqual(full);
+    expect(getHouseStageFit("male", { variant: 29, spaceCrownUnlocked: true }).feet).toBe(90);
+  });
+
+  it("keeps the hat below the crest even at the landing overshoot", () => {
+    const traits = { variant: 6, hat: "elf", accessoryFits: {
+      "female:6": { elf: { x: 12, y: -16, scale: 135, rotation: 30 } },
+    } } as const;
+    const hat = getAccessoryPlacement("female", traits, "elf");
+    const frame = getHouseStageFit("female", traits);
+    const rise = hat.width * (252 / 320 * .81 * Math.cos(Math.PI / 6) + .25);
+    const height = frame.width * (frame.feet - parseFloat(hat.top) + rise) / 100;
+    expect(83.1 - height * 1.04).toBeGreaterThan(24);
+    expect(frame.width).toBeLessThan(getHouseStageFit("female", { variant: 6 }).width);
   });
 });

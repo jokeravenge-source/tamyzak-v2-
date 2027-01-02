@@ -104,7 +104,7 @@ function getLandmarks(gender: Gender, variant: number): Landmarks {
 }
 
 // Physical silhouette above the collar, in the same contained square as the
-// wardrobe. Tall hair, headwear and padding must clear the seat label.
+// wardrobe. Keep tall headwear clear of the seat label and House Cup crest.
 function hairTop(gender: Gender, variant: number) {
   if (variant === SPACE_CROWN_VARIANT) return 12;
   if (getPixelCharacter(variant)) return 6;
@@ -116,7 +116,7 @@ function hairTop(gender: Gender, variant: number) {
 
 const hatAspect = { straw: 343 / 512, "red-cap": 183 / 256, "kitty-ears": 331 / 512, santa: 198 / 320, elf: 252 / 320, crown: 1 };
 
-export function getCabinReaderFit(gender: Gender, traits?: Partial<CharacterTraits> | null) {
+function getHeadBounds(gender: Gender, traits?: Partial<CharacterTraits> | null) {
   const variant = getDisplayedVariant(gender, traits);
   const [head, , [cx, cy]] = getLandmarks(gender, variant);
   const hair = hairTop(gender, variant);
@@ -134,6 +134,35 @@ export function getCabinReaderFit(gender: Gender, traits?: Partial<CharacterTrai
       + hatHeight * Math.max(pivot, 1 - pivot) * Math.sin(rotation);
     top = Math.min(top, parseFloat(item.top) - rise);
   }
+  return { variant, head, cx, cy, hair, top, halfSpan };
+}
+
+// Lower edge of the visible shoes (or gown) in the contained portrait.
+// The remaining transparent padding must sit below the stage, not on it.
+function standingBaseline(gender: Gender, variant: number) {
+  if (variant === SPACE_CROWN_VARIANT) return 90;
+  if (getPixelCharacter(variant)) return 94;
+  if (gender === "male") {
+    if (variant === 11) return 89.5; // masked portrait
+    if (variant === 17) return 98;
+    return variant >= 8 ? 96.5 : 100;
+  }
+  if (isChampagneGown(gender, variant)) return 99;
+  // Female catalogue IDs 8–16, including the shorter rectangular portraits.
+  return [97.5, 97.5, 95, 94.5, 86.3, 95, 90.3, 99.3, 96.7][variant - 8] ?? 100;
+}
+
+export function getHouseStageFit(gender: Gender, traits?: Partial<CharacterTraits> | null) {
+  const { variant, top, halfSpan, cx } = getHeadBounds(gender, traits);
+  const feet = standingBaseline(gender, variant);
+  // The platform is at 83.1% of the scene width. The crest extends to 22.3%.
+  // Leave room for both animations at their largest scale, including saved hat offsets.
+  const width = 100 * Math.min(55 / (feet - top), 34 / Math.max(1, halfSpan + Math.abs(cx - 50)));
+  return { width, feet };
+}
+
+export function getCabinReaderFit(gender: Gender, traits?: Partial<CharacterTraits> | null) {
+  const { head, cx, cy, hair, top, halfSpan } = getHeadBounds(gender, traits);
   // In the SVG seat the book begins at y=122 and the label ends at -27.
   // Aim for a 94-unit head, allowing a little more room for a tall hat.
   const size = Math.floor(100 * Math.min(

@@ -4,6 +4,7 @@ import Crest from "../HouseCrest"
 import {houses, houseIds as ids, type House} from "@/lib/houseColors"
 import {useProfileCharacter} from "@/hooks/useProfileCharacter"
 import type {Member} from "@/lib/houseCup"
+import {getHouseStageFit} from "@/lib/characterAccessoryFit"
 import Avatar from "../CharacterAvatar"
 import HouseScarf from "../HouseScarf"
 const seq=(n:number)=>Array.from({length:n},(_,i)=>i)
@@ -62,6 +63,7 @@ type Props = { ar: boolean; userId: string } & (
 export default function HouseCeremony(props: Props) {
  const {ar, userId, preview} = props
  const profile = useProfileCharacter(userId)
+ const frame = profile.data && getHouseStageFit(profile.data.gender, profile.data.traits)
  const [sample, setSample] = useState<House>(1)
  const member = props.preview === true ? null : props.member
  const pick = preview ? sample : member?.house
@@ -77,7 +79,11 @@ export default function HouseCeremony(props: Props) {
  <div className="stage" aria-hidden="true">
  <Palace/>
  <div className="aura"/><div className="flash"/>
- <div className="person">{profile.data ? <Avatar size={238} traits={profile.data.traits} gender={profile.data.gender} scarf={wear?pick:undefined}/> :
+ <div className="person" style={frame ? css({
+   "--person-width": frame.width+"%",
+   "--feet": frame.feet+"%",
+   "--padding-below": frame.width*(100-frame.feet)/100+"cqw",
+ }) : undefined}>{profile.data ? <Avatar className="cup-avatar" size={320} traits={profile.data.traits} gender={profile.data.gender} scarf={wear?pick:undefined}/> :
    wear && pick ? <div className="w-1/2"><HouseScarf house={pick}/></div> : <Sparkles size={60}/>}</div>
  {drawing&&ids.map((id,i)=><div className="orbit" key={id} style={css({'--angle':(i*90+45)+'deg','--color':houses[id].glow})}><div><Crest className="crest" house={id}/></div></div>)}
  {pick&&<div key={`crest-${pick}`} className="chosen"><Crest className="crest" house={pick}/></div>}

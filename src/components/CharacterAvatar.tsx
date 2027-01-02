@@ -256,7 +256,7 @@ function CharacterAvatarComponent({
       {scarf && (() => {
         const collar = getAccessoryPlacement(g, { ...resolved, accessoryFits: undefined }, "gold-chain");
         return <HouseScarf house={scarf} style={{ position: "absolute", zIndex: 4,
-          left: collar.left, top: collar.top, width: collar.width * 1.36 + "%", transform: "translate(-50%, -10%)" }} />;
+          left: collar.left, top: collar.top, width: collar.width * 1.36 + "%", translate: "-50% -10%" }} />;
       })()}
       {!isSpaceCrown && getWornAccessories(appearance).map(accessory => {
         const { width, ...placement } = getAccessoryPlacement(g, resolved, accessory);
