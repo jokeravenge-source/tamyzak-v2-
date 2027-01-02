@@ -1359,6 +1359,13 @@
       "when": 1798902294154,
       "tag": "0193_restore_house_cup",
       "breakpoints": true
+    },
+    {
+      "idx": 194,
+      "version": "7",
+      "when": 1798902452710,
+      "tag": "0194_apply_restore_house_cup",
+      "breakpoints": true
     }
   ]
 }

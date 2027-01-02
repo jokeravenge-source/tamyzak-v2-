@@ -1525,6 +1525,44 @@ export type Database = {
         }
         Relationships: []
       }
+      cup_captains: {
+        Row: {
+          house: number
+          leader: string
+        }
+        ComputedFields: never
+        Insert: {
+          house: number
+          leader: string
+        }
+        Update: {
+          house?: number
+          leader?: string
+        }
+        Relationships: []
+      }
+      cup_members: {
+        Row: {
+          house: number
+          joined_at: string
+          user_id: string
+          wearing: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          house: number
+          joined_at?: string
+          user_id: string
+          wearing?: boolean
+        }
+        Update: {
+          house?: number
+          joined_at?: string
+          user_id?: string
+          wearing?: boolean
+        }
+        Relationships: []
+      }
       custom_flashcards: {
         Row: {
           answer: string
@@ -7282,6 +7320,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      house_cup: { Args: { _action?: string }; Returns: Json }
       increment_site_visits: {
         Args: Record<PropertyKey, never>
         Returns: number
