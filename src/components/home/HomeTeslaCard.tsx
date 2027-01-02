@@ -3,7 +3,7 @@ import type { AppLanguage } from "@/components/LanguageGate";
 import FeatureIcon3D from "@/components/ui/FeatureIcon3D";
 import "./homeCards.css";
 
-const TESLA_STORE_URL = "https://tesla-trove-order-track.lovable.app/";
+const TESLA_STORE_URL = "https://tesla-store-iq.lovable.app/";
 
 export default function HomeTeslaCard({ language }: { language: AppLanguage }) {
   const ar = language === "ar";
