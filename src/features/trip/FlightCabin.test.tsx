@@ -21,3 +21,14 @@ describe("real invited cabin seats",()=>{
     expect(new Set(Array.from(view.container.querySelectorAll("[data-seat]")).map(node=>node.getAttribute("data-seat"))).size).toBe(11);
   });
 });
+
+it("uses distinct square frames for the same reader and a smaller-headed passenger", async () => {
+  const repo = createLocalRepository({ getItem: () => null, setItem: () => {} });
+  const { journey } = await repo.create("me", "AE:dubai");
+  const { container } = render(<FlightCabin journey={journey} now={Date.now()} studentName="Ali"
+    gender="male" character={{ variant: 1 }} lang="ar" friends={[{ ...friend(1), character: { variant: 12 } }]} />);
+  const frames = Array.from(container.querySelectorAll("foreignObject"));
+  expect(frames).toHaveLength(2);
+  for (const frame of frames) expect(frame.getAttribute("width")).toEqual(frame.getAttribute("height"));
+  expect(Number(frames[1].getAttribute("width"))).toBeGreaterThan(Number(frames[0].getAttribute("width")));
+});

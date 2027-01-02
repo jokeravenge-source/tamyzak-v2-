@@ -1,3 +1,20 @@
+/* The eleventh portrait has a baked white canvas. Mask only the base
+   artwork so hats, scarves and books can still extend past its silhouette. */
+.character-avatar__boy11 {
+  clip-path: polygon(
+    48% 10%, 55% 11%, 60% 14%, 63% 16%, 65.5% 21%, 64% 28%, 62.5% 32%,
+    64% 34%, 62% 38%, 60% 41%, 55% 46%, 61% 49%, 64% 59%, 62% 60%,
+    63% 67%, 61% 69%, 59% 69%, 59% 83%, 61% 87%, 60% 89.5%, 52% 89.5%,
+    50% 73%, 48% 89.5%, 40% 89.5%, 39% 87%, 41% 84%, 41% 69%, 38% 69%,
+    37% 67%, 38% 60%, 36% 59%, 39% 49%, 45% 46%, 40% 41%, 36% 35%,
+    37% 32%, 34% 24%, 34% 18%, 39% 13%
+  );
+}
+
+@supports (container-type: inline-size) and (font-size: 1cqw) {
+  .character-avatar__book, [data-avatar-accessory="crown"] { --avatar-unit: 1cqw; }
+}
+
 .character-avatar__samar {
   filter: drop-shadow(0 0 1px hsl(var(--foreground) / .4));
 }

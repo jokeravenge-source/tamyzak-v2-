@@ -50,10 +50,10 @@ const landmarks = {
     [[50, 17, 37], [50, 28, 28], [49, 41, 18]],
     [[50, 16, 33], [50, 25, 22], [50, 36, 17]],
     [[50, 16, 30], [50, 25, 20], [50, 33, 17]],
-    [[50, 22, 22], [50, 26, 16], [50, 34, 13]],
+    [[50, 20, 23], [50, 26, 16], [50, 34, 13]],
     [[52, 19, 39], [52, 31, 25], [51, 41, 18]],
     [[50, 28, 41], [50, 42, 27], [50, 52, 18]],
-    [[50, 16, 36], [50, 20, 24], [50, 31, 19]],
+    [[50, 11, 36], [50, 20, 24], [50, 31, 19]],
     [[49, 27, 47], [50, 42, 30], [50, 56, 20]], // Koki
   ],
 } as const satisfies Record<Gender, readonly Landmarks[]>;
@@ -84,14 +84,62 @@ export function getCharacterVariant(gender: Gender, requested: CharacterTraits["
   return Math.max(1, Math.min(regularVariants, variant));
 }
 
+// All layers and scene coordinates must follow the sprite actually displayed.
+export function getDisplayedVariant(gender: Gender, traits?: Partial<CharacterTraits> | null) {
+  const variant = getCharacterVariant(gender, traits?.variant);
+  if (variant === SPACE_CROWN_VARIANT && traits?.spaceCrownUnlocked !== true) return 1;
+  if (isChampagneGown(gender, variant) && traits?.champagneGownUnlocked !== true) return 1;
+  return variant;
+}
+
 // Measured on the final square champagne-gown illustration.
 const champagneLandmarks: Landmarks = [[49.5, 15, 29], [49.5, 24.3, 24], [49.5, 37.2, 20]];
 
 function getLandmarks(gender: Gender, variant: number): Landmarks {
   const pixelCharacter = getPixelCharacter(variant);
   if (pixelCharacter?.gender === gender) return pixelCharacter.landmarks;
+  if (variant === SPACE_CROWN_VARIANT) return [[55, 23, 39], [45, 45, 17], [47, 49, 16]];
   if (isChampagneGown(gender, variant)) return champagneLandmarks;
   return landmarks[gender][gender === "male" && variant === 17 ? 11 : variant - 1];
+}
+
+// Physical silhouette above the collar, in the same contained square as the
+// wardrobe. Tall hair, headwear and padding must clear the seat label.
+function hairTop(gender: Gender, variant: number) {
+  if (variant === SPACE_CROWN_VARIANT) return 12;
+  if (getPixelCharacter(variant)) return 6;
+  if (gender === "male") return variant === 11 ? 9 : variant >= 8 ? 2 : 0;
+  if (variant === 12 || variant === 14) return 13;
+  if (variant === 16) return 7;
+  return variant >= 8 && variant !== 15 ? 2 : 0;
+}
+
+const hatAspect = { straw: 343 / 512, "red-cap": 183 / 256, "kitty-ears": 331 / 512, santa: 198 / 320, elf: 252 / 320, crown: 1 };
+
+export function getCabinReaderFit(gender: Gender, traits?: Partial<CharacterTraits> | null) {
+  const variant = getDisplayedVariant(gender, traits);
+  const [head, , [cx, cy]] = getLandmarks(gender, variant);
+  const hair = hairTop(gender, variant);
+  let top = hair;
+  let halfSpan = 0;
+  const hat = variant !== SPACE_CROWN_VARIANT && getWornAccessories(traits ?? {})[0];
+  if (hat && hat !== "glasses" && hat !== "gold-chain") {
+    const item = getAccessoryPlacement(gender, traits ?? {}, hat);
+    const adjustment = getAccessoryAdjustment(traits?.accessoryFits?.[gender + ":" + variant]?.[hat]);
+    const rotation = Math.abs(adjustment.rotation) * Math.PI / 180;
+    const hatHeight = item.width * hatAspect[hat];
+    const pivot = fit[hat].pivotY / 100;
+    const rise = hatHeight * pivot * Math.cos(rotation) + item.width / 2 * Math.sin(rotation);
+    halfSpan = Math.abs(parseFloat(item.left) - cx) + item.width / 2 * Math.cos(rotation)
+      + hatHeight * Math.max(pivot, 1 - pivot) * Math.sin(rotation);
+    top = Math.min(top, parseFloat(item.top) - rise);
+  }
+  // In the SVG seat the book begins at y=122 and the label ends at -27.
+  // Aim for a 94-unit head, allowing a little more room for a tall hat.
+  const size = Math.floor(100 * Math.min(
+    3.26, 94 / (cy - hair), 112 / (cy - top), 128 / head[2], 112 / Math.max(1, halfSpan),
+  ));
+  return { size, x: 95 - size * cx / 100, y: 94 - size * cy / 100 };
 }
 
 export function getCharacterFitKey(gender: Gender, variant: CharacterTraits["variant"]): string {
@@ -117,7 +165,7 @@ export function getAccessoryAdjustment(adjustment?: AccessoryAdjustment | null):
 }
 
 export function getAccessoryPlacement(gender: Gender, traits: Partial<CharacterTraits>, accessory: AvatarAccessory) {
-  const variant = getCharacterVariant(gender, traits.variant);
+  const variant = getDisplayedVariant(gender, traits);
   const item = fit[accessory];
   const [x, y, width] = getLandmarks(gender, variant)[item.landmark];
   const adjustment = getAccessoryAdjustment(traits.accessoryFits?.[`${gender}:${variant}`]?.[accessory]);

@@ -1,3 +1,4 @@
+import { getCharacterDressBodyFit } from "./characterDressBodyFit";
 import type { FeminineDress } from "./feminineDressFit";
 
 const dresses: readonly FeminineDress[] = ["brown-dress", "black-midi-dress", "long-brown-dress"];
@@ -29,5 +30,12 @@ const handClips: readonly (readonly string[])[] = [
 ];
 
 export function getCharacterDressHandClips(variant: number): readonly string[] {
-  return handClips[variant - 1] ?? [];
+  const clips = handClips[variant - 1];
+  if (clips) return clips;
+  const body = getCharacterDressBodyFit(variant);
+  if (!body) return [];
+  // The pixel sprites use small, straight palms at the measured wrists.
+  const palm = ([x, y]: readonly [number, number]) =>
+    `${x - 2}% ${y - 1}%, ${x + 2}% ${y - 1}%, ${x + 2}% ${y + 2}%, ${x - 2}% ${y + 2}%`;
+  return body.rightHand ? [palm(body.leftHand), palm(body.rightHand)] : [palm(body.leftHand)];
 }

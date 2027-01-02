@@ -95,7 +95,7 @@ export function CharacterOutfitLayer({ gender, variant, preference, onDressLoad,
     ? (isSamar ? samarDress : maleDressFits[variant - 1])
     : (isSamar ? samarTorso : torsos[gender][variant - 1]);
   const [x, y, width, height] = pixelCharacter
-    ? [pixelCharacter.landmarks[2][0], pixelCharacter.landmarks[2][1], pixelCharacter.shoulders, dress ? 34 : 25]
+    ? [pixelCharacter.landmarks[2][0], pixelCharacter.landmarks[2][1], pixelCharacter.shoulders, dress ? 34 : pixelCharacter.torsoHeight]
     : fit;
   const style = {
     left: `${x}%`,

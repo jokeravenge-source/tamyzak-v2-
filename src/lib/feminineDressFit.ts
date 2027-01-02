@@ -1,3 +1,4 @@
+import { getCharacterDressBodyFit } from "./characterDressBodyFit";
 import { getPixelCharacter } from "./pixelCharacters";
 
 // Coordinates are percentages of the square avatar canvas (object-fit: contain).
@@ -26,8 +27,9 @@ export type FeminineDress = keyof typeof styles;
 
 export function getFeminineDressFit(variant: number, dress: FeminineDress) {
   const pixelCharacter = getPixelCharacter(variant);
+  const feet = getCharacterDressBodyFit(variant)?.feet ?? 89;
   const [center, neck, shoulders, shortHem, midiHem, longHem] = pixelCharacter
-    ? [pixelCharacter.landmarks[2][0], pixelCharacter.landmarks[2][1], pixelCharacter.shoulders, 77, 85, 91]
+    ? [pixelCharacter.landmarks[2][0], pixelCharacter.landmarks[2][1], pixelCharacter.shoulders, feet - 9, feet - 3, feet + 1]
     : bodies[variant - 1] ?? bodies[0];
   const [scale, length, collarOffset] = styles[dress];
   const y = neck + collarOffset;

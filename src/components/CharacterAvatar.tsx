@@ -33,7 +33,7 @@ import pixelSunglasses from "@/assets/pixel-sunglasses.png.asset.json";
 import goldChain from "@/assets/gold-chain.png.asset.json";
 import { characterHats, type CharacterHat } from "@/lib/characterHats";
 import type { PetKind } from "@/lib/pets";
-import { getAccessoryPlacement, getCharacterBookPlacement, getCharacterVariant, getWornAccessories, type CharacterAccessoryFits } from "@/lib/characterAccessoryFit";
+import { getAccessoryPlacement, getCharacterBookPlacement, getDisplayedVariant, getWornAccessories, type CharacterAccessoryFits } from "@/lib/characterAccessoryFit";
 import { CharacterOutfitLayer, type WinterOutfitPreference } from "./CharacterWinterOutfit";
 import { getCharacterDressHandClips, isFeminineDress } from "@/lib/characterDressHands";
 import { getCharacterDressBodyFit } from "@/lib/characterDressBodyFit";
@@ -142,24 +142,27 @@ function CharacterAvatarComponent({
   const g: Gender = gender ?? "male";
   const variants = g === "female" ? FEMALE_VARIANTS : MALE_VARIANTS;
   const appearance = traits ?? {};
-  const savedVariant = getCharacterVariant(g, appearance.variant);
-  const locked = (isChampagneGown(g, savedVariant) && appearance.champagneGownUnlocked !== true)
-    || (savedVariant === SPACE_CROWN_VARIANT && appearance.spaceCrownUnlocked !== true);
-  const variant = locked ? 1 : savedVariant;
+  const [failedSrc, setFailedSrc] = React.useState<string | null>(null);
+  const selected = getDisplayedVariant(g, appearance);
+  const selectedSrc = getPixelCharacter(selected)?.src ?? (selected === SPACE_CROWN_VARIANT ? spaceCrownArt
+    : isChampagneGown(g, selected) ? champagneGownArt
+    : g === "female" && selected === 16 ? koki
+    : g === "male" && selected === 17 ? samar : variants[selected - 1]);
+  const variant = !selectedSrc || failedSrc === selectedSrc ? 1 : selected;
   const isSpaceCrown = variant === SPACE_CROWN_VARIANT;
   const fallbackSrc = variants[0];
   const isSamar = g === "male" && variant === 17;
   const prefersChampagneGown = isChampagneGown(g, variant);
   const champagne = prefersChampagneGown && champagneGownArt;
-  const pixelCharacter = getPixelCharacter(variant);
   const outfitPreference = prefersChampagneGown || isSpaceCrown ? "regular" : appearance.winterOutfit;
-  // Koki is a separate, code-unlocked choice; never add her to the free catalog.
-  const src = isSpaceCrown ? spaceCrownArt : champagne || pixelCharacter?.src || (g === "female" && variant === 16 ? koki : isSamar ? samar : variants[variant - 1] ?? fallbackSrc);
+  const src = variant === 1 ? fallbackSrc : selectedSrc ?? fallbackSrc;
+  const resolved = { ...appearance, variant: variant as CharacterVariant };
   const skin = traits?.skin ?? SKIN_COLORS[0];
   // Skin detection would also recolor this illustration's pale gown. Preserve
   // the original illustration and restore the saved skin on other characters.
   const tinted = useSkinTinted(src, skin, size, !prefersChampagneGown && !isSpaceCrown);
-  const avatarSrc = tinted ?? src;
+  const [failedTint, setFailedTint] = React.useState<string | null>(null);
+  const avatarSrc = tinted && tinted !== failedTint ? tinted : src;
   const dress = g === "female" && isFeminineDress(outfitPreference) ? outfitPreference : null;
   const dressKey = dress ? `${variant}:${dress}` : null;
   const [previousDressKey, setPreviousDressKey] = React.useState(dressKey);
@@ -187,7 +190,13 @@ function CharacterAvatarComponent({
       data-character-tailored-dress={dressedBody ? true : undefined}
       style={{
         width: size,
-        height: size,
+        maxWidth: "100%",
+        aspectRatio: "1 / 1",
+        flexShrink: 0,
+        containerType: "inline-size",
+        minHeight: 0,
+        alignSelf: "center",
+        isolation: "isolate",
         display: "inline-flex",
         alignItems: "center",
         justifyContent: "center",
@@ -195,33 +204,28 @@ function CharacterAvatarComponent({
       }}
     >
       <img
+        key={avatarSrc}
         src={avatarSrc}
         alt={isSpaceCrown ? SPACE_CROWN_NAME.en : champagne ? CHAMPAGNE_GOWN_NAME.en : isSamar ? "Samar character avatar" : g === "female" ? "Female student character avatar" : "Male student character avatar"}
-        className={isSamar ? "character-avatar__samar" : undefined}
+        className={isSamar ? "character-avatar__samar" : g === "male" && variant === 11 ? "character-avatar__boy11" : undefined}
         width={size}
         height={size}
         style={{
           width: "100%",
           height: "100%",
+          position: "absolute",
+          inset: 0,
           objectFit: "contain",
           imageRendering: "auto",
-          ...(dressedBody && { position: "relative", zIndex: 1, clipPath: `polygon(${dressedBody.head})` }),
+          ...(dressedBody && { zIndex: 1, clipPath: `polygon(${dressedBody.head})` }),
         }}
         decoding="async"
         onLoad={(event) => setLoadedAvatar(event.currentTarget.getAttribute("src"))}
-        onError={(event) => {
+        onError={() => {
           setLoadedAvatar(null);
-          const image = event.currentTarget;
-          const fallbackStage = image.dataset.avatarFallback;
-          if (!fallbackStage) {
-            // A generated skin-tint data URL can fail in a crowded room. Keep
-            // the complete selected character visible instead of its accessory.
-            image.dataset.avatarFallback = "selected";
-            image.src = src;
-          } else if (fallbackStage === "selected" && src !== fallbackSrc) {
-            image.dataset.avatarFallback = "default";
-            image.src = fallbackSrc;
-          }
+          // Change every layer together, including the clipped hands and shoes.
+          if (avatarSrc !== src) setFailedTint(avatarSrc);
+          else if (src !== fallbackSrc) setFailedSrc(src);
         }}
         draggable={false}
       />
@@ -235,7 +239,7 @@ function CharacterAvatarComponent({
           const palmTop = hand && hand[1] - 1;
           return (
           <img key={index}
-            src={tinted ?? src}
+            src={avatarSrc}
             alt=""
             aria-hidden="true"
             draggable={false}
@@ -250,17 +254,16 @@ function CharacterAvatarComponent({
           );
         })}
       {scarf && (() => {
-        const collar = isSpaceCrown ? { left: "50%", top: "42%", width: 19 }
-          : getAccessoryPlacement(g, { variant: variant as CharacterVariant }, "gold-chain");
+        const collar = getAccessoryPlacement(g, { ...resolved, accessoryFits: undefined }, "gold-chain");
         return <HouseScarf house={scarf} style={{ position: "absolute", zIndex: 4,
           left: collar.left, top: collar.top, width: collar.width * 1.36 + "%", transform: "translate(-50%, -10%)" }} />;
       })()}
       {!isSpaceCrown && getWornAccessories(appearance).map(accessory => {
-        const { width, ...placement } = getAccessoryPlacement(g, appearance, accessory);
+        const { width, ...placement } = getAccessoryPlacement(g, resolved, accessory);
         const style = { position: "absolute", pointerEvents: "none", ...placement } as const;
         if (accessory === "crown") {
           return <span key={accessory} data-avatar-accessory={accessory} aria-hidden
-            style={{ ...style, zIndex: 3, fontSize: size * width / 100, lineHeight: 1 }}>
+            style={{ ...style, zIndex: 3, fontSize: `calc(${width} * var(--avatar-unit, ${size / 100}px))`, lineHeight: 1 }}>
             👑
           </span>;
         }
@@ -274,7 +277,7 @@ function CharacterAvatarComponent({
       })}
       {reading && !isSpaceCrown && (
         <span aria-hidden="true" className="character-avatar__book"
-          style={{ fontSize: size, ...getCharacterBookPlacement(g, variant), "--character-avatar-hand": skin } as React.CSSProperties}>
+          style={{ fontSize: `calc(100 * var(--avatar-unit, ${size / 100}px))`, ...getCharacterBookPlacement(g, variant), "--character-avatar-hand": skin } as React.CSSProperties}>
           <span className="character-avatar__page character-avatar__page--left" />
           <span className="character-avatar__page character-avatar__page--right" />
           <span className="character-avatar__page character-avatar__page--turning" />
@@ -432,7 +435,7 @@ function renderTintedSkin(src: string, skinHex: string, maxDimension: number): P
 }
 
 function useSkinTinted(src: string, skinHex: string, displaySize: number, enabled = true): string | null {
-  const [out, setOut] = React.useState<string | null>(null);
+  const [out, setOut] = React.useState<{ source: string; url: string } | null>(null);
   React.useEffect(() => {
     if (!enabled) {
       setOut(null);
@@ -442,17 +445,17 @@ function useSkinTinted(src: string, skinHex: string, displaySize: number, enable
     const maxDimension = tintRenderSize(displaySize);
     const cacheKey = `${src}|${skinHex}|${maxDimension}`;
     if (tintCache.has(cacheKey)) {
-      setOut(tintCache.get(cacheKey)!);
+      setOut({ source: src, url: tintCache.get(cacheKey)! });
       return;
     }
 
     setOut(null);
     void renderTintedSkin(src, skinHex, maxDimension)
-      .then((url) => { if (!cancelled) setOut(url); })
+      .then((url) => { if (!cancelled) setOut({ source: src, url }); })
       .catch(() => { if (!cancelled) setOut(null); });
     return () => { cancelled = true; };
   }, [src, skinHex, displaySize, enabled]);
-  return enabled ? out : null;
+  return enabled && out?.source === src ? out.url : null;
 }
 
 const tintCache = new Map<string, string>();

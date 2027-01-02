@@ -201,3 +201,30 @@ it("keeps the ten imported styles selectable and renders their saved IDs with ou
   }
   expect([...selected].sort((a, b) => a - b)).toEqual([19, 20, 21, 22, 23, 24, 25, 26, 27, 28]);
 });
+
+it("tailors each imported dress to its own hands, hair and shoes after loading", () => {
+  const view = render(<CharacterAvatar gender="female" />);
+  for (const variant of [19, 24, 26, 27, 28] as const) {
+    for (const winterOutfit of ["brown-dress", "black-midi-dress", "long-brown-dress"] as const) {
+      view.rerender(<CharacterAvatar gender="female" traits={{ variant, winterOutfit }} />);
+      const avatar = screen.getByRole("img");
+      fireEvent.load(avatar);
+      expect(view.container.querySelector(".character-avatar__dress-limbs")).toBeNull();
+      fireEvent.load(view.container.querySelector(".character-outfit__dress")!);
+      expect(view.container.querySelectorAll(".character-avatar__dress-arms polygon")).toHaveLength(2);
+      expect(view.container.querySelectorAll(".character-avatar__dress-hand")).toHaveLength(2);
+      expect(view.container.querySelector(".character-avatar__dress-shoes")).toHaveAttribute("src", avatar.getAttribute("src"));
+    }
+  }
+});
+
+it("changes the accessory and dress anchors together when the selected image fails", () => {
+  const { container } = render(<CharacterAvatar gender="female" size={218}
+    traits={{ variant: 26, accessory: "glasses", winterOutfit: "brown-dress" }} />);
+  const glasses = () => container.querySelector('[data-avatar-accessory="glasses"]');
+  expect(glasses()).toHaveStyle({ top: "46%" });
+  fireEvent.error(screen.getByRole("img"));
+  expect(screen.getByRole("img")).toHaveAttribute("src", FEMALE_VARIANTS[0]);
+  expect(glasses()).toHaveStyle({ top: "45%" });
+  expect(container.querySelector(".character-outfit-layer")).toHaveStyle({ top: "51%" });
+});

@@ -32,6 +32,20 @@ const fit: readonly BodyFit[] = [
   { head: "0 0,100% 0,100% 71%,65% 71%,64% 62%,60% 54%,55% 54%,45% 54%,39% 56%,35% 62%,33% 70%,0 70%", neck: [49, 54], leftHand: [36, 72], rightHand: [57, 72], feet: 82, legCenters: [43, 52], foreground: "63% 76%,63% 75%,66% 70%,79% 69%,85% 96%,59% 96%,59% 79%" },
 ];
 
+// Imported characters have non-contiguous profile IDs and shorter torsos.
+// Keep the hair beside the shoulders but remove the baked scarf and sleeves.
+const pixelBodies: Partial<Record<number, BodyFit>> = {
+  19: { head: "0 0,100% 0,100% 48%,60% 48%,57% 43%,43% 43%,40% 48%,0 48%",
+    neck: [50, 44], leftHand: [39, 70], rightHand: [62, 70], feet: 84, legCenters: [46, 55] },
+  24: { head: "0 0,100% 0,100% 48%,60% 48%,57% 44%,43% 44%,40% 48%,0 48%",
+    neck: [50, 45], leftHand: [38, 70], rightHand: [62, 70], feet: 82, legCenters: [45, 55] },
+  26: { head: straight(56), neck: [50, 55], leftHand: [38, 74], rightHand: [62, 74], feet: 85, legCenters: [45, 55] },
+  27: { head: "0 0,100% 0,100% 59%,63% 59%,57% 50%,43% 50%,37% 59%,0 59%",
+    neck: [50, 50], leftHand: [37, 73], rightHand: [63, 73], feet: 86, legCenters: [45, 55] },
+  28: { head: "0 0,100% 0,100% 74%,65% 74%,65% 62%,58% 50%,42% 50%,35% 62%,35% 74%,0 74%",
+    neck: [50, 50], leftHand: [37, 72], rightHand: [62, 72], feet: 88, legCenters: [45, 55] },
+};
+
 export function getCharacterDressBodyFit(variant: number): BodyFit | undefined {
-  return fit[variant - 1];
+  return pixelBodies[variant] ?? fit[variant - 1];
 }

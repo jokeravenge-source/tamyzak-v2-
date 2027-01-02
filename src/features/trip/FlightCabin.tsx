@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { BookOpen, Coffee, Plane } from "lucide-react";
 import { CharacterAvatar, type CharacterTraits, type Gender } from "@/components/CharacterAvatar";
+import { getCabinReaderFit } from "@/lib/characterAccessoryFit";
 import { TRIP_ORIGIN } from "./config";
 import { formatClock } from "./geo";
 import { DICTS, type Lang } from "./i18n";
@@ -15,12 +16,13 @@ function CabinReader({ id, x, y, gender, traits, primary = false }: {
   traits?: Partial<CharacterTraits> | null;
   primary?: boolean;
 }) {
+  const frame = getCabinReaderFit(gender, traits);
   const skin = traits?.skin ?? "#ffe6d5";
   const coat = primary ? "#628cb7" : "#8fa4ac";
   return (
     <g transform={`translate(${x} ${y})`}>
       <defs>
-        <clipPath id={`${id}-upper-body`}><rect x="-20" y="-35" width="230" height="186" /></clipPath>
+        <clipPath id={`${id}-upper-body`}><rect x="-20" y="-21" width="230" height="170" /></clipPath>
       </defs>
       <ellipse cx="95" cy="244" rx="112" ry="12" fill="#172e47" opacity=".13" />
       <path d="M3 65Q3 13 42 13H150Q189 13 189 65V204H3Z" fill={primary ? "#285475" : "#526e84"} stroke="#213a53" strokeWidth="4" />
@@ -30,8 +32,8 @@ function CabinReader({ id, x, y, gender, traits, primary = false }: {
       <path d="M105 146Q129 148 139 166L132 188L140 224H116L99 182L91 162Z" fill="#34445a" stroke="#1d2c40" strokeWidth="3" />
       <path d="M68 220H96L97 232H61Q56 226 68 220ZM115 220H141L154 229Q156 233 147 234H115Z" fill="#f4f1e8" stroke="#25384d" strokeWidth="3" />
       <g clipPath={`url(#${id}-upper-body)`}>
-        <foreignObject x="-18" y="-26" width="226" height="226">
-          <CharacterAvatar gender={gender} traits={traits} size={226} />
+        <foreignObject x={frame.x} y={frame.y} width={frame.size} height={frame.size} overflow="visible">
+          <CharacterAvatar gender={gender} traits={traits} size={frame.size} />
         </foreignObject>
       </g>
       <g className="flight-reader-arms">
@@ -75,7 +77,9 @@ export function FlightCabin({ journey, now, studentName, gender = "male", charac
   const sceneDescription = `${studentName} — ${t.cabinDescription}`;
   const travelers = [{ userId: "self", displayName: studentName, gender, character, seatNumber: studentSeat },
     ...friends.filter((person) => person.status === "accepted").slice(0, 10)];
-  const sceneHeight = 510 + (Math.ceil(travelers.length / 3) - 1) * 280;
+  const rowHeight = 320;
+  const sceneHeight = 510 + (Math.ceil(travelers.length / 3) - 1) * rowHeight;
+  const sceneWidth = travelers.length === 1 ? 530 : travelers.length === 2 ? 750 : 960;
   const seatLabel = (seat: number) => `${12 + Math.floor(seat / 3)}${["A", "B", "C"][seat % 3]}`;
   return (
     <section className={`flight-cabin trip-shadow ${state.paused || state.arrived ? "flight-cabin-still" : ""}`} aria-label={t.cabin}>
@@ -86,7 +90,10 @@ export function FlightCabin({ journey, now, studentName, gender = "male", charac
         </div>
         <span className="flight-seat-badge"><span>{t.yourSeat}</span><b dir="ltr">{seatLabel(studentSeat)}</b></span>
       </div>
-      <svg className="flight-cabin-scene" viewBox={`0 0 960 ${sceneHeight}`} role="img" aria-labelledby={`${id}-title ${id}-desc`}>
+      {/* Narrow seats crop empty side windows only. At desktop width reveal the whole cabin. */}
+      <svg className="flight-cabin-scene" viewBox={`0 0 960 ${sceneHeight}`} preserveAspectRatio="xMidYMid slice"
+        style={{ aspectRatio: `${sceneWidth} / ${sceneHeight}`, maxHeight: sceneHeight, maxWidth: 960, marginInline: "auto" }}
+        role="img" aria-labelledby={`${id}-title ${id}-desc`}>
         <title id={`${id}-title`}>{t.cabinTitle}</title>
         <desc id={`${id}-desc`}>{sceneDescription} {travelers.map((person) => person.displayName).join(", ")}</desc>
         <defs>
@@ -120,11 +127,11 @@ export function FlightCabin({ journey, now, studentName, gender = "male", charac
           <path d="M0 323Q480 359 960 323" fill="none" stroke="#a6b9bf" strokeWidth="5" />
           {travelers.map((person, index) => {
             const x = travelers.length === 1 ? 385 : travelers.length === 2 ? [242, 528][index] : index < 3 ? [385, 100, 670][index] : [100, 385, 670][index % 3];
-            const y = 222 + Math.floor(index / 3) * 280;
+            const y = 222 + Math.floor(index / 3) * rowHeight;
             return <g key={person.userId} data-seat={person.seatNumber}>
               <CabinReader id={`${id}-reader-${index}`} x={x} y={y} gender={person.gender ?? "male"} traits={person.character} primary={index === 0} />
-              <rect x={x + 6} y={y - 30} width="178" height="27" rx="13.5" fill={index === 0 ? "#fff8df" : "#f6fbfc"} stroke="#c8aa60" strokeWidth="1.5" />
-              <text x={x + 95} y={y - 12} textAnchor="middle" fill="#405064" fontSize="12" fontWeight="800">{seatLabel(person.seatNumber)} · {index === 0 ? t.you : person.displayName.slice(0, 18)}</text>
+              <rect x={x + 6} y={y - 54} width="178" height="27" rx="13.5" fill={index === 0 ? "#fff8df" : "#f6fbfc"} stroke="#c8aa60" strokeWidth="1.5" />
+              <text x={x + 95} y={y - 36} textAnchor="middle" fill="#405064" fontSize="12" fontWeight="800">{seatLabel(person.seatNumber)} · {index === 0 ? t.you : person.displayName.slice(0, 18)}</text>
             </g>;
           })}
         </g>
