@@ -33,5 +33,14 @@ describe("Premium earning guide", () => {
     expect(house).toHaveTextContent(ar ? "بعد القرعة" : "after the draw");
     expect(house).toHaveTextContent(ar ? "ما تنحسب للبيت ذاك اليوم" : "do not count for your house that day");
     expect(guide.closest("[dir]")).toHaveAttribute("dir", ar ? "rtl" : "ltr");
+    const icons = Array.from(guide.closest("[dir]")!.querySelectorAll("svg[data-points-icon]"));
+    expect(icons.map(icon => icon.getAttribute("data-points-icon"))).toEqual([
+      "lightning", "shield", "question", "login", "flashcards", "quiz", "book", "target", "video", "flame",
+    ]);
+    expect(icons.every(icon => icon.getAttribute("aria-hidden") === "true")).toBe(true);
+    const ids = icons.flatMap(icon => Array.from(icon.querySelectorAll("[id]"), node => node.id));
+    expect(ids).toHaveLength(40);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(icons.every(icon => icon.querySelectorAll("linearGradient").length === 3)).toBe(true);
   });
 });
