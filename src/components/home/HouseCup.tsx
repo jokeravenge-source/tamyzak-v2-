@@ -1,6 +1,6 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Flame, Leaf, Orbit, RefreshCw, Trophy, Waves } from "lucide-react";
+import { Flame, Leaf, LockKeyhole, Orbit, RefreshCw, Trophy, Waves } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "../ui/dialog";
 import FeatureIcon3D from "../ui/FeatureIcon3D";
 import HouseCeremony from "./HouseCeremony";
@@ -12,18 +12,46 @@ const crests = { 1: Flame, 2: Waves, 3: Leaf, 4: Orbit };
 const ids = [1, 2, 3, 4] as const;
 type Props = { userId: string; language: "ar" | "en" };
 
+// One-time Home card launch, independent of the viewer's time zone.
+const opensAt = Date.parse("2027-01-02T12:00:00+03:00");
+
+function useLaunchLock() {
+  const [locked, setLocked] = useState(() => Date.now() < opensAt);
+  useEffect(() => {
+    if (!locked) return;
+    let timer: number;
+    const sync = () => {
+      window.clearTimeout(timer);
+      const remaining = opensAt - Date.now();
+      if (remaining <= 0) setLocked(false);
+      else timer = window.setTimeout(sync, Math.min(remaining, 2147483647));
+    };
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    window.addEventListener("pageshow", sync);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", sync);
+      window.removeEventListener("pageshow", sync);
+    };
+  }, [locked]);
+  return locked;
+}
+
 export default function HouseCup({ userId, language }: Props) {
-  const outfit = useCupOutfit(userId);
+  const locked = useLaunchLock();
+  const outfit = useCupOutfit(locked ? "" : userId);
   const preview = !userId || outfit.error instanceof CupNotReady;
   const ar = language === "ar";
   return <Dialog>
     <DialogTrigger asChild>
-      <button type="button" data-home-tone="challenge" className="cup-entry home-illustrated-card group grid w-full items-center gap-3 rounded-3xl border px-3 py-3 text-start sm:gap-4 sm:px-5 sm:py-4">
-        <span className="w-12 sm:w-16" data-home-tone="points"><FeatureIcon3D icon={Trophy} /></span>
+      <button type="button" disabled={locked} data-home-tone="challenge" className="cup-entry disabled:cursor-not-allowed disabled:opacity-100 home-illustrated-card group grid w-full items-center gap-3 rounded-3xl border px-3 py-3 text-start sm:gap-4 sm:px-5 sm:py-4">
+        <span className="w-12 sm:w-16" data-home-tone="points"><FeatureIcon3D icon={locked ? LockKeyhole : Trophy} /></span>
         <span className="min-w-0">
           <span className="block text-base font-black leading-snug sm:text-xl">{ar ? "كأس بيوت تميّزك" : "Tamayzak House Cup"}</span>
           <span className="mt-1 block text-sm font-semibold">
-            {preview ? (ar ? "جرّب أوشحة البيوت الأربعة" : "Try on the four house scarves")
+            {locked ? (ar ? "ينفتح الساعة ١٢ الظهر بتوقيت بغداد" : "Opens at noon · Baghdad time")
+              : preview ? (ar ? "جرّب أوشحة البيوت الأربعة" : "Try on the four house scarves")
               : outfit.data ? (ar ? "شوف ترتيب بيتك ومساهمتك" : "View your house rank and points")
               : (ar ? "اكتشف البيوت الأربعة" : "Discover the four houses")}
           </span>
