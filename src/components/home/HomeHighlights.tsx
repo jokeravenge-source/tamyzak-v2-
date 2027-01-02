@@ -1,5 +1,6 @@
 import FeatureIcon3D from "@/components/ui/FeatureIcon3D";
 import HomeDailyReport from "./HomeDailyReport";
+import { earnPointsTitle } from "./HomeEarnPoints";
 import { useLayoutEffect, useRef, useState, type ReactElement } from "react";
 import { ChevronLeft, ChevronRight, GraduationCap, Zap } from "lucide-react";
 import type { AppLanguage } from "@/components/LanguageGate";
@@ -33,9 +34,10 @@ function PromoContent({ art, title, description }: { art: ReactElement; title: s
   );
 }
 
-export default function HomeHighlights({ language, pointsGuideTitle, onOpenPointsGuide, onOpenCourses, userId, authLoading, onOpenReport }: {
+export default function HomeHighlights({ language, pointsGuideTitle, onOpenEarnPoints, onOpenPointsGuide, onOpenCourses, userId, authLoading, onOpenReport }: {
   language: AppLanguage;
   pointsGuideTitle: string;
+  onOpenEarnPoints: () => void;
   onOpenPointsGuide: () => void;
   onOpenCourses: () => void;
   userId?: string | null;
@@ -44,7 +46,7 @@ export default function HomeHighlights({ language, pointsGuideTitle, onOpenPoint
 }) {
   const isRTL = language === "ar";
   const trackRef = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState({ index: 0, count: 3 });
+  const [position, setPosition] = useState({ index: 0, count: 4 });
 
   useLayoutEffect(() => {
     const track = trackRef.current;
@@ -124,6 +126,10 @@ export default function HomeHighlights({ language, pointsGuideTitle, onOpenPoint
         role="group"
         aria-label={isRTL ? "مختارات تميّزك" : "Tamayzak highlights"}
       >
+        <button type="button" id="earnPoints-details-trigger" data-home-tone="points" dir={isRTL ? "rtl" : "ltr"} onClick={onOpenEarnPoints} className={promoClass} aria-label={earnPointsTitle(language)}>
+          <PromoContent art={<FeatureIcon3D icon={Zap} />} title={earnPointsTitle(language)}
+            description={isRTL ? "اجمع نقاطك وساعد بيتك يصعد بالترتيب" : "Earn points and help your house climb the rankings"} />
+        </button>
         <button type="button" data-home-tone="schedule" onClick={onOpenCourses} className={promoClass}>
           <PromoContent art={<FeatureIcon3D icon={GraduationCap} />} title={isRTL ? "دورات تميّزك" : "Tamayzak Courses"}
             description={isRTL ? "اختَر موادك وثبّت جدول امتحاناتك" : "Choose your subjects and confirm your exam plan"} />

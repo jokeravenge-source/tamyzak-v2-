@@ -40,7 +40,7 @@ import HomeProgressMeter from "@/components/home/HomeProgressMeter";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import HomeTeslaCard from "@/components/home/HomeTeslaCard";
 import PointsGuideCards from "@/components/home/PointsGuideCards";
-import { HomeEarnPointsCard, HomeEarnPointsGuide, earnPointsTitle } from "@/components/home/HomeEarnPoints";
+import { HomeEarnPointsGuide, earnPointsTitle } from "@/components/home/HomeEarnPoints";
 import QuickStudy from "@/components/home/QuickStudy";
 import { OPEN_COMPANION_REVIEW, type CompanionReviewMode } from "@/lib/studyCompanion";
 import { getRecentTools, recordToolUse } from "@/lib/recentTools";
@@ -539,7 +539,7 @@ const Basics = ({
         const origin = detailOrigin.current;
         const trigger = document.getElementById(origin.trigger);
         window.scrollTo({ top: origin.scroll, behavior: "auto" });
-        if (origin.trigger === "points-details-trigger" || origin.trigger === "quickStudy-details-trigger") {
+        if (origin.trigger === "points-details-trigger" || origin.trigger === "earnPoints-details-trigger" || origin.trigger === "quickStudy-details-trigger") {
           trigger?.scrollIntoView?.({ block: "nearest", inline: "start" });
         }
         trigger?.focus({ preventScroll: true });
@@ -1487,9 +1487,6 @@ const Basics = ({
           {statsUnavailable && <p role="status" className="mb-3 flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-xs font-semibold text-muted-foreground">
             <AlertTriangle aria-hidden="true" className="size-4 shrink-0" />{statsMessage}
           </p>}
-          <div className="mb-4">
-            <HomeEarnPointsCard language={language} onOpen={() => openDetail("earnPoints")} />
-          </div>
           <div className="mb-4" dir={isRTL ? "rtl" : "ltr"}>
             <HouseCup key={userId ?? "visitor"} userId={userId ?? ""} language={language} />
           </div>
@@ -1504,6 +1501,7 @@ const Basics = ({
                 <HomeHighlights
                   language={language}
                   pointsGuideTitle={pointsGuideTitle}
+                  onOpenEarnPoints={() => openDetail("earnPoints")}
                   onOpenPointsGuide={() => openDetail("points")}
                   onOpenCourses={() => navigate("ourCourses")}
                   userId={userId}
