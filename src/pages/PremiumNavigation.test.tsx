@@ -146,7 +146,7 @@ describe("simplified home navigation", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     const store = screen.getByRole("link", { name: ar ? "تيسلا ستور" : "Tesla Store" });
     expect(screen.getAllByRole("link", { name: ar ? "تيسلا ستور" : "Tesla Store" })).toHaveLength(1);
-    expect(store).toHaveAttribute("href", "https://tesla-trove-order-track.lovable.app/");
+    expect(store).toHaveAttribute("href", "https://tesla-store-iq.lovable.app/");
     expect(store).toHaveAttribute("dir", ar ? "rtl" : "ltr");
     expect(store).toHaveAttribute("rel", "noopener noreferrer");
     const tree = within(screen.getByRole("region", { name: ar ? "شجرة المثابرة" : "Study streak tree" })).getByTestId("streak-tree");
@@ -252,7 +252,7 @@ describe("simplified home navigation", () => {
     expect(store).toHaveTextContent("Explore the store");
     expect(store).not.toHaveTextContent("30,000 IQD");
     expect(screen.queryByRole("link", { name: "Follow Tamayzak on Instagram" })).not.toBeInTheDocument();
-    expect(store).toHaveAttribute("href", "https://tesla-trove-order-track.lovable.app/");
+    expect(store).toHaveAttribute("href", "https://tesla-store-iq.lovable.app/");
     expect(store).toHaveAttribute("target", "_blank");
     expect(store).toHaveAttribute("data-home-tone", "tesla");
     expect(highlights).not.toContainElement(store);
@@ -286,7 +286,7 @@ describe("simplified home navigation", () => {
     const store = screen.getByRole("link", { name: "تيسلا ستور" });
     expect(store).toHaveTextContent("تصفّح المتجر");
     expect(store).not.toHaveTextContent("٣٠٬٠٠٠ د.ع");
-    expect(store).toHaveAttribute("href", "https://tesla-trove-order-track.lovable.app/");
+    expect(store).toHaveAttribute("href", "https://tesla-store-iq.lovable.app/");
     expect(screen.queryByRole("link", { name: "تابع تميّزك على إنستغرام" })).not.toBeInTheDocument();
     expect(highlights.compareDocumentPosition(store) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(highlights).getAllByRole("button")).toHaveLength(3);
